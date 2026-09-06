@@ -194,17 +194,6 @@ export function Navbar() {
               {isMs ? "Taja & Sumbang" : "Donate & Sponsor"}
             </Link>
 
-            <Link
-              href="/transparency"
-              className={`text-sm font-semibold focus-visible:outline-primary-foreground ${
-                pathname === "/transparency"
-                  ? "text-primary-foreground border-b-2 border-primary-foreground pb-0.5"
-                  : "text-primary-foreground"
-              }`}
-            >
-              {t("nav.transparency")}
-            </Link>
-
             {/* Top Level: FAQ */}
             <Link
               href="/faq"
