@@ -44,15 +44,14 @@
   --muted-foreground: #6b4c4a;
   --accent: #f4c7b6;
   --accent-foreground: #3a2524;
-  /* Hover wash for ghost / outline controls — one step lighter than `--secondary`. */
-  --accent-subtle: #fff1ec;
-  --accent-subtle-strong: #fbeee9;
-  /* --- Home page shell: neutral gray ground, white cards, colour carried by the text ---
-     Tailwind's gray ramp verbatim (100 / white), declared here rather than written as
-     `bg-gray-100` at the call site: the palette guard rejects a raw Tailwind utility because
-     it cannot follow the theme, and a token gives the same colour with a dark twin.
-     Tone text on the white panel measures 7.09–10.05:1. --- */
-  --work-ground: #f3f4f6;
+  /* Hover wash for ghost / outline controls — pale blue, so every control answers in the
+     one accent rather than in peach. */
+  --accent-subtle: #f0f8fc;
+  --accent-subtle-strong: #e3f1f8;
+  /* --- Page shell: a warm cream ground, white panels, colour carried by the accent ---
+     Declared here rather than written as a hex at the call site: the palette guard rejects
+     an inlined colour because it cannot follow the theme, and a token gives it a dark twin. --- */
+  --work-ground: #fff7df;
   --work-panel: #ffffff;
   --band-blush: #ffeef1;
   --band-mint: #e8f8f0;
@@ -252,17 +251,14 @@
   --muted-foreground: #e9d5ca;
   --accent: #d78d7c;
   --accent-foreground: #221718;
-  --accent-subtle: #2d2424;
-  --accent-subtle-strong: #34292a;
+  --accent-subtle: #1c262c;
+  --accent-subtle-strong: #223139;
   /* gray-900 / gray-800 — the same ramp, one step apart, so the panel still lifts. */
   --work-ground: #111827;
   --work-panel: #1f2937;
   --band-blush: #251a1d;
   --band-mint: #15211b;
-  /* Tracks `--tone-danger-text` here too — see the note in `:root`. Note this does NOT fix the
-     dark theme's own problem: `--primary` (#eaa39b) and this are both light pinks, ΔEok 0.036
-     apart, so destructive and brand still read alike in dark mode. That needs the dark primary
-     re-picked, which is a separate decision — recorded in §7 of the target above. */
+  /* Tracks `--tone-danger-text` here too — see the note in `:root`. */
   --destructive: #ffa2a2;
   --destructive-foreground: #221718;
   --border: #4a3c3c;

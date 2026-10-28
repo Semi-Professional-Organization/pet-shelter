@@ -196,10 +196,10 @@ export function Navbar() {
 
             <Link
               href="/transparency"
-              className={`text-sm font-semibold transition-colors hover:text-foreground focus-visible:ring-2 ${
+              className={`text-sm font-semibold focus-visible:outline-primary-foreground ${
                 pathname === "/transparency"
-                  ? "text-foreground border-b-2 border-foreground pb-0.5"
-                  : "text-muted-foreground"
+                  ? "text-primary-foreground border-b-2 border-primary-foreground pb-0.5"
+                  : "text-primary-foreground"
               }`}
             >
               {t("nav.transparency")}
