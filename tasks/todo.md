@@ -11,6 +11,28 @@
 
 # Active Work Streams
 
+# Hero image availability — approved transparent cut-outs
+
+**Opened:** 2026-11-28 · requested: restore an available visual in the home hero
+
+- [x] Confirm why no image rendered: the previous transparent PNG cut-outs were ignored by git;
+  owner confirmed those existing images are now approved.
+- [x] Use the eight approved local cut-outs in an oval around the desktop hero and a compact 4x2
+  grid on smaller screens; unignore only those exact assets.
+- [x] Verify home component tests, lint, typecheck, and desktop/mobile rendering.
+- [x] Run the WCAG auditor; no findings in the audited scope.
+
+## Review
+
+- **Shipped:** the hero now uses actual transparent cat/dog PNG cut-outs in a loose oval on large
+  screens and a compact grid on smaller screens. Only the eight used assets are unignored, so they
+  can ship without including the other six local cut-outs.
+- **Not done:** continuous float animation remains omitted because the existing WCAG finding
+  requires a pause control. The eight approved assets are committed with this change.
+- **Review:** independent code review found no significant issues; WCAG audit found no findings in
+  the audited scope. Verified: home component tests 12/12, lint, typecheck, docs check, desktop and
+  mobile image loading, and no horizontal overflow at 320px.
+
 Historical completed work streams (August-September 2026) have been archived to [tasks/archive/todo-historical-streams.md](archive/todo-historical-streams.md).
 
 Record active multi-step work streams below.
