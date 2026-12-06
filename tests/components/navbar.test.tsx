@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 
 import { Navbar } from "@/components/layout/Navbar";
 import { translations, type Language } from "@/lib/i18n/translations";
@@ -152,6 +152,49 @@ describe("the navbar's desktop dropdowns, with mouse and keyboard together", () 
     await user.keyboard("{Escape}");
     expect(adoptButton()).toHaveAttribute("aria-expanded", "false");
     expect(document.body).toHaveFocus();
+  });
+
+  // Safari, and Firefox on macOS, do not focus a link on click: mousedown
+  // blurs the button with no relatedTarget. Closing on that blur removed the
+  // panel before the click landed, so the link did nothing.
+  it("keep the panel through a mouse press on one of its links", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language: "en" });
+
+    adoptButton().focus();
+    await user.keyboard("{Enter}");
+    const link = screen.getByRole("link", { name: /Meet Our Animals/ });
+
+    fireEvent.pointerDown(link);
+    fireEvent.blur(adoptButton(), { relatedTarget: null });
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "true");
+    fireEvent.pointerUp(link);
+  });
+
+  it("stay open when the mouse leaves while focus is on their button", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language: "en" });
+
+    adoptButton().focus();
+    await user.keyboard("{Enter}");
+    await user.hover(adoptButton());
+    await user.unhover(adoptButton());
+
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("close on a later mouse click, once the hover that opened them has ended", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language: "en" });
+
+    await user.hover(adoptButton());
+    adoptButton().focus();
+    await user.tab();
+    await user.unhover(adoptButton());
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "true");
+
+    await user.click(adoptButton());
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "false");
   });
 
   it("stay open when the mouse leaves while focus is on one of their links", async () => {

@@ -19,23 +19,7 @@ Still open:
   - Below `lg` the page has no navigation landmark: the desktop `<nav>` is hidden and the sheet's
     links are plain `<div>`s — WCAG 1.3.1; wrap them in `<nav aria-label={t("nav.mainNavigation")}>`.
 
-Closed 2026-12-06:
-
-- Header overflow — owner's rule: two-line labels are fine, three are not. "Where Your Money
-  Goes" left the desktop nav (still in the footer), and the brand name no longer wraps (it pushed
-  "Hope for Strays" out of the top of the bar in Malay at 1024–1048px). Labels now peak at two
-  lines from 1024px in both languages, so the `lg` breakpoint stays. Pinned by the "desktop header
-  at 1024px" cases in `e2e/specs/05_bilingual_navigation.spec.ts`.
-- Nav dropdowns drop focus on Escape — `NavDropdown` in `Navbar.tsx`: Escape returns focus to the
-  button, focus leaving closes the panel, `aria-controls` replaces `aria-haspopup`; Escape also
-  dismisses a hover-opened panel from anywhere (1.4.13). Pinned in `tests/components/navbar.test.tsx`.
-- Hero cut-outs float forever — moot: the float animation went with the cut-outs in 04b9ae9 and
-  did not come back when de2e991f restored them (no `float`/`animate-` in `Hero.tsx` or
-  `globals.css`).
-- Logo alt repeats the link text — both navbar logos are `alt=""`.
-- English-only control names — moved into the dictionary with Malay: nav landmark, menu trigger,
-  theme switch, language group, bulletin carousel arrows (`label` prop on `CarouselPrevious` /
-  `CarouselNext`), the donate page's pet chooser; EN/BM options carry `lang`. Pinned by
-  `tests/components/chromeLabelsBilingual.test.tsx`.
+The five original findings were fixed on 2026-12-06 (`feature/frontend`, see that day's stream in
+`tasks/todo.md`); only the items above remain.
 
 **Settles when:** each item is fixed or consciously accepted by the owner.

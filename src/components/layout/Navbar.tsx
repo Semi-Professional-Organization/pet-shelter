@@ -315,9 +315,13 @@ export function Navbar() {
  * - Escape closes it from anywhere on the page, so a panel the hover opened
  *   can be dismissed without moving the pointer (WCAG 1.4.13). Focus goes
  *   back to the button only if it was inside the dropdown (WCAG 2.4.3).
- * - Focus leaving the wrapper, by Tab or a click elsewhere, closes it.
- * - The pointer leaving closes it, unless keyboard focus is on one of its
- *   links: closing then would delete the focused element.
+ * - Focus leaving the wrapper, by Tab or a click elsewhere, closes it. A
+ *   press inside does not: Safari and macOS Firefox do not focus a link on
+ *   click, so mousedown blurs the button with no `relatedTarget`, and closing
+ *   then would remove the link before its click landed.
+ * - The pointer leaving closes it, unless keyboard focus is inside it (on
+ *   the button or a link): a keyboard user's panel does not vanish because
+ *   a resting mouse drifted.
  * - Hover opens it, and the mouse click that follows that hover keeps it
  *   open. A mouse has to enter the button before it can click it, so without
  *   `openedByHover` the click would toggle shut the panel the hover had just
@@ -340,8 +344,13 @@ function NavDropdown({
   const panelId = useId();
   const wrapperRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
   const openedByHover = useRef(false);
+  const pressInside = useRef(false);
+
+  // A hover's claim on the next click lasts only as long as that hover.
+  useEffect(() => {
+    if (!open) openedByHover.current = false;
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -365,11 +374,19 @@ function NavDropdown({
         onOpenChange(true);
       }}
       onMouseLeave={() => {
-        if (panelRef.current?.contains(document.activeElement)) return;
+        openedByHover.current = false;
+        if (wrapperRef.current?.contains(document.activeElement)) return;
         onOpenChange(false);
       }}
+      onPointerDown={() => {
+        pressInside.current = true;
+      }}
+      onPointerUp={() => {
+        pressInside.current = false;
+      }}
       onBlur={(e) => {
-        if (open && !e.currentTarget.contains(e.relatedTarget as Node | null)) onOpenChange(false);
+        if (!open || pressInside.current) return;
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onOpenChange(false);
       }}
     >
       <button
@@ -391,7 +408,7 @@ function NavDropdown({
       </button>
 
       {open && (
-        <div id={panelId} ref={panelRef} className="absolute top-full left-0 w-64 pt-2 z-50">
+        <div id={panelId} className="absolute top-full left-0 w-64 pt-2 z-50">
           <div className="border border-border bg-card shadow-lg p-2 rounded-2xl space-y-1">
             {links.map((item) => (
               <Link
