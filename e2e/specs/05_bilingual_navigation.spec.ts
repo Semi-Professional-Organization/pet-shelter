@@ -74,3 +74,43 @@ test.describe("bilingual switching", () => {
     await expect(page.locator("html")).toHaveAttribute("lang", "ms");
   });
 });
+
+/**
+ * The desktop header at its narrowest. The full nav bar shows from Tailwind's
+ * `lg` (1024px); below that the ☰ menu takes over. The owner's rule: a nav
+ * label may wrap to two lines, never three, and nothing may poke out of the
+ * 64px bar. Malay labels are longer, so both languages are measured.
+ * Only a browser can measure wrapping, which is why this is not a Tier 4 test.
+ */
+test.describe("desktop header at 1024px", () => {
+  test.use({ viewport: { width: 1024, height: 700 } });
+
+  for (const language of ["en", "ms"] as const) {
+    test(`fits its labels in two lines (${language})`, async ({ page }) => {
+      await page.addInitScript((lang) => localStorage.setItem("hope_for_strays_lang", lang), language);
+      await page.goto("/");
+      // The stored language is applied after hydration; measuring before it
+      // lands would measure the English header in the Malay case.
+      await expect(page.locator("html")).toHaveAttribute("lang", language);
+
+      const header = page.locator("header").first();
+      const nav = header.getByRole("navigation");
+      await expect(nav).toBeVisible();
+
+      const fit = await header.evaluate((el) => {
+        const bar = el.getBoundingClientRect();
+        const items = [...el.querySelectorAll("nav > div > button, nav > a")];
+        const lines = items.map((item) => {
+          const lineHeight = parseFloat(getComputedStyle(item).lineHeight);
+          return Math.round(item.getBoundingClientRect().height / lineHeight);
+        });
+        const brand = el.querySelector('a[href="/"]')!.getBoundingClientRect();
+        return { lines, brandInside: brand.top >= bar.top && brand.bottom <= bar.bottom };
+      });
+
+      expect(fit.lines.length).toBeGreaterThan(0);
+      for (const n of fit.lines) expect(n).toBeLessThanOrEqual(2);
+      expect(fit.brandInside).toBe(true);
+    });
+  }
+});
