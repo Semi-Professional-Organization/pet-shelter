@@ -30,10 +30,7 @@ describe("the navbar's sponsor-wall link", () => {
       const user = setupUser();
       renderWithLanguage(<Navbar />, { language });
 
-      // Hover, not click: the desktop menu opens on `mouseenter` and its
-      // button toggles on click, so a simulated click opens it and closes it
-      // again. That is a real defect, not a test quirk —
-      // `tasks/open/desktop-nav-menus-close-on-the-click-that-hover-opened.md`.
+      // Hover opens the menu; the click path is pinned separately below.
       await user.hover(screen.getAllByRole("button", { name: getInvolved[language] })[0]);
 
       // `getAllByRole` throws when nothing matches, so it is the presence check.
@@ -44,4 +41,82 @@ describe("the navbar's sponsor-wall link", () => {
       expect(screen.queryByText(translations[other].nav.sponsorWall)).not.toBeInTheDocument();
     });
   }
+});
+
+/**
+ * The desktop dropdowns are disclosures: a button that shows and hides a panel
+ * of links. WCAG 2.4.3 asks that closing one with Escape leaves focus on its
+ * button rather than dropping it to `<body>`, and that a panel the keyboard
+ * has left does not stay open over the page.
+ */
+describe("the navbar's desktop dropdowns", () => {
+  const adoptButton = () => screen.getByRole("button", { name: /Adopt & Foster/ });
+  const involvedButton = () => screen.getAllByRole("button", { name: getInvolved.en })[0];
+
+  it("open from the keyboard and return focus to their button on Escape", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language: "en" });
+
+    adoptButton().focus();
+    await user.keyboard("{Enter}");
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "true");
+
+    await user.tab();
+    expect(screen.getByRole("link", { name: /Meet Our Animals/ })).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "false");
+    expect(adoptButton()).toHaveFocus();
+  });
+
+  it("close when focus tabs out of them", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language: "en" });
+
+    adoptButton().focus();
+    await user.keyboard("{Enter}");
+    // Through the panel's three links, then on to the next dropdown's button.
+    for (let i = 0; i < 4; i++) await user.tab();
+
+    expect(involvedButton()).toHaveFocus();
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("link", { name: /Meet Our Animals/ })).not.toBeInTheDocument();
+  });
+
+  it("still toggle shut on a second Enter", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language: "en" });
+
+    adoptButton().focus();
+    await user.keyboard("{Enter}");
+    await user.keyboard("{Enter}");
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "false");
+  });
+
+  // `user.click` hovers first, as a real mouse must. The hover opens the
+  // panel, so a click that toggled would shut it again at once — the menus
+  // did exactly that until 2026-12-06.
+  it("stay open when clicked after the hover that opened them", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language: "en" });
+
+    await user.click(involvedButton());
+    expect(involvedButton()).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getAllByRole("link", { name: /Volunteer/ }).length).toBeGreaterThan(0);
+  });
+
+  it("name the panel they control rather than promising a menu", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language: "en" });
+
+    expect(adoptButton()).not.toHaveAttribute("aria-haspopup");
+    adoptButton().focus();
+    await user.keyboard("{Enter}");
+
+    const panelId = adoptButton().getAttribute("aria-controls");
+    expect(panelId).toBeTruthy();
+    expect(document.getElementById(panelId!)).toContainElement(
+      screen.getByRole("link", { name: /Meet Our Animals/ })
+    );
+  });
 });
