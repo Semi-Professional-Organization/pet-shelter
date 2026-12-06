@@ -39,6 +39,11 @@
   refuses to start beside a running `next dev`), and the new Malay header case seen failing with
   the fix reverted. Live Playwright probe of the dropdowns: click stays open, Escape returns focus,
   Tab-out closes, no console errors.
+- **Round-2 audit:** the unscoped `whitespace-nowrap` on the brand name overflowed the header at
+  320px (menu button off-screen) — fixed as `lg:whitespace-nowrap`, pinned by a 320px e2e case.
+  Also fixed in `NavDropdown`: Escape works from anywhere while open (1.4.13), Enter on a
+  hover-opened panel toggles (`e.detail`), and the pointer leaving no longer deletes a focused
+  link. Unit 2396, components 316, e2e 05 8/8.
 - **Not run:** `npm run build` — in this checkout it loads `.env.local`, whose `DATABASE_URL` is
   production; no route, config or server code changed. Full e2e suite (needs the owner's dev
   server stopped). `/code-review` — no PR opened this session.

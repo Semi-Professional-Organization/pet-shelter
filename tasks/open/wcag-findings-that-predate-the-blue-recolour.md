@@ -27,8 +27,8 @@ Closed 2026-12-06:
   lines from 1024px in both languages, so the `lg` breakpoint stays. Pinned by the "desktop header
   at 1024px" cases in `e2e/specs/05_bilingual_navigation.spec.ts`.
 - Nav dropdowns drop focus on Escape — `NavDropdown` in `Navbar.tsx`: Escape returns focus to the
-  button, focus leaving closes the panel, `aria-controls` replaces `aria-haspopup`. Pinned in
-  `tests/components/navbar.test.tsx`.
+  button, focus leaving closes the panel, `aria-controls` replaces `aria-haspopup`; Escape also
+  dismisses a hover-opened panel from anywhere (1.4.13). Pinned in `tests/components/navbar.test.tsx`.
 - Hero cut-outs float forever — moot: the float animation went with the cut-outs in 04b9ae9 and
   did not come back when de2e991f restored them (no `float`/`animate-` in `Hero.tsx` or
   `globals.css`).
