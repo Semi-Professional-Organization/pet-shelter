@@ -171,6 +171,48 @@ describe("the navbar's desktop dropdowns, with mouse and keyboard together", () 
     fireEvent.pointerUp(link);
   });
 
+  it("forget a press that ended outside, so Tab still closes them", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language: "en" });
+
+    adoptButton().focus();
+    await user.keyboard("{Enter}");
+    // Press a link, drag off the panel, release outside: no navigation.
+    fireEvent.pointerDown(screen.getByRole("link", { name: /Meet Our Animals/ }));
+    fireEvent.pointerUp(document.body);
+
+    adoptButton().focus();
+    for (let i = 0; i < 4; i++) await user.tab();
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "false");
+  });
+
+  // Chrome focuses a button on a mouse click, Safari does not. Focus alone
+  // must not decide, or a mouse-opened panel stays open in Chrome only.
+  it("close when the mouse leaves after a mouse click opened them", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language: "en" });
+
+    await user.click(adoptButton());
+    adoptButton().focus();
+    await user.unhover(adoptButton());
+
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("leave an Escape that something else has already handled alone", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language: "en" });
+
+    await user.hover(adoptButton());
+    // A dialog's own Escape handler runs first and marks the key as used.
+    const dialog = (e: KeyboardEvent) => e.preventDefault();
+    window.addEventListener("keydown", dialog, { capture: true });
+    await user.keyboard("{Escape}");
+    window.removeEventListener("keydown", dialog, { capture: true });
+
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "true");
+  });
+
   it("stay open when the mouse leaves while focus is on their button", async () => {
     const user = setupUser();
     renderWithLanguage(<Navbar />, { language: "en" });

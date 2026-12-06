@@ -313,15 +313,18 @@ export function Navbar() {
  * a panel of links (not an ARIA menu, so no `aria-haspopup`).
  *
  * - Escape closes it from anywhere on the page, so a panel the hover opened
- *   can be dismissed without moving the pointer (WCAG 1.4.13). Focus goes
- *   back to the button only if it was inside the dropdown (WCAG 2.4.3).
+ *   can be dismissed without moving the pointer (WCAG 1.4.13), unless
+ *   another handler (a dialog's) has already used the key. Focus goes back
+ *   to the button only if it was inside the dropdown (WCAG 2.4.3).
  * - Focus leaving the wrapper, by Tab or a click elsewhere, closes it. A
  *   press inside does not: Safari and macOS Firefox do not focus a link on
  *   click, so mousedown blurs the button with no `relatedTarget`, and closing
- *   then would remove the link before its click landed.
- * - The pointer leaving closes it, unless keyboard focus is inside it (on
- *   the button or a link): a keyboard user's panel does not vanish because
- *   a resting mouse drifted.
+ *   then would remove the link before its click landed. The press is
+ *   forgotten when the pointer is released or cancelled anywhere.
+ * - The pointer leaving closes it, unless a keyboard user is in it: focus on
+ *   one of its links, or on its button after Enter or Space opened it. Focus
+ *   on the button alone does not count, because Chrome focuses a button on
+ *   a mouse click and Safari does not.
  * - Hover opens it, and the mouse click that follows that hover keeps it
  *   open. A mouse has to enter the button before it can click it, so without
  *   `openedByHover` the click would toggle shut the panel the hover had just
@@ -345,24 +348,33 @@ function NavDropdown({
   const wrapperRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const openedByHover = useRef(false);
+  const openedByKeyboard = useRef(false);
   const pressInside = useRef(false);
-
-  // A hover's claim on the next click lasts only as long as that hover.
+  // Read through a ref so the Escape listener below need not re-subscribe on
+  // every Navbar render, where `onOpenChange` is a new arrow each time.
+  const onOpenChangeRef = useRef(onOpenChange);
   useEffect(() => {
-    if (!open) openedByHover.current = false;
+    onOpenChangeRef.current = onOpenChange;
+  });
+
+  // A hover's or a keypress's claim lasts only as long as the panel it opened.
+  useEffect(() => {
+    if (open) return;
+    openedByHover.current = false;
+    openedByKeyboard.current = false;
   }, [open]);
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || e.defaultPrevented) return;
       const focusWasInside = wrapperRef.current?.contains(document.activeElement) ?? false;
-      onOpenChange(false);
+      onOpenChangeRef.current(false);
       if (focusWasInside) buttonRef.current?.focus();
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, onOpenChange]);
+  }, [open]);
 
   return (
     <div
@@ -375,14 +387,20 @@ function NavDropdown({
       }}
       onMouseLeave={() => {
         openedByHover.current = false;
-        if (wrapperRef.current?.contains(document.activeElement)) return;
+        const focused = document.activeElement;
+        const onLink = focused !== buttonRef.current && !!wrapperRef.current?.contains(focused);
+        if (onLink || (openedByKeyboard.current && focused === buttonRef.current)) return;
         onOpenChange(false);
       }}
       onPointerDown={() => {
         pressInside.current = true;
-      }}
-      onPointerUp={() => {
-        pressInside.current = false;
+        const release = () => {
+          pressInside.current = false;
+          window.removeEventListener("pointerup", release, true);
+          window.removeEventListener("pointercancel", release, true);
+        };
+        window.addEventListener("pointerup", release, true);
+        window.addEventListener("pointercancel", release, true);
       }}
       onBlur={(e) => {
         if (!open || pressInside.current) return;
@@ -397,7 +415,9 @@ function NavDropdown({
         onClick={(e) => {
           const keepHoverOpen = open && openedByHover.current && e.detail > 0;
           openedByHover.current = false;
-          if (!keepHoverOpen) onOpenChange(!open);
+          if (keepHoverOpen) return;
+          openedByKeyboard.current = !open && e.detail === 0;
+          onOpenChange(!open);
         }}
         className={`inline-flex items-center gap-1 text-sm font-semibold focus-visible:outline-primary-foreground cursor-pointer ${
           active ? "text-primary-foreground font-bold" : "text-primary-foreground"

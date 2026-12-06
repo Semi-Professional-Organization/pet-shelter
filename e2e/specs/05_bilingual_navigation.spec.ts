@@ -104,13 +104,17 @@ test.describe("desktop header at 1024px", () => {
           const lineHeight = parseFloat(getComputedStyle(item).lineHeight);
           return Math.round(item.getBoundingClientRect().height / lineHeight);
         });
-        const brand = el.querySelector('a[href="/"]')!.getBoundingClientRect();
-        return { lines, brandInside: brand.top >= bar.top && brand.bottom <= bar.bottom };
+        // Every visible block in the bar (brand, nav, the Match Quiz / language / theme cluster).
+        const row = el.firstElementChild!;
+        const outside = [...row.children]
+          .map((child) => child.getBoundingClientRect())
+          .filter((r) => r.width > 0 && (r.top < bar.top - 0.5 || r.bottom > bar.bottom + 0.5)).length;
+        return { lines, outside };
       });
 
       expect(fit.lines.length).toBeGreaterThan(0);
       for (const n of fit.lines) expect(n).toBeLessThanOrEqual(2);
-      expect(fit.brandInside).toBe(true);
+      expect(fit.outside).toBe(0);
     });
   }
 });
