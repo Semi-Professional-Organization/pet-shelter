@@ -1,7 +1,7 @@
 "use client";
 
 import { SHELTER_PHONE_DISPLAY } from "@/lib/domain/shelterIdentity";
-import React, { useId, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -79,7 +79,7 @@ export function Navbar() {
               <Image src="/android-icon-192x192.png" alt="" width={36} height={36} className="h-full w-full object-cover" style={{ width: "auto", height: "auto" }} priority />
             </div>
             <div className="flex flex-col">
-              <span className="whitespace-nowrap font-heading text-base sm:text-lg font-bold tracking-tight text-primary-foreground leading-tight">
+              <span className="lg:whitespace-nowrap font-heading text-base sm:text-lg font-bold tracking-tight text-primary-foreground leading-tight">
                 Hope for Strays <span className="text-primary-foreground text-xs font-bold uppercase tracking-wider">UM</span>
               </span>
               {/*
@@ -312,12 +312,17 @@ export function Navbar() {
  * One desktop nav dropdown: a disclosure, meaning a button that shows and hides
  * a panel of links (not an ARIA menu, so no `aria-haspopup`).
  *
- * - Escape closes it and puts focus back on its button (WCAG 2.4.3).
+ * - Escape closes it from anywhere on the page, so a panel the hover opened
+ *   can be dismissed without moving the pointer (WCAG 1.4.13). Focus goes
+ *   back to the button only if it was inside the dropdown (WCAG 2.4.3).
  * - Focus leaving the wrapper, by Tab or a click elsewhere, closes it.
- * - Hover opens it, and the click that follows that hover keeps it open.
- *   A mouse has to enter the button before it can click it, so without
+ * - The pointer leaving closes it, unless keyboard focus is on one of its
+ *   links: closing then would delete the focused element.
+ * - Hover opens it, and the mouse click that follows that hover keeps it
+ *   open. A mouse has to enter the button before it can click it, so without
  *   `openedByHover` the click would toggle shut the panel the hover had just
- *   opened. Enter and Space send a click with no hover, so they still toggle.
+ *   opened. Enter and Space send a click with `detail` 0, so they still
+ *   toggle, even with the pointer resting on the button.
  */
 function NavDropdown({
   label,
@@ -333,22 +338,35 @@ function NavDropdown({
   onOpenChange: (open: boolean) => void;
 }) {
   const panelId = useId();
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const openedByHover = useRef(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      const focusWasInside = wrapperRef.current?.contains(document.activeElement) ?? false;
+      onOpenChange(false);
+      if (focusWasInside) buttonRef.current?.focus();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open, onOpenChange]);
 
   return (
     <div
+      ref={wrapperRef}
       className="relative"
       onMouseEnter={() => {
         if (open) return;
         openedByHover.current = true;
         onOpenChange(true);
       }}
-      onMouseLeave={() => onOpenChange(false)}
-      onKeyDown={(e) => {
-        if (e.key !== "Escape" || !open) return;
+      onMouseLeave={() => {
+        if (panelRef.current?.contains(document.activeElement)) return;
         onOpenChange(false);
-        buttonRef.current?.focus();
       }}
       onBlur={(e) => {
         if (open && !e.currentTarget.contains(e.relatedTarget as Node | null)) onOpenChange(false);
@@ -359,8 +377,8 @@ function NavDropdown({
         type="button"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
-        onClick={() => {
-          const keepHoverOpen = open && openedByHover.current;
+        onClick={(e) => {
+          const keepHoverOpen = open && openedByHover.current && e.detail > 0;
           openedByHover.current = false;
           if (!keepHoverOpen) onOpenChange(!open);
         }}
@@ -373,7 +391,7 @@ function NavDropdown({
       </button>
 
       {open && (
-        <div id={panelId} className="absolute top-full left-0 w-64 pt-2 z-50">
+        <div id={panelId} ref={panelRef} className="absolute top-full left-0 w-64 pt-2 z-50">
           <div className="border border-border bg-card shadow-lg p-2 rounded-2xl space-y-1">
             {links.map((item) => (
               <Link

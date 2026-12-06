@@ -114,3 +114,26 @@ test.describe("desktop header at 1024px", () => {
     });
   }
 });
+
+/**
+ * The phone header. The brand name may wrap here (WCAG 1.4.10, reflow at
+ * 320 CSS px, which is also 1280px at 400% zoom): when it could not, the
+ * header outgrew the page and pushed the menu button off-screen.
+ */
+test.describe("phone header at 320px", () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+
+  for (const language of ["en", "ms"] as const) {
+    test(`scrolls no sideways and shows the menu button (${language})`, async ({ page }) => {
+      await page.addInitScript((lang) => localStorage.setItem("hope_for_strays_lang", lang), language);
+      await page.goto("/");
+      await expect(page.locator("html")).toHaveAttribute("lang", language);
+
+      const menu = page.locator("header").first().getByRole("button", { name: /^(open navigation menu|buka menu navigasi)$/i });
+      await expect(menu).toBeVisible();
+      const box = await menu.boundingBox();
+      expect(box!.x + box!.width).toBeLessThanOrEqual(320);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    });
+  }
+});

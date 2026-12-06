@@ -120,3 +120,54 @@ describe("the navbar's desktop dropdowns", () => {
     );
   });
 });
+
+/**
+ * Follow-ups from the 2026-12-06 wcag-auditor pass over `NavDropdown`, where
+ * mouse and keyboard meet: a panel the hover opened, and a keyboard user.
+ */
+describe("the navbar's desktop dropdowns, with mouse and keyboard together", () => {
+  const adoptButton = () => screen.getByRole("button", { name: /Adopt & Foster/ });
+
+  it("let Enter close a panel that the hover opened", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language: "en" });
+
+    await user.hover(adoptButton());
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "true");
+
+    adoptButton().focus();
+    await user.keyboard("{Enter}");
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "false");
+  });
+
+  // WCAG 1.4.13: content that appears on hover can be dismissed without
+  // moving the pointer, and without first moving focus into it.
+  it("close on Escape even when focus is elsewhere, and leave focus alone", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language: "en" });
+
+    await user.hover(adoptButton());
+    expect(document.body).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "false");
+    expect(document.body).toHaveFocus();
+  });
+
+  it("stay open when the mouse leaves while focus is on one of their links", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language: "en" });
+
+    adoptButton().focus();
+    await user.keyboard("{Enter}");
+    await user.tab();
+    const link = screen.getByRole("link", { name: /Meet Our Animals/ });
+    expect(link).toHaveFocus();
+
+    await user.hover(adoptButton());
+    await user.unhover(adoptButton());
+
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "true");
+    expect(link).toHaveFocus();
+  });
+});
