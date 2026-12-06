@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { useLanguage } from "./LanguageProvider";
+import { useLanguage, useTypedTranslation } from "./LanguageProvider";
 import { Globe } from "lucide-react";
 
 interface LanguageToggleProps {
@@ -11,12 +11,13 @@ interface LanguageToggleProps {
 
 export function LanguageToggle({ className = "", showIcon = true }: LanguageToggleProps) {
   const { language, setLanguage } = useLanguage();
+  const { t } = useTypedTranslation();
 
   return (
     <div
       className={`segmented text-xs font-semibold select-none ${className}`}
       role="group"
-      aria-label="Language Selector"
+      aria-label={t("common.languageSelector")}
     >
       {showIcon && (
         <span className="pl-1.5 pr-0.5 text-muted-foreground">
@@ -32,6 +33,7 @@ export function LanguageToggle({ className = "", showIcon = true }: LanguageTogg
             : "text-muted-foreground hover:text-foreground"
         }`}
         aria-pressed={language === "en"}
+        lang="en"
         title="Switch to English"
       >
         EN
@@ -45,6 +47,7 @@ export function LanguageToggle({ className = "", showIcon = true }: LanguageTogg
             : "text-muted-foreground hover:text-foreground"
         }`}
         aria-pressed={language === "ms"}
+        lang="ms"
         title="Tukar ke Bahasa Malaysia"
       >
         BM

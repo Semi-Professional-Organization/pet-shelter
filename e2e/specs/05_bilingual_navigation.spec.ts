@@ -8,7 +8,9 @@ import { test, expect, type Page } from "@playwright/test";
  * flipping the control re-renders the page and that the choice survives a
  * navigation.
  */
-const toggle = (page: Page) => page.getByRole("group", { name: /language selector/i }).first();
+// The group is named in the page's language ("Language" / "Bahasa"), and the
+// spec flips the page to Malay and back, so it matches either.
+const toggle = (page: Page) => page.getByRole("group", { name: /^(language|bahasa)$/i }).first();
 
 test.describe("bilingual switching", () => {
   test("starts in English with both languages offered", async ({ page }) => {

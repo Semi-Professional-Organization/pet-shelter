@@ -77,7 +77,7 @@ export function Navbar() {
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2.5 focus-visible:outline-primary-foreground">
             <div className="flex size-9 items-center justify-center overflow-hidden rounded-mark bg-brand-mark text-primary-foreground shadow-brand-sm ring-1 ring-brand-mark-ring">
-              <Image src="/android-icon-192x192.png" alt="Hope for Strays" width={36} height={36} className="h-full w-full object-cover" style={{ width: "auto", height: "auto" }} priority />
+              <Image src="/android-icon-192x192.png" alt="" width={36} height={36} className="h-full w-full object-cover" style={{ width: "auto", height: "auto" }} priority />
             </div>
             <div className="flex flex-col">
               <span className="font-heading text-base sm:text-lg font-bold tracking-tight text-primary-foreground leading-tight">
@@ -99,7 +99,7 @@ export function Navbar() {
           </Link>
 
           {/* Desktop Navigation */}
-          <nav className="hidden items-center gap-5 xl:gap-6 lg:flex" aria-label="Main Navigation">
+          <nav className="hidden items-center gap-5 xl:gap-6 lg:flex" aria-label={t("nav.mainNavigation")}>
             {/* Dropdown: Adoption */}
             <div
               className="relative"
@@ -262,7 +262,7 @@ export function Navbar() {
             <Sheet open={isMobileOpen} onOpenChange={setIsMobileOpen}>
               <SheetTrigger
                 className="inline-flex size-9 items-center justify-center text-primary-foreground hover:bg-muted focus-visible:outline-primary-foreground rounded-xl"
-                aria-label="Open Navigation Menu"
+                aria-label={t("nav.openMenu")}
               >
                 <Menu className="size-5" />
               </SheetTrigger>
@@ -270,7 +270,7 @@ export function Navbar() {
                 <SheetHeader>
                   <div className="flex items-center gap-2 mb-2">
                     <div className="flex size-7 items-center justify-center overflow-hidden rounded-md bg-primary/10 ring-1 ring-border">
-                      <Image src="/android-icon-192x192.png" alt="Hope for Strays" width={28} height={28} className="h-full w-full object-cover" style={{ width: "auto", height: "auto" }} />
+                      <Image src="/android-icon-192x192.png" alt="" width={28} height={28} className="h-full w-full object-cover" style={{ width: "auto", height: "auto" }} />
                     </div>
                     <SheetTitle className="font-heading text-base font-bold">Hope for Strays UM</SheetTitle>
                   </div>
