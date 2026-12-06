@@ -11,6 +11,38 @@
 
 # Active Work Streams
 
+# Header and nav accessibility — the pre-recolour WCAG findings
+
+**Branch:** `feature/frontend` · opened 2026-12-06 · from
+`tasks/open/wcag-findings-that-predate-the-blue-recolour.md`
+
+- [x] Re-check all five findings against the code: the hero float is gone already (moot).
+- [x] Logo `alt=""` in both navbar spots.
+- [x] English-only control names into the dictionary with Malay; `lang` on the EN/BM options.
+- [x] Header: owner's rule — two-line labels fine, three not. Drop "Where Your Money Goes" from the
+  desktop nav, keep the brand name on one line; `lg` breakpoint stays.
+- [x] Dropdowns become a disclosure (`NavDropdown`): Escape returns focus, focus leaving closes,
+  hover-then-click stays open (closes `desktop-nav-menus-close-on-the-click-that-hover-opened`).
+- [x] Owner: drop the "Adopt" button from the desktop header's right end (mobile sheet unchanged).
+- [x] Tests first for each; wcag-auditor on each round.
+
+## Review
+
+- **Shipped:** the five findings are fixed or moot. New tests: `chromeLabelsBilingual.test.tsx`,
+  five dropdown cases in `navbar.test.tsx`, two "desktop header at 1024px" e2e cases.
+- **Not done, on purpose:** the auditor's new low findings (sheet "Close", carousel
+  `aria-roledescription`, mobile hours line, footer "Dark"/"Light", the theme switch's name
+  flipping with its state, no `<nav>` landmark on mobile) — recorded in the WCAG open entry, not
+  asked for. `/transparency` stays reachable from the footer only; the mobile sheet never had it.
+- **Verified:** typecheck; lint on touched files; docs:check; unit 2396 pass; components 313 pass;
+  e2e spec 05 6/6 against the owner's `:3000` dev server via a throwaway config (the real config
+  refuses to start beside a running `next dev`), and the new Malay header case seen failing with
+  the fix reverted. Live Playwright probe of the dropdowns: click stays open, Escape returns focus,
+  Tab-out closes, no console errors.
+- **Not run:** `npm run build` — in this checkout it loads `.env.local`, whose `DATABASE_URL` is
+  production; no route, config or server code changed. Full e2e suite (needs the owner's dev
+  server stopped). `/code-review` — no PR opened this session.
+
 # Hero image availability — approved transparent cut-outs
 
 **Opened:** 2026-11-28 · requested: restore an available visual in the home hero
