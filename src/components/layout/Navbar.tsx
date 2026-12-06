@@ -1,7 +1,7 @@
 "use client";
 
 import { SHELTER_PHONE_DISPLAY } from "@/lib/domain/shelterIdentity";
-import React, { useState } from "react";
+import React, { useId, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -100,87 +100,21 @@ export function Navbar() {
 
           {/* Desktop Navigation */}
           <nav className="hidden items-center gap-5 xl:gap-6 lg:flex" aria-label={t("nav.mainNavigation")}>
-            {/* Dropdown: Adoption */}
-            <div
-              className="relative"
-              onMouseEnter={() => setOpenDropdown("adoption")}
-              onMouseLeave={() => setOpenDropdown(null)}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") setOpenDropdown(null);
-              }}
-            >
-              <button
-                aria-haspopup="true"
-                aria-expanded={openDropdown === "adoption"}
-                onClick={() => setOpenDropdown((prev) => (prev === "adoption" ? null : "adoption"))}
-                className={`inline-flex items-center gap-1 text-sm font-semibold focus-visible:outline-primary-foreground cursor-pointer ${
-                  pathname.startsWith("/applications") || pathname === "/adoption"
-                    ? "text-primary-foreground font-bold"
-                    : "text-primary-foreground"
-                }`}
-              >
-                {isMs ? "Adopsi & Asuh" : "Adopt & Foster"}
-                <ChevronDown className="size-3.5 opacity-60" />
-              </button>
+            <NavDropdown
+              label={isMs ? "Adopsi & Asuh" : "Adopt & Foster"}
+              links={adoptionLinks}
+              active={pathname.startsWith("/applications") || pathname === "/adoption"}
+              open={openDropdown === "adoption"}
+              onOpenChange={(next) => setOpenDropdown(next ? "adoption" : null)}
+            />
 
-              {openDropdown === "adoption" && (
-                <div className="absolute top-full left-0 w-64 pt-2 z-50">
-                  <div className="border border-border bg-card shadow-lg p-2 rounded-2xl space-y-1">
-                    {adoptionLinks.map((item) => (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        onClick={() => setOpenDropdown(null)}
-                        className="block px-3 py-2.5 text-sm font-semibold text-foreground rounded-xl hover:bg-muted/70 transition-colors"
-                      >
-                        {item.label}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Dropdown: Get Involved */}
-            <div
-              className="relative"
-              onMouseEnter={() => setOpenDropdown("get-involved")}
-              onMouseLeave={() => setOpenDropdown(null)}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") setOpenDropdown(null);
-              }}
-            >
-              <button
-                aria-haspopup="true"
-                aria-expanded={openDropdown === "get-involved"}
-                onClick={() => setOpenDropdown((prev) => (prev === "get-involved" ? null : "get-involved"))}
-                className={`inline-flex items-center gap-1 text-sm font-semibold focus-visible:outline-primary-foreground cursor-pointer ${
-                  pathname === "/get-involved"
-                    ? "text-primary-foreground font-bold"
-                    : "text-primary-foreground"
-                }`}
-              >
-                {isMs ? "Sertai Kami" : "Get Involved"}
-                <ChevronDown className="size-3.5 opacity-60" />
-              </button>
-
-              {openDropdown === "get-involved" && (
-                <div className="absolute top-full left-0 w-64 pt-2 z-50">
-                  <div className="border border-border bg-card shadow-lg p-2 rounded-2xl space-y-1">
-                    {getInvolvedLinks.map((item) => (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        onClick={() => setOpenDropdown(null)}
-                        className="block px-3 py-2.5 text-sm font-semibold text-foreground rounded-xl hover:bg-muted/70 transition-colors"
-                      >
-                        {item.label}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
+            <NavDropdown
+              label={isMs ? "Sertai Kami" : "Get Involved"}
+              links={getInvolvedLinks}
+              active={pathname === "/get-involved"}
+              open={openDropdown === "get-involved"}
+              onOpenChange={(next) => setOpenDropdown(next ? "get-involved" : null)}
+            />
 
             {/* Top Level: Donate & Sponsor */}
             <Link
@@ -394,5 +328,89 @@ export function Navbar() {
         onOpenChange={setIsSponsorshipOpen}
       />
     </>
+  );
+}
+
+/**
+ * One desktop nav dropdown: a disclosure, meaning a button that shows and hides
+ * a panel of links (not an ARIA menu, so no `aria-haspopup`).
+ *
+ * - Escape closes it and puts focus back on its button (WCAG 2.4.3).
+ * - Focus leaving the wrapper, by Tab or a click elsewhere, closes it.
+ * - Hover opens it, and the click that follows that hover keeps it open.
+ *   A mouse has to enter the button before it can click it, so without
+ *   `openedByHover` the click would toggle shut the panel the hover had just
+ *   opened. Enter and Space send a click with no hover, so they still toggle.
+ */
+function NavDropdown({
+  label,
+  links,
+  active,
+  open,
+  onOpenChange,
+}: {
+  label: string;
+  links: { href: string; label: string }[];
+  active: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const panelId = useId();
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const openedByHover = useRef(false);
+
+  return (
+    <div
+      className="relative"
+      onMouseEnter={() => {
+        if (open) return;
+        openedByHover.current = true;
+        onOpenChange(true);
+      }}
+      onMouseLeave={() => onOpenChange(false)}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || !open) return;
+        onOpenChange(false);
+        buttonRef.current?.focus();
+      }}
+      onBlur={(e) => {
+        if (open && !e.currentTarget.contains(e.relatedTarget as Node | null)) onOpenChange(false);
+      }}
+    >
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
+        onClick={() => {
+          const keepHoverOpen = open && openedByHover.current;
+          openedByHover.current = false;
+          if (!keepHoverOpen) onOpenChange(!open);
+        }}
+        className={`inline-flex items-center gap-1 text-sm font-semibold focus-visible:outline-primary-foreground cursor-pointer ${
+          active ? "text-primary-foreground font-bold" : "text-primary-foreground"
+        }`}
+      >
+        {label}
+        <ChevronDown className="size-3.5 opacity-60" />
+      </button>
+
+      {open && (
+        <div id={panelId} className="absolute top-full left-0 w-64 pt-2 z-50">
+          <div className="border border-border bg-card shadow-lg p-2 rounded-2xl space-y-1">
+            {links.map((item) => (
+              <Link
+                key={item.label}
+                href={item.href}
+                onClick={() => onOpenChange(false)}
+                className="block px-3 py-2.5 text-sm font-semibold text-foreground rounded-xl hover:bg-muted/70 transition-colors"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
