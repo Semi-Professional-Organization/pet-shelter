@@ -3,6 +3,7 @@
 import React, { useSyncExternalStore } from "react";
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "./ThemeProvider";
+import { useTypedTranslation } from "./LanguageProvider";
 
 interface ThemeToggleProps {
   className?: string;
@@ -15,6 +16,7 @@ function subscribe() {
 
 export function ThemeToggle({ className = "", showLabel = false }: ThemeToggleProps) {
   const { resolvedTheme, setTheme } = useTheme();
+  const { t } = useTypedTranslation();
   
   const isClient = useSyncExternalStore(
     subscribe,
@@ -23,6 +25,7 @@ export function ThemeToggle({ className = "", showLabel = false }: ThemeTogglePr
   );
 
   const isDark = resolvedTheme === "dark";
+  const switchLabel = t(isDark ? "common.switchToLight" : "common.switchToDark");
 
   const handleToggle = () => {
     setTheme(isDark ? "light" : "dark");
@@ -51,8 +54,8 @@ export function ThemeToggle({ className = "", showLabel = false }: ThemeTogglePr
         type="button"
         role="switch"
         aria-checked={isDark}
-        aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-        title={isDark ? "Switch to light mode" : "Switch to dark mode"}
+        aria-label={switchLabel}
+        title={switchLabel}
         onClick={handleToggle}
         onKeyDown={handleKeyDown}
         className="segmented relative h-7 w-13 shrink-0 cursor-pointer transition-colors duration-200 ease-in-out focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"

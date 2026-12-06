@@ -106,8 +106,8 @@ export function BulletinFeed({
             {heading}
             <div className="flex shrink-0 items-center gap-2">
               {bulletins.length > 1 && <BulletinCarouselDots total={bulletins.length} />}
-              <CarouselPrevious variant="default" className="static translate-y-0 size-9" />
-              <CarouselNext variant="default" className="static translate-y-0 size-9" />
+              <CarouselPrevious variant="default" className="static translate-y-0 size-9" label={<Translated k="bulletins.previousNotice" />} />
+              <CarouselNext variant="default" className="static translate-y-0 size-9" label={<Translated k="bulletins.nextNotice" />} />
             </div>
           </div>
           <CarouselContent>
