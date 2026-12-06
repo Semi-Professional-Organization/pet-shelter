@@ -6,7 +6,6 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
-  Heart,
   Menu,
   HeartHandshake,
   Compass,
@@ -80,7 +79,7 @@ export function Navbar() {
               <Image src="/android-icon-192x192.png" alt="" width={36} height={36} className="h-full w-full object-cover" style={{ width: "auto", height: "auto" }} priority />
             </div>
             <div className="flex flex-col">
-              <span className="font-heading text-base sm:text-lg font-bold tracking-tight text-primary-foreground leading-tight">
+              <span className="whitespace-nowrap font-heading text-base sm:text-lg font-bold tracking-tight text-primary-foreground leading-tight">
                 Hope for Strays <span className="text-primary-foreground text-xs font-bold uppercase tracking-wider">UM</span>
               </span>
               {/*
@@ -128,17 +127,6 @@ export function Navbar() {
               {isMs ? "Taja & Sumbang" : "Donate & Sponsor"}
             </Link>
 
-            <Link
-              href="/transparency"
-              className={`text-sm font-semibold focus-visible:outline-primary-foreground ${
-                pathname === "/transparency"
-                  ? "text-primary-foreground border-b-2 border-primary-foreground pb-0.5"
-                  : "text-primary-foreground"
-              }`}
-            >
-              {t("nav.transparency")}
-            </Link>
-
             {/* Top Level: FAQ */}
             <Link
               href="/faq"
@@ -176,17 +164,6 @@ export function Navbar() {
 
             <LanguageToggle />
             <ThemeToggle />
-
-            <Link
-              href="/pets"
-              className={buttonVariants({
-                size: "sm",
-                className: "text-xs font-bold uppercase tracking-wider gap-1.5 h-8 px-3.5 rounded-xl focus-visible:outline-primary-foreground",
-              })}
-            >
-              <Heart className="size-3.5 fill-current" />
-              {isMs ? "Adopsi" : "Adopt"}
-            </Link>
           </div>
 
           {/* Mobile Menu Trigger & Controls */}
