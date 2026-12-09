@@ -172,12 +172,15 @@ function CarouselItem({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
+// `label` is the arrow's accessible name. It is a node, not a string, so a
+// Server Component caller can hand over a `<Translated>` leaf.
 function CarouselPrevious({
   className,
+  label = "Previous slide",
   variant = "outline",
   size = "icon-sm",
   ...props
-}: React.ComponentProps<typeof Button>) {
+}: React.ComponentProps<typeof Button> & { label?: React.ReactNode }) {
   const { orientation, scrollPrev, canScrollPrev } = useCarousel()
 
   return (
@@ -197,17 +200,18 @@ function CarouselPrevious({
       {...props}
     >
       <ChevronLeftIcon />
-      <span className="sr-only">Previous slide</span>
+      <span className="sr-only">{label}</span>
     </Button>
   )
 }
 
 function CarouselNext({
   className,
+  label = "Next slide",
   variant = "outline",
   size = "icon-sm",
   ...props
-}: React.ComponentProps<typeof Button>) {
+}: React.ComponentProps<typeof Button> & { label?: React.ReactNode }) {
   const { orientation, scrollNext, canScrollNext } = useCarousel()
 
   return (
@@ -227,7 +231,7 @@ function CarouselNext({
       {...props}
     >
       <ChevronRightIcon />
-      <span className="sr-only">Next slide</span>
+      <span className="sr-only">{label}</span>
     </Button>
   )
 }

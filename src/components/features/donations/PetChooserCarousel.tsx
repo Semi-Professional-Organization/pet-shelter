@@ -74,7 +74,7 @@ export function PetChooserCarousel({
             size="sm"
             onClick={() => handleScroll("left")}
             className="size-7 p-0 rounded-lg cursor-pointer"
-            aria-label="Scroll Left"
+            aria-label={t("common.scrollLeft")}
           >
             <ChevronLeft className="size-3.5" />
           </Button>
@@ -84,7 +84,7 @@ export function PetChooserCarousel({
             size="sm"
             onClick={() => handleScroll("right")}
             className="size-7 p-0 rounded-lg cursor-pointer"
-            aria-label="Scroll Right"
+            aria-label={t("common.scrollRight")}
           >
             <ChevronRight className="size-3.5" />
           </Button>
@@ -97,7 +97,7 @@ export function PetChooserCarousel({
         className="flex gap-3 overflow-x-auto pb-3 pt-1 scroll-smooth snap-x snap-mandatory focus:outline-hidden"
         tabIndex={0}
         role="region"
-        aria-label="Pet Selection Carousel"
+        aria-label={t("common.petSelectionCarousel")}
       >
         {/* 1. General Sanctuary Fund Card */}
         <button

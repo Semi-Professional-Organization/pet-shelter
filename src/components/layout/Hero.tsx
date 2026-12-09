@@ -38,17 +38,15 @@ const METRIC_PRESENTATION: Record<HomeMetricIcon, { icon: typeof ShieldCheck }> 
 
 const COUNT_UP_MS = 1100;
 
-// The top pair sits above the headline; from lg to xl the ring area is too short for them now that
-// the impact strip shares the first screen, so they would land behind "Coexistence". They return at xl.
 const HERO_ANIMALS = [
-  { src: "/cutouts/cat-png-17.png", className: "h-32 w-24 max-xl:hidden", style: { left: "20%", top: "7%" }, delay: "0s" },
-  { src: "/cutouts/cat-png-6.png", className: "h-28 w-24 max-xl:hidden", style: { right: "20%", top: "7%" }, delay: "-1.2s" },
-  { src: "/cutouts/dog-png-30.png", className: "h-36 w-28", style: { left: "7%", top: "28%" }, delay: "-2.4s" },
-  { src: "/cutouts/dog-png-18.png", className: "h-32 w-24", style: { right: "7%", top: "28%" }, delay: "-3.6s" },
-  { src: "/cutouts/cat-png-28.png", className: "h-28 w-24", style: { left: "7%", bottom: "14%" }, delay: "-4.8s" },
-  { src: "/cutouts/dog-png-22.png", className: "h-24 w-28", style: { right: "7%", bottom: "14%" }, delay: "-6s" },
-  { src: "/cutouts/dog-png-14.png", className: "h-40 w-28", style: { left: "22%", bottom: "4%" }, delay: "-7.2s" },
-  { src: "/cutouts/cat-png-20.png", className: "h-36 w-24", style: { right: "22%", bottom: "4%" }, delay: "-8.4s" },
+  { src: "/cutouts/cat-png-17.png", className: "left-[36%] top-[3%] h-24 w-20" },
+  { src: "/cutouts/cat-png-6.png", className: "right-[36%] top-[3%] h-20 w-20" },
+  { src: "/cutouts/dog-png-30.png", className: "left-[7%] top-[34%] h-28 w-20" },
+  { src: "/cutouts/dog-png-18.png", className: "right-[7%] top-[34%] h-24 w-20" },
+  { src: "/cutouts/cat-png-28.png", className: "left-[12%] bottom-[20%] h-24 w-20" },
+  { src: "/cutouts/dog-png-22.png", className: "right-[12%] bottom-[20%] h-20 w-24" },
+  { src: "/cutouts/dog-png-14.png", className: "left-[34%] bottom-[2%] h-28 w-20" },
+  { src: "/cutouts/cat-png-20.png", className: "right-[34%] bottom-[2%] h-24 w-20" },
 ] as const;
 
 /**
@@ -145,12 +143,13 @@ export function Hero({ metrics }: HeroProps = {}) {
 
   return (
     <>
-      {/* The first screen holds the hero and the impact strip together, so the figures are seen
-          without scrolling. The cut-outs are positioned inside the upper area only, which keeps
-          the ring from drifting over the five-card row beneath it. */}
+      {/* Keep the cut-outs within the hero area; the image row on smaller screens follows the CTA. */}
       <section className="relative flex min-h-[calc(100dvh-4rem)] flex-col overflow-hidden bg-work-ground">
         <div className="relative flex flex-1 items-center">
-          <div className="pointer-events-none absolute inset-0 z-0 hidden lg:block" aria-hidden="true">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-0 hidden xl:block"
+          >
             {HERO_ANIMALS.map((animal) => (
               <Image
                 key={animal.src}
@@ -158,8 +157,8 @@ export function Hero({ metrics }: HeroProps = {}) {
                 alt=""
                 width={320}
                 height={476}
-                className={`hero-animal-float absolute object-contain drop-shadow-xl ${animal.className}`}
-                style={{ ...animal.style, animationDelay: animal.delay }}
+                loading="eager"
+                className={`absolute object-contain drop-shadow-lg ${animal.className}`}
               />
             ))}
           </div>
@@ -189,7 +188,10 @@ export function Hero({ metrics }: HeroProps = {}) {
                 </Link>
               </div>
 
-              <div className="grid grid-cols-4 gap-3 pt-8 lg:hidden" aria-hidden="true">
+              <div
+                aria-hidden="true"
+                className="mt-6 grid grid-cols-4 gap-x-2 gap-y-1 xl:hidden"
+              >
                 {HERO_ANIMALS.map((animal) => (
                   <Image
                     key={animal.src}
@@ -197,8 +199,8 @@ export function Hero({ metrics }: HeroProps = {}) {
                     alt=""
                     width={320}
                     height={476}
-                    className="hero-animal-float h-28 w-full object-contain drop-shadow-lg sm:h-36"
-                    style={{ animationDelay: animal.delay }}
+                    loading="eager"
+                    className="h-20 w-full object-contain sm:h-24"
                   />
                 ))}
               </div>

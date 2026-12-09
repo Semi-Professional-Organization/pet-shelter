@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 
 import { Navbar } from "@/components/layout/Navbar";
 import { translations, type Language } from "@/lib/i18n/translations";
@@ -30,10 +30,7 @@ describe("the navbar's sponsor-wall link", () => {
       const user = setupUser();
       renderWithLanguage(<Navbar />, { language });
 
-      // Hover, not click: the desktop menu opens on `mouseenter` and its
-      // button toggles on click, so a simulated click opens it and closes it
-      // again. That is a real defect, not a test quirk —
-      // `tasks/open/desktop-nav-menus-close-on-the-click-that-hover-opened.md`.
+      // Hover opens the menu; the click path is pinned separately below.
       await user.hover(screen.getAllByRole("button", { name: getInvolved[language] })[0]);
 
       // `getAllByRole` throws when nothing matches, so it is the presence check.
@@ -44,4 +41,218 @@ describe("the navbar's sponsor-wall link", () => {
       expect(screen.queryByText(translations[other].nav.sponsorWall)).not.toBeInTheDocument();
     });
   }
+});
+
+/**
+ * The desktop dropdowns are disclosures: a button that shows and hides a panel
+ * of links. WCAG 2.4.3 asks that closing one with Escape leaves focus on its
+ * button rather than dropping it to `<body>`, and that a panel the keyboard
+ * has left does not stay open over the page.
+ */
+describe("the navbar's desktop dropdowns", () => {
+  const adoptButton = () => screen.getByRole("button", { name: /Adopt & Foster/ });
+  const involvedButton = () => screen.getAllByRole("button", { name: getInvolved.en })[0];
+
+  it("open from the keyboard and return focus to their button on Escape", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language: "en" });
+
+    adoptButton().focus();
+    await user.keyboard("{Enter}");
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "true");
+
+    await user.tab();
+    expect(screen.getByRole("link", { name: /Meet Our Animals/ })).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "false");
+    expect(adoptButton()).toHaveFocus();
+  });
+
+  it("close when focus tabs out of them", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language: "en" });
+
+    adoptButton().focus();
+    await user.keyboard("{Enter}");
+    // Through the panel's three links, then on to the next dropdown's button.
+    for (let i = 0; i < 4; i++) await user.tab();
+
+    expect(involvedButton()).toHaveFocus();
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("link", { name: /Meet Our Animals/ })).not.toBeInTheDocument();
+  });
+
+  it("still toggle shut on a second Enter", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language: "en" });
+
+    adoptButton().focus();
+    await user.keyboard("{Enter}");
+    await user.keyboard("{Enter}");
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "false");
+  });
+
+  // `user.click` hovers first, as a real mouse must. The hover opens the
+  // panel, so a click that toggled would shut it again at once — the menus
+  // did exactly that until 2026-12-06.
+  it("stay open when clicked after the hover that opened them", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language: "en" });
+
+    await user.click(involvedButton());
+    expect(involvedButton()).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getAllByRole("link", { name: /Volunteer/ }).length).toBeGreaterThan(0);
+  });
+
+  it("name the panel they control rather than promising a menu", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language: "en" });
+
+    expect(adoptButton()).not.toHaveAttribute("aria-haspopup");
+    adoptButton().focus();
+    await user.keyboard("{Enter}");
+
+    const panelId = adoptButton().getAttribute("aria-controls");
+    expect(panelId).toBeTruthy();
+    expect(document.getElementById(panelId!)).toContainElement(
+      screen.getByRole("link", { name: /Meet Our Animals/ })
+    );
+  });
+});
+
+/**
+ * Follow-ups from the 2026-12-06 wcag-auditor pass over `NavDropdown`, where
+ * mouse and keyboard meet: a panel the hover opened, and a keyboard user.
+ */
+describe("the navbar's desktop dropdowns, with mouse and keyboard together", () => {
+  const adoptButton = () => screen.getByRole("button", { name: /Adopt & Foster/ });
+
+  it("let Enter close a panel that the hover opened", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language: "en" });
+
+    await user.hover(adoptButton());
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "true");
+
+    adoptButton().focus();
+    await user.keyboard("{Enter}");
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "false");
+  });
+
+  // WCAG 1.4.13: content that appears on hover can be dismissed without
+  // moving the pointer, and without first moving focus into it.
+  it("close on Escape even when focus is elsewhere, and leave focus alone", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language: "en" });
+
+    await user.hover(adoptButton());
+    expect(document.body).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "false");
+    expect(document.body).toHaveFocus();
+  });
+
+  // Safari, and Firefox on macOS, do not focus a link on click: mousedown
+  // blurs the button with no relatedTarget. Closing on that blur removed the
+  // panel before the click landed, so the link did nothing.
+  it("keep the panel through a mouse press on one of its links", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language: "en" });
+
+    adoptButton().focus();
+    await user.keyboard("{Enter}");
+    const link = screen.getByRole("link", { name: /Meet Our Animals/ });
+
+    fireEvent.pointerDown(link);
+    fireEvent.blur(adoptButton(), { relatedTarget: null });
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "true");
+    fireEvent.pointerUp(link);
+  });
+
+  it("forget a press that ended outside, so Tab still closes them", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language: "en" });
+
+    adoptButton().focus();
+    await user.keyboard("{Enter}");
+    // Press a link, drag off the panel, release outside: no navigation.
+    fireEvent.pointerDown(screen.getByRole("link", { name: /Meet Our Animals/ }));
+    fireEvent.pointerUp(document.body);
+
+    adoptButton().focus();
+    for (let i = 0; i < 4; i++) await user.tab();
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "false");
+  });
+
+  // Chrome focuses a button on a mouse click, Safari does not. Focus alone
+  // must not decide, or a mouse-opened panel stays open in Chrome only.
+  it("close when the mouse leaves after a mouse click opened them", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language: "en" });
+
+    await user.click(adoptButton());
+    adoptButton().focus();
+    await user.unhover(adoptButton());
+
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("leave an Escape that something else has already handled alone", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language: "en" });
+
+    await user.hover(adoptButton());
+    // A dialog's own Escape handler runs first and marks the key as used.
+    const dialog = (e: KeyboardEvent) => e.preventDefault();
+    window.addEventListener("keydown", dialog, { capture: true });
+    await user.keyboard("{Escape}");
+    window.removeEventListener("keydown", dialog, { capture: true });
+
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("stay open when the mouse leaves while focus is on their button", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language: "en" });
+
+    adoptButton().focus();
+    await user.keyboard("{Enter}");
+    await user.hover(adoptButton());
+    await user.unhover(adoptButton());
+
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("close on a later mouse click, once the hover that opened them has ended", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language: "en" });
+
+    await user.hover(adoptButton());
+    adoptButton().focus();
+    await user.tab();
+    await user.unhover(adoptButton());
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "true");
+
+    await user.click(adoptButton());
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("stay open when the mouse leaves while focus is on one of their links", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language: "en" });
+
+    adoptButton().focus();
+    await user.keyboard("{Enter}");
+    await user.tab();
+    const link = screen.getByRole("link", { name: /Meet Our Animals/ });
+    expect(link).toHaveFocus();
+
+    await user.hover(adoptButton());
+    await user.unhover(adoptButton());
+
+    expect(adoptButton()).toHaveAttribute("aria-expanded", "true");
+    expect(link).toHaveFocus();
+  });
 });

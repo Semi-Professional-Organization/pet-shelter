@@ -25,6 +25,8 @@ export interface TranslationDictionary {
     browsePets: string;
     transparency: string;
     sponsorWall: string;
+    mainNavigation: string;
+    openMenu: string;
   };
   common: {
     freeAdoption: string;
@@ -58,6 +60,12 @@ export interface TranslationDictionary {
     searchPlaceholder: string;
     filter: string;
     resetFilters: string;
+    switchToLight: string;
+    switchToDark: string;
+    languageSelector: string;
+    scrollLeft: string;
+    scrollRight: string;
+    petSelectionCarousel: string;
     details: string;
     apply: string;
     sponsor: string;
@@ -353,6 +361,8 @@ export interface TranslationDictionary {
     pinned: string;
     postedBy: string;
     goToNotice: string;
+    previousNotice: string;
+    nextNotice: string;
     noUpdates: string;
   };
   footer: {
@@ -388,6 +398,8 @@ export const translations: Record<Language, TranslationDictionary> = {
       browsePets: "Browse Pets",
       transparency: "Where Your Money Goes",
       sponsorWall: "Public Sponsor Wall",
+      mainNavigation: "Main navigation",
+      openMenu: "Open navigation menu",
     },
     common: {
       freeAdoption: "100% Free Adoption",
@@ -421,6 +433,12 @@ export const translations: Record<Language, TranslationDictionary> = {
       searchPlaceholder: "Search by name, breed, or personality tag...",
       filter: "Filter",
       resetFilters: "Reset Filters",
+      switchToLight: "Switch to light mode",
+      switchToDark: "Switch to dark mode",
+      languageSelector: "Language",
+      scrollLeft: "Scroll left",
+      scrollRight: "Scroll right",
+      petSelectionCarousel: "Pet selection carousel",
       details: "Details",
       apply: "Apply to Adopt",
       sponsor: "Sponsor Care",
@@ -719,6 +737,8 @@ export const translations: Record<Language, TranslationDictionary> = {
       pinned: "Pinned",
       postedBy: "Posted by:",
       goToNotice: "Show notice {n} of {total}",
+      previousNotice: "Previous notice",
+      nextNotice: "Next notice",
       noUpdates: "No updates to show right now.",
     },
     footer: {
@@ -752,6 +772,8 @@ export const translations: Record<Language, TranslationDictionary> = {
       browsePets: "Lihat Haiwan",
       transparency: "Ke Mana Wang Anda Pergi",
       sponsorWall: "Dinding Penaja Awam",
+      mainNavigation: "Navigasi utama",
+      openMenu: "Buka menu navigasi",
     },
     common: {
       freeAdoption: "Adopsi 100% Percuma",
@@ -785,6 +807,12 @@ export const translations: Record<Language, TranslationDictionary> = {
       searchPlaceholder: "Cari mengikut nama, baka, atau personaliti...",
       filter: "Tapis",
       resetFilters: "Set Semula",
+      switchToLight: "Tukar ke mod cerah",
+      switchToDark: "Tukar ke mod gelap",
+      languageSelector: "Bahasa",
+      scrollLeft: "Tatal ke kiri",
+      scrollRight: "Tatal ke kanan",
+      petSelectionCarousel: "Karusel pilihan haiwan",
       details: "Maklumat",
       apply: "Mohon Adopsi",
       sponsor: "Taja Rawatan",
@@ -1081,6 +1109,8 @@ export const translations: Record<Language, TranslationDictionary> = {
       pinned: "Disemat",
       postedBy: "Dihantar oleh:",
       goToNotice: "Papar notis {n} daripada {total}",
+      previousNotice: "Notis sebelumnya",
+      nextNotice: "Notis seterusnya",
       noUpdates: "Tiada kemas kini untuk dipaparkan buat masa ini.",
     },
     footer: {

@@ -56,6 +56,31 @@ function visibleValue(key: string): string {
 }
 
 describe("Hero impact metrics", () => {
+  it("uses the approved transparent cut-outs in its responsive layouts", () => {
+    const { container } = renderWithLanguage(<Hero />);
+    const images = Array.from(
+      container.querySelectorAll<HTMLImageElement>('img[src^="/cutouts/"]')
+    );
+    const sources = images.map((image) => image.getAttribute("src"));
+
+    expect(sources).toHaveLength(16);
+    expect(images.every((image) => image.getAttribute("alt") === "")).toBe(true);
+    expect(images.every((image) => image.closest('[aria-hidden="true"]'))).toBe(true);
+
+    for (const asset of [
+      "/cutouts/cat-png-17.png",
+      "/cutouts/cat-png-6.png",
+      "/cutouts/dog-png-30.png",
+      "/cutouts/dog-png-18.png",
+      "/cutouts/cat-png-28.png",
+      "/cutouts/dog-png-22.png",
+      "/cutouts/dog-png-14.png",
+      "/cutouts/cat-png-20.png",
+    ]) {
+      expect(sources.filter((source) => source === asset)).toHaveLength(2);
+    }
+  });
+
   it("renders all five counters with the curated figures when given no metrics", () => {
     renderWithLanguage(<Hero />);
 

@@ -59,6 +59,15 @@ next-env.d.ts
 *.png
 *.gif
 *.webp
+# Owner-approved transparent cut-outs used by the home hero.
+!public/cutouts/cat-png-17.png
+!public/cutouts/cat-png-6.png
+!public/cutouts/cat-png-20.png
+!public/cutouts/cat-png-28.png
+!public/cutouts/dog-png-14.png
+!public/cutouts/dog-png-18.png
+!public/cutouts/dog-png-22.png
+!public/cutouts/dog-png-30.png
 
 # local agent / editor config & secrets keys (never commit private keys)
 .deepsec/
