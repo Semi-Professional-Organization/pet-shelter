@@ -38,15 +38,23 @@ const METRIC_PRESENTATION: Record<HomeMetricIcon, { icon: typeof ShieldCheck }> 
 
 const COUNT_UP_MS = 1100;
 
+/**
+ * From `xl` these sit absolutely around the copy. The side four stay clear of
+ * the copy column (max-w-2xl, centred) by width alone; the top and bottom
+ * pairs sit *inside* it, so they are clear only because the copy's `xl:py-32`
+ * (8rem) is taller than their offset plus height. Keep each pair's
+ * `top`/`bottom` + `h` within 8rem, or a longer headline (the Malay one wraps
+ * to three lines) or a shorter screen pushes the title into them.
+ */
 const HERO_ANIMALS = [
-  { src: "/cutouts/cat-png-17.png", className: "left-[36%] top-[3%] h-24 w-20" },
-  { src: "/cutouts/cat-png-6.png", className: "right-[36%] top-[3%] h-20 w-20" },
+  { src: "/cutouts/cat-png-17.png", className: "left-[36%] top-5 h-24 w-20" },
+  { src: "/cutouts/cat-png-6.png", className: "right-[36%] top-5 h-20 w-20" },
   { src: "/cutouts/dog-png-30.png", className: "left-[7%] top-[34%] h-28 w-20" },
   { src: "/cutouts/dog-png-18.png", className: "right-[7%] top-[34%] h-24 w-20" },
   { src: "/cutouts/cat-png-28.png", className: "left-[12%] bottom-[20%] h-24 w-20" },
   { src: "/cutouts/dog-png-22.png", className: "right-[12%] bottom-[20%] h-20 w-24" },
-  { src: "/cutouts/dog-png-14.png", className: "left-[34%] bottom-[2%] h-28 w-20" },
-  { src: "/cutouts/cat-png-20.png", className: "right-[34%] bottom-[2%] h-24 w-20" },
+  { src: "/cutouts/dog-png-14.png", className: "left-[34%] bottom-3 h-28 w-20" },
+  { src: "/cutouts/cat-png-20.png", className: "right-[34%] bottom-3 h-24 w-20" },
 ] as const;
 
 /**
@@ -162,7 +170,7 @@ export function Hero({ metrics }: HeroProps = {}) {
               />
             ))}
           </div>
-          <div className="relative w-full px-6 py-12 sm:px-8 lg:px-12">
+          <div className="relative w-full px-6 py-12 sm:px-8 lg:px-12 xl:py-32">
             <div className="relative z-10 mx-auto max-w-2xl space-y-6 text-center">
               <h1 className="font-heading text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-foreground leading-[1.15]">
                 {t("hero.tnrmHeadline")}

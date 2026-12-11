@@ -84,7 +84,7 @@ export function ThemeToggle({ className = "", showLabel = false }: ThemeTogglePr
 
       {showLabel && (
         <span className="text-xs font-medium text-muted-foreground select-none cursor-pointer" onClick={handleToggle}>
-          {isDark ? "Dark" : "Light"}
+          {t(isDark ? "common.darkTheme" : "common.lightTheme")}
         </span>
       )}
     </div>

@@ -276,7 +276,7 @@ export function Navbar() {
                   {/* Shelter Info */}
                   <div className="mt-4 pt-4 border-t border-border flex flex-col gap-2 text-xs text-muted-foreground">
                     <p className="font-bold text-foreground">{isMs ? "Santuari Petaling Jaya:" : "PJ Sanctuary Desk:"}</p>
-                    <p>{SHELTER_PHONE_DISPLAY} • Tue–Sun: 10AM–5PM</p>
+                    <p>{SHELTER_PHONE_DISPLAY} • {t("nav.visitingHours")}</p>
                     <Link
                       href="/pets"
                       onClick={() => setIsMobileOpen(false)}

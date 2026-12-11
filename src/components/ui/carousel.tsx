@@ -8,6 +8,7 @@ import useEmblaCarousel, {
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
+import { useTypedTranslation } from "@/components/providers/LanguageProvider"
 
 type CarouselApi = UseEmblaCarouselType[1]
 type UseCarouselParameters = Parameters<typeof useEmblaCarousel>
@@ -51,6 +52,10 @@ function Carousel({
   children,
   ...props
 }: React.ComponentProps<"div"> & CarouselProps) {
+  // Read here rather than taken as a prop, unlike the arrows' `label`: an
+  // attribute cannot hold a `<Translated>` leaf, so a Server Component caller
+  // could not pass a translated value, and the word is the same for every carousel.
+  const { t } = useTypedTranslation()
   const [carouselRef, api] = useEmblaCarousel(
     {
       ...opts,
@@ -123,7 +128,7 @@ function Carousel({
         onKeyDownCapture={handleKeyDown}
         className={cn("relative", className)}
         role="region"
-        aria-roledescription="carousel"
+        aria-roledescription={t("common.carouselRole")}
         data-slot="carousel"
         {...props}
       >
@@ -156,11 +161,12 @@ function CarouselContent({ className, ...props }: React.ComponentProps<"div">) {
 
 function CarouselItem({ className, ...props }: React.ComponentProps<"div">) {
   const { orientation } = useCarousel()
+  const { t } = useTypedTranslation()
 
   return (
     <div
       role="group"
-      aria-roledescription="slide"
+      aria-roledescription={t("common.slideRole")}
       data-slot="carousel-item"
       className={cn(
         "min-w-0 shrink-0 grow-0 basis-full",
