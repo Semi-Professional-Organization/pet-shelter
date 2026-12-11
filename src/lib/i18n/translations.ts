@@ -66,6 +66,10 @@ export interface TranslationDictionary {
     scrollLeft: string;
     scrollRight: string;
     petSelectionCarousel: string;
+    darkTheme: string;
+    lightTheme: string;
+    carouselRole: string;
+    slideRole: string;
     details: string;
     apply: string;
     sponsor: string;
@@ -439,6 +443,11 @@ export const translations: Record<Language, TranslationDictionary> = {
       scrollLeft: "Scroll left",
       scrollRight: "Scroll right",
       petSelectionCarousel: "Pet selection carousel",
+      darkTheme: "Dark",
+      lightTheme: "Light",
+      // `aria-roledescription` values: a screen reader says these in place of the role's name.
+      carouselRole: "carousel",
+      slideRole: "slide",
       details: "Details",
       apply: "Apply to Adopt",
       sponsor: "Sponsor Care",
@@ -813,6 +822,10 @@ export const translations: Record<Language, TranslationDictionary> = {
       scrollLeft: "Tatal ke kiri",
       scrollRight: "Tatal ke kanan",
       petSelectionCarousel: "Karusel pilihan haiwan",
+      darkTheme: "Gelap",
+      lightTheme: "Cerah",
+      carouselRole: "karusel",
+      slideRole: "slaid",
       details: "Maklumat",
       apply: "Mohon Adopsi",
       sponsor: "Taja Rawatan",

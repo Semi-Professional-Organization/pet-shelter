@@ -6,9 +6,10 @@ import { ThemeToggle } from "@/components/providers/ThemeToggle";
 import { LanguageToggle } from "@/components/providers/LanguageToggle";
 import { BulletinFeed } from "@/components/features/bulletins/BulletinFeed";
 import { PetChooserCarousel } from "@/components/features/donations/PetChooserCarousel";
+import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import type { Bulletin } from "@/types/bulletin";
 import { translations } from "@/lib/i18n/translations";
-import { renderWithLanguage, makePet } from "./support/render";
+import { renderWithLanguage, makePet, setupUser } from "./support/render";
 
 /**
  * Tier 4: the accessible names of the site's controls follow the page language
@@ -92,6 +93,60 @@ describe.each(languages)("control labels in %s", (language) => {
     expect(screen.getByRole("region", { name: dict.common.petSelectionCarousel })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: dict.common.scrollLeft })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: dict.common.scrollRight })).toBeInTheDocument();
+  });
+
+  it("names the mobile menu's close button and shows its hours from the dictionary", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language });
+
+    await user.click(screen.getByRole("button", { name: dict.nav.openMenu }));
+    const sheet = await screen.findByRole("dialog");
+
+    expect(within(sheet).getByRole("button", { name: dict.common.close })).toBeInTheDocument();
+    expect(within(sheet).getByText(dict.nav.visitingHours, { exact: false })).toBeInTheDocument();
+  });
+
+  it("describes the bulletin carousel and its slides from the dictionary", () => {
+    renderWithLanguage(
+      <BulletinFeed bulletins={[notice("a"), notice("b")]} titleKey="home.bulletinsTitle" layout="carousel" />,
+      { language }
+    );
+
+    const carousel = screen.getByRole("region", { name: dict.home.bulletinsTitle });
+    expect(carousel).toHaveAttribute("aria-roledescription", dict.common.carouselRole);
+
+    const slides = within(carousel)
+      .getAllByRole("group")
+      .filter((group) => group.hasAttribute("aria-roledescription"));
+    expect(slides).toHaveLength(2);
+    for (const slide of slides) {
+      expect(slide).toHaveAttribute("aria-roledescription", dict.common.slideRole);
+    }
+  });
+
+  it("names the dialog's built-in close buttons from the dictionary", async () => {
+    // The primitive directly: its corner button is on in every dialog on the
+    // site (pet details, sponsorship, match quiz), and no caller uses the
+    // footer one yet, so no feature component would cover it.
+    renderWithLanguage(
+      <Dialog open>
+        <DialogContent>
+          <DialogTitle>Title</DialogTitle>
+          <DialogFooter showCloseButton />
+        </DialogContent>
+      </Dialog>,
+      { language }
+    );
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getAllByRole("button", { name: dict.common.close })).toHaveLength(2);
+  });
+
+  it("labels the footer's theme switch state from the dictionary", () => {
+    renderWithLanguage(<ThemeToggle showLabel />, { language });
+
+    // Light is the default theme in the test environment.
+    expect(screen.getByText(dict.common.lightTheme)).toBeInTheDocument();
   });
 });
 
