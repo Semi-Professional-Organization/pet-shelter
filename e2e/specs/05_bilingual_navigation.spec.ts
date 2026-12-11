@@ -141,3 +141,58 @@ test.describe("phone header at 320px", () => {
     });
   }
 });
+
+/**
+ * The home hero copy against its animal cut-outs. From `xl` the cut-outs sit
+ * absolutely around the copy, so copy that wraps to more lines grows into
+ * them — the Malay headline is a line longer than the English one, and the
+ * button then lands on the bottom pair. Below `xl` they are a row in the flow
+ * after the button. Measured at a laptop-short 720px viewport, where the copy
+ * has the least room, in both languages.
+ */
+test.describe("home hero copy", () => {
+  for (const language of ["en", "ms"] as const) {
+    test(`never covers the animal pictures (${language})`, async ({ page }) => {
+      await page.addInitScript((lang) => localStorage.setItem("hope_for_strays_lang", lang), language);
+      await page.goto("/");
+      await expect(page.locator("html")).toHaveAttribute("lang", language);
+
+      const title = page.getByRole("heading", { level: 1 });
+      for (const width of [320, 375, 768, 1024, 1280, 1440]) {
+        await page.setViewportSize({ width, height: 720 });
+        await expect(title).toBeVisible();
+
+        const overlap = await title.evaluate((h1) => {
+          // The title, the paragraph and the button, each on its own: the
+          // wrapper they share also holds the below-`xl` picture row.
+          const copy = [...h1.parentElement!.querySelectorAll(":scope > h1, :scope > p, :scope a")].map((el) => {
+            const r = el.getBoundingClientRect();
+            // The button's focus ring is `ring-2` with no offset (buttonVariants),
+            // drawn 2px outside its box; it must clear the pictures too.
+            const ring = el.tagName === "A" ? 2 : 0;
+            return { name: el.tagName.toLowerCase(), left: r.left - ring, right: r.right + ring, top: r.top - ring, bottom: r.bottom + ring };
+          });
+          // Only the copy on screen at this width: the other one is display:none.
+          const pictures = [...h1.closest("section")!.querySelectorAll('img[src*="cutouts"]')]
+            .map((img) => img.getBoundingClientRect())
+            .filter((r) => r.width > 0 && r.height > 0);
+          const areas: Record<string, number> = {};
+          for (const c of copy) {
+            areas[c.name] = Math.round(
+              pictures.reduce((sum, r) => {
+                const w = Math.min(c.right, r.right) - Math.max(c.left, r.left);
+                const h = Math.min(c.bottom, r.bottom) - Math.max(c.top, r.top);
+                return sum + (w > 0 && h > 0 ? w * h : 0);
+              }, 0)
+            );
+          }
+          return { pictures: pictures.length, copy: copy.map((c) => c.name).join(","), areas };
+        });
+
+        expect(overlap.pictures, `pictures rendered at ${width}px`).toBe(8);
+        expect(overlap.copy, `copy measured at ${width}px`).toBe("h1,p,a");
+        expect(overlap.areas, `copy/picture overlap in px² at ${width}px`).toEqual({ h1: 0, p: 0, a: 0 });
+      }
+    });
+  }
+});
