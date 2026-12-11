@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useSyncExternalStore } from "react";
+import React, { useId, useSyncExternalStore } from "react";
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "./ThemeProvider";
 import { useTypedTranslation } from "./LanguageProvider";
@@ -17,7 +17,8 @@ function subscribe() {
 export function ThemeToggle({ className = "", showLabel = false }: ThemeToggleProps) {
   const { resolvedTheme, setTheme } = useTheme();
   const { t } = useTypedTranslation();
-  
+  const switchId = useId();
+
   const isClient = useSyncExternalStore(
     subscribe,
     () => true,
@@ -25,7 +26,10 @@ export function ThemeToggle({ className = "", showLabel = false }: ThemeTogglePr
   );
 
   const isDark = resolvedTheme === "dark";
-  const switchLabel = t(isDark ? "common.switchToLight" : "common.switchToDark");
+  // A fixed name, with `aria-checked` carrying the state (on = dark). A name
+  // that said what a press would do contradicted the state read beside it
+  // ("Switch to light mode, switch, on"), WCAG 4.1.2.
+  const switchLabel = t("common.darkMode");
 
   const handleToggle = () => {
     setTheme(isDark ? "light" : "dark");
@@ -51,6 +55,7 @@ export function ThemeToggle({ className = "", showLabel = false }: ThemeTogglePr
   return (
     <div className={`inline-flex items-center gap-2.5 ${className}`}>
       <button
+        id={switchId}
         type="button"
         role="switch"
         aria-checked={isDark}
@@ -82,10 +87,11 @@ export function ThemeToggle({ className = "", showLabel = false }: ThemeTogglePr
         </span>
       </button>
 
+      {/* The visible text is the accessible name, so a speech-input user can say what they see (WCAG 2.5.3). */}
       {showLabel && (
-        <span className="text-xs font-medium text-muted-foreground select-none cursor-pointer" onClick={handleToggle}>
-          {t(isDark ? "common.darkTheme" : "common.lightTheme")}
-        </span>
+        <label htmlFor={switchId} className="text-xs font-medium text-muted-foreground select-none cursor-pointer">
+          {switchLabel}
+        </label>
       )}
     </div>
   );
