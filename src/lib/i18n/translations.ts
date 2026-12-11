@@ -60,14 +60,11 @@ export interface TranslationDictionary {
     searchPlaceholder: string;
     filter: string;
     resetFilters: string;
-    switchToLight: string;
-    switchToDark: string;
+    darkMode: string;
     languageSelector: string;
     scrollLeft: string;
     scrollRight: string;
     petSelectionCarousel: string;
-    darkTheme: string;
-    lightTheme: string;
     carouselRole: string;
     slideRole: string;
     details: string;
@@ -437,14 +434,11 @@ export const translations: Record<Language, TranslationDictionary> = {
       searchPlaceholder: "Search by name, breed, or personality tag...",
       filter: "Filter",
       resetFilters: "Reset Filters",
-      switchToLight: "Switch to light mode",
-      switchToDark: "Switch to dark mode",
+      darkMode: "Dark mode",
       languageSelector: "Language",
       scrollLeft: "Scroll left",
       scrollRight: "Scroll right",
       petSelectionCarousel: "Pet selection carousel",
-      darkTheme: "Dark",
-      lightTheme: "Light",
       // `aria-roledescription` values: a screen reader says these in place of the role's name.
       carouselRole: "carousel",
       slideRole: "slide",
@@ -816,14 +810,11 @@ export const translations: Record<Language, TranslationDictionary> = {
       searchPlaceholder: "Cari mengikut nama, baka, atau personaliti...",
       filter: "Tapis",
       resetFilters: "Set Semula",
-      switchToLight: "Tukar ke mod cerah",
-      switchToDark: "Tukar ke mod gelap",
+      darkMode: "Mod gelap",
       languageSelector: "Bahasa",
       scrollLeft: "Tatal ke kiri",
       scrollRight: "Tatal ke kanan",
       petSelectionCarousel: "Karusel pilihan haiwan",
-      darkTheme: "Gelap",
-      lightTheme: "Cerah",
       carouselRole: "karusel",
       slideRole: "slaid",
       details: "Maklumat",
