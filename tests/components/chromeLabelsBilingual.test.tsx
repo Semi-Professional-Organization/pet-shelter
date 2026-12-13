@@ -3,6 +3,7 @@ import { screen, within } from "@testing-library/react";
 
 import { Navbar } from "@/components/layout/Navbar";
 import { ThemeToggle } from "@/components/providers/ThemeToggle";
+import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { LanguageToggle } from "@/components/providers/LanguageToggle";
 import { BulletinFeed } from "@/components/features/bulletins/BulletinFeed";
 import { PetChooserCarousel } from "@/components/features/donations/PetChooserCarousel";
@@ -64,8 +65,39 @@ describe.each(languages)("control labels in %s", (language) => {
   it("names the theme switch from the dictionary", () => {
     renderWithLanguage(<ThemeToggle />, { language });
 
-    // Light is the default theme in the test environment, so the switch offers dark.
-    expect(screen.getByRole("switch", { name: dict.common.switchToDark })).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: dict.common.darkMode })).toBeInTheDocument();
+  });
+
+  // The name says what the switch is and `aria-checked` says whether it is on,
+  // so the two never contradict each other (WCAG 4.1.2).
+  it("keeps the theme switch's name fixed while its checked state follows the theme", async () => {
+    const user = setupUser();
+    renderWithLanguage(
+      <ThemeProvider defaultTheme="light">
+        <ThemeToggle />
+      </ThemeProvider>,
+      { language }
+    );
+
+    const toggle = screen.getByRole("switch", { name: dict.common.darkMode });
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+
+    await user.click(toggle);
+    expect(screen.getByRole("switch", { name: dict.common.darkMode })).toHaveAttribute("aria-checked", "true");
+
+    await user.click(toggle);
+    expect(screen.getByRole("switch", { name: dict.common.darkMode })).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("exposes the open mobile menu's links as a navigation landmark named from the dictionary", async () => {
+    const user = setupUser();
+    renderWithLanguage(<Navbar />, { language });
+
+    await user.click(screen.getByRole("button", { name: dict.nav.openMenu }));
+    const sheet = await screen.findByRole("dialog");
+
+    const nav = within(sheet).getByRole("navigation", { name: dict.nav.mainNavigation });
+    expect(within(nav).getAllByRole("link").length).toBeGreaterThan(0);
   });
 
   it("names the language group from the dictionary", () => {
@@ -142,11 +174,14 @@ describe.each(languages)("control labels in %s", (language) => {
     expect(within(dialog).getAllByRole("button", { name: dict.common.close })).toHaveLength(2);
   });
 
-  it("labels the footer's theme switch state from the dictionary", () => {
+  // The footer's visible label is the switch's accessible name, so a
+  // speech-input user can say the word they see (WCAG 2.5.3).
+  it("labels the footer's theme switch with its accessible name", () => {
     renderWithLanguage(<ThemeToggle showLabel />, { language });
 
-    // Light is the default theme in the test environment.
-    expect(screen.getByText(dict.common.lightTheme)).toBeInTheDocument();
+    const toggle = screen.getByRole("switch", { name: dict.common.darkMode });
+    expect(screen.getByText(dict.common.darkMode)).toBeInTheDocument();
+    expect(screen.getByLabelText(dict.common.darkMode)).toBe(toggle);
   });
 });
 

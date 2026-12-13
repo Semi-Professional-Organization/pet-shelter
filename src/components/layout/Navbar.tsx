@@ -215,8 +215,15 @@ export function Navbar() {
                     </Button>
                   </div>
 
-                  {/* Primary Navigation Links */}
-                  <div className="space-y-1 border-t border-border pt-3">
+                  {/*
+                    Primary Navigation Links. The desktop <nav> is display:none
+                    below lg, so this is the page's only navigation landmark
+                    there (WCAG 1.3.1). They share a name because they are not
+                    normally exposed at once: the open sheet is modal, so Base UI
+                    marks the rest of the page aria-hidden, even at lg and up.
+                    An audit saw both, briefly, under synthetic 0ms key timing.
+                  */}
+                  <nav className="space-y-1 border-t border-border pt-3" aria-label={t("nav.mainNavigation")}>
                     <Link
                       href="/pets"
                       onClick={() => setIsMobileOpen(false)}
@@ -271,7 +278,7 @@ export function Navbar() {
                     >
                       📰 {t("nav.bulletins")}
                     </Link>
-                  </div>
+                  </nav>
 
                   {/* Shelter Info */}
                   <div className="mt-4 pt-4 border-t border-border flex flex-col gap-2 text-xs text-muted-foreground">
