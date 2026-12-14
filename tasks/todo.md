@@ -11,6 +11,20 @@
 
 # Active Work Streams
 
+# Enforce the API routing standard in CI — issue #229
+
+**Branch:** `ci/api-conformance-check` · opened 2026-12-14
+
+- [x] Linter reads per-route exemptions; a stale one fails the run.
+- [x] `upload`: errors are problem+json (C5), DELETE parses its input (C6); three clients read `detail`.
+- [x] `api:check` and `api:test`, both run by CI's Static job.
+- [x] Header and ADR-001 §5 say what is enforced.
+
+## Review
+
+Not done, on purpose: no idempotency store for uploads (exempted, in `tasks/open/`); the C7 and
+C10 warnings stay; no pre-commit hook. The `upload` change needs the backend owner's review.
+
 # Header and nav accessibility — the pre-recolour WCAG findings
 
 **Branch:** `feature/frontend` · opened 2026-12-06 · from
