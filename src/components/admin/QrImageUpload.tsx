@@ -67,7 +67,7 @@ export function QrImageUpload({
         const json = await res.json();
 
         if (!res.ok) {
-          throw new Error(json?.error || `Upload failed with HTTP ${res.status}`);
+          throw new Error(json?.detail || `Upload failed with HTTP ${res.status}`);
         }
         if (typeof json?.url !== "string" || !isSafeQrImageUrl(json.url)) {
           throw new Error("Upload returned an unusable image location.");

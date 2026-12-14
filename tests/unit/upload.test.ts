@@ -58,7 +58,8 @@ describe("Upload API Handler - POST /api/upload", () => {
     const data = await response.json();
 
     expect(response.status).toBe(400);
-    expect(data.error).toBe("No file provided");
+    expect(response.headers.get("content-type")).toContain("application/problem+json");
+    expect(data).toMatchObject({ status: 400, code: "missing_file", detail: "No file provided" });
   });
 
   it("should reject invalid file types", async () => {
@@ -75,7 +76,8 @@ describe("Upload API Handler - POST /api/upload", () => {
     const data = await response.json();
 
     expect(response.status).toBe(400);
-    expect(data.error).toContain("Invalid file type");
+    expect(data.code).toBe("unsupported_type");
+    expect(data.detail).toContain("Invalid file type");
   });
 
   it("should accept valid image types (JPEG, PNG, WebP, GIF)", async () => {
@@ -120,7 +122,8 @@ describe("Upload API Handler - POST /api/upload", () => {
     const data = await response.json();
 
     expect(response.status).toBe(400);
-    expect(data.error).toContain("5MB");
+    expect(data.code).toBe("file_too_large");
+    expect(data.detail).toContain("5MB");
   });
 
   it("should generate unique filenames with timestamp and random string", async () => {
@@ -225,7 +228,8 @@ describe("Upload API Handler - POST /api/upload", () => {
       const data = await response.json();
 
       expect(response.status).toBe(400);
-      expect(data.error).toContain("Filename parameter is required");
+      expect(data.code).toBe("invalid_filename");
+      expect(data.detail).toContain("Filename parameter is required");
     });
 
     it("should successfully delete a file given a filename query parameter", async () => {
@@ -241,6 +245,34 @@ describe("Upload API Handler - POST /api/upload", () => {
 
       expect(response.status).toBe(200);
       expect(data.success).toBe(true);
+    });
+
+    it.each([
+      ["an unknown query parameter", "?filename=a.webp&fliename=b.webp"],
+      ["a path in the filename", "?filename=..%2F..%2Fpackage.json"],
+      ["a backslash path in the filename", "?filename=..%5Csecrets.txt"],
+      ["a dot-dot filename", "?filename=.."],
+      ["a repeated filename", "?filename=a.webp&filename=b.webp"],
+    ])("should refuse %s", async (_label, query) => {
+      const request = new NextRequest(`http://localhost:3000/api/upload${query}`, {
+        method: "DELETE",
+      });
+
+      const response = await DELETE(request);
+
+      expect(response.status).toBe(400);
+      expect((await response.json()).code).toBe("invalid_filename");
+    });
+
+    it("should still accept the filename in a JSON body", async () => {
+      const request = new NextRequest("http://localhost:3000/api/upload", {
+        method: "DELETE",
+        body: JSON.stringify({ filename: "123-abc-test.webp" }),
+      });
+
+      const response = await DELETE(request);
+
+      expect(response.status).toBe(200);
     });
   });
 });
