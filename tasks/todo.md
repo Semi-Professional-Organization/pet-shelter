@@ -52,6 +52,12 @@ Not done, on purpose:
   more and nothing renders it.
 - Other repositories still swallow write failures outside strict mode. This batch changed pets only.
 
+Follow-on, at the owner's request (2026-12-17): the local `npm run build` stopped on Next's
+known-vulnerability check for 16.4.2 (CI's build did not), so #332 patched `next` to 16.4.6 and
+applied `npm audit fix`. Audit went from 16 findings to 3 high, all one `effect` advisory that
+every Prisma release pins (`tasks/open/prisma-pins-an-effect-version-with-a-redos-advisory.md`).
+#332 merged first, and this branch merged `main` so its CI ran on 16.4.6.
+
 # Enforce the API routing standard in CI — issue #229
 
 **Branch:** `ci/api-conformance-check` · opened 2026-12-14
