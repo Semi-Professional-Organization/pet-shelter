@@ -198,7 +198,7 @@ export function BulletinDataTable({ initialBulletins, today }: BulletinDataTable
    * and their error goes to a separate state: the main banner sits behind the
    * still-open modal, where an editor would never see it.
    */
-  async function handleSave(values: BulletinFormInput) {
+  async function handleSave(values: BulletinFormInput): Promise<boolean> {
     setSaveError(null);
     let result: { success: boolean; error?: string };
     try {
@@ -210,17 +210,18 @@ export function BulletinDataTable({ initialBulletins, today }: BulletinDataTable
       // Same transport-level failure as `run`. Here it would otherwise be an
       // unhandled rejection that left the dialog open with no message at all.
       setSaveError(UNREACHABLE_MESSAGE);
-      return;
+      return false;
     }
 
     if (!result.success) {
       setSaveError(result.error ?? "The bulletin could not be saved.");
-      return;
+      return false;
     }
 
     setIsFormOpen(false);
     setEditing(null);
     router.refresh();
+    return true;
   }
 
   function confirmDelete() {

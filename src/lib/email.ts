@@ -387,7 +387,7 @@ Experience: ${app.householdExperience}
 Notes: ${fields.notes}
 
 Review in Admin Dashboard:
-https://hopeforstrays.org/admin/applications
+${APP_BASE_URL}/admin/applications
   `.trim();
 
   const html = wrapEmailHtml(`
@@ -405,7 +405,7 @@ https://hopeforstrays.org/admin/applications
       <strong>Current Pets:</strong> ${escapeHtml(app.currentPets)}<br/>
       <strong>Notes:</strong> ${escapeHtml(fields.notes)}
     </div>
-    <p><a href="https://hopeforstrays.org/admin/applications" style="display:inline-block;background:${EMAIL_BRAND.primary};color:${EMAIL_BRAND.primaryForeground};padding:10px 18px;text-decoration:none;border-radius:6px;font-weight:600;">Open Coordinator Dashboard</a></p>
+    <p><a href="${APP_BASE_URL}/admin/applications" style="display:inline-block;background:${EMAIL_BRAND.primary};color:${EMAIL_BRAND.primaryForeground};padding:10px 18px;text-decoration:none;border-radius:6px;font-weight:600;">Open Coordinator Dashboard</a></p>
   `);
 
   return sendRawEmail({
