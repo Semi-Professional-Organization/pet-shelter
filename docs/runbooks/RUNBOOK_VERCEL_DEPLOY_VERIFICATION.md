@@ -32,7 +32,11 @@ module scope, and only module scope runs during a build.
 > **`STAFF_INVITE_SECRET` is retired.** #322 (2026-12-16) replaced staff sign-up by invite code
 > with an access request that a Super Admin approves on `/admin/members`, so nothing reads the
 > variable. Once #322 is deployed, delete it from every Vercel environment (Settings → Environment
-> Variables). Leaving it set is harmless: the boot neither checks nor logs it.
+> Variables). Leaving it set is harmless: the boot neither checks nor logs it. A build from
+> before #322 still reads it, so if production is rolled back to one, set it again (16+ random
+> characters) or that build refuses staff sign-up and logs why at boot. That rollback also needs
+> the migration's `rollback.sql`
+> ([RUNBOOK_RELEASE_AND_ROLLBACK.md §4](RUNBOOK_RELEASE_AND_ROLLBACK.md#4-rolling-back-the-database)).
 
 ---
 

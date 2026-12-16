@@ -139,8 +139,9 @@ offering one is describing a door that is not there.
 There is no invite code. Since #322, the staff sign-up form on `/admin/login` records an access
 request and signs nobody in; a Super Admin approves it (choosing the role) or rejects it on
 `/admin/members`, and approval sends the ordinary invitation email, from which the person sets their
-password at `/admin/invite`. A request lapses after 7 days and can then only be rejected; the same
-address asking again renews it.
+password at `/admin/invite`. A request lapses after 7 days and can then no longer be approved:
+reject it, or invite the address with **Invite Staff Member** on the same page, which reuses the
+request's row. The same address asking again renews a lapsed request.
 
 ---
 

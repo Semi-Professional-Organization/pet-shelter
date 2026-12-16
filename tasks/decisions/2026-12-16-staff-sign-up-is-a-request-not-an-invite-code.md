@@ -20,8 +20,13 @@
   again renews it. Inviting the address from the member screens reuses a `PENDING` (live or
   lapsed) or `REJECTED` row instead of refusing it as a duplicate.
 - **Every accepted request gets the same reply**, whether the address is new, already a member,
-  already pending or rejected, so the public form cannot be used to learn who is staff. What
-  actually happened is in the audit log only (`AUTH_ACCESS_REQUESTED`, `details.outcome`).
+  already pending or rejected, so the reply's wording never says who is staff. That is all it
+  guarantees. The 25-request cap and response timing can still tell a known address from a new
+  one, slowly, and sign-in timing on the same page already reveals which addresses have
+  accounts, far faster. All are recorded limits:
+  `tasks/open/the-public-access-request-form-has-known-limits.md` and
+  `tasks/open/sign-in-timing-reveals-which-addresses-have-accounts.md`. What actually happened is
+  in the audit log only (`AUTH_ACCESS_REQUESTED`, `details.outcome`).
 - **At most 25 live requests.** Beyond that the form gives a neutral refusal, so a flood cannot
   bury real requests. The existing shared budgets (10 a minute per address, 5 a minute per email,
   in Postgres, failing closed) still apply.
@@ -60,23 +65,38 @@ The registration halves of two decisions, both left as written:
 ## The rollback hazard
 
 The migration (`prisma/migrations/manual/20261216_staff_access_requests/migration.sql`) adds
-`PENDING` and `REJECTED` to `UserStatus` and two nullable columns to `users`, and must be applied
-before the code deploys. Once a `PENDING` or `REJECTED` row exists, **a build from before #322
-cannot decode it**: its Prisma client refuses an enum value it does not know, every read of
-`users` that meets one throws, and staff sign-in fails.
+`PENDING` and `REJECTED` to `UserStatus` and two nullable columns to `users`. It must be applied
+to production **before #322 merges**, because `main` deploys on merge. Deployed without it, staff
+sign-in and existing sessions keep working (sign-in reads only the columns that existed before
+#322), but every read that selects a new column fails: the request form answers "temporarily
+unavailable", Approve and Reject fail, and the Members page shows "Could not reach the staff
+database" with an empty roster. Inviting, role and status changes, and redeeming an invitation
+fail with it, because they read the same columns.
 
-So `rollback.sql` beside it must run **before** an older build is promoted. It moves every
-`PENDING` and `REJECTED` row to `SUSPENDED`, which every build understands and which still refuses
-sign-in; none of those rows has a usable password anyway. It leaves the enum values (PostgreSQL
-cannot drop one, and an unused value is harmless) and the two columns (older builds never read
-them). The older build also expects `STAFF_INVITE_SECRET` again: if the Vercel variable was
-deleted, staff sign-up stays disabled there, logged at boot, until it is set.
+Additive is not safe to roll back here, because the #322 code writes the new values. Once a
+`PENDING` or `REJECTED` row exists, **a build from before #322 cannot decode it**: its Prisma
+client throws on any read whose result includes one. Sign-in still works for every ordinary
+account, so signing in shows nothing wrong. The Members page shows it: its roster read meets
+every row, so it fails with "Could not reach the staff database" and an empty roster. And every
+lookup of a requester's own address throws, so that address cannot sign in, sign up or be invited
+there.
+
+So `rollback.sql` beside it runs **twice: before an older build is promoted, and again once that
+build is live**, because until then the #322 code is still serving and its public form can add
+`PENDING` rows after the first run. It is idempotent. It moves every `PENDING` and `REJECTED` row
+to `SUSPENDED`, which every build understands and which still refuses sign-in; none of those rows
+has a usable password anyway. It leaves the enum values (PostgreSQL cannot drop one, and an unused
+value is harmless) and the two columns (older builds never read them). The older build also
+expects `STAFF_INVITE_SECRET` again: if the Vercel variable was deleted, staff sign-up stays
+disabled there, logged at boot, until it is set.
 
 ## Reversible, and how
 
-Yes, at the cost above. Run `rollback.sql`, revert the #322 commits, set `STAFF_INVITE_SECRET`
-(16+ random characters) if it was deleted, and redeploy. Requests already moved to
-`SUSPENDED` do not become requests again; the audit log keeps each one.
+Yes, at the cost above. Run `rollback.sql`; put the older build live (Vercel's Instant Rollback,
+or revert the #322 commits and redeploy); run `rollback.sql` again; set `STAFF_INVITE_SECRET` (16+
+random characters) if it was deleted. Check the result by loading the Members page, not by signing
+in. Requests already moved to `SUSPENDED` do not become requests again; the audit log keeps each
+one.
 
 ## Deliberately not done
 
