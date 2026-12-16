@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { verifyAdminSession } from "@/lib/security/adminSession";
 import { PERMISSIONS } from "@/lib/security/rbac";
 import { recordAuditLog } from "@/lib/domain/auditLog";
@@ -42,6 +43,37 @@ const FILE_SIGNATURES: Record<string, Buffer> = {
   "application/pdf": Buffer.from([0x25, 0x50, 0x44, 0x46]), // %PDF
 };
 
+// RFC 9457 titles for the statuses this route answers with.
+const PROBLEM_TITLES = {
+  400: "Bad Request",
+  403: "Forbidden",
+  500: "Internal Server Error",
+} as const;
+
+/**
+ * An `application/problem+json` error (rule E1 of docs/reference/api-standard).
+ * Clients branch on `code` and show `detail`.
+ */
+function problemResponse(status: keyof typeof PROBLEM_TITLES, code: string, detail: string) {
+  return NextResponse.json(
+    { type: "about:blank", title: PROBLEM_TITLES[status], status, code, detail },
+    {
+      status,
+      headers: { "Content-Type": "application/problem+json", "Cache-Control": "no-store" },
+    }
+  );
+}
+
+// A stored file is named by one path segment. A path is refused here rather than
+// trimmed down to its last segment by the storage provider.
+const deleteRequestSchema = z.strictObject({
+  filename: z
+    .string()
+    .min(1)
+    .regex(/^[^/\\]+$/)
+    .refine((name) => name !== "." && name !== ".."),
+});
+
 /**
  * Validates file signature (magic numbers) to prevent MIME type spoofing
  */
@@ -64,49 +96,46 @@ export async function POST(request: NextRequest) {
     const mediaPrincipal = await verifyAdminSession(PERMISSIONS.MANAGE_PET_MEDIA);
     const principal = mediaPrincipal ?? (await verifyAdminSession(PERMISSIONS.MANAGE_CONTENT));
     if (!principal) {
-      return NextResponse.json(
-        { error: "Unauthorized: Admin access required" },
-        { status: 403 }
-      );
+      return problemResponse(403, "forbidden", "Unauthorized: Admin access required");
     }
 
     const formData = await request.formData();
     const file = formData.get("file") as File | null;
 
     if (!file) {
-      return NextResponse.json({ error: "No file provided" }, { status: 400 });
+      return problemResponse(400, "missing_file", "No file provided");
     }
 
     // Validate file type
     if (!ALLOWED_TYPES.includes(file.type)) {
-      return NextResponse.json(
-        { error: "Invalid file type. Only JPEG, PNG, WebP, GIF, and PDF are allowed." },
-        { status: 400 }
+      return problemResponse(
+        400,
+        "unsupported_type",
+        "Invalid file type. Only JPEG, PNG, WebP, GIF, and PDF are allowed."
       );
     }
 
     if (!mediaPrincipal && file.type !== "application/pdf") {
-      return NextResponse.json(
-        { error: "Your role can upload PDF reports only." },
-        { status: 403 }
-      );
+      return problemResponse(403, "pdf_only_role", "Your role can upload PDF reports only.");
     }
 
     // Validate file size against this type's ceiling
     const maxSize = MAX_FILE_SIZE_BY_TYPE[file.type] ?? MAX_FILE_SIZE;
     if (file.size > maxSize) {
-      return NextResponse.json(
-        { error: `File size exceeds ${Math.round(maxSize / (1024 * 1024))}MB limit` },
-        { status: 400 }
+      return problemResponse(
+        400,
+        "file_too_large",
+        `File size exceeds ${Math.round(maxSize / (1024 * 1024))}MB limit`
       );
     }
 
     // Validate file signature to prevent MIME type spoofing
     const isValidSignature = await validateFileSignature(file, file.type);
     if (!isValidSignature) {
-      return NextResponse.json(
-        { error: "File signature validation failed. File content does not match claimed type." },
-        { status: 400 }
+      return problemResponse(
+        400,
+        "signature_mismatch",
+        "File signature validation failed. File content does not match claimed type."
       );
     }
 
@@ -116,7 +145,7 @@ export async function POST(request: NextRequest) {
     const randomStr = Math.random().toString(36).substring(2, 8);
     const extension = EXTENSION_BY_TYPE[file.type];
     if (!extension) {
-      return NextResponse.json({ error: "Unsupported file type" }, { status: 400 });
+      return problemResponse(400, "unsupported_type", "Unsupported file type");
     }
 
     const baseName =
@@ -168,10 +197,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error("Upload error:", error);
 
-    return NextResponse.json(
-      { error: "Failed to upload file" },
-      { status: 500 }
-    );
+    return problemResponse(500, "internal", "Failed to upload file");
   }
 }
 
@@ -179,32 +205,36 @@ export async function DELETE(request: NextRequest) {
   try {
     const principal = await verifyAdminSession(PERMISSIONS.MANAGE_PET_MEDIA);
     if (!principal) {
-      return NextResponse.json(
-        { error: "Unauthorized: Admin access required" },
-        { status: 403 }
-      );
+      return problemResponse(403, "forbidden", "Unauthorized: Admin access required");
     }
 
-    let filename: string | null = null;
-
+    // The filename comes from the query string, or from a JSON body when there is none.
     const { searchParams } = new URL(request.url);
-    filename = searchParams.get("filename");
-
-    if (!filename) {
+    // A repeated name arrives as a list, which the schema refuses; `fromEntries` alone
+    // would keep the last one and delete it.
+    let input: unknown = Object.fromEntries(
+      [...searchParams.keys()].map((key) => {
+        const values = searchParams.getAll(key);
+        return [key, values.length === 1 ? values[0] : values];
+      })
+    );
+    if (searchParams.size === 0) {
       try {
-        const body = await request.json();
-        filename = body.filename || null;
+        input = await request.json();
       } catch {
-        // No json body
+        // No JSON body
       }
     }
 
-    if (!filename) {
-      return NextResponse.json(
-        { error: "Filename parameter is required" },
-        { status: 400 }
+    const parsed = deleteRequestSchema.safeParse(input);
+    if (!parsed.success) {
+      return problemResponse(
+        400,
+        "invalid_filename",
+        "Filename parameter is required, and must be a file name with no path."
       );
     }
+    const { filename } = parsed.data;
 
     const storageProvider = getStorageProvider();
     const ok = await storageProvider.deleteFile(filename);
@@ -225,9 +255,6 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: ok });
   } catch (error) {
     console.error("Delete file error:", error);
-    return NextResponse.json(
-      { error: "Failed to delete file" },
-      { status: 500 }
-    );
+    return problemResponse(500, "internal", "Failed to delete file");
   }
 }

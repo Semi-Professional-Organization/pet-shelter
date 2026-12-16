@@ -22,7 +22,7 @@ Welcome to the centralized documentation repository for the **Hope for Strays** 
 - **[System Architecture Blueprint](architecture/ARCHITECTURE_BLUEPRINT.md)**: High-level system topology, Server Components vs Client Components, security layers, and data flows.
 - **[Sponsor Standings, Tier Gates & the Sponsor Portal](architecture/GUIDE_SPONSOR_TIERS_AND_GATED_CONTENT.md)**: Bronze/Silver/Gold derivation, the gate rule for exclusive content, sponsor accounts, the e-Certificate, and how the feature is verified.
 - **[Database & ORM Architecture Guide](architecture/GUIDE_PRISMA_AND_NEON_ARCHITECTURE.md)**: PostgreSQL schema, Neon branching, Prisma ORM setup, connection pooling, and in-memory dual-layer storage pattern.
-- **[ADR-001: API Routing Standard (Path vs. Query)](architecture/ADR-001-api-path-vs-query.md)**: When an attribute belongs in the URI path versus the query string, plus the error (RFC 9457), concurrency, idempotency, caching, and versioning rules for every `/api/v1` collection resource. Ships with a typechecked reference kit in [`docs/reference/api-standard/`](reference/api-standard/) and an 11-rule conformance linter — run it with `npx tsx docs/reference/api-standard/conformance.ts src/app/api`.
+- **[ADR-001: API Routing Standard (Path vs. Query)](architecture/ADR-001-api-path-vs-query.md)**: When an attribute belongs in the URI path versus the query string, plus the error (RFC 9457), concurrency, idempotency, caching, and versioning rules for every `/api/v1` collection resource. Ships with a typechecked reference kit in [`docs/reference/api-standard/`](reference/api-standard/) and an 11-rule conformance linter — run it with `npm run api:check`.
 
 ---
 

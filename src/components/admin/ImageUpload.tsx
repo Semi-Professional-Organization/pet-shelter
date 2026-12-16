@@ -52,7 +52,7 @@ function uploadWithProgress(
       } else {
         try {
           const errData = JSON.parse(xhr.responseText);
-          reject(new Error(errData.error || `Upload failed with HTTP ${xhr.status}`));
+          reject(new Error(errData.detail || `Upload failed with HTTP ${xhr.status}`));
         } catch {
           reject(new Error(`Upload failed with HTTP ${xhr.status}`));
         }

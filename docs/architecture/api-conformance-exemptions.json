@@ -1,0 +1,22 @@
+[
+  {
+    "route": "src/app/api/notifications/unsubscribe/route.ts",
+    "rule": "C9",
+    "reason": "RFC 8058 one-click POST: mail providers send no custom headers, so no Idempotency-Key can arrive, and unsubscribing twice writes the same values."
+  },
+  {
+    "route": "src/app/api/notifications/unsubscribe/route.ts",
+    "rule": "C4",
+    "reason": "The GET redirects to the preference page. It is not a collection."
+  },
+  {
+    "route": "src/app/api/notifications/unsubscribe/route.ts",
+    "rule": "C6",
+    "reason": "The link travels by email. A strict parse would fail an unsubscribe whose URL a mail tool added parameters to; `list` already maps to a closed set and the token is verified."
+  },
+  {
+    "route": "src/app/api/upload/route.ts",
+    "rule": "C9",
+    "reason": "Replay safety needs a durable key store, which serverless instances do not share in memory. Tracked in tasks/open/upload-posts-are-not-replay-safe.md."
+  }
+]
