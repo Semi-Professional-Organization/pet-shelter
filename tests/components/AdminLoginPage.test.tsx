@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import { routerMock } from "../setup/nextMocks";
 import { setupUser } from "./support/render";
 
@@ -173,7 +173,7 @@ describe("/admin/login Request Access", () => {
       within(form).getByLabelText(/How are you connected to the shelter/i),
       "I foster kittens for the shelter."
     );
-    await user.click(within(form).getByRole("button", { name: "Request Access" }));
+    await user.click(within(form).getByRole("button", { name: "Send Request" }));
 
     expect(auth.request).toHaveBeenCalledTimes(1);
     expect(auth.request).toHaveBeenCalledWith({
@@ -201,12 +201,55 @@ describe("/admin/login Request Access", () => {
 
     await user.type(within(form).getByLabelText(/Full Name/i), "Nurul Huda");
     await user.type(within(form).getByLabelText(/Email Address/i), "nurul@example.com");
-    await user.click(within(form).getByRole("button", { name: "Request Access" }));
+    await user.click(within(form).getByRole("button", { name: "Send Request" }));
 
     expect(screen.getByRole("alert")).toHaveTextContent(/Too many access requests/);
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
     expect(within(form).getByLabelText(/Full Name/i)).toHaveValue("Nurul Huda");
-    expect(within(form).getByRole("button", { name: "Request Access" })).toBeDisabled();
+    expect(within(form).getByRole("button", { name: "Send Request" })).toBeDisabled();
     expect(auth.enterAdminConsole).not.toHaveBeenCalled();
+  });
+
+  it("names the form's submit apart from the view switcher, and says when it is sending", async () => {
+    // Both were "Request Access", so a screen reader's button list held two of them.
+    let answer: (value: unknown) => void = () => {};
+    auth.request.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const user = setupUser();
+    render(<AdminLoginPage />);
+    const form = await openRequestForm(user);
+
+    expect(screen.getAllByRole("button", { name: "Request Access" })).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Request Access" })).toHaveAttribute("aria-pressed", "true");
+
+    await user.type(within(form).getByLabelText(/Full Name/i), "Nurul Huda");
+    await user.type(within(form).getByLabelText(/Email Address/i), "nurul@example.com");
+    await user.click(within(form).getByRole("button", { name: "Send Request" }));
+
+    expect(within(form).getByRole("button", { name: "Sending request..." })).toBeDisabled();
+    await act(async () => answer({ success: true, message: ACCESS_REQUEST_RECEIVED_MESSAGE }));
+    expect(within(form).getByRole("button", { name: "Send Request" })).toBeEnabled();
+  });
+});
+
+/**
+ * The two message regions stay mounted so a message is announced when it arrives. They are
+ * the first children of the card's body, and as children of a `space-y-*` stack each empty one
+ * still took the stack's bottom margin: every visit showed 24px more above the form than
+ * before they were added (measured in Chromium, 24px on main and 48px on the branch).
+ *
+ * jsdom lays nothing out, so this pins the mechanism: an empty region sits outside any
+ * `space-y-*` stack and carries no margin of its own.
+ */
+describe("/admin/login message regions", () => {
+  it.each(["login", "request"] as const)("add no space while empty, on the %s view", async (view) => {
+    const user = setupUser();
+    render(<AdminLoginPage />);
+    if (view === "request") await user.click(screen.getByRole("button", { name: "Request Access" }));
+
+    for (const region of [screen.getByRole("alert"), screen.getByRole("status")]) {
+      expect(region).toBeEmptyDOMElement();
+      expect(region.parentElement?.className).not.toMatch(/(^|\s)(sm:)?space-y-/);
+      expect(region.className).not.toMatch(/(^|\s)(sm:)?m[tby]?-/);
+    }
   });
 });

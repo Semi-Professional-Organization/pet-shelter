@@ -38,6 +38,14 @@ export interface InviteDraft {
 const EMPTY_INVITE: InviteDraft = { name: "", email: "", role: "STAFF" };
 
 /**
+ * A server action whose promise rejected: a network drop, a timeout, a deploy in between. The
+ * write may or may not have landed, so the message says how to find out rather than guess.
+ */
+const UNREACHABLE = "Could not reach the server. Refresh the page to see whether the change was made.";
+const UNREACHABLE_REQUEST =
+  "Could not reach the server. Refresh the page to see whether this request was handled.";
+
+/**
  * View-state controller for the staff roster.
  *
  * The roster itself is NOT held here. Every member action calls
@@ -91,11 +99,13 @@ export function useMemberTableController(
     const query = globalFilter.trim().toLowerCase();
     if (!query) return base;
 
+    // A request's role column holds the STAFF default but its row shows "No access", so its
+    // role is not searched: "staff" would otherwise match every request.
     return base.filter(
       (member) =>
         member.name.toLowerCase().includes(query) ||
         member.email.toLowerCase().includes(query) ||
-        member.role.toLowerCase().includes(query)
+        (!isAccessRequestRow(member) && member.role.toLowerCase().includes(query))
     );
   }, [members, statusFilter, globalFilter]);
 
@@ -116,6 +126,9 @@ export function useMemberTableController(
    * A lapsed one is left out (it can no longer be approved) and stays reachable through the
    * status filter, where it can still be rejected.
    *
+   * Ordered by expiry, which every ask sets to the same distance ahead: a renewed request
+   * keeps its row's first `createdAt`, and sorting by that put a request made today first.
+   *
    * ceiling: judged against `now`, the server's clock when the roster last arrived. A request
    * that lapses while the page sits open stays listed until the next refresh, and approving
    * it then gets the server's 409, which says so.
@@ -124,7 +137,11 @@ export function useMemberTableController(
     () =>
       members
         .filter((member) => isLiveAccessRequest(member, now))
-        .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()),
+        .sort(
+          (a, b) =>
+            new Date(a.accessRequestExpiresAt ?? 0).getTime() -
+            new Date(b.accessRequestExpiresAt ?? 0).getTime()
+        ),
     [members, now]
   );
 
@@ -143,14 +160,14 @@ export function useMemberTableController(
         return;
       }
 
-      // A successful invite can still carry a warning when the email bounced.
-      flashNotice(
-        res.error
-          ? res.error
-          : `Invitation sent to ${inviteDraft.email}. It expires in 72 hours.`
-      );
+      // A successful invite can still carry a warning when the email bounced. It asks the
+      // admin to Resend, so it stays up until the next action instead of fading with a notice.
+      if (res.error) setError(res.error);
+      else flashNotice(`Invitation sent to ${inviteDraft.email}. It expires in 72 hours.`);
       setIsInviteOpen(false);
       setInviteDraft(EMPTY_INVITE);
+    } catch {
+      setError(UNREACHABLE);
     } finally {
       setIsSubmitting(false);
     }
@@ -169,6 +186,8 @@ export function useMemberTableController(
       }
       flashNotice(`${roleEditTarget.name} is now ${pendingRole.replace(/_/g, " ").toLowerCase()}.`);
       setRoleEditTarget(null);
+    } catch {
+      setError(UNREACHABLE);
     } finally {
       setIsSubmitting(false);
       setBusyMemberId(null);
@@ -191,6 +210,8 @@ export function useMemberTableController(
             : `${member.name} has been reactivated.`
         );
         setSuspendTarget(null);
+      } catch {
+        setError(UNREACHABLE);
       } finally {
         setBusyMemberId(null);
       }
@@ -209,6 +230,8 @@ export function useMemberTableController(
           return;
         }
         flashNotice(`A fresh invitation has been sent to ${member.email}.`);
+      } catch {
+        setError(UNREACHABLE);
       } finally {
         setBusyMemberId(null);
       }
@@ -219,7 +242,12 @@ export function useMemberTableController(
   /*
    * Approve and Reject close their dialog on every answer, not only on success: the error
    * banner sits behind the modal, so a failure that kept the dialog open would be invisible.
-   * Every refusal they can get (already handled, lapsed, rate-limited) reads on its own.
+   * Every refusal they can get (already handled, changed, lapsed, rate-limited) reads on its
+   * own, and so does a call that never got an answer.
+   *
+   * Each sends the request's expiry as this page received it. A renewal moves it, so the
+   * server refuses a decision taken on a version of the request nobody here has read. Every
+   * PENDING row carries one; a row without it gets the server's "could not be read" refusal.
    */
 
   const handleApproveSubmit = useCallback(async () => {
@@ -229,19 +257,23 @@ export function useMemberTableController(
     setError(null);
     setBusyMemberId(target.id);
     try {
-      const res = await approveAccessRequest(target.id, role);
+      const res = await approveAccessRequest(target.id, role, target.accessRequestExpiresAt ?? "");
       if (!res.success) {
         setError(res.error || "Could not approve this request.");
         return;
       }
-      // As with inviteMember: approved, but the email bounced. The invitation exists and
-      // can be resent from the member's row.
+      // Approved, but the email bounced. The invitation exists and must be resent from the
+      // member's row, so this stays up until the next action instead of fading with a notice.
+      if (res.error) {
+        setError(res.error);
+        return;
+      }
       flashNotice(
-        res.error
-          ? res.error
-          : `${target.name} is approved as ${ROLE_LABELS[role]}. An invitation to set a password ` +
-              `has been sent to ${target.email}; it expires in ${INVITE_TTL_HOURS} hours.`
+        `${target.name} is approved as ${ROLE_LABELS[role]}. An invitation to set a password ` +
+          `has been sent to ${target.email}; it expires in ${INVITE_TTL_HOURS} hours.`
       );
+    } catch {
+      setError(UNREACHABLE_REQUEST);
     } finally {
       // Functional, so an answer arriving after the approver moved on to another request
       // closes only its own dialog and clears only its own row's spinner.
@@ -256,7 +288,7 @@ export function useMemberTableController(
     setError(null);
     setBusyMemberId(target.id);
     try {
-      const res = await rejectAccessRequest(target.id);
+      const res = await rejectAccessRequest(target.id, target.accessRequestExpiresAt ?? "");
       if (!res.success) {
         setError(res.error || "Could not reject this request.");
         return;
@@ -264,6 +296,8 @@ export function useMemberTableController(
       flashNotice(
         `${target.name}'s request has been rejected. Their name, email and note are kept on record.`
       );
+    } catch {
+      setError(UNREACHABLE_REQUEST);
     } finally {
       setRejectTarget((current) => (current?.id === target.id ? null : current));
       setBusyMemberId((current) => (current === target.id ? null : current));

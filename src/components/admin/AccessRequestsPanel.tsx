@@ -36,21 +36,42 @@ function formatDate(iso: string): string {
   });
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * When the person last asked. Every ask, a renewal included, sets the expiry
+ * ACCESS_REQUEST_TTL_DAYS ahead, while `createdAt` stays the row's first ask: a request renewed
+ * today showed the date of one that lapsed weeks ago.
+ */
+function lastAskedAt(request: MemberRecord): string {
+  if (!request.accessRequestExpiresAt) return request.createdAt;
+  const expiresAt = Date.parse(request.accessRequestExpiresAt);
+  return new Date(expiresAt - ACCESS_REQUEST_TTL_DAYS * DAY_MS).toISOString();
+}
+
+/** Where a dialog puts focus as it closes; Base UI's `finalFocus`. */
+type FinalFocus = React.ComponentProps<typeof DialogContent>["finalFocus"];
+
 /**
  * Live requests, oldest first, above the staff table. Renders nothing when there are none,
  * so the page carries no empty box on the days nobody asks.
+ *
+ * Each Approve button carries `data-approve-request` with its request's id, and the heading
+ * takes focus: that is where the table sends focus once a decision removes a row.
  */
 export function AccessRequestsPanel({
   requests,
   busyMemberId,
   onApprove,
   onReject,
+  headingRef,
 }: {
   /** Live requests only, already ordered: the controller's `accessRequests`. */
   requests: MemberRecord[];
   busyMemberId: string | null;
   onApprove: (request: MemberRecord) => void;
   onReject: (request: MemberRecord) => void;
+  headingRef?: React.Ref<HTMLHeadingElement>;
 }) {
   if (requests.length === 0) return null;
 
@@ -59,6 +80,8 @@ export function AccessRequestsPanel({
       <div className="border-b border-border bg-info-surface p-4 sm:p-5">
         <h2
           id="access-requests-heading"
+          ref={headingRef}
+          tabIndex={-1}
           className="flex items-center gap-2 font-heading text-lg font-bold text-foreground"
         >
           <Inbox className="size-4" />
@@ -74,6 +97,7 @@ export function AccessRequestsPanel({
       <ul className="divide-y divide-border/60">
         {requests.map((request) => {
           const isBusy = busyMemberId === request.id;
+          const askedAt = lastAskedAt(request);
           return (
             <li
               key={request.id}
@@ -86,13 +110,15 @@ export function AccessRequestsPanel({
                   </h3>
                   <p className="text-xs text-muted-foreground font-mono break-all">{request.email}</p>
                 </div>
+                {/* Height-capped: the note is public input, and 300 line breaks would
+                    otherwise make one request about 6,000px tall. */}
                 {request.accessRequestNote && (
-                  <p className="border-l-2 border-border pl-3 text-sm text-foreground whitespace-pre-wrap break-words">
+                  <p className="max-h-32 overflow-y-auto border-l-2 border-border pl-3 text-sm text-foreground whitespace-pre-wrap break-words">
                     {request.accessRequestNote}
                   </p>
                 )}
                 <p className="text-2xs text-muted-foreground">
-                  Requested <time dateTime={request.createdAt}>{formatDate(request.createdAt)}</time>
+                  Requested <time dateTime={askedAt}>{formatDate(askedAt)}</time>
                   {request.accessRequestExpiresAt && (
                     <>
                       {" · "}Lapses{" "}
@@ -112,6 +138,7 @@ export function AccessRequestsPanel({
                   disabled={isBusy}
                   onClick={() => onApprove(request)}
                   aria-label={`Approve ${request.name}'s request`}
+                  data-approve-request={request.id}
                   className="text-xs gap-1 text-success-text"
                 >
                   <UserCheck className="size-3" />
@@ -148,6 +175,7 @@ export function ApproveAccessRequestDialog({
   onRoleChange,
   onClose,
   onSubmit,
+  finalFocus,
 }: {
   target: MemberRecord | null;
   role: CanonicalRole;
@@ -155,10 +183,11 @@ export function ApproveAccessRequestDialog({
   onRoleChange: (role: CanonicalRole) => void;
   onClose: () => void;
   onSubmit: () => void;
+  finalFocus?: FinalFocus;
 }) {
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md" finalFocus={finalFocus}>
         <DialogHeader>
           <DialogTitle>{`Approve ${target?.name ?? ""}'s request`}</DialogTitle>
           <DialogDescription>
@@ -230,15 +259,17 @@ export function RejectAccessRequestDialog({
   isSubmitting,
   onClose,
   onConfirm,
+  finalFocus,
 }: {
   target: MemberRecord | null;
   isSubmitting: boolean;
   onClose: () => void;
   onConfirm: () => void;
+  finalFocus?: FinalFocus;
 }) {
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md" finalFocus={finalFocus}>
         <DialogHeader>
           <DialogTitle>{`Reject ${target?.name ?? ""}'s request?`}</DialogTitle>
           <DialogDescription>

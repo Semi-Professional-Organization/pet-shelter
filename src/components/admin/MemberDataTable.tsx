@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useCallback, useMemo, useRef } from "react";
 import {
   useReactTable,
   getCoreRowModel,
@@ -387,6 +387,45 @@ export function MemberDataTable({
     ]
   );
 
+  /*
+   * Focus once a decision closes its dialog. Base UI hands it back to the button that opened
+   * the dialog, but the revalidated roster then removes that button's row, or the whole panel
+   * with the last request, and focus fell to <body>. The roster can arrive before or after the
+   * dialog closes, so the target is one the decision cannot remove: the next request's Approve
+   * button, else the panel heading while other requests remain, else Invite Staff Member.
+   * Cancelling keeps Base UI's default and returns to the opener, whose row stays.
+   *
+   * ceiling: read from the panel's DOM as the dialog closes. If that same roster update also
+   * removes the neighbouring request (another admin handled it meanwhile), focus is lost as
+   * before. A decision taken from a row under the status filter also lands in the panel.
+   */
+  const panelHeadingRef = useRef<HTMLHeadingElement>(null);
+  const inviteButtonRef = useRef<HTMLButtonElement>(null);
+  /** The request whose dialog is closing on a decision; null when it closes on a cancel. */
+  const decidingIdRef = useRef<string | null>(null);
+
+  const focusAfterDecision = useCallback((): HTMLElement | boolean => {
+    const decidedId = decidingIdRef.current;
+    decidingIdRef.current = null;
+    if (decidedId === null) return true;
+
+    // Null once the panel has gone, which it does with its last request.
+    const heading = panelHeadingRef.current;
+    const invite = inviteButtonRef.current ?? true;
+    const buttons = Array.from(
+      heading?.closest("section")?.querySelectorAll<HTMLElement>("[data-approve-request]") ?? []
+    );
+    const at = buttons.findIndex((button) => button.dataset.approveRequest === decidedId);
+    // Its row is still listed (the roster has not arrived): a neighbour, or Invite if it was alone.
+    if (at >= 0) return buttons[at + 1] ?? buttons[at - 1] ?? invite;
+    // Its row has gone already, and the panel still holds others.
+    return heading ?? invite;
+  }, []);
+
+  /** Request rows (waiting or rejected) are what the table lists under these two filters. */
+  const listsRequests =
+    statusFilter === USER_STATUSES.PENDING || statusFilter === USER_STATUSES.REJECTED;
+
   const table = useReactTable({
     data: filteredMembers,
     columns,
@@ -401,11 +440,34 @@ export function MemberDataTable({
 
   return (
     <div className="space-y-6">
+      {/* Both live regions stay mounted, so an outcome is announced when it arrives. They sit
+          above the requests panel: Approve and Reject are pressed there, and below it the
+          answer was off-screen once a few requests were waiting. An empty region still takes
+          this stack's margin, so the wrappers opt out of it and the banners carry their own. */}
+      <div role="status" className="mb-0">
+        {notice && (
+          <div className="mb-6 border border-success-border bg-success-surface p-3.5 text-xs text-success-text flex items-center gap-2">
+            <CheckCircle2 className="size-4 shrink-0" />
+            <span>{notice}</span>
+          </div>
+        )}
+      </div>
+
+      <div role="alert" className="mb-0">
+        {error && (
+          <div className="mb-6 border border-destructive/30 bg-destructive/10 p-3.5 text-xs text-destructive flex items-center gap-2">
+            <AlertCircle className="size-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+      </div>
+
       <AccessRequestsPanel
         requests={accessRequests}
         busyMemberId={busyMemberId}
         onApprove={handleOpenApprove}
         onReject={handleOpenReject}
+        headingRef={panelHeadingRef}
       />
 
       {/* Toolbar */}
@@ -444,30 +506,15 @@ export function MemberDataTable({
           </div>
         </div>
 
-        <Button size="sm" onClick={handleOpenInvite} className="gap-1.5 text-xs font-semibold">
+        <Button
+          ref={inviteButtonRef}
+          size="sm"
+          onClick={handleOpenInvite}
+          className="gap-1.5 text-xs font-semibold"
+        >
           <UserPlus className="size-3.5" />
           Invite Staff Member
         </Button>
-      </div>
-
-      {/* Both live regions stay mounted, so an outcome is announced when it arrives; an
-          empty one collapses into its neighbours' margins and takes no space. */}
-      <div role="status">
-        {notice && (
-          <div className="border border-success-border bg-success-surface p-3.5 text-xs text-success-text flex items-center gap-2">
-            <CheckCircle2 className="size-4 shrink-0" />
-            <span>{notice}</span>
-          </div>
-        )}
-      </div>
-
-      <div role="alert">
-        {error && (
-          <div className="border border-destructive/30 bg-destructive/10 p-3.5 text-xs text-destructive flex items-center gap-2">
-            <AlertCircle className="size-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
       </div>
 
       {/* Roster */}
@@ -509,7 +556,11 @@ export function MemberDataTable({
                 <tr>
                   <td colSpan={columns.length} className="p-8 text-center text-muted-foreground">
                     <Users className="size-6 mx-auto mb-2 text-muted-foreground/60" />
-                    <p className="text-sm font-medium">No staff members match the selected filters.</p>
+                    <p className="text-sm font-medium">
+                      {listsRequests
+                        ? "No requests match the selected filters."
+                        : "No staff members match the selected filters."}
+                    </p>
                   </td>
                 </tr>
               )}
@@ -520,7 +571,8 @@ export function MemberDataTable({
         <div className="border-t border-border p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground bg-background">
           <div>
             Showing <strong className="text-foreground">{table.getRowModel().rows.length}</strong> of{" "}
-            <strong className="text-foreground">{filteredMembers.length}</strong> staff accounts
+            <strong className="text-foreground">{filteredMembers.length}</strong>{" "}
+            {listsRequests ? "requests" : "staff accounts"}
           </div>
 
           <div className="flex items-center gap-2">
@@ -555,14 +607,22 @@ export function MemberDataTable({
         isSubmitting={approveTarget !== null && busyMemberId === approveTarget.id}
         onRoleChange={setApproveRole}
         onClose={() => setApproveTarget(null)}
-        onSubmit={handleApproveSubmit}
+        onSubmit={() => {
+          decidingIdRef.current = approveTarget?.id ?? null;
+          handleApproveSubmit();
+        }}
+        finalFocus={focusAfterDecision}
       />
 
       <RejectAccessRequestDialog
         target={rejectTarget}
         isSubmitting={rejectTarget !== null && busyMemberId === rejectTarget.id}
         onClose={() => setRejectTarget(null)}
-        onConfirm={handleRejectSubmit}
+        onConfirm={() => {
+          decidingIdRef.current = rejectTarget?.id ?? null;
+          handleRejectSubmit();
+        }}
+        finalFocus={focusAfterDecision}
       />
 
       <InviteMemberDialog

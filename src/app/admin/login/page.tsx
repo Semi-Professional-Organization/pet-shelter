@@ -177,14 +177,15 @@ export default function AdminLoginPage() {
             </button>
           </div>
 
-          <div className="p-6 sm:p-8 space-y-6">
-            {/* Both live regions stay mounted, so a message is announced when it arrives; an
-                empty one collapses into its neighbours' margins and takes no space. The
-                countdown is hidden from them: it ticks every second, and the message already
-                says how long to wait. */}
+          <div className="p-6 sm:p-8">
+            {/* Both live regions stay mounted, so a message is announced when it arrives. The
+                body is not a `space-y-*` stack: that gave each empty region a bottom margin,
+                24px above the form on every visit. Each banner carries its own margin instead.
+                The countdown is hidden from them: it ticks every second, and the message
+                already says how long to wait. */}
             <div role="alert">
               {error && (
-                <div className="bg-destructive/10 border border-destructive/30 p-3.5 text-xs text-destructive flex items-center gap-2">
+                <div className="mb-6 bg-destructive/10 border border-destructive/30 p-3.5 text-xs text-destructive flex items-center gap-2">
                   {countdown ? <Clock className="size-4 shrink-0 animate-spin" /> : <AlertCircle className="size-4 shrink-0" />}
                   <span>
                     {error}{" "}
@@ -198,7 +199,7 @@ export default function AdminLoginPage() {
 
             <div role="status">
               {success && (
-                <div className="bg-success-surface border border-success-accent/30 p-3.5 text-xs text-success-text flex items-center gap-2">
+                <div className="mb-6 bg-success-surface border border-success-accent/30 p-3.5 text-xs text-success-text flex items-center gap-2">
                   <CheckCircle2 className="size-4 shrink-0" />
                   <span>{success}</span>
                 </div>
@@ -386,7 +387,9 @@ export default function AdminLoginPage() {
                     className="w-full text-xs font-semibold uppercase tracking-wider py-2.5 mt-3"
                   >
                     <Send className="size-3.5 mr-1.5" />
-                    {isSubmitting ? "Sending request..." : "Request Access"}
+                    {/* Not "Request Access": that is the view switcher's name, and a screen
+                        reader's button list held two of them. */}
+                    {isSubmitting ? "Sending request..." : "Send Request"}
                   </Button>
                 </form>
               </div>
