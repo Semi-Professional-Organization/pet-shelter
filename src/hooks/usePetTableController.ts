@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import { Pet } from "@/types/pet";
 import { PetFormInput } from "@/lib/validations/pet";
 import type { PhotoNotificationOptions } from "@/actions/pets";
@@ -78,6 +78,39 @@ export function usePetTableController(initialPets?: (Pet & { applicationCount?: 
     return { active: pets.length - archived, archived, all: pets.length };
   }, [pets]);
 
+  // Each row with writes in flight: the last copy of it the server confirmed, and the writes not
+  // yet answered, in the order they were sent. A failed write leaves the row as that confirmed
+  // copy with the others re-applied. Restoring the row its own write was sent from would bring
+  // back an earlier write's unconfirmed change: after a failed status change, the next one is
+  // refused as stale (#291), and that restore showed a status the database never held.
+  // ceiling: a pending write is re-applied to the client's copy, as the optimistic update was, so
+  // a write the server merged differently shows the client's version until a reload.
+  const inFlightRef = useRef(new Map<string, { confirmed: Pet; pending: ((pet: Pet) => Pet)[] }>());
+
+  /** Records a write to `sentFrom`'s row. Call the result once, with whether the server stored it. */
+  const trackWrite = (sentFrom: Pet, apply: (pet: Pet) => Pet) => {
+    const rows = inFlightRef.current;
+    const entry = rows.get(sentFrom.id) ?? { confirmed: sentFrom, pending: [] };
+    rows.set(sentFrom.id, entry);
+    entry.pending.push(apply);
+    return (stored: boolean): Pet => {
+      // Once only: a `.catch` after a success that threw must not drop another write's entry.
+      const at = entry.pending.indexOf(apply);
+      if (at >= 0) {
+        entry.pending.splice(at, 1);
+        if (stored) entry.confirmed = apply(entry.confirmed);
+      }
+      if (entry.pending.length === 0 && rows.get(sentFrom.id) === entry) rows.delete(sentFrom.id);
+      return entry.pending.reduce((pet, next) => next(pet), entry.confirmed);
+    };
+  };
+
+  /** The row as the server holds it under the writes still pending, after one was refused. */
+  const showRow = (row: Pet) => {
+    replacePet(row);
+    setLocalPets((prev) => (prev || pets).map((p) => (p.id === row.id ? row : p)));
+  };
+
   const handleOpenCreate = () => {
     setEditingPet(null);
     setIsFormOpen(true);
@@ -99,27 +132,20 @@ export function usePetTableController(initialPets?: (Pet & { applicationCount?: 
     setStatusError(null);
     if (editingPet) {
       const prevPet = pets.find((p) => p.id === editingPet.id);
+      // `mergePetEdit`, the rule the store and the server action use, not a spread of the
+      // form. A spread put the form's flat `vaccinated`, `goodWithDogs`, ... keys on the row and
+      // left its nested `medical` / `compatibility` stale, and the dialog resets from those, so
+      // reopening the row and saving again wrote the old flags back (#212). `localPets` shadows
+      // the store for the rest of the session, so this row is what the table, its Age column
+      // and the CSV export read.
+      // `applicationCount` survives: the merge starts from the row it is given.
+      const apply = (pet: Pet) => mergePetEdit(pet, data);
+      const settle = prevPet ? trackWrite(prevPet, apply) : undefined;
       updatePet(editingPet.id, data);
-      setLocalPets((prev) => {
-        const base = prev || pets;
-        // `mergePetEdit`, the rule the store and the server action use, not a spread of the
-        // form. A spread put the form's flat `vaccinated`, `goodWithDogs`, ... keys on the row and
-        // left its nested `medical` / `compatibility` stale, and the dialog resets from those, so
-        // reopening the row and saving again wrote the old flags back (#212). `localPets` shadows
-        // the store for the rest of the session, so this row is what the table, its Age column
-        // and the CSV export read.
-        // `applicationCount` survives: the merge starts from the row it is given.
-        return base.map((p) => (p.id === editingPet.id ? mergePetEdit(p, data) : p));
-      });
+      setLocalPets((prev) => (prev || pets).map((p) => (p.id === editingPet.id ? apply(p) : p)));
 
       const rollback = (errorMessage: string) => {
-        if (prevPet) {
-          replacePet(prevPet);
-          setLocalPets((prev) => {
-            const base = prev || pets;
-            return base.map((p) => (p.id === prevPet.id ? prevPet : p));
-          });
-        }
+        if (settle) showRow(settle(false));
         setStatusError(errorMessage);
       };
 
@@ -131,6 +157,7 @@ export function usePetTableController(initialPets?: (Pet & { applicationCount?: 
             rollback(res.error || "Failed to update pet.");
             return;
           }
+          settle?.(true);
           if (!res?.success) return;
           // Only now, with the save confirmed, are the stored photos it dropped deleted: on
           // "Remove image" they were only taken off the form, so a cancel or a refused save still
@@ -188,23 +215,15 @@ export function usePetTableController(initialPets?: (Pet & { applicationCount?: 
       setStatusError(null);
       const { pet, archive } = archiveCandidate;
       const prevPet = pets.find((p) => p.id === pet.id);
+      const deletedAt = archive ? new Date().toISOString() : null;
+      const apply = (p: Pet): Pet => ({ ...p, isArchived: archive, deletedAt });
+      const settle = prevPet ? trackWrite(prevPet, apply) : undefined;
 
       toggleArchivePet(pet.id, archive);
-      setLocalPets((prev) => {
-        const base = prev || pets;
-        return base.map((p) =>
-          p.id === pet.id ? { ...p, isArchived: archive, deletedAt: archive ? new Date().toISOString() : null } : p
-        );
-      });
+      setLocalPets((prev) => (prev || pets).map((p) => (p.id === pet.id ? apply(p) : p)));
 
       const rollback = (errorMessage: string) => {
-        if (prevPet) {
-          replacePet(prevPet);
-          setLocalPets((prev) => {
-            const base = prev || pets;
-            return base.map((p) => (p.id === prevPet.id ? prevPet : p));
-          });
-        }
+        if (settle) showRow(settle(false));
         setStatusError(errorMessage);
       };
 
@@ -212,7 +231,9 @@ export function usePetTableController(initialPets?: (Pet & { applicationCount?: 
         .then((res) => {
           if (res && !res.success) {
             rollback(res.error || "Failed to update archive status.");
+            return;
           }
+          settle?.(true);
         })
         .catch((err) => {
           console.warn("Background server archive sync:", err);
@@ -225,23 +246,16 @@ export function usePetTableController(initialPets?: (Pet & { applicationCount?: 
   const handleStatusChange = (id: string, newStatus: Pet["status"]) => {
     setStatusError(null);
     const prevPet = pets.find((p) => p.id === id);
+    // The server's rule, so a row moved out of rehabilitation opens in Edit without the fields
+    // the form refuses off that status (#208).
+    const apply = (pet: Pet) => withStatus(pet, newStatus);
+    const settle = prevPet ? trackWrite(prevPet, apply) : undefined;
 
     updatePetStatus(id, newStatus);
-    setLocalPets((prev) => {
-      const base = prev || pets;
-      // The server's rule, so a row moved out of rehabilitation opens in Edit without the fields
-      // the form refuses off that status (#208).
-      return base.map((p) => (p.id === id ? withStatus(p, newStatus) : p));
-    });
+    setLocalPets((prev) => (prev || pets).map((p) => (p.id === id ? apply(p) : p)));
 
     const rollback = (errorMessage: string) => {
-      if (prevPet) {
-        replacePet(prevPet);
-        setLocalPets((prev) => {
-          const base = prev || pets;
-          return base.map((p) => (p.id === id ? prevPet : p));
-        });
-      }
+      if (settle) showRow(settle(false));
       setStatusError(errorMessage);
     };
 
@@ -250,7 +264,9 @@ export function usePetTableController(initialPets?: (Pet & { applicationCount?: 
       .then((res) => {
         if (res && !res.success) {
           rollback(res.error || "Failed to update pet status.");
+          return;
         }
+        settle?.(true);
       })
       .catch((err) => {
         console.warn("Background server status sync:", err);

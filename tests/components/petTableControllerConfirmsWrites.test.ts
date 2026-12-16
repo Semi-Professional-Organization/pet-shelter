@@ -166,6 +166,75 @@ describe("the status the row showed (#291, #208)", () => {
   });
 });
 
+type WriteResult = Awaited<ReturnType<typeof actions.updatePetStatus>>;
+
+/** A Server Action answer the test releases when it chooses. */
+function deferred() {
+  let resolve!: (value: WriteResult) => void;
+  const promise = new Promise<WriteResult>((r) => (resolve = r));
+  return { promise, resolve };
+}
+
+describe("writes that overlap on one row", () => {
+  const shown = (result: { current: ReturnType<typeof usePetTableController> }) =>
+    result.current.state.pets.find((p) => p.id === "db-row")!;
+
+  it("shows the stored status when a write fails and the next is refused as stale", async () => {
+    const first = deferred();
+    const second = deferred();
+    vi.mocked(actions.updatePetStatus)
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+    const { result } = renderHook(() => usePetTableController([row({ status: "Available" })]));
+
+    act(() => result.current.handlers.handleStatusChange("db-row", "Pending"));
+    act(() => result.current.handlers.handleStatusChange("db-row", "Adopted"));
+    expect(actions.updatePetStatus).toHaveBeenLastCalledWith("db-row", "Adopted", { status: "Pending" });
+
+    // The database refused the first, so it still holds Available, and the second, sent from a
+    // row showing Pending, is refused by the stale-screen check (#291).
+    await act(async () => first.resolve({ success: false, error: "The database did not confirm this change." }));
+    await act(async () =>
+      second.resolve({ success: false, error: "This pet's status changed to Available since your screen loaded it." })
+    );
+
+    expect(shown(result).status).toBe("Available");
+    expect(result.current.state.statusError).toMatch(/changed to Available/);
+  });
+
+  it("keeps a confirmed write when a later one fails", async () => {
+    const first = deferred();
+    const second = deferred();
+    vi.mocked(actions.updatePetStatus)
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+    const { result } = renderHook(() => usePetTableController([row({ status: "Available" })]));
+
+    act(() => result.current.handlers.handleStatusChange("db-row", "Pending"));
+    act(() => result.current.handlers.handleStatusChange("db-row", "Adopted"));
+    await act(async () => first.resolve({ success: true }));
+    await act(async () => second.resolve({ success: false, error: "The database did not confirm this change." }));
+
+    expect(shown(result).status).toBe("Pending");
+  });
+
+  it("keeps a confirmed archive when a status change sent before it fails", async () => {
+    const status = deferred();
+    const archive = deferred();
+    vi.mocked(actions.updatePetStatus).mockReturnValueOnce(status.promise);
+    vi.mocked(actions.toggleArchivePet).mockReturnValueOnce(archive.promise);
+    const { result } = renderHook(() => usePetTableController([row({ status: "Available" })]));
+
+    act(() => result.current.handlers.handleStatusChange("db-row", "Pending"));
+    act(() => result.current.handlers.setArchiveCandidate({ pet: shown(result), archive: true }));
+    act(() => result.current.handlers.handleConfirmArchive());
+    await act(async () => status.resolve({ success: false, error: "The database did not confirm this change." }));
+    await act(async () => archive.resolve({ success: true }));
+
+    expect(shown(result)).toMatchObject({ status: "Available", isArchived: true });
+  });
+});
+
 describe("a stored photo the edit dropped (#273)", () => {
   /** Opens the row and saves it without its second gallery photo and with a new primary photo. */
   async function saveWithoutG2(
