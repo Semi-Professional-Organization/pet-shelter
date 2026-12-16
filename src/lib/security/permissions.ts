@@ -224,5 +224,6 @@ export function isCanonicalRole(role: unknown): role is CanonicalRole {
 
 /** True when `status` is a valid `UserStatus`. */
 export function isUserStatus(status: unknown): status is UserStatus {
-  return typeof status === "string" && status in USER_STATUSES;
+  // Own keys only: `in` walks the prototype chain, so "constructor" or "toString" passed.
+  return typeof status === "string" && Object.hasOwn(USER_STATUSES, status);
 }

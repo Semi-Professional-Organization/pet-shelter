@@ -241,7 +241,7 @@ export async function inviteMember(
       return {
         success: true,
         data: member,
-        error: `Account created, but the invitation email failed to send (${emailResult.error}). Use "Resend Invitation".`,
+        error: `Account created, but the invitation email failed to send (${emailResult.error}). Use "Resend" on their row.`,
         status: 201,
       };
     }
@@ -590,7 +590,7 @@ export async function approveAccessRequest(
       return {
         success: true,
         data: member,
-        error: `Request approved, but the invitation email failed to send (${emailResult.error}). Use "Resend Invitation".`,
+        error: `Request approved, but the invitation email failed to send (${emailResult.error}). Use "Resend" on their row.`,
         status: 200,
       };
     }

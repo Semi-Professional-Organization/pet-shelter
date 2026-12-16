@@ -380,7 +380,6 @@ export async function recordLogin(userId: string): Promise<void> {
 }
 
 /**
-/**
  * The single message shown for every failed redemption.
  *
  * `acceptInvitation` is unauthenticated, so distinct per-cause messages would

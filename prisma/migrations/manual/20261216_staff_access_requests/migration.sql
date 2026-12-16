@@ -38,6 +38,12 @@
 --
 -- Apply: paste this whole file into the Neon SQL editor for the production branch, then run
 -- the checks at the bottom. Then `npm run db:check-drift` should report no drift.
+--
+-- Rehearsed 2026-12-16 with rehearse.mjs beside this file, on in-memory PGlite (PostgreSQL 17),
+-- not against production: the enum gains both values in order, both columns arrive nullable
+-- with no default, no existing row changes, re-running is a no-op, the new values are writable
+-- after COMMIT, an off-enum status is still refused, and rollback.sql moves PENDING and
+-- REJECTED rows to SUSPENDED and is itself re-runnable. Ten checks, all passed.
 
 BEGIN;
 

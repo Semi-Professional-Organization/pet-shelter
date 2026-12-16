@@ -159,12 +159,19 @@ export async function loginAction(credentials: {
       details: { reason: `Account status is ${user.status}` },
     });
 
+    // An access request (PENDING or REJECTED) holds an unusable hash, so reaching here would
+    // need a matched password nobody chose. Should it happen anyway, it is answered as a wrong
+    // password: there is no invitation to point at, and a declined requester gets none.
+    const isAccessRequest =
+      user.status === USER_STATUSES.PENDING || user.status === USER_STATUSES.REJECTED;
     return {
       success: false,
       error:
         user.status === USER_STATUSES.SUSPENDED
           ? "This staff account has been suspended. Contact a shelter administrator."
-          : "This account has not been activated yet. Please use the invitation link sent to your email.",
+          : isAccessRequest
+            ? "Invalid staff email or password. Please check your credentials."
+            : "This account has not been activated yet. Please use the invitation link sent to your email.",
     };
   }
 
@@ -213,7 +220,9 @@ function requestRefusal(limit: { retryAfterSeconds: number } | { unavailable: tr
  * ACCESS_REQUEST_ALERT_WINDOW_MS across every instance, so a flood of requests is one email.
  *
  * ceiling: a request that arrives while the window is closed is not announced on its own; it
- * shows in the next alert's count only if another request opens a new window. The Members page
+ * shows in the next alert's count only if another request opens a new window. The window is
+ * also spent before any email is attempted, so if the mail provider fails, no alert goes out
+ * until the next window either. The Members page
  * is the source of truth, and its count is what an administrator acts on. The upgrade is a
  * trailing alert at the window's end, which needs a scheduler this deployment does not have.
  */
@@ -300,9 +309,15 @@ export async function requestAccessAction(data: {
 
   // 2. Record the request.
   //
-  // The unusable password is hashed on every path, not only the one that inserts, so how long
-  // this takes does not say which path ran. The cap is checked before the address is looked up,
-  // for the same reason: a full list refuses everyone alike.
+  // The unusable password is hashed on every path, not only the one that inserts, so the
+  // expensive step is the same whichever path runs. Every path past the cap then issues one
+  // lookup and one write: an INSERT for a new address, a conditional UPDATE (matching nothing
+  // unless the request lapsed) for an existing one. The cap is checked before the address is
+  // looked up, so a full list refuses everyone alike.
+  //
+  // ceiling: an INSERT and a no-op UPDATE do not take identical time, so a caller timing many
+  // requests could in principle still tell a new address from a known one. The scrypt hash and
+  // network jitter dwarf the difference; closing it fully needs a constant-time response delay.
   const passwordHash = await unusablePasswordHash();
   const now = new Date();
   const expiresAt = new Date(now.getTime() + ACCESS_REQUEST_TTL_DAYS * 24 * 60 * 60 * 1000);
