@@ -54,6 +54,24 @@ describe("transparency Audit Reports tab", () => {
     expect(screen.queryByText(/Your role cannot upload files/)).toBeNull();
   });
 
+  it("shows the reason the endpoint gave when it refuses a file", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ code: "file_too_large", detail: "File size exceeds 10MB limit" }), {
+          status: 400,
+          headers: { "Content-Type": "application/problem+json" },
+        }),
+      ),
+    );
+    await openAuditReports();
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+
+    await setupUser().upload(input!, new File(["%PDF"], "audit.pdf", { type: "application/pdf" }));
+
+    expect(await screen.findByText("File size exceeds 10MB limit")).toBeInTheDocument();
+  });
+
   it("opens for a member the page admitted, whatever the browser's cached role says", async () => {
     // The page renders this editor only after its server gate admitted the member. The editor
     // used to check again from the browser's copy, and a stale one showed "Insufficient

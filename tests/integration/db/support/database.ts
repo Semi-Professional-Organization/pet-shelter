@@ -61,13 +61,9 @@ const LOCAL_HOSTS = new Set([
  * after every file, and the suites insert rows. That is fine against a throwaway
  * container and unacceptable anywhere else.
  *
- * The guard is not hypothetical. `tests/setup/integrationEnv.ts` loads `.env.local`
- * into this tier so that `DATABASE_URL` is populated at all, and on a developer
- * machine `.env.local` points at a hosted Neon branch. Running
- * `vitest --project integration-db` directly — without the `npm run test:db`
- * wrapper that pins localhost — would therefore aim the probes at that branch.
- * `npm run test:db` remains the supported entry point; this makes the unsupported
- * one fail loudly rather than quietly write to someone's real database.
+ * `npm run test:db` pins localhost. A direct Vitest invocation can supply its
+ * own target, so refuse a non-local URL unless the invoking environment opts
+ * in explicitly with `ALLOW_REMOTE_DB_TESTS=true`.
  */
 export function assertProbeTargetIsLocal(url: string): void {
   if (process.env.ALLOW_REMOTE_DB_TESTS === "true") return;

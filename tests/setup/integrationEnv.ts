@@ -1,42 +1,15 @@
-import { resolve } from "node:path";
-import { existsSync } from "node:fs";
-import { config as loadDotenv } from "dotenv";
 import { afterAll } from "vitest";
+import { AMBIENT_VARIABLES } from "./ambientVariables";
 
 /**
- * Tier-3b environment wiring, registered on the `integration-db` project only.
- *
- * Two jobs, both of which have to happen before anything from `src/lib` loads:
- *
- *  1. Put `DATABASE_URL` (and the auth secrets) into `process.env`.
- *  2. Close the pg pool when the run ends.
- *
- * Ordering matters. `setupFiles` are evaluated in order, and
- * `@/lib/server/prisma` reads `DATABASE_URL` once, when it first loads.
- * Registering this file after anything that loads it would leave Prisma with no
- * database at all, and every strict assertion would then fail for a missing
- * connection instead of the real schema, which is indistinguishable from a
- * genuine failure.
+ * Keep the database target set by npm or CI, and the optional explicit opt-in
+ * used by direct Vitest invocations against a disposable remote database.
+ * Ignore dotenv files and clear other inherited app and PostgreSQL settings
+ * before Prisma or any code under test loads.
  */
-
-/**
- * Vitest does not read `.env.local`.
- *
- * That is a Next.js behaviour, not a Vite one — Vite exposes only `VITE_`-
- * prefixed variables, and only on `import.meta.env`, never on `process.env`.
- * Nothing in `vitest.config.mts` fills the gap, so without this call (or a
- * `DATABASE_URL` exported by the npm script) this lane would have no database.
- *
- * `.env.local` first (developer machine), then `.env` (CI writes one next to
- * its service container). `override: false` is the default and is what makes an
- * explicitly exported `DATABASE_URL` win over the file — which is exactly how
- * the "point it at a nonexistent database and prove the suite goes red" check
- * is performed.
- */
-for (const filename of [".env.local", ".env"]) {
-  const path = resolve(process.cwd(), filename);
-  if (existsSync(path)) {
-    loadDotenv({ path, quiet: true });
+for (const name of AMBIENT_VARIABLES) {
+  if (name !== "DATABASE_URL" && name !== "ALLOW_REMOTE_DB_TESTS") {
+    delete process.env[name];
   }
 }
 

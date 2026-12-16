@@ -46,7 +46,7 @@ describe("playwright.config.ts web server", () => {
 
   beforeEach(() => {
     restoreEnv = snapshotProcessEnv();
-    for (const key of ["DATABASE_URL", "RESEND_API_KEY", "E2E_ALLOW_REMOTE_DATABASE", "CI"]) {
+    for (const key of ["DATABASE_URL", "RESEND_API_KEY", "ALLOW_REMOTE_DB", "E2E_ALLOW_REMOTE_DATABASE", "CI"]) {
       delete process.env[key];
     }
     vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -77,11 +77,19 @@ describe("playwright.config.ts web server", () => {
     }
   }
 
-  it("starts the server with no database and no mail key when .env.local names a remote database", async () => {
-    const webServer = await loadConfig(`DATABASE_URL=${REMOTE_URL}\nRESEND_API_KEY=re_fake_not_a_real_key\n`);
+  it("starts offline when .env.local names a remote database without the E2E opt-in", async () => {
+    const webServer = await loadConfig(
+      `DATABASE_URL=${REMOTE_URL}\nALLOW_REMOTE_DB=true\nRESEND_API_KEY=re_fake_not_a_real_key\n`,
+    );
 
-    expect(webServer.env).toEqual({ DATABASE_URL: "", RESEND_API_KEY: "" });
+    expect(webServer.env).toEqual({ DATABASE_URL: "", ALLOW_REMOTE_DB: "", RESEND_API_KEY: "" });
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("E2E_ALLOW_REMOTE_DATABASE"));
+  });
+
+  it("forwards an explicit E2E remote opt-in to the development server", async () => {
+    const webServer = await loadConfig(`DATABASE_URL=${REMOTE_URL}\nE2E_ALLOW_REMOTE_DATABASE=true\n`);
+
+    expect(webServer.env).toEqual({ DATABASE_URL: REMOTE_URL, ALLOW_REMOTE_DB: "true", RESEND_API_KEY: "" });
   });
 
   it("fails in CI rather than quietly running a database job without its database", async () => {
