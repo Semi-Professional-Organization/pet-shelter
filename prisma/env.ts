@@ -70,10 +70,29 @@ const LOCAL_HOSTS = new Set([
 /** True when `url` points at Postgres on this machine. Unparseable URLs are not local. */
 export function isLocalDatabaseUrl(url: string): boolean {
   try {
-    return LOCAL_HOSTS.has(new URL(url).hostname);
+    const parsed = new URL(url);
+    // node-postgres lets a connection-string query parameter override the host.
+    return (
+      (parsed.protocol === "postgresql:" || parsed.protocol === "postgres:") &&
+      LOCAL_HOSTS.has(parsed.hostname) &&
+      !parsed.searchParams.has("host") &&
+      !parsed.searchParams.has("hostaddr")
+    );
   } catch {
     return false;
   }
+}
+
+/** Development must opt in before using a database outside the local allow-list. */
+export function assertDevDatabaseIsLocal(env: Record<string, string | undefined> = process.env): void {
+  const url = env.DATABASE_URL;
+  if (!url || isLocalDatabaseUrl(url) || env.ALLOW_REMOTE_DB === "true") return;
+
+  throw new Error(
+    "Refusing to start next dev with a non-local DATABASE_URL. " +
+      "Use a local Postgres URL or set DATABASE_URL to an empty value for offline development. " +
+      "Set ALLOW_REMOTE_DB=true only when deliberately using a disposable remote database."
+  );
 }
 
 /**
