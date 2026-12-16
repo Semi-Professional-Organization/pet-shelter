@@ -15,14 +15,17 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Loader2,
   MailWarning,
   Search,
   Send,
   ShieldCheck,
   ShieldOff,
+  UserCheck,
   UserCog,
   UserPlus,
+  UserX,
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -36,8 +39,13 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { InviteMemberDialog } from "@/components/admin/InviteMemberDialog";
-import { useMemberTableController } from "@/hooks/useMemberTableController";
-import type { MemberRecord } from "@/lib/domain/member";
+import {
+  AccessRequestsPanel,
+  ApproveAccessRequestDialog,
+  RejectAccessRequestDialog,
+} from "@/components/admin/AccessRequestsPanel";
+import { isAccessRequestRow, useMemberTableController } from "@/hooks/useMemberTableController";
+import { isLiveAccessRequest, type MemberRecord } from "@/lib/domain/member";
 import {
   CANONICAL_ROLES,
   ROLE_DESCRIPTIONS,
@@ -60,6 +68,18 @@ const STATUS_BADGE: Record<UserStatus, string> = {
   ACTIVE: "bg-success-surface text-success-text border-success-border",
   INVITED: "bg-warning-surface text-warning-text border-warning-border",
   SUSPENDED: "bg-danger-surface text-danger-text border-danger-border",
+  // An access request waits on an administrator; a rejected one is a closed record.
+  PENDING: "bg-info-surface text-info-text border-info-border",
+  REJECTED: "bg-neutral-surface text-neutral-text border-neutral-border",
+};
+
+/** One name per status, for the badge and the filter alike. */
+const STATUS_LABEL: Record<UserStatus, string> = {
+  ACTIVE: "Active",
+  INVITED: "Invited",
+  SUSPENDED: "Suspended",
+  PENDING: "Access request",
+  REJECTED: "Rejected",
 };
 
 function formatLastLogin(iso: string | null): { label: string; muted: boolean } {
@@ -82,6 +102,7 @@ function formatLastLogin(iso: string | null): { label: string; muted: boolean } 
 export function MemberDataTable({
   members,
   currentUserId,
+  now,
 }: {
   /**
    * The roster as the server last rendered it. Not copied into client state:
@@ -90,8 +111,14 @@ export function MemberDataTable({
    */
   members: MemberRecord[];
   currentUserId: string;
+  /**
+   * The server's clock when it rendered `members`, in epoch milliseconds: what decides
+   * whether an access request has lapsed, in the panel and the table alike. Taken from the
+   * server, as BulletinDataTable's `today` is, so the server render and its hydration agree.
+   */
+  now: number;
 }) {
-  const { state, handlers } = useMemberTableController(members, currentUserId);
+  const { state, handlers } = useMemberTableController(members, currentUserId, now);
   const {
     filteredMembers,
     counts,
@@ -103,6 +130,10 @@ export function MemberDataTable({
     roleEditTarget,
     pendingRole,
     suspendTarget,
+    accessRequests,
+    approveTarget,
+    approveRole,
+    rejectTarget,
     busyMemberId,
     isSubmitting,
     error,
@@ -117,12 +148,19 @@ export function MemberDataTable({
     setRoleEditTarget,
     setPendingRole,
     setSuspendTarget,
+    setApproveTarget,
+    setApproveRole,
+    setRejectTarget,
     handleOpenInvite,
     handleOpenRoleEdit,
     handleInviteSubmit,
     handleRoleSubmit,
     handleStatusChange,
     handleResendInvite,
+    handleOpenApprove,
+    handleOpenReject,
+    handleApproveSubmit,
+    handleRejectSubmit,
   } = handlers;
 
   const columns = useMemo<ColumnDef<MemberRecord>[]>(
@@ -136,7 +174,13 @@ export function MemberDataTable({
           return (
             <div>
               <div className="flex items-center gap-1.5 font-heading text-base font-bold text-foreground">
-                <span className={member.status === "SUSPENDED" ? "text-muted-foreground" : ""}>
+                <span
+                  className={
+                    member.status === "SUSPENDED" || member.status === "REJECTED"
+                      ? "text-muted-foreground"
+                      : ""
+                  }
+                >
                   {member.name}
                 </span>
                 {isSelf && (
@@ -154,6 +198,10 @@ export function MemberDataTable({
         accessorKey: "role",
         header: "Role",
         cell: ({ row }) => {
+          // A request holds no access yet, whatever default the row's role column carries.
+          if (isAccessRequestRow(row.original)) {
+            return <span className="text-xs text-muted-foreground">No access</span>;
+          }
           const role = row.original.role;
           return (
             <span
@@ -174,18 +222,25 @@ export function MemberDataTable({
             member.status === "INVITED" &&
             member.inviteExpiresAt !== null &&
             new Date(member.inviteExpiresAt).getTime() < Date.now();
+          const lapsed = member.status === "PENDING" && !isLiveAccessRequest(member, now);
 
           return (
             <div className="space-y-1">
               <span
                 className={`inline-flex items-center border px-2 py-0.5 text-2xs font-bold uppercase tracking-wider ${STATUS_BADGE[member.status]}`}
               >
-                {member.status}
+                {STATUS_LABEL[member.status]}
               </span>
               {expired && (
                 <p className="flex items-center gap-1 text-2xs font-semibold text-destructive">
                   <MailWarning className="size-3" />
                   Invitation expired
+                </p>
+              )}
+              {lapsed && (
+                <p className="flex items-center gap-1 text-2xs font-semibold text-destructive">
+                  <Clock className="size-3" />
+                  Request lapsed
                 </p>
               )}
             </div>
@@ -211,6 +266,43 @@ export function MemberDataTable({
           const member = row.original;
           const isSelf = member.id === currentUserId;
           const isBusy = busyMemberId === member.id;
+
+          // A request is not a member: Edit Role, Suspend, Reactivate and Resend do not apply,
+          // and the server refuses them. A waiting one is approved or rejected here as in the
+          // panel; a lapsed one can only be rejected, and this filter is the only place it shows.
+          // A rejected one has no action: Invite Staff Member reuses its row if wanted.
+          if (isAccessRequestRow(member)) {
+            if (member.status !== USER_STATUSES.PENDING) return null;
+            return (
+              <div className="flex items-center gap-1.5">
+                {isBusy && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
+                {isLiveAccessRequest(member, now) && (
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    disabled={isBusy}
+                    onClick={() => handleOpenApprove(member)}
+                    aria-label={`Approve ${member.name}'s request`}
+                    className="text-xs gap-1 text-success-text"
+                  >
+                    <UserCheck className="size-3" />
+                    Approve
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  size="xs"
+                  disabled={isBusy}
+                  onClick={() => handleOpenReject(member)}
+                  aria-label={`Reject ${member.name}'s request`}
+                  className="text-xs gap-1 text-destructive hover:text-destructive"
+                >
+                  <UserX className="size-3" />
+                  Reject
+                </Button>
+              </div>
+            );
+          }
 
           return (
             <div className="flex items-center gap-1.5">
@@ -282,7 +374,17 @@ export function MemberDataTable({
         },
       },
     ],
-    [currentUserId, busyMemberId, handleOpenRoleEdit, handleResendInvite, handleStatusChange, setSuspendTarget]
+    [
+      currentUserId,
+      now,
+      busyMemberId,
+      handleOpenRoleEdit,
+      handleResendInvite,
+      handleStatusChange,
+      setSuspendTarget,
+      handleOpenApprove,
+      handleOpenReject,
+    ]
   );
 
   const table = useReactTable({
@@ -299,6 +401,13 @@ export function MemberDataTable({
 
   return (
     <div className="space-y-6">
+      <AccessRequestsPanel
+        requests={accessRequests}
+        busyMemberId={busyMemberId}
+        onApprove={handleOpenApprove}
+        onReject={handleOpenReject}
+      />
+
       {/* Toolbar */}
       <div className="border border-border bg-card p-4 sm:p-5 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
         <div className="flex flex-1 flex-wrap items-center gap-3">
@@ -326,9 +435,11 @@ export function MemberDataTable({
               className="bg-background border border-input text-xs font-semibold px-3 py-2 text-foreground focus:ring-1 focus:ring-foreground"
             >
               <option value="all">All Members ({counts.all})</option>
-              <option value={USER_STATUSES.ACTIVE}>Active ({counts.ACTIVE})</option>
-              <option value={USER_STATUSES.INVITED}>Invited ({counts.INVITED})</option>
-              <option value={USER_STATUSES.SUSPENDED}>Suspended ({counts.SUSPENDED})</option>
+              {(Object.keys(STATUS_LABEL) as UserStatus[]).map((status) => (
+                <option key={status} value={status}>
+                  {STATUS_LABEL[status]} ({counts[status]})
+                </option>
+              ))}
             </select>
           </div>
         </div>
@@ -339,19 +450,25 @@ export function MemberDataTable({
         </Button>
       </div>
 
-      {notice && (
-        <div className="border border-success-border bg-success-surface p-3.5 text-xs text-success-text flex items-center gap-2">
-          <CheckCircle2 className="size-4 shrink-0" />
-          <span>{notice}</span>
-        </div>
-      )}
+      {/* Both live regions stay mounted, so an outcome is announced when it arrives; an
+          empty one collapses into its neighbours' margins and takes no space. */}
+      <div role="status">
+        {notice && (
+          <div className="border border-success-border bg-success-surface p-3.5 text-xs text-success-text flex items-center gap-2">
+            <CheckCircle2 className="size-4 shrink-0" />
+            <span>{notice}</span>
+          </div>
+        )}
+      </div>
 
-      {error && (
-        <div className="border border-destructive/30 bg-destructive/10 p-3.5 text-xs text-destructive flex items-center gap-2">
-          <AlertCircle className="size-4 shrink-0" />
-          <span>{error}</span>
-        </div>
-      )}
+      <div role="alert">
+        {error && (
+          <div className="border border-destructive/30 bg-destructive/10 p-3.5 text-xs text-destructive flex items-center gap-2">
+            <AlertCircle className="size-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+      </div>
 
       {/* Roster */}
       <div className="border border-border bg-card overflow-hidden">
@@ -376,7 +493,9 @@ export function MemberDataTable({
                   <tr
                     key={row.id}
                     className={`hover:bg-muted/30 transition-colors ${
-                      row.original.status === "SUSPENDED" ? "bg-muted/15 opacity-80" : ""
+                      row.original.status === "SUSPENDED" || row.original.status === "REJECTED"
+                        ? "bg-muted/15 opacity-80"
+                        : ""
                     }`}
                   >
                     {row.getVisibleCells().map((cell) => (
@@ -429,6 +548,22 @@ export function MemberDataTable({
           </div>
         </div>
       </div>
+
+      <ApproveAccessRequestDialog
+        target={approveTarget}
+        role={approveRole}
+        isSubmitting={approveTarget !== null && busyMemberId === approveTarget.id}
+        onRoleChange={setApproveRole}
+        onClose={() => setApproveTarget(null)}
+        onSubmit={handleApproveSubmit}
+      />
+
+      <RejectAccessRequestDialog
+        target={rejectTarget}
+        isSubmitting={rejectTarget !== null && busyMemberId === rejectTarget.id}
+        onClose={() => setRejectTarget(null)}
+        onConfirm={handleRejectSubmit}
+      />
 
       <InviteMemberDialog
         open={isInviteOpen}

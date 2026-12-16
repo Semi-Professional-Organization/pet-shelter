@@ -34,6 +34,12 @@ export default async function AdminMembersPage() {
     ? null
     : "Could not reach the staff database. The roster below may be incomplete — refresh before making changes.";
 
+  // Which access requests have lapsed is judged against the server's clock, read once here,
+  // so the server render and the browser's hydration agree. The purity rule guards components
+  // that re-render; this one is async and renders once per request (force-dynamic above).
+  // eslint-disable-next-line react-hooks/purity
+  const now = Date.now();
+
   return (
     <div className="space-y-6">
       <div>
@@ -41,8 +47,8 @@ export default async function AdminMembersPage() {
           Staff &amp; Permissions
         </h1>
         <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
-          Invite shelter staff, assign the access level their work requires, and suspend
-          accounts that should no longer reach the admin console.
+          Review requests for access, invite shelter staff, assign the access level their work
+          requires, and suspend accounts that should no longer reach the admin console.
         </p>
       </div>
 
@@ -52,7 +58,7 @@ export default async function AdminMembersPage() {
         </div>
       )}
 
-      <MemberDataTable members={result.data ?? []} currentUserId={session.id} />
+      <MemberDataTable members={result.data ?? []} currentUserId={session.id} now={now} />
     </div>
   );
 }

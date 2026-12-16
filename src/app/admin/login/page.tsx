@@ -10,19 +10,27 @@ import {
   ShieldCheck,
   UserPlus,
   LogIn,
-  KeyRound,
+  Send,
   CheckCircle2,
   Eye,
   EyeOff,
   Clock,
 } from "lucide-react";
-import { enterAdminConsole, registerStaff, signInStaff } from "@/lib/client/adminAuth";
+import { enterAdminConsole, requestStaffAccess, signInStaff } from "@/lib/client/adminAuth";
+import {
+  ACCESS_REQUEST_NAME_MAX_LENGTH,
+  ACCESS_REQUEST_NOTE_MAX_LENGTH,
+  ACCESS_REQUEST_TTL_DAYS,
+} from "@/lib/domain/member";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+
+const EMPTY_REQUEST = { name: "", email: "", note: "" };
 
 export default function AdminLoginPage() {
-  const [activeTab, setActiveTab] = useState<"login" | "register">("login");
+  const [activeTab, setActiveTab] = useState<"login" | "request">("login");
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -32,13 +40,7 @@ export default function AdminLoginPage() {
   // Form states
   const [loginData, setLoginData] = useState({ email: "", password: "" });
 
-  const [regData, setRegData] = useState({
-    name: "",
-    email: "",
-    password: "",
-    confirmPassword: "",
-    inviteCode: "",
-  });
+  const [requestData, setRequestData] = useState(EMPTY_REQUEST);
 
   // Countdown timer for rate limiting
   useEffect(() => {
@@ -72,38 +74,36 @@ export default function AdminLoginPage() {
     }
   };
 
-  const handleRegisterSubmit = async (e: React.FormEvent) => {
+  // A request signs nobody in, so success stays on this page: no cached user, no
+  // `enterAdminConsole`. The reply is the server's, identical for every address (#322).
+  const handleRequestSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setSuccess(null);
-
-    if (regData.password !== regData.confirmPassword) {
-      setError("Passwords do not match. Please verify.");
-      return;
-    }
-    if (regData.password.length < 8) {
-      setError("Password must be at least 8 characters.");
-      return;
-    }
-
     setIsSubmitting(true);
-    const result = await registerStaff({
-      name: regData.name,
-      email: regData.email,
-      password: regData.password,
-      staffInviteCode: regData.inviteCode,
+
+    const result = await requestStaffAccess({
+      name: requestData.name,
+      email: requestData.email,
+      note: requestData.note,
     });
 
     if (result.success) {
-      setSuccess("Account created successfully! Redirecting...");
-      enterAdminConsole();
+      setSuccess(result.message ?? null);
+      setRequestData(EMPTY_REQUEST);
     } else {
       if (result.retryAfterSeconds) {
         setCountdown(result.retryAfterSeconds);
       }
-      setError(result.error || "Registration failed. Please check your details.");
-      setIsSubmitting(false);
+      setError(result.error || "Your request could not be sent. Please check your details.");
     }
+    setIsSubmitting(false);
+  };
+
+  const switchTab = (tab: "login" | "request") => {
+    setActiveTab(tab);
+    setError(null);
+    setSuccess(null);
   };
 
   const handleQuickDemoLogin = async (email: string, pass: string) => {
@@ -151,7 +151,8 @@ export default function AdminLoginPage() {
           <div className="grid grid-cols-2 border-b border-border text-xs font-bold uppercase tracking-wider">
             <button
               type="button"
-              onClick={() => { setActiveTab("login"); setError(null); }}
+              aria-pressed={activeTab === "login"}
+              onClick={() => switchTab("login")}
               className={`py-3.5 flex items-center justify-center gap-2 transition-colors border-b-2 ${
                 activeTab === "login"
                   ? "border-foreground text-foreground bg-background"
@@ -163,34 +164,46 @@ export default function AdminLoginPage() {
             </button>
             <button
               type="button"
-              onClick={() => { setActiveTab("register"); setError(null); }}
+              aria-pressed={activeTab === "request"}
+              onClick={() => switchTab("request")}
               className={`py-3.5 flex items-center justify-center gap-2 transition-colors border-b-2 ${
-                activeTab === "register"
+                activeTab === "request"
                   ? "border-foreground text-foreground bg-background"
                   : "border-transparent text-muted-foreground hover:text-foreground bg-muted/40"
               }`}
             >
               <UserPlus className="size-3.5" />
-              Create Account
+              Request Access
             </button>
           </div>
 
           <div className="p-6 sm:p-8 space-y-6">
-            {error && (
-              <div className="bg-destructive/10 border border-destructive/30 p-3.5 text-xs text-destructive flex items-center gap-2">
-                {countdown ? <Clock className="size-4 shrink-0 animate-spin" /> : <AlertCircle className="size-4 shrink-0" />}
-                <span>
-                  {error} {countdown && countdown > 0 ? `(${countdown}s remaining)` : null}
-                </span>
-              </div>
-            )}
+            {/* Both live regions stay mounted, so a message is announced when it arrives; an
+                empty one collapses into its neighbours' margins and takes no space. The
+                countdown is hidden from them: it ticks every second, and the message already
+                says how long to wait. */}
+            <div role="alert">
+              {error && (
+                <div className="bg-destructive/10 border border-destructive/30 p-3.5 text-xs text-destructive flex items-center gap-2">
+                  {countdown ? <Clock className="size-4 shrink-0 animate-spin" /> : <AlertCircle className="size-4 shrink-0" />}
+                  <span>
+                    {error}{" "}
+                    <span aria-hidden="true">
+                      {countdown && countdown > 0 ? `(${countdown}s remaining)` : null}
+                    </span>
+                  </span>
+                </div>
+              )}
+            </div>
 
-            {success && (
-              <div className="bg-success-surface border border-success-accent/30 p-3.5 text-xs text-success-text flex items-center gap-2">
-                <CheckCircle2 className="size-4 shrink-0" />
-                <span>{success}</span>
-              </div>
-            )}
+            <div role="status">
+              {success && (
+                <div className="bg-success-surface border border-success-accent/30 p-3.5 text-xs text-success-text flex items-center gap-2">
+                  <CheckCircle2 className="size-4 shrink-0" />
+                  <span>{success}</span>
+                </div>
+              )}
+            </div>
 
             {/* TAB 1: SIGN IN */}
             {activeTab === "login" && (
@@ -288,113 +301,83 @@ export default function AdminLoginPage() {
               </div>
             )}
 
-            {/* TAB 2: REGISTER */}
-            {activeTab === "register" && (
+            {/* TAB 2: REQUEST ACCESS. Records a request a Super Admin reviews; it creates no
+                account and signs nobody in (#322). */}
+            {activeTab === "request" && (
               <div className="space-y-5">
                 <div>
-                  <h2 className="text-base font-bold text-foreground">Create Staff / Volunteer Account</h2>
+                  <h2 id="request-access-heading" className="text-base font-bold text-foreground">
+                    Request Staff Access
+                  </h2>
                   <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                    Register with scrypt encrypted authentication and direct role assignment.
+                    A Super Admin reviews every request. If yours is approved, you will receive an
+                    invitation email to set your password. Requests lapse after{" "}
+                    {ACCESS_REQUEST_TTL_DAYS} days.
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">
+                    We keep your name, email and note to review the request.
                   </p>
                 </div>
 
-                <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
+                <form
+                  aria-labelledby="request-access-heading"
+                  onSubmit={handleRequestSubmit}
+                  className="space-y-3.5"
+                >
                   <div className="space-y-1">
-                    <Label htmlFor="reg-name" className="text-xs font-bold uppercase tracking-wider">
+                    <Label htmlFor="request-name" className="text-xs font-bold uppercase tracking-wider">
                       Full Name
                     </Label>
                     <Input
-                      id="reg-name"
+                      id="request-name"
                       type="text"
                       required
-                      value={regData.name}
-                      onChange={(e) => setRegData((prev) => ({ ...prev, name: e.target.value }))}
+                      autoComplete="name"
+                      maxLength={ACCESS_REQUEST_NAME_MAX_LENGTH}
+                      value={requestData.name}
+                      onChange={(e) => setRequestData((prev) => ({ ...prev, name: e.target.value }))}
                       placeholder="e.g. Nurul Huda"
                       className="text-sm py-2"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <Label htmlFor="reg-email" className="text-xs font-bold uppercase tracking-wider">
+                    <Label htmlFor="request-email" className="text-xs font-bold uppercase tracking-wider">
                       Email Address
                     </Label>
                     <Input
-                      id="reg-email"
+                      id="request-email"
                       type="email"
                       required
-                      value={regData.email}
-                      onChange={(e) => setRegData((prev) => ({ ...prev, email: e.target.value }))}
-                      placeholder="nurul@hopeforstrays.org"
+                      autoComplete="email"
+                      maxLength={254}
+                      value={requestData.email}
+                      onChange={(e) => setRequestData((prev) => ({ ...prev, email: e.target.value }))}
+                      placeholder="you@example.com"
                       className="text-sm py-2"
                     />
                   </div>
 
-                  <div className="space-y-1 bg-muted/40 border border-border p-2.5 text-xs">
-                    <div className="flex items-center gap-1.5 font-bold text-foreground">
-                      <KeyRound className="size-3.5" />
-                      <span>Access Level: Shelter Staff</span>
-                    </div>
-                    <p className="text-2xs text-muted-foreground leading-relaxed">
-                      Self-registration always creates a read-only Staff account. Animal
-                      Manager, Content Editor, Volunteer Coordinator and Super Admin access
-                      is granted only by invitation from a Super Admin under{" "}
-                      <strong className="text-foreground">Staff &amp; Permissions</strong>.
-                    </p>
-                  </div>
-
-                  {/* Every role now requires an invite code — the shelter has no anonymous-staff
-                      use case, and STAFF can read applicant PII. Rendering this only for elevated
-                      roles would leave STAFF/VOLUNTEER sign-up rejected with no field to fill. */}
-                  <div className="space-y-1 bg-warning-surface border border-warning-accent/30 p-2.5 text-xs">
-                    <div className="flex items-center gap-1.5 font-bold text-warning-text ">
-                      <KeyRound className="size-3.5" />
-                      <span>Staff Invite Code Required</span>
-                    </div>
-                    <p className="text-2xs text-muted-foreground">
-                      All shelter accounts require an invite code. Request one from a shelter
-                      administrator — it is distributed out-of-band and is never shown here.
-                    </p>
-                    <Input
-                      id="reg-invite-code"
-                      type="password"
-                      required
-                      value={regData.inviteCode}
-                      onChange={(e) => setRegData((prev) => ({ ...prev, inviteCode: e.target.value }))}
-                      placeholder="Staff invite code"
-                      className="text-xs py-1.5 bg-background font-mono mt-1"
+                  <div className="space-y-1">
+                    <Label htmlFor="request-note" className="text-xs font-bold uppercase tracking-wider">
+                      How are you connected to the shelter?{" "}
+                      <span className="font-normal normal-case tracking-normal text-muted-foreground">
+                        (optional)
+                      </span>
+                    </Label>
+                    <Textarea
+                      id="request-note"
+                      rows={3}
+                      maxLength={ACCESS_REQUEST_NOTE_MAX_LENGTH}
+                      aria-describedby="request-note-count"
+                      value={requestData.note}
+                      onChange={(e) => setRequestData((prev) => ({ ...prev, note: e.target.value }))}
+                      placeholder="e.g. I volunteer at the Saturday adoption drives."
+                      className="text-sm py-2"
                     />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                    <div className="space-y-1">
-                      <Label htmlFor="reg-password" className="text-xs font-bold uppercase tracking-wider">
-                        Password (min 8)
-                      </Label>
-                      <Input
-                        id="reg-password"
-                        type={showPassword ? "text" : "password"}
-                        required
-                        value={regData.password}
-                        onChange={(e) => setRegData((prev) => ({ ...prev, password: e.target.value }))}
-                        placeholder="••••••••"
-                        className="text-sm py-2 font-mono"
-                      />
-                    </div>
-
-                    <div className="space-y-1">
-                      <Label htmlFor="reg-confirm-password" className="text-xs font-bold uppercase tracking-wider">
-                        Confirm
-                      </Label>
-                      <Input
-                        id="reg-confirm-password"
-                        type={showPassword ? "text" : "password"}
-                        required
-                        value={regData.confirmPassword}
-                        onChange={(e) => setRegData((prev) => ({ ...prev, confirmPassword: e.target.value }))}
-                        placeholder="••••••••"
-                        className="text-sm py-2 font-mono"
-                      />
-                    </div>
+                    <p id="request-note-count" className="text-2xs text-muted-foreground text-right">
+                      {requestData.note.length}/{ACCESS_REQUEST_NOTE_MAX_LENGTH} characters
+                    </p>
                   </div>
 
                   <Button
@@ -402,8 +385,8 @@ export default function AdminLoginPage() {
                     disabled={isSubmitting || (countdown !== null && countdown > 0)}
                     className="w-full text-xs font-semibold uppercase tracking-wider py-2.5 mt-3"
                   >
-                    <UserPlus className="size-3.5 mr-1.5" />
-                    {isSubmitting ? "Creating Account..." : "Create Account & Enter"}
+                    <Send className="size-3.5 mr-1.5" />
+                    {isSubmitting ? "Sending request..." : "Request Access"}
                   </Button>
                 </form>
               </div>
