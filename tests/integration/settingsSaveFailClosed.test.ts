@@ -78,7 +78,9 @@ describe("failed settings persistence (#202)", () => {
     await signInAsAdmin();
 
     double.shelterSettings.findUnique.mockResolvedValue(null);
-    double.shelterSettings.upsert.mockRejectedValue(new Error("database down"));
+    double.shelterSettings.upsert.mockRejectedValue(
+      new Error("connection refused: postgres://secret-host:5432/prod")
+    );
 
     const { updateShelterSettings } = await import("@/actions/settings");
     const { getServerSettingsAsync } = await import("@/lib/server/settingsRepository");
@@ -95,7 +97,8 @@ describe("failed settings persistence (#202)", () => {
     });
 
     expect(res.success).toBe(false);
-    expect(res.error).toMatch(/database down/i);
+    expect(res.error).toMatch(/Could not save shelter settings/i);
+    expect(res.error).not.toMatch(/postgres|secret-host|connection refused/i);
 
     const served = await getServerSettingsAsync();
     expect(served.shelterName).not.toBe("Ghost Shelter");

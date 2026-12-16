@@ -135,4 +135,27 @@ describe("/admin/settings", () => {
     );
     expect(settingsActions.updateShelterSettings).not.toHaveBeenCalled();
   });
+
+  it("overwrites a stale browser-cached personal notification email when hydrating from the server", async () => {
+    localStorage.setItem(
+      "hope_for_strays_settings_v2",
+      JSON.stringify({ shelterNotificationEmail: "stale-personal@example.test" })
+    );
+    settingsActions.loadShelterSettings.mockResolvedValue({
+      settings: { shelterNotificationEmail: "alerts@hopeforstrays.org" },
+      fromDatabase: true,
+    });
+
+    await renderSettingsAs(ROLES.SUPER_ADMIN);
+    await setupUser().click(screen.getByRole("button", { name: /Transactional Email \(Resend\)/i }));
+
+    await waitFor(() =>
+      expect(screen.getByLabelText(/Staff Notification Destination/i)).toHaveValue(
+        "alerts@hopeforstrays.org"
+      )
+    );
+    expect(screen.getByPlaceholderText(/Enter test recipient email/i)).toHaveValue(
+      "alerts@hopeforstrays.org"
+    );
+  });
 });

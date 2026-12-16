@@ -56,9 +56,16 @@ export function resetSettings(): void {
 
 registerStateReset("settings", resetSettings);
 
+function effectiveNotificationEmail(): string {
+  return process.env.SHELTER_NOTIFICATION_EMAIL?.trim() || serverSettings.shelterNotificationEmail;
+}
+
 /** Synchronous cached read. */
 export function getServerSettings(): ShelterSettingsOutput {
-  return serverSettings;
+  return {
+    ...serverSettings,
+    shelterNotificationEmail: effectiveNotificationEmail(),
+  };
 }
 
 /**
@@ -83,6 +90,7 @@ export async function getServerSettingsAsync(): Promise<ShelterSettingsOutput> {
       if (row) {
         return {
           ...serverSettings,
+          shelterNotificationEmail: effectiveNotificationEmail(),
           shelterName: row.shelterName,
           email: row.email,
           phone: row.phone,
@@ -101,11 +109,11 @@ export async function getServerSettingsAsync(): Promise<ShelterSettingsOutput> {
       }
     } catch (err) {
       handlePersistenceError("Prisma shelter settings query", err, "read");
-      return serverSettings;
+      return getServerSettings();
     }
   }
 
-  return serverSettings;
+  return getServerSettings();
 }
 
 /**
@@ -205,17 +213,17 @@ export async function getServerSettingsWithSource(): Promise<{
   fromDatabase: boolean;
 }> {
   if (!isDatabasePersistent()) {
-    return { settings: serverSettings, fromDatabase: false };
+    return { settings: getServerSettings(), fromDatabase: false };
   }
 
   try {
     const row = await prisma.shelterSettings.findUnique({
       where: { id: DEFAULT_SETTINGS_ID },
     });
-    if (!row) return { settings: serverSettings, fromDatabase: false };
+    if (!row) return { settings: getServerSettings(), fromDatabase: false };
   } catch (err) {
     handlePersistenceError("Prisma shelter settings query", err, "read");
-    return { settings: serverSettings, fromDatabase: false };
+    return { settings: getServerSettings(), fromDatabase: false };
   }
 
   return { settings: await getServerSettingsAsync(), fromDatabase: true };

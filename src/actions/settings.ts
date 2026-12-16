@@ -1,9 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { ZodError } from "zod";
 import { shelterSettingsSchema, ShelterSettingsInput } from "@/lib/validations/settings";
 import { getVerifiedSession } from "@/lib/security/dal";
-import { assertHasPermission, PERMISSIONS } from "@/lib/security/rbac";
+import { assertHasPermission, ForbiddenError, PERMISSIONS, UnauthorizedError } from "@/lib/security/rbac";
 import { recordAuditLog } from "@/lib/domain/auditLog";
 import { EMAIL_BRAND, EMAIL_TONE } from "@/lib/presentation/emailTokens";
 import { Resend } from "resend";
@@ -57,6 +58,7 @@ const HYDRATED_SETTING_KEYS = [
   "tngQrUrl",
   "bankQrUrl",
   "paymentPayload",
+  "shelterNotificationEmail",
 ] as const;
 
 /** The QR subset, for the audit diff. */
@@ -65,6 +67,7 @@ const QR_SETTING_KEYS = [
   "tngQrUrl",
   "bankQrUrl",
   "paymentPayload",
+  "shelterNotificationEmail",
 ] as const;
 
 function pickQrSettings(settings: unknown): Record<string, string> {
@@ -182,8 +185,17 @@ export async function updateShelterSettings(
 
     return { success: true, data: updated };
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Failed to update shelter settings";
-    return { success: false, error: msg };
+    if (err instanceof UnauthorizedError || err instanceof ForbiddenError) {
+      return { success: false, error: err.message };
+    }
+    if (err instanceof ZodError) {
+      return { success: false, error: err.issues[0]?.message ?? "Invalid shelter settings." };
+    }
+    console.error("[settings action] updateShelterSettings failed:", err);
+    return {
+      success: false,
+      error: "Could not save shelter settings right now. Please try again.",
+    };
   }
 }
 

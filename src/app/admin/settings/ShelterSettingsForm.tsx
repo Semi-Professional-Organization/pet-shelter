@@ -162,13 +162,17 @@ export function ShelterSettingsForm({
 
   /**
    * Loads shipped default values into the form without writing to localStorage
-   * or the server yet. Saving remains an explicit click so a misclick never
-   * wipes live shelter settings or donation QR codes on its own.
+   * or the server yet. `keepDefaultValues: true` keeps `isDirty` accurate so an
+   * in-flight server hydration cannot overwrite the staged defaults, and saving
+   * remains an explicit click so a misclick never wipes live settings or QR codes.
    */
   const handleResetDefaults = () => {
     setSaveError(null);
     setSavedSuccess(false);
-    reset({ ...DEFAULT_SHELTER_SETTINGS });
+    reset({ ...DEFAULT_SHELTER_SETTINGS }, { keepDefaultValues: true });
+    if (canManageSettings && DEFAULT_SHELTER_SETTINGS.shelterNotificationEmail) {
+      setTestRecipient(DEFAULT_SHELTER_SETTINGS.shelterNotificationEmail);
+    }
     setDefaultsLoadedNotice(true);
   };
 
@@ -665,7 +669,7 @@ export function ShelterSettingsForm({
           >
             <AlertTriangle className="size-4 shrink-0" />
             <span>
-              Default values loaded into the form only — click <strong>Save All Settings</strong> to apply them to the server.
+              Default values loaded into the form only — review all tabs (including Donation QR codes) and click <strong>Save All Settings</strong> to apply them to the server.
             </span>
           </div>
         )}

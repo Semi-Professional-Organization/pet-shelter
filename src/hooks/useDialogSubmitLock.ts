@@ -47,11 +47,12 @@ export function useDialogSubmitLock(openingKey: string | null) {
     try {
       result = await fn();
     } catch (err) {
+      console.error("[useDialogSubmitLock] submit handler threw:", err);
       if (openingRef.current === opening) {
         lockedRef.current = false;
         setIsLocked(false);
       }
-      throw err;
+      return;
     }
 
     if (result === false && openingRef.current === opening) {

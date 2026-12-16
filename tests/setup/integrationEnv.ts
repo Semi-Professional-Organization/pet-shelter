@@ -30,7 +30,7 @@ for (const name of AMBIENT_VARIABLES) {
   }
 }
 
-if (!process.env.DATABASE_URL) {
+if (process.env.DATABASE_URL === undefined) {
   for (const filename of [".env.local", ".env"]) {
     const filePath = resolve(process.cwd(), filename);
     if (!existsSync(filePath)) continue;

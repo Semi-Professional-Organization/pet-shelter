@@ -72,6 +72,40 @@ describe("FaqFormDialog submit lock (#149)", () => {
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
     expect(saveButton).toBeDisabled();
   });
+
+  it("unlocks Save for retry without unhandled rejection when onSave throws", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const onSave = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("network blip"))
+      .mockResolvedValueOnce(true);
+    const user = setupUser();
+
+    try {
+      renderWithLanguage(<FaqFormDialog open onOpenChange={vi.fn()} onSave={onSave} />);
+
+      await user.type(
+        screen.getByLabelText(/Question \(English\)/i),
+        "Can I foster before adopting?"
+      );
+      await user.type(
+        screen.getByLabelText(/Answer \(English\)/i),
+        "Yes, foster-to-adopt arrangements can be discussed with our coordinators."
+      );
+
+      const saveButton = screen.getByRole("button", { name: /Create FAQ/i });
+      await user.click(saveButton);
+
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(saveButton).not.toBeDisabled());
+
+      await user.click(saveButton);
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
+      expect(saveButton).toBeDisabled();
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
 });
 
 describe("BulletinFormDialog submit lock (#149)", () => {
@@ -131,5 +165,36 @@ describe("BulletinFormDialog submit lock (#149)", () => {
     await user.click(saveButton);
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
     expect(saveButton).toBeDisabled();
+  });
+
+  it("unlocks Save for retry without unhandled rejection when onSave throws", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const onSave = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("network blip"))
+      .mockResolvedValueOnce(true);
+    const user = setupUser();
+
+    try {
+      renderWithLanguage(<BulletinFormDialog open onOpenChange={vi.fn()} onSave={onSave} />);
+
+      await user.type(screen.getByLabelText(/Title \(English\)/i), "Clinic reschedule");
+      await user.type(
+        screen.getByLabelText(/Content \(English\)/i),
+        "Clinic moved to Sunday morning at 10am."
+      );
+
+      const saveButton = screen.getByRole("button", { name: /Publish Bulletin/i });
+      await user.click(saveButton);
+
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(saveButton).not.toBeDisabled());
+
+      await user.click(saveButton);
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
+      expect(saveButton).toBeDisabled();
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 });
