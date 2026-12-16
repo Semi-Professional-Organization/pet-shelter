@@ -6,7 +6,7 @@ import { ShelterSettingsInput } from "@/lib/validations/settings";
 
 const STORAGE_KEY = "hope_for_strays_settings_v2";
 
-const defaultSettings: ShelterSettingsInput = {
+export const DEFAULT_SHELTER_SETTINGS: Readonly<ShelterSettingsInput> = Object.freeze({
   shelterName: "Hope for Strays",
   email: "info@hopeforstrays.org",
   phone: SHELTER_PHONE_DISPLAY,
@@ -17,13 +17,15 @@ const defaultSettings: ShelterSettingsInput = {
   adoptionFeeCat: "Free",
   resendApiKey: "",
   emailFrom: "Hope for Strays <onboarding@resend.dev>",
-  shelterNotificationEmail: "fergeley@gmail.com",
+  shelterNotificationEmail: "applications@hopeforstrays.org",
   storageProvider: "local",
   s3Bucket: "",
   s3Region: "ap-southeast-1",
   s3CdnUrl: "",
   cloudinaryCloudName: "",
-};
+});
+
+const defaultSettings: ShelterSettingsInput = { ...DEFAULT_SHELTER_SETTINGS };
 
 export function useSettingsStore() {
   const [settings, setSettings] = useState<ShelterSettingsInput>(() => {

@@ -35,7 +35,7 @@ const INITIAL_SETTINGS: ShelterSettingsOutput = {
   volunteerFormResponsesUrl: DEFAULT_VOLUNTEER_FORM_RESPONSES_URL,
   resendApiKey: "",
   emailFrom: "Hope for Strays <onboarding@resend.dev>",
-  shelterNotificationEmail: "fergeley@gmail.com",
+  shelterNotificationEmail: "applications@hopeforstrays.org",
   storageProvider: "local",
   s3Bucket: "",
   s3Region: "ap-southeast-1",
@@ -71,10 +71,7 @@ export function getServerSettings(): ShelterSettingsOutput {
  * that has not saved settings yet, and the defaults are what it should see. A
  * thrown query is answered the same way; `getServerSettingsWithSource` reports
  * both as `fromDatabase: false` so the admin form never treats them as saved.
- * The copy is not always the defaults: `updateServerSettings` writes it even
- * when the upsert failed —
- * `tasks/open/a-failed-settings-save-is-served-as-saved.md`. Pinned by
- * `tests/integration/emptyReadersAreAnswers.test.ts` (#65).
+ * Pinned by `tests/integration/emptyReadersAreAnswers.test.ts` (#65).
  */
 export async function getServerSettingsAsync(): Promise<ShelterSettingsOutput> {
   if (isDatabasePersistent()) {
@@ -174,7 +171,15 @@ export async function updateServerSettings(data: ShelterSettingsInput): Promise<
       };
       return serverSettings;
     } catch (err) {
-      handlePersistenceError("Prisma shelter settings update", err, "write");
+      // Never swallow a failed database write or copy unsaved settings into
+      // memory: `getServerSettingsAsync` reads `serverSettings` when the row is
+      // missing or a read fails, so mutating it here would serve unsaved values
+      // (including payment QR codes) to the public site until process restart.
+      console.error(
+        "[Database Store] Prisma shelter settings update failed:",
+        err instanceof Error ? err.message : err
+      );
+      throw err;
     }
   }
 
