@@ -20,7 +20,7 @@ Confirmed by the owner, not observed from the repo:
 |---|---|---|
 | `DATABASE_URL` | Set; the Neon production branch (`ep-broad-band-…`); working | Suspending a row ends a live session on its **next request** wherever the app checks through `getVerifiedSession()`, which re-reads status. Not everywhere — see below |
 | `RESEND_API_KEY` | **Not set** | Every email is simulated and delivered to nobody — see §2 |
-| `STAFF_INVITE_SECRET` | Set (without it, production disables staff registration and logs why at boot) | "Create Account" on `/admin/login` works for anyone holding the value |
+| Staff sign-up | Since #322 (2026-12-16) an access request, not an account; there is no invite code | Nobody gets an account until a Super Admin approves the request on `/admin/members`, and approval is delivered as an invitation email — see §2 and §4 |
 | `SESSION_SECRET` | Not rotated — **owner's decision of 2026-09-17**, made before the gap below was known | Accepts the 24-hour window described below. **Reconsider:** rotating is the only thing that closes it |
 
 **What suspension and the code fix do not close.** A seeded-account cookie issued before
@@ -91,7 +91,8 @@ With no `RESEND_API_KEY`, `src/lib/email.ts` writes an `EMAIL_SENT` audit row wi
 **not the body, so no link can be recovered from logs**. In production that means:
 
 - **Staff invitations cannot be delivered.** "Invite" in Staff & Permissions creates a pending
-  account whose link nobody receives. Do not use it to create the Super Admin.
+  account whose link nobody receives, and approving an access request (#322) sends the same
+  invitation. Do not use either to create the Super Admin.
 - Applicants get no confirmation, staff get no new-application alert, donors get no e-receipt email,
   and sponsors get no welcome or photo updates. The records themselves are still written.
 
@@ -116,16 +117,19 @@ marked "later seed" exist only if it was run again. Check the roster in Staff & 
 
 Do this **before** the published-password fix deploys.
 
-1. **Get the invite code.** Vercel → the project → Settings → Environment Variables →
-   `STAFF_INVITE_SECRET` (Production). If Vercel shows it as a sensitive value that cannot be
-   revealed, use Procedure B instead.
-2. **Create your account.** `https://pet-shelter-phi.vercel.app/admin/login` → **Create Account**.
-   Your name, your own email, a password of 12+ characters you use nowhere else, and the invite
-   code. **Not one of the passwords in §3:** production accepts them until the code fix deploys,
-   and refuses them at sign-in forever after, which would lock this account out. You are signed in
-   as STAFF. Sign out.
-3. **Promote it.** Sign in as `admin@hopeforstrays.org` (the seeded account — this is the last time).
-   **Staff & Permissions** → your account → role **Super Admin**. Sign out.
+Steps 1–3 were rewritten for #322 (2026-12-16), which replaced sign-up by invite code with an
+access request that a Super Admin approves.
+
+1. **Check that email is delivered.** Step 3's approval reaches you as an invitation email. With no
+   `RESEND_API_KEY` (§2) it reaches nobody, so use Procedure B instead.
+2. **Request access.** `https://pet-shelter-phi.vercel.app/admin/login` → the staff sign-up form,
+   with your name and your own email. This records an access request; it creates no account and
+   signs nobody in.
+3. **Approve it, then set your password.** Sign in as `admin@hopeforstrays.org` (the seeded
+   account — this is the last time). On `/admin/members`, approve your request with role
+   **Super Admin**. Sign out. Open the invitation email and set a password at `/admin/invite`: 12+
+   characters you use nowhere else, and **not one of the passwords in §3**, which production
+   refuses at sign-in and would lock this account out.
 4. **Suspend the seeded accounts.** Sign in as **your** account. **Staff & Permissions** → set every
    account from §3 that appears to **Suspended**. The app refuses to suspend yourself or the last
    active Super Admin, which is why step 3 comes first.
@@ -137,7 +141,7 @@ Do this **before** the published-password fix deploys.
 6. **Merge the code fix** (PR #46), then confirm the deployed `/admin/login` shows no pre-filled
    email and no "Quick Demo" block.
 
-## 5. Procedure B — SQL in the Neon console (when the invite code is unavailable)
+## 5. Procedure B — SQL in the Neon console (when email is not configured)
 
 Run in the Neon SQL editor against the production branch. Rehearsed 2026-09-17 on a throwaway local
 PostgreSQL with production's `users` and `audit_logs` shape, then again after code review: sixteen

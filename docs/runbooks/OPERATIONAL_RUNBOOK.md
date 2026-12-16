@@ -60,7 +60,6 @@ Key environment variables:
 |---|---|---|
 | `DATABASE_URL` | PostgreSQL connection string. Without it the app runs on in-memory fixtures and says so once at start; the Prisma CLI and seed still default to the local container, so set it to use that database | *(no default)* `postgresql://postgres:postgrespassword@localhost:5432/pet_shelter?schema=public` for the docker-compose database |
 | `SESSION_SECRET` | HMAC-SHA256 key for sealing cookies (32+ chars) | `dev-only-insecure-session-secret-change-me-before-deploy` *(the development default; production refuses to boot on it)* |
-| `STAFF_INVITE_SECRET` | Secret PIN for staff invite onboarding (16+ chars recommended; shorter boots with a warning) | `dev-only-insecure-staff-invite-code-change-me` *(the development default; production refuses it and disables staff registration)* |
 | `RESEND_API_KEY` | Resend API key for transactional emails | `re_123456789...` *(optional; simulated if omitted)* |
 | `SHELTER_NOTIFICATION_EMAIL` | Destination for incoming staff alerts | `applications@hopeforstrays.org` |
 | `PRISMA_LOG` | Enable verbose Prisma query logging | `false` |
@@ -134,6 +133,14 @@ that do not exist.
 There is no quick PIN. The universal `1234` fallback was removed outright rather than gated
 (`src/actions/auth.ts`), and `tests/unit/auth.test.ts` fails if it ever returns. Any document still
 offering one is describing a door that is not there.
+
+### New Staff: Access Requests
+
+There is no invite code. Since #322, the staff sign-up form on `/admin/login` records an access
+request and signs nobody in; a Super Admin approves it (choosing the role) or rejects it on
+`/admin/members`, and approval sends the ordinary invitation email, from which the person sets their
+password at `/admin/invite`. A request lapses after 7 days and can then only be rejected; the same
+address asking again renews it.
 
 ---
 

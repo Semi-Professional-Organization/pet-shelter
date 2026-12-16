@@ -1,5 +1,7 @@
 # The staff invite code's length is the operator's call
 
+> **Superseded in part by `2026-12-16-staff-sign-up-is-a-request-not-an-invite-code.md`:** the invite code and `allowShort` are gone (#322).
+
 **Decided:** 2026-10-17, by the owner.
 
 ## What happened

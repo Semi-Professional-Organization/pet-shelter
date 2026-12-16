@@ -5,7 +5,7 @@
  * login page, and in git history for good. Production was seeded with them on
  * 2026-08-15. A published password proves nothing about who is typing it, so it is
  * refused as a credential in production (`loginAction`) and refused everywhere as a
- * password someone sets (`registerAction`, `acceptInvitationSchema`).
+ * password someone sets (`acceptInvitationSchema`: since #322 a staff access request carries no password).
  *
  * **Append-only.** Removing a seed account does not unpublish its password, and the
  * rows it wrote stay in whichever databases were seeded with it. That is why `vol123`

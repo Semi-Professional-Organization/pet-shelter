@@ -14,21 +14,25 @@ something that looks like success. A green deployment is not evidence that the a
 |---|---|---|
 | `SESSION_SECRET` | **Build fails.** `SecretConfigurationError` while collecting page data | `src/lib/security/crypto.ts:7` resolves it at module load; `next build` imports every route module |
 | `ADMIN_SECRET_KEY` | **Logged at boot**; the legacy `admin_session` cookie grants nothing. The site serves | `src/instrumentation.ts` → `assertSecretsConfigured()` |
-| `STAFF_INVITE_SECRET` | **Logged at boot**; staff registration is refused. The site serves | same |
 | `DATABASE_URL` | **Silent.** Serves `src/data/pets.json` fixtures | `src/lib/server/petRepository.ts` |
 | `RESEND_API_KEY` | **Silent.** Emails "sent", audit row written with `simulated: true`, nothing delivered | `src/lib/email.ts:65` |
 | `EMAIL_FROM` | **Silent.** From-address stays on Resend's shared sandbox sender | `src/lib/email.ts:31` |
 | `SHELTER_NOTIFICATION_EMAIL` | **Silent.** Application notices go to a default address nobody owns | `src/lib/email.ts:30` |
 | `NEXT_PUBLIC_APP_URL` | **Silent.** Email links point at the default host | `src/lib/email.ts:34` |
 
-`next build` compiles `instrumentation.ts` but never calls `register()`, which is why the two
-non-session secrets clear the build. At boot each is logged with `console.error`, naming the
+`next build` compiles `instrumentation.ts` but never calls `register()`, which is why
+`ADMIN_SECRET_KEY` clears the build. At boot a bad one is logged with `console.error`, naming the
 feature it disables. On Vercel that is each function's cold start, so after a deploy load a page
 first, then search the runtime log for `[security/secrets]`
 (`tasks/decisions/2026-10-27-only-the-session-secret-can-stop-the-boot.md`). Only `SESSION_SECRET` is resolved at
 module scope, and only module scope runs during a build.
 
 > `EMAIL_FROM` is the name the code reads. Do not set `SENDER_EMAIL` — nothing reads it.
+
+> **`STAFF_INVITE_SECRET` is retired.** #322 (2026-12-16) replaced staff sign-up by invite code
+> with an access request that a Super Admin approves on `/admin/members`, so nothing reads the
+> variable. Once #322 is deployed, delete it from every Vercel environment (Settings → Environment
+> Variables). Leaving it set is harmless: the boot neither checks nor logs it.
 
 ---
 
@@ -39,34 +43,30 @@ single environment; a name may appear more than once as long as scopes do not ov
 
 ### Production
 
-All eight from §1. Generate each secret with:
+All seven from §1. Generate each secret with:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
 Minimums enforced by `src/lib/security/secrets.ts`: `SESSION_SECRET` 32 characters,
-`ADMIN_SECRET_KEY` 16. `STAFF_INVITE_SECRET` has a *recommended* 16: a shorter value boots with a
-warning in the logs, so check the logs, not the boot, for it. These invite codes are refused at
-any length (staff registration is disabled and the boot log says why; the site still serves):
-`HOPE2026`, `1234`, the seeded staff passwords
-(`admin123` and the rest), and any value this repository has published for a secret (a
-development default, an old `.env.example` placeholder, a former hardcoded fallback), in any
-letter case and with or without surrounding quotes. A value made only of quote marks,
-backticks, whitespace or invisible characters (`""`, a zero-width space) counts as unset and is
-refused too. Any other value is used as typed, quotes included, with surrounding whitespace trimmed.
-For all three secrets, a value equal to any secret's `DEV_SECRET_DEFAULTS` entry is rejected,
-including with the `.env.example` quotes left on (for the session and admin keys this match is
-exact in letter case), which is why `.env.example`
-publishes those exact defaults — copying it verbatim into production refuses to boot by design.
+`ADMIN_SECRET_KEY` 16. Both are also refused at any length when set to a value this repository has
+published for a secret (a development default, an old `.env.example` placeholder, a former
+hardcoded fallback), exactly in letter case and with or without surrounding quotes. A value made
+only of quote marks, backticks, whitespace or invisible characters (`""`, a zero-width space)
+counts as unset and is refused too. Any other value is used as typed, quotes included, with
+surrounding whitespace trimmed. For both secrets, a value equal to any secret's
+`DEV_SECRET_DEFAULTS` entry is rejected, including with the `.env.example` quotes left on, which is
+why `.env.example` publishes those exact defaults — copying it verbatim into production refuses to
+boot by design.
 
 ### Preview
 
-Only four, and **all different from production**:
+Only three, and **all different from production**:
 
 | Variable | Value |
 |---|---|
-| `SESSION_SECRET`, `ADMIN_SECRET_KEY`, `STAFF_INVITE_SECRET` | Freshly generated, distinct from production |
+| `SESSION_SECRET`, `ADMIN_SECRET_KEY` | Freshly generated, distinct from production |
 | `DATABASE_URL` | A **separate Neon branch**, never the production string |
 
 Deliberately omit `RESEND_API_KEY` in Preview. Without it `src/lib/email.ts` returns
