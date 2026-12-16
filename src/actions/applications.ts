@@ -617,9 +617,13 @@ export async function deleteApplication(id: string): Promise<{ success: boolean;
  *
  * ceiling: the second branch recovers interviews by regex from the free-text
  * `adminReviewNotes` field, which is how every interview scheduled before the
- * milestone columns existed was recorded. It is a read-only compatibility path
- * — nothing writes that format any more — and should be deleted once no
- * application predating those columns is still open.
+ * milestone columns existed was recorded, and still serves a reschedule whose
+ * columns were not written. It should be deleted once no application predating
+ * those columns is still open.
+ *
+ * Only the latest meeting line is read. Scheduling appends one per meeting (#169), oldest
+ * first, so an earlier line is a meeting that was moved; when the latest cannot be read, no
+ * meeting is shown, as when it replaced the notes.
  */
 function readInterviewDetails(app: AdoptionApplicationRecord): PublicInterviewDetails | undefined {
   if (app.interviewAt) {
@@ -637,7 +641,8 @@ function readInterviewDetails(app: AdoptionApplicationRecord): PublicInterviewDe
   const notes = app.adminReviewNotes;
   if (!notes || !notes.includes(MEET_AND_GREET_NOTE_MARKER)) return undefined;
 
-  const match = notes.match(
+  const latestMeeting = notes.slice(notes.lastIndexOf(MEET_AND_GREET_NOTE_MARKER));
+  const match = latestMeeting.match(
     /\[Meet & Greet Scheduled:\s*([0-9-]+)\s*at\s*([0-9:]+)\s*\(([^)]+)\)\s*-\s*Location:\s*([^\]]+)\]\s*(.*)/i
   );
   if (!match) return undefined;
@@ -658,8 +663,9 @@ function readInterviewDetails(app: AdoptionApplicationRecord): PublicInterviewDe
  * `includes`, not the `startsWith` this was: scheduling now appends the meeting after the
  * reviewers' notes instead of replacing them (#169), and `startsWith` would have handed those
  * notes, meeting line and all, to the applicant where the replaced text had handed nothing. So
- * what an applicant receives is what it was before the append. Whether review notes should
- * reach the applicant at all is open:
+ * what this lookup hands an applicant is what it was before the append. The decision email is
+ * another matter: it carries the review dialog's remarks, which now keep the notes a meeting
+ * used to wipe. Whether review notes should reach the applicant at all is open:
  * `tasks/open/review-notes-reach-the-applicant-as-public-notes.md`.
  */
 function publicNotesOf(app: AdoptionApplicationRecord): string | undefined {

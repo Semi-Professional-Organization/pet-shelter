@@ -100,6 +100,52 @@ describe("scheduleApplicationInterview", () => {
     );
   });
 
+  it("tells the applicant the latest meeting when a reschedule left the earlier one in the notes", async () => {
+    // Appending keeps every meeting line, oldest first. An interview with no milestone columns
+    // (one from before them, or a reschedule whose columns were not written) is read back from
+    // the notes, and the first line there is the meeting that was moved. Replacing the notes
+    // used to leave only the latest. Fails against the reader before 2026-12-17.
+    await insertServerApplication({
+      ...application("app-meet-6", "UNDER_REVIEW"),
+      adminReviewNotes:
+        "Home check passed.\n\n" +
+        "[Meet & Greet Scheduled: 2026-11-02 at 14:00 (In-Person Visit) - Location: Shelter] First slot.\n\n" +
+        "[Meet & Greet Scheduled: 2026-11-05 at 10:00 (Virtual Video Call) - Location: https://meet.example.test/x] Moved.",
+    });
+
+    const lookup = await lookupApplicationStatusAction({
+      referenceId: "app-meet-6",
+      email: "sarah.tan@example.com",
+    });
+
+    expect(lookup.data?.interviewDetails).toEqual({
+      interviewDate: "2026-11-05",
+      interviewTime: "10:00",
+      meetingType: "video_call",
+      location: "https://meet.example.test/x",
+      coordinatorNotes: "Moved.",
+    });
+  });
+
+  it("shows no meeting when the latest meeting line cannot be read, rather than the one it replaced", async () => {
+    // A time the columns could not take ("2pm") cannot be read back from the notes either. The
+    // replaced notes then showed no meeting; the kept notes must not show the earlier one.
+    await insertServerApplication({
+      ...application("app-meet-7", "UNDER_REVIEW"),
+      adminReviewNotes:
+        "[Meet & Greet Scheduled: 2026-11-02 at 14:00 (In-Person Visit) - Location: Shelter] First slot.\n\n" +
+        "[Meet & Greet Scheduled: 2026-11-05 at 2pm (In-Person Visit) - Location: Shelter] Moved.",
+    });
+
+    const lookup = await lookupApplicationStatusAction({
+      referenceId: "app-meet-7",
+      email: "sarah.tan@example.com",
+    });
+
+    expect(lookup.success).toBe(true);
+    expect(lookup.data?.interviewDetails).toBeUndefined();
+  });
+
   it("hands the applicant no review notes once a meeting is in them, as before the append", async () => {
     // The replaced notes started with the meeting, and the lookup withheld notes that did. The
     // kept notes no longer start with it; the applicant must still receive none of them.
