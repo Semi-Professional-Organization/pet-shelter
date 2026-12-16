@@ -75,7 +75,6 @@ export function ApplicationDataTable({
     setStatusError,
     handleQuickStatus,
     handleUpdateStatusWithNotes,
-    handleInterviewScheduled,
     confirmDelete,
     handleExportCsv,
   } = handlers;
@@ -372,7 +371,6 @@ export function ApplicationDataTable({
         open={isDetailOpen}
         onOpenChange={setIsDetailOpen}
         onUpdateStatus={handleUpdateStatusWithNotes}
-        onInterviewScheduled={handleInterviewScheduled}
         canReview={canReview}
       />
 

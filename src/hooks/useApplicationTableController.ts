@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useOptimistic, startTransition } from "react";
 import { SortingState } from "@tanstack/react-table";
 import { AdoptionApplicationRecord, ApplicationStatus } from "@/types/application";
 import { exportApplicationsToCsv } from "@/lib/presentation/exportCsv";
@@ -9,27 +9,54 @@ import {
   deleteApplication as serverDeleteApplication,
 } from "@/actions/applications";
 
+/** One change shown on the board while its request is in flight. */
+type BoardChange =
+  | { id: string; patch: Partial<AdoptionApplicationRecord> }
+  | { id: string; remove: true };
+
+function applyBoardChange(
+  rows: AdoptionApplicationRecord[],
+  change: BoardChange
+): AdoptionApplicationRecord[] {
+  return "remove" in change
+    ? rows.filter((app) => app.id !== change.id)
+    : rows.map((app) => (app.id === change.id ? { ...app, ...change.patch } : app));
+}
+
 /**
  * State and handlers for the applications board, over the server's applications.
  *
+ * **The server's list is the board's state, after every change as before the first.** Each
+ * action here calls `revalidatePath("/admin/applications")`, which in a Server Function sends
+ * the page's fresh render with the answer, so `initialApplications` is the server's list again
+ * once a request settles. A change shows at once as an optimistic overlay on that list, for its
+ * own row and only while its request is in flight (`useOptimistic`); then the overlay falls away
+ * and the server's rows show.
+ *
+ * It used to keep a copy of its own after the first change and ignore every list the server
+ * sent afterwards, so what the server did as a consequence of a decision never appeared:
+ * approving one application closes the animal's other open applications, those rows went on
+ * showing Submitted or Under Review, and a reviewer could reopen one the server had closed.
+ * Each handler also restored the whole list from before its request when the request was
+ * refused, undoing on screen a second change the server had accepted meanwhile (#169).
+ *
  * Decisions go straight to the server, which enforces the status state machine and the
  * reviewer's permission. They used to be checked against the browser's application store
- * first, which holds only the three bundled samples and what this browser created, so for
- * every real application the check answered "Application not found" and the server was
- * never asked: no role, Super Admin included, could record a decision on one. The board no
- * longer reads that store at all: given no server list, it used to show the samples as
- * though they were the shelter's applicants.
+ * first, which held only the bundled samples, so for every real application the check
+ * answered "Application not found" and the server was never asked.
  */
 export function useApplicationTableController(initialApplications: AdoptionApplicationRecord[]) {
-  const [localApplications, setLocalApplications] = useState<AdoptionApplicationRecord[] | null>(null);
-  const applications = localApplications || initialApplications;
+  const [applications, showChange] = useOptimistic(initialApplications, applyBoardChange);
 
   const [globalFilter, setGlobalFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [sorting, setSorting] = useState<SortingState>([]);
 
-  // Modals & Selection
-  const [activeAppForDetail, setActiveAppForDetail] = useState<AdoptionApplicationRecord | null>(null);
+  // Modals & Selection. The open application is held by id and read from the current list, so
+  // the dialog shows what the server last said about it rather than a copy from when it opened.
+  const [activeAppId, setActiveAppId] = useState<string | null>(null);
+  const activeAppForDetail = activeAppId ? (applications.find((app) => app.id === activeAppId) ?? null) : null;
+  const setActiveAppForDetail = (app: AdoptionApplicationRecord | null) => setActiveAppId(app?.id ?? null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [deleteCandidate, setDeleteCandidate] = useState<AdoptionApplicationRecord | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
@@ -48,22 +75,34 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
     });
   }, [applications, statusFilter, globalFilter]);
 
+  /**
+   * Shows `change` while `write` runs, inside a transition so the overlay lasts until the
+   * server's fresh list has arrived. Resolves with the server's answer. A throw is caught here
+   * rather than left to the transition, which would hand it to the error boundary.
+   */
+  function runChange<T>(change: BoardChange, write: () => Promise<T>): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      startTransition(async () => {
+        showChange(change);
+        try {
+          resolve(await write());
+        } catch (err) {
+          reject(err);
+        }
+      });
+    });
+  }
+
   const handleQuickStatus = (id: string, nextStatus: ApplicationStatus) => {
     setStatusError(null);
-    const prevApplications = applications;
-    setLocalApplications((prev) =>
-      (prev || applications).map((app) => (app.id === id ? { ...app, status: nextStatus } : app))
-    );
-    serverUpdateStatus({ id, status: nextStatus })
+    runChange({ id, patch: { status: nextStatus } }, () => serverUpdateStatus({ id, status: nextStatus }))
       .then((serverRes) => {
         if (serverRes && !serverRes.success) {
-          setLocalApplications(prevApplications);
           setStatusError(serverRes.error || "Failed to update application status.");
         }
       })
       .catch((err) => {
         console.warn("Background server action sync:", err);
-        setLocalApplications(prevApplications);
         setStatusError(err instanceof Error ? err.message : "Failed to update application status.");
       });
   };
@@ -80,22 +119,16 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
     notifyApplicant = true
   ): Promise<{ success: boolean; error?: string }> => {
     setStatusError(null);
-    const prevApplications = applications;
-    setLocalApplications((prev) =>
-      (prev || applications).map((app) =>
-        app.id === id ? { ...app, status, adminReviewNotes: notes } : app
-      )
-    );
     try {
-      const serverRes = await serverUpdateStatus({ id, status, adminReviewNotes: notes, notifyApplicant });
+      const serverRes = await runChange({ id, patch: { status, adminReviewNotes: notes } }, () =>
+        serverUpdateStatus({ id, status, adminReviewNotes: notes, notifyApplicant })
+      );
       if (serverRes && !serverRes.success) {
-        setLocalApplications(prevApplications);
         return { success: false, error: serverRes.error || "Failed to update application status." };
       }
       return { success: true };
     } catch (err) {
       console.warn("Background server update sync:", err);
-      setLocalApplications(prevApplications);
       return {
         success: false,
         error: err instanceof Error ? err.message : "Failed to update application status.",
@@ -103,39 +136,19 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
     }
   };
 
-  /**
-   * Shows on the board the status and notes `scheduleApplicationInterview` wrote. Not a
-   * write of its own: the dialog used to follow a schedule with a status save, which
-   * replaced the meeting's notes, sent a second email and reopened decided applications.
-   */
-  const handleInterviewScheduled = (
-    id: string,
-    written: { status: ApplicationStatus; adminReviewNotes: string }
-  ) => {
-    setLocalApplications((prev) =>
-      (prev || applications).map((app) => (app.id === id ? { ...app, ...written } : app))
-    );
-  };
-
   const confirmDelete = async () => {
-    if (deleteCandidate) {
-      setStatusError(null);
-      const candidateId = deleteCandidate.id;
-      const prevApplications = applications;
+    if (!deleteCandidate) return;
+    setStatusError(null);
+    const candidateId = deleteCandidate.id;
+    setDeleteCandidate(null);
 
-      setLocalApplications((prev) => (prev || applications).filter((app) => app.id !== candidateId));
-      setDeleteCandidate(null);
-
-      try {
-        const res = await serverDeleteApplication(candidateId);
-        if (res && !res.success) {
-          setLocalApplications(prevApplications);
-          setStatusError(res.error || "Failed to delete application.");
-        }
-      } catch (err) {
-        setLocalApplications(prevApplications);
-        setStatusError(err instanceof Error ? err.message : "Failed to delete application.");
+    try {
+      const res = await runChange({ id: candidateId, remove: true }, () => serverDeleteApplication(candidateId));
+      if (res && !res.success) {
+        setStatusError(res.error || "Failed to delete application.");
       }
+    } catch (err) {
+      setStatusError(err instanceof Error ? err.message : "Failed to delete application.");
     }
   };
 
@@ -165,7 +178,6 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
       setStatusError,
       handleQuickStatus,
       handleUpdateStatusWithNotes,
-      handleInterviewScheduled,
       confirmDelete,
       handleExportCsv,
     },

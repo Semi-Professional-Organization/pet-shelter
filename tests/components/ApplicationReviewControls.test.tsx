@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { setupUser } from "./support/render";
 import type { AdoptionApplicationRecord } from "@/types/application";
 
@@ -7,6 +7,7 @@ const actions = vi.hoisted(() => ({
   updateApplicationStatus: vi.fn(),
   deleteApplication: vi.fn(),
   scheduleApplicationInterview: vi.fn(),
+  recordApplicationHomeVisit: vi.fn(),
 }));
 
 vi.mock("@/actions/applications", () => actions);
@@ -75,6 +76,7 @@ describe("applications board controls", () => {
     const dialog = await openDetail();
     expect(within(dialog).queryByRole("button", { name: /Save Decision/i })).toBeNull();
     expect(within(dialog).queryByRole("button", { name: /Schedule Meet & Greet/i })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /Home Visit/i })).toBeNull();
     // Names whoever the matrix lets review, rather than roles written into the text.
     expect(within(dialog).getByText(/You can read this application/)).toHaveTextContent(
       "needs the Super Admin or Volunteer Coordinator role"
@@ -90,6 +92,7 @@ describe("applications board controls", () => {
     const dialog = await openDetail();
     expect(within(dialog).getByRole("button", { name: /Save Decision/i })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: /Schedule Meet & Greet/i })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /^Home Visit$/i })).toBeInTheDocument();
   });
 
   it("offers a Super Admin every control", () => {
@@ -150,14 +153,21 @@ describe("applications review dialog", () => {
 
     expect(await within(dialog).findByText(refusal)).toBeInTheDocument();
     expect(within(dialog).queryByText(/saved successfully/i)).toBeNull();
+    // The change shows while its request is in flight and falls away when its transition ends.
+    // React schedules that revert outside the click's `act` scope, and `waitFor` does not flush
+    // React's act queue, so the test lets it run explicitly; a browser has no such queue.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
     expect(rowStatus()).toHaveValue("SUBMITTED");
+    // Still there once the row has reverted: the dialog does not reset under the reported error.
+    expect(within(dialog).getByText(refusal)).toBeInTheDocument();
   });
 
   it("schedules a meet and greet with one write, keeping a decided application's status", async () => {
     actions.scheduleApplicationInterview.mockResolvedValue({
       success: true,
       status: "APPROVED",
-      adminReviewNotes: "[Meet & Greet Scheduled: 2026-11-02 at 14:00 (In-Person Visit) - Location: Shelter]",
     });
     render(
       <ApplicationDataTable
@@ -182,7 +192,6 @@ describe("applications review dialog", () => {
     actions.scheduleApplicationInterview.mockResolvedValue({
       success: true,
       status: "UNDER_REVIEW",
-      adminReviewNotes: "[Meet & Greet Scheduled: 2026-11-02 at 14:00 (In-Person Visit) - Location: Shelter]",
     });
     board(true, false);
 
@@ -196,5 +205,135 @@ describe("applications review dialog", () => {
     expect(actions.scheduleApplicationInterview).toHaveBeenCalledWith(
       expect.objectContaining({ notifyApplicant: false })
     );
+  });
+});
+
+/**
+ * The board follows the server's list after a change (#169).
+ *
+ * Every action revalidates `/admin/applications`, so the server's fresh list arrives as new
+ * props once a request settles; here that is a `rerender`. The board kept a copy of its own
+ * after the first change and ignored every later list, and a refusal restored the whole list
+ * from before its request. Both cases fail against the board before 2026-12-16.
+ */
+describe("the board after a change", () => {
+  const SIBLING: AdoptionApplicationRecord = {
+    ...APPLICATION,
+    id: "app-test-2",
+    applicantName: "Ahmad Razak",
+    email: "ahmad@example.com",
+  };
+
+  const rowStatusFor = (applicant: string) =>
+    screen.getByRole("combobox", { name: `Change status for application from ${applicant}` });
+
+  function boardOf(applications: AdoptionApplicationRecord[]) {
+    return <ApplicationDataTable initialApplications={applications} canReview={true} canDelete={false} />;
+  }
+
+  beforeEach(() => {
+    actions.updateApplicationStatus.mockReset().mockResolvedValue({ success: true });
+  });
+
+  it("shows what the server did to the other rows: a sibling it closed reads Rejected", async () => {
+    const view = render(
+      boardOf([
+        { ...APPLICATION, status: "UNDER_REVIEW" },
+        { ...SIBLING, status: "UNDER_REVIEW" },
+      ])
+    );
+
+    await setupUser().selectOptions(rowStatusFor("Sarah Tan"), "APPROVED");
+    // The server approved one and closed the other; its next render says so.
+    view.rerender(
+      boardOf([
+        { ...APPLICATION, status: "APPROVED" },
+        { ...SIBLING, status: "REJECTED" },
+      ])
+    );
+
+    await waitFor(() => expect(rowStatusFor("Ahmad Razak")).toHaveValue("REJECTED"));
+    expect(rowStatusFor("Sarah Tan")).toHaveValue("APPROVED");
+  });
+
+  it("undoes a refused change on its own row only, keeping a change the server accepted", async () => {
+    let refuseFirst: (value: { success: false; error: string }) => void = () => undefined;
+    actions.updateApplicationStatus
+      .mockReturnValueOnce(new Promise((resolve) => (refuseFirst = resolve)))
+      .mockResolvedValueOnce({ success: true });
+    const view = render(boardOf([APPLICATION, SIBLING]));
+    const user = setupUser();
+
+    await user.selectOptions(rowStatusFor("Sarah Tan"), "UNDER_REVIEW");
+    await user.selectOptions(rowStatusFor("Ahmad Razak"), "UNDER_REVIEW");
+    // The second change was accepted; the server's list says so.
+    view.rerender(boardOf([APPLICATION, { ...SIBLING, status: "UNDER_REVIEW" }]));
+    await act(async () => refuseFirst({ success: false, error: "Refused by the server." }));
+
+    expect(await screen.findByText("Refused by the server.")).toBeInTheDocument();
+    await waitFor(() => expect(rowStatusFor("Sarah Tan")).toHaveValue("SUBMITTED"));
+    expect(rowStatusFor("Ahmad Razak")).toHaveValue("UNDER_REVIEW");
+  });
+
+  it("shows the open application as the server last sent it", async () => {
+    const view = render(boardOf([APPLICATION]));
+    const user = setupUser();
+    const dialog = await openDetail();
+    await user.click(within(dialog).getByRole("button", { name: /^Home Visit$/i }));
+
+    view.rerender(boardOf([{ ...APPLICATION, homeVisitAt: "2026-12-10T10:00:00.000Z" }]));
+
+    expect(await within(screen.getByRole("dialog")).findByText(/Home visit on record/)).toHaveTextContent(
+      "Home visit on record: 2026-12-10 at 10:00"
+    );
+  });
+});
+
+/**
+ * A coordinator records the home visit from the dialog (#58). The action that writes it,
+ * `recordApplicationHomeVisit`, had no caller, so the tracking portal's fourth step could not
+ * light for a real application.
+ */
+describe("recording a home visit", () => {
+  beforeEach(() => {
+    actions.recordApplicationHomeVisit.mockReset();
+  });
+
+  async function recordVisit() {
+    board(true, false);
+    const user = setupUser();
+    const dialog = await openDetail();
+    await user.click(within(dialog).getByRole("button", { name: /^Home Visit$/i }));
+    const date = within(dialog).getByLabelText(/Visit Date/i);
+    await user.clear(date);
+    await user.type(date, "2026-12-14");
+    const time = within(dialog).getByLabelText(/Visit Time/i);
+    await user.clear(time);
+    await user.type(time, "15:30");
+    await user.click(within(dialog).getByRole("button", { name: /Record Home Visit/i }));
+    return dialog;
+  }
+
+  it("sends the date and time to the action and says it is recorded", async () => {
+    actions.recordApplicationHomeVisit.mockResolvedValue({ success: true });
+
+    const dialog = await recordVisit();
+
+    expect(await within(dialog).findByText(/Home visit recorded/)).toBeInTheDocument();
+    expect(actions.recordApplicationHomeVisit).toHaveBeenCalledWith({
+      applicationId: APPLICATION.id,
+      homeVisitDate: "2026-12-14",
+      homeVisitTime: "15:30",
+    });
+    expect(actions.updateApplicationStatus).not.toHaveBeenCalled();
+  });
+
+  it("keeps the dialog open with the server's error when the visit is refused", async () => {
+    actions.recordApplicationHomeVisit.mockResolvedValue({ success: false, error: "Failed to record the home visit." });
+
+    const dialog = await recordVisit();
+
+    expect(await within(dialog).findByText("Failed to record the home visit.")).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Home visit recorded/)).toBeNull();
   });
 });
