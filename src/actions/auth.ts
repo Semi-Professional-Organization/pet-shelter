@@ -3,7 +3,7 @@
 import { checkRateLimit } from "@/lib/security/rateLimit";
 import { checkAddressRateLimit } from "@/lib/security/clientAddress";
 import { checkSharedRateLimit } from "@/lib/security/sharedRateLimit";
-import { hashPassword, verifyPassword, timingSafeCompare } from "@/lib/security/crypto";
+import { verifyPassword } from "@/lib/security/crypto";
 import {
   setSessionCookie,
   clearSessionCookie,
@@ -12,16 +12,45 @@ import {
 } from "@/lib/security/session";
 import { getVerifiedSession } from "@/lib/security/dal";
 import { recordAuditLog } from "@/lib/domain/auditLog";
-import { findUserByEmail, createUser, UserRecord } from "@/lib/server/userStore";
-import { Role, ROLES, normalizeRole } from "@/lib/security/rbac";
-import { SecretConfigurationError, getStaffInviteSecret } from "@/lib/security/secrets";
-import { recordLogin } from "@/lib/server/memberStore";
+import { findUserByEmail, UserRecord } from "@/lib/server/userStore";
+import { normalizeRole } from "@/lib/security/rbac";
+import {
+  countLiveAccessRequests,
+  createAccessRequest,
+  findMemberByEmail,
+  listActiveSuperAdminEmails,
+  recordLogin,
+  renewLapsedAccessRequest,
+  unusablePasswordHash,
+} from "@/lib/server/memberStore";
+import { uniqueViolationOn } from "@/lib/server/uniqueViolation";
+import { sendAccessRequestAlertEmail } from "@/lib/email";
+import { scheduleAfterResponse } from "@/lib/scheduleAfterResponse";
+import {
+  ACCESS_REQUEST_ALERT_WINDOW_MS,
+  ACCESS_REQUEST_NAME_MAX_LENGTH,
+  ACCESS_REQUEST_NOTE_MAX_LENGTH,
+  ACCESS_REQUEST_RECEIVED_MESSAGE,
+  ACCESS_REQUEST_TTL_DAYS,
+  ACCESS_REQUEST_UNAVAILABLE_MESSAGE,
+  ACCESS_REQUESTS_FULL_MESSAGE,
+  MAX_OUTSTANDING_ACCESS_REQUESTS,
+} from "@/lib/domain/member";
 import { USER_STATUSES } from "@/lib/security/permissions";
-import { isPublishedStaffPassword, PUBLISHED_PASSWORD_MESSAGE } from "@/lib/security/publishedPasswords";
+import { isPublishedStaffPassword } from "@/lib/security/publishedPasswords";
 
 export interface AuthResponse {
   success: boolean;
   user?: SessionUser;
+  error?: string;
+  retryAfterSeconds?: number;
+}
+
+/** A request for access never carries a session: nobody is signed in by asking. */
+export interface AccessRequestResponse {
+  success: boolean;
+  /** On success: ACCESS_REQUEST_RECEIVED_MESSAGE, identical for every address. */
+  message?: string;
   error?: string;
   retryAfterSeconds?: number;
 }
@@ -163,169 +192,171 @@ export async function loginAction(credentials: {
 }
 
 /**
- * What a refused registration budget tells the caller. An unreadable budget is
- * an outage, not the caller's fault, so it says so instead of "too many".
+ * What a refused request budget tells the caller. An unreadable budget is an outage, not the
+ * caller's fault, so it says so instead of "too many".
  */
-function registrationRefusal(limit: { retryAfterSeconds: number } | { unavailable: true }): AuthResponse {
-  // No `retryAfterSeconds` for an outage: the login page turns it into a
-  // countdown that also disables sign-in, which does not depend on this table.
+function requestRefusal(limit: { retryAfterSeconds: number } | { unavailable: true }): AccessRequestResponse {
+  // No `retryAfterSeconds` for an outage: the login page turns it into a countdown that also
+  // disables sign-in, which does not depend on this table.
   if ("unavailable" in limit) {
-    return { success: false, error: "Registration is temporarily unavailable. Please try again in a few minutes." };
+    return { success: false, error: ACCESS_REQUEST_UNAVAILABLE_MESSAGE };
   }
   return {
     success: false,
-    error: `Too many registration attempts. Please wait ${limit.retryAfterSeconds} seconds before trying again.`,
+    error: `Too many access requests. Please wait ${limit.retryAfterSeconds} seconds before trying again.`,
     retryAfterSeconds: limit.retryAfterSeconds,
   };
 }
 
 /**
- * Registers a new staff or volunteer account with scrypt password hashing.
+ * Tells every ACTIVE Super Admin that requests are waiting, at most once per
+ * ACCESS_REQUEST_ALERT_WINDOW_MS across every instance, so a flood of requests is one email.
+ *
+ * ceiling: a request that arrives while the window is closed is not announced on its own; it
+ * shows in the next alert's count only if another request opens a new window. The Members page
+ * is the source of truth, and its count is what an administrator acts on. The upgrade is a
+ * trailing alert at the window's end, which needs a scheduler this deployment does not have.
  */
-export async function registerAction(data: {
+async function alertSuperAdmins(now: Date): Promise<void> {
+  const gate = await checkSharedRateLimit("access-request-alert", 1, ACCESS_REQUEST_ALERT_WINDOW_MS);
+  if (!gate.success) return;
+  const [recipients, liveRequestCount] = await Promise.all([
+    listActiveSuperAdminEmails(),
+    countLiveAccessRequests(now),
+  ]);
+  // One email each, so no Super Admin's address is shown to the others.
+  for (const to of recipients) {
+    await sendAccessRequestAlertEmail({ to, liveRequestCount });
+  }
+}
+
+/**
+ * Records a request for staff access from the public form (#322). Never creates a working
+ * account and never signs anyone in.
+ *
+ * A request is a `users` row with status PENDING and an unusable password. A Super Admin
+ * approves it on /admin/members, which turns it into an ordinary invitation: the emailed link
+ * is what proves the requester owns the address, and it is where they choose a password.
+ * Until then nothing on the row can authenticate, and the DAL refuses any session for a
+ * non-ACTIVE member regardless.
+ *
+ * Every well-formed request that is not throttled gets the same answer, whatever the address
+ * already is. The form is public, and "this address already has an account" would let anyone
+ * test whether an address is shelter staff. What actually happened is in the audit log only.
+ */
+export async function requestAccessAction(data: {
   name: string;
   email: string;
-  password: string;
-  /**
-   * @deprecated Ignored. Self-registration always yields STAFF; elevated roles
-   * are granted only through an administrator's invitation.
-   */
-  role?: Role;
-  /**
-   * Required. Compared against `STAFF_INVITE_SECRET` in constant time; without
-   * a match no account is created, whatever else the payload says.
-   *
-   * This was documented as `@deprecated Ignored` while step 2 below enforced
-   * it — a stale note on the only gate standing in front of applicant PII, and
-   * exactly the sort of thing a reader trusts instead of the code.
-   */
-  staffInviteCode?: string;
-}): Promise<AuthResponse> {
+  /** Optional note to the approver, at most ACCESS_REQUEST_NOTE_MAX_LENGTH characters. */
+  note?: string;
+}): Promise<AccessRequestResponse> {
   const name = (data.name || "").trim();
   const email = (data.email || "").trim().toLowerCase();
-  const password = data.password || "";
-
-  // Self-service registration is capped at the least-privileged role. The
-  // previous shared invite PIN let anyone mint themselves an ADMIN account,
-  // which defeated the entire permission matrix. Privileged access now comes
-  // exclusively from inviteMember() in src/actions/members.ts.
-  const role: Role = ROLES.STAFF;
+  const noteText = (data.note || "").trim();
+  const note = noteText.length > 0 ? noteText : null;
 
   if (name.length < 2) {
     return { success: false, error: "Please enter a valid full name (at least 2 characters)." };
   }
-
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (name.length > ACCESS_REQUEST_NAME_MAX_LENGTH) {
+    return { success: false, error: `Please keep your name under ${ACCESS_REQUEST_NAME_MAX_LENGTH} characters.` };
+  }
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { success: false, error: "Please enter a valid email address." };
   }
-
-  if (password.length < 8) {
-    return { success: false, error: "Password must be at least 8 characters in length." };
+  if (noteText.length > ACCESS_REQUEST_NOTE_MAX_LENGTH) {
+    return { success: false, error: `Please keep your note under ${ACCESS_REQUEST_NOTE_MAX_LENGTH} characters.` };
   }
 
-  // In every environment: an account created with one would be refused at sign-in in
-  // production, and a password the repository publishes protects nothing anywhere.
-  if (isPublishedStaffPassword(password)) {
-    return { success: false, error: PUBLISHED_PASSWORD_MESSAGE };
-  }
-
-  // 1. Rate Limiting on Registrations
+  // 1. Rate limiting
   //
-  // Two *independent* budgets, and deliberately not one composite key. With a
-  // recommended-length (16+) code the address budget is what makes the invite
-  // guard below non-enumerable; a shorter code, which the operator may now
-  // choose, is guessable regardless (`getStaffInviteSecret`). The budget
-  // only works because the email is absent from its key.
+  // Two *independent* budgets, and deliberately not one composite key. The address budget
+  // bounds how many requests one caller can file under different addresses; it only works
+  // because the email is absent from its key. The email budget bounds how often one address
+  // can be submitted. `register:${email}` alone was the defect recorded in
+  // `tasks/decisions/2026-09-08-rate-limit-keys-carry-no-attacker-supplied-value.md`: the
+  // email is attacker-supplied, so varying it drew a fresh budget on every request, and folding
+  // the IP into that key only narrows it further.
   //
-  // `register:${email}` alone was the defect — recorded in
-  // `tasks/decisions/2026-09-08-rate-limit-keys-carry-no-attacker-supplied-value.md`:
-  // the email is attacker-supplied, so a
-  // caller walking the invite code just varies the address and draws a fresh
-  // 5-per-minute budget on every single request. Folding the IP *into* that key
-  // as `register:${ip}:${email}` does not fix it and is strictly worse: a
-  // composite key is a narrower key, so every distinct email still opens a
-  // fresh bucket, and a distributed caller now gets one per (ip, email) pair.
-  // Widening a key never narrows what it limits.
+  // Both are held in Postgres (`checkSharedRateLimit`), so every serverless instance spends the
+  // same budget (#213). With a DATABASE_URL, a budget that cannot be read refuses the request.
+  // The bucket names keep their `register` prefix from before #322; renaming them would only
+  // reset every budget once.
   //
-  // Both budgets are held in Postgres (`checkSharedRateLimit`), so every
-  // serverless instance spends the same one: a caller spread across warm
-  // instances no longer draws a fresh budget from each (#213). With a
-  // DATABASE_URL, a budget that cannot be read refuses registration, never
-  // waves it through on a per-process count. Without one (development, unit
-  // tiers) both budgets are per-process, as before.
+  // ceiling: many addresses still get one address budget each; MAX_OUTSTANDING_ACCESS_REQUESTS
+  // bounds what that does to the approval list.
   //
-  // ceiling: a botnet with many addresses still gets one address budget per
-  // address. Nothing keyed on the caller can bound that; only the invite code's
-  // length can (`getStaffInviteSecret`).
+  // ceiling: the email budget is global, so anyone who knows an address can keep it refused by
+  // spending 5 tries a minute on it. Recorded in
+  // `tasks/open/a-shared-email-budget-can-lock-out-one-invitee.md`.
   //
-  // ceiling: the email budget is now global too, so anyone who knows an invited
-  // person's email can keep that email refused by spending 5 tries a minute on
-  // it. Recorded in `tasks/open/a-shared-email-budget-can-lock-out-one-invitee.md`.
-  //
-  // ceiling: the address budget runs only where `getClientAddress()` can return
-  // an address it is allowed to believe. Where it cannot, the per-email budget
-  // is the only one left and the invite code is enumerable again by varying the
-  // address — see that function for why a guessed address is worse than none.
+  // ceiling: the address budget runs only where `getClientAddress()` can return an address it is
+  // allowed to believe; see that function for why a guessed address is worse than none.
   const addressLimit = await checkAddressRateLimit("register", 10, 60000, { shared: true });
-  if (addressLimit.limited) return registrationRefusal(addressLimit);
+  if (addressLimit.limited) return requestRefusal(addressLimit);
 
   const rateLimit = await checkSharedRateLimit(`register:email:${email}`, 5, 60000);
-  if (!rateLimit.success) return registrationRefusal(rateLimit);
+  if (!rateLimit.success) return requestRefusal(rateLimit);
 
-  // 2. Invite Guard — required for EVERY role.
-  // A shelter has no anonymous-staff use case, and the default STAFF role is
-  // authorized for getApplications(), which returns applicant PII (PDPA 2010).
+  // 2. Record the request.
   //
-  // In production a weak or unset STAFF_INVITE_SECRET disables registration
-  // here, and only here: the boot logs it and keeps serving the public site
-  // (`assertSecretsConfigured`). Nothing is created; the caller is told why.
-  let inviteSecret: string;
+  // The unusable password is hashed on every path, not only the one that inserts, so how long
+  // this takes does not say which path ran. The cap is checked before the address is looked up,
+  // for the same reason: a full list refuses everyone alike.
+  const passwordHash = await unusablePasswordHash();
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + ACCESS_REQUEST_TTL_DAYS * 24 * 60 * 60 * 1000);
+
+  let outcome: "created" | "renewed" | "existing" | "full";
+  let entityId = email;
   try {
-    inviteSecret = getStaffInviteSecret();
+    if ((await countLiveAccessRequests(now)) >= MAX_OUTSTANDING_ACCESS_REQUESTS) {
+      outcome = "full";
+    } else {
+      const existing = await findMemberByEmail(email);
+      if (!existing) {
+        try {
+          const created = await createAccessRequest({ email, name, note, passwordHash, expiresAt });
+          outcome = "created";
+          entityId = created.id;
+        } catch (error) {
+          // A concurrent request for the same address won the insert. `email` is the only
+          // unique column a new row can collide on besides its generated id.
+          if (uniqueViolationOn(error, "email") === false) throw error;
+          outcome = "existing";
+        }
+      } else {
+        entityId = existing.id;
+        outcome = (await renewLapsedAccessRequest({ email, name, note, expiresAt, now }))
+          ? "renewed"
+          : "existing";
+      }
+    }
   } catch (error) {
-    if (!(error instanceof SecretConfigurationError)) throw error;
-    // Per request, not only at boot: a cold-start line is easy to miss. The
-    // message never carries the value.
-    console.error(`[security/secrets] Staff registration refused: ${error.message}`);
-    return {
-      success: false,
-      error: "Staff registration is unavailable right now. Please contact a shelter administrator.",
-    };
-  }
-  const inviteCode = (data.staffInviteCode || "").trim();
-  if (!inviteCode || !timingSafeCompare(inviteCode, inviteSecret)) {
-    return {
-      success: false,
-      error: "A valid staff invite code is required to register an account. Please contact a shelter administrator.",
-    };
+    console.error(
+      "[auth] Access request could not be recorded:",
+      error instanceof Error ? error.message : error
+    );
+    return { success: false, error: ACCESS_REQUEST_UNAVAILABLE_MESSAGE };
   }
 
-  // 3. Duplicate Check
-  const existingUser = await findUserByEmail(email);
-  if (existingUser) {
-    return {
-      success: false,
-      error: "An account with this email address already exists. Please sign in instead.",
-    };
-  }
-
-  // 4. Hash Password & Persist
-  const passwordHash = await hashPassword(password);
-  const newUser = await createUser({ name, email, passwordHash, role });
-
-  // 5. Establish Session & Record Audit Log
-  const session = await establishSession(newUser);
   recordAuditLog({
-    actorId: newUser.id,
-    actorEmail: newUser.email,
-    actorRole: newUser.role,
-    action: "AUTH_REGISTER_SUCCESS",
-    entity: "Auth",
-    entityId: newUser.id,
-    details: { assignedRole: newUser.role },
+    actorId: "anonymous",
+    actorEmail: email,
+    actorRole: "UNKNOWN",
+    action: "AUTH_ACCESS_REQUESTED",
+    entity: "User",
+    entityId,
+    details: { outcome },
   });
 
-  return { success: true, user: session };
+  if (outcome === "full") {
+    return { success: false, error: ACCESS_REQUESTS_FULL_MESSAGE };
+  }
+  if (outcome === "created" || outcome === "renewed") {
+    scheduleAfterResponse(() => alertSuperAdmins(now));
+  }
+  return { success: true, message: ACCESS_REQUEST_RECEIVED_MESSAGE };
 }
 
 /**

@@ -1346,6 +1346,59 @@ export async function sendStaffInvitationEmail(invite: {
 }
 
 /**
+ * Tells one Super Admin that staff access requests are waiting (#322).
+ *
+ * Carries nothing the requester typed — no name, address or note — only a count and a link.
+ * Those fields come from an anonymous public form, and an alert that quoted them would put a
+ * stranger's chosen words, links included, into an administrator's inbox under the shelter's
+ * name. The Members page shows them, escaped, behind a sign-in.
+ */
+export async function sendAccessRequestAlertEmail(alert: {
+  to: string;
+  liveRequestCount: number;
+}): Promise<EmailResult> {
+  const membersUrl = `${APP_BASE_URL}/admin/members`;
+  const waiting =
+    alert.liveRequestCount === 1
+      ? "1 staff access request is"
+      : `${alert.liveRequestCount} staff access requests are`;
+  const subject = `${SHELTER_NAME}: staff access requests are waiting for review`;
+
+  const plainText = [
+    `${waiting} waiting for review in the ${SHELTER_NAME} staff portal.`,
+    ``,
+    `Approve or reject them under Staff & Permissions:`,
+    membersUrl,
+    ``,
+    `Approving sends the person an invitation link; nobody gets access until they use it.`,
+    `Requests lapse after a week without review.`,
+    ``,
+    `${SHELTER_NAME}`,
+  ].join("\n");
+
+  const html = wrapEmailHtml(`
+    <span class="badge">Access Requests</span>
+    <p><strong>${escapeHtml(waiting)}</strong> waiting for review in the ${SHELTER_NAME} staff portal.</p>
+    <p style="text-align: center;">
+      <a href="${escapeHtml(membersUrl)}" class="btn-track">Review Access Requests</a>
+    </p>
+    <p style="font-size: 13px; color: ${EMAIL_BRAND.mutedForeground}; margin-top: 24px;">
+      Approving sends the person an invitation link; nobody gets access until they use it.
+      Requests lapse after a week without review.
+    </p>
+  `);
+
+  return sendRawEmail({
+    to: alert.to,
+    subject,
+    text: plainText,
+    html,
+    template: "ACCESS_REQUEST_ALERT",
+    entity: "User",
+  });
+}
+
+/**
  * 6. Delivers a Gold sponsor's question to the sanctuary care team.
  *
  * Addressed to the shelter with `replyTo` set to the sponsor, so a caretaker answers by

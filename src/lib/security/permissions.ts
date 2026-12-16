@@ -61,6 +61,10 @@ export const USER_STATUSES = {
   ACTIVE: "ACTIVE",
   INVITED: "INVITED",
   SUSPENDED: "SUSPENDED",
+  /** An access request from the public form, awaiting a Super Admin (#322). */
+  PENDING: "PENDING",
+  /** A declined access request, kept as a record. */
+  REJECTED: "REJECTED",
 } as const;
 
 export type UserStatus = (typeof USER_STATUSES)[keyof typeof USER_STATUSES];

@@ -31,6 +31,16 @@ export const toggleMemberStatusSchema = z.object({
   status: z.enum([USER_STATUSES.ACTIVE, USER_STATUSES.SUSPENDED]),
 });
 
+/** Approving an access request names the role it is granted; the picker preselects STAFF. */
+export const approveAccessRequestSchema = z.object({
+  userId: z.string().trim().min(1, "A request must be selected"),
+  role: canonicalRoleSchema,
+});
+
+export const rejectAccessRequestSchema = z.object({
+  userId: z.string().trim().min(1, "A request must be selected"),
+});
+
 export const acceptInvitationSchema = z
   .object({
     email: z.string().trim().toLowerCase().email("Enter a valid email address"),
@@ -50,3 +60,4 @@ export type InviteMemberInput = z.input<typeof inviteMemberSchema>;
 export type UpdateMemberRoleInput = z.input<typeof updateMemberRoleSchema>;
 export type ToggleMemberStatusInput = z.input<typeof toggleMemberStatusSchema>;
 export type AcceptInvitationInput = z.input<typeof acceptInvitationSchema>;
+export type ApproveAccessRequestInput = z.input<typeof approveAccessRequestSchema>;

@@ -37,6 +37,8 @@ interface RawMember {
   invitedBy: string | null;
   inviteTokenHash: string | null;
   inviteTokenExpiresAt: Date | null;
+  accessRequestExpiresAt: Date | null;
+  accessRequestNote: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -51,6 +53,8 @@ const MEMBER_SELECT = {
   invitedBy: true,
   inviteTokenHash: true,
   inviteTokenExpiresAt: true,
+  accessRequestExpiresAt: true,
+  accessRequestNote: true,
   createdAt: true,
   updatedAt: true,
 } as const;
@@ -72,6 +76,8 @@ function toMemberRecord(row: RawMember): MemberRecord {
     // The hash itself never leaves this module.
     hasPendingInvite: Boolean(row.inviteTokenHash),
     inviteExpiresAt: toIso(row.inviteTokenExpiresAt),
+    accessRequestExpiresAt: toIso(row.accessRequestExpiresAt),
+    accessRequestNote: row.accessRequestNote,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -146,7 +152,7 @@ export async function createInvitedMember(input: {
   const token = generateSecureToken();
   const inviteTokenHash = await hashPassword(token);
   const expiresAt = new Date(Date.now() + INVITE_TTL_HOURS * 60 * 60 * 1000);
-  const unusablePassword = await hashPassword(generateSecureToken(48));
+  const unusablePassword = await unusablePasswordHash();
 
   const row = await prisma.user.create({
     data: {
@@ -163,6 +169,153 @@ export async function createInvitedMember(input: {
   });
 
   return { member: toMemberRecord(row as unknown as RawMember), token, expiresAt };
+}
+
+// ── Access requests (#322) ────────────────────────────────────────────────
+//
+// A request is a `users` row with status PENDING and an unusable password, so it can never
+// authenticate. Approval turns it into an ordinary INVITED member — the invitation link is
+// what proves the requester owns the address. Every transition below is a conditional
+// `updateMany`, so two administrators acting at once, or one acting on a request that has
+// just lapsed, change nothing and get `null` rather than overwriting each other.
+
+/** An unusable password hash: a request or an invitation must never authenticate. */
+export async function unusablePasswordHash(): Promise<string> {
+  return hashPassword(generateSecureToken(48));
+}
+
+/** Addresses of every ACTIVE Super Admin (legacy ADMIN rows included): who approves requests. */
+export async function listActiveSuperAdminEmails(): Promise<string[]> {
+  const rows = await prisma.user.findMany({
+    where: { status: USER_STATUSES.ACTIVE, role: { in: ["SUPER_ADMIN", "ADMIN"] } },
+    select: { email: true },
+  });
+  return rows.map((row) => row.email);
+}
+
+/** PENDING requests that have not lapsed. */
+export async function countLiveAccessRequests(now: Date = new Date()): Promise<number> {
+  return prisma.user.count({
+    where: { status: USER_STATUSES.PENDING, accessRequestExpiresAt: { gt: now } },
+  });
+}
+
+/**
+ * Records a new access request. Throws Prisma's P2002 when the email already has a row,
+ * including one inserted by a concurrent request for the same address.
+ */
+export async function createAccessRequest(input: {
+  email: string;
+  name: string;
+  note: string | null;
+  passwordHash: string;
+  expiresAt: Date;
+}): Promise<MemberRecord> {
+  const row = await prisma.user.create({
+    data: {
+      email: input.email.trim().toLowerCase(),
+      name: input.name.trim(),
+      role: "STAFF",
+      status: USER_STATUSES.PENDING,
+      passwordHash: input.passwordHash,
+      accessRequestExpiresAt: input.expiresAt,
+      accessRequestNote: input.note,
+    },
+    select: MEMBER_SELECT,
+  });
+  return toMemberRecord(row as unknown as RawMember);
+}
+
+/**
+ * Renews a request that lapsed without review: the requester asked again. Only a PENDING
+ * row past its expiry qualifies, so a live request, a rejected one and every real account
+ * are left alone. Returns whether a row was renewed.
+ */
+export async function renewLapsedAccessRequest(input: {
+  email: string;
+  name: string;
+  note: string | null;
+  expiresAt: Date;
+  now?: Date;
+}): Promise<boolean> {
+  const { count } = await prisma.user.updateMany({
+    where: {
+      email: input.email.trim().toLowerCase(),
+      status: USER_STATUSES.PENDING,
+      accessRequestExpiresAt: { lte: input.now ?? new Date() },
+    },
+    data: {
+      name: input.name.trim(),
+      accessRequestNote: input.note,
+      accessRequestExpiresAt: input.expiresAt,
+    },
+  });
+  return count === 1;
+}
+
+/**
+ * Turns an access request into an invitation, with a fresh token, in one conditional write.
+ *
+ * `mode: "approve"` accepts only a live PENDING request (the Approve button).
+ * `mode: "invite"` also accepts a lapsed PENDING or a REJECTED row (the Invite dialog,
+ * used on an address that once asked), and may rename the member.
+ *
+ * Returns null when the row no longer qualifies: already handled by someone else, lapsed,
+ * or not a request at all.
+ */
+export async function inviteFromAccessRequest(input: {
+  userId: string;
+  role: CanonicalRole;
+  invitedBy: string;
+  mode: "approve" | "invite";
+  name?: string;
+  now?: Date;
+}): Promise<IssuedInvite | null> {
+  const now = input.now ?? new Date();
+  const token = generateSecureToken();
+  const inviteTokenHash = await hashPassword(token);
+  const expiresAt = new Date(now.getTime() + INVITE_TTL_HOURS * 60 * 60 * 1000);
+
+  const where =
+    input.mode === "approve"
+      ? { id: input.userId, status: USER_STATUSES.PENDING, accessRequestExpiresAt: { gt: now } }
+      : {
+          id: input.userId,
+          status: { in: [USER_STATUSES.PENDING, USER_STATUSES.REJECTED] },
+        };
+
+  const { count } = await prisma.user.updateMany({
+    where,
+    data: {
+      status: USER_STATUSES.INVITED,
+      role: input.role,
+      invitedBy: input.invitedBy,
+      ...(input.name ? { name: input.name.trim() } : {}),
+      inviteTokenHash,
+      inviteTokenExpiresAt: expiresAt,
+      accessRequestExpiresAt: null,
+      accessRequestNote: null,
+    },
+  });
+  if (count !== 1) return null;
+
+  const member = await findMemberById(input.userId);
+  if (!member) return null;
+  return { member, token, expiresAt };
+}
+
+/**
+ * Declines a PENDING request, lapsed or not. The row is kept, note included, as the record
+ * the owner asked for; who declined it and when is in the audit log. Returns null when the
+ * row is no longer PENDING.
+ */
+export async function rejectAccessRequestRecord(userId: string): Promise<MemberRecord | null> {
+  const { count } = await prisma.user.updateMany({
+    where: { id: userId, status: USER_STATUSES.PENDING },
+    data: { status: USER_STATUSES.REJECTED, accessRequestExpiresAt: null },
+  });
+  if (count !== 1) return null;
+  return findMemberById(userId);
 }
 
 /** Mints a fresh token for an existing INVITED member, invalidating the old one. */
