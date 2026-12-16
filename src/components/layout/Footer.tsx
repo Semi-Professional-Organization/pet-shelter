@@ -3,8 +3,8 @@
 import { SHELTER_WHATSAPP_URL, SHELTER_WHATSAPP_DISPLAY, SHELTER_PHONE_TEL, SHELTER_PHONE_DISPLAY } from "@/lib/domain/shelterIdentity";
 import Link from "next/link";
 import { PawPrint, MapPin, Phone, Mail, Clock, MessageCircle } from "lucide-react";
-import { ThemeToggle } from "@/components/providers/ThemeToggle";
-import { DARK_MODE_ENABLED } from "@/lib/presentation/darkMode";
+// Dark mode is off for the alpha release; restore with the toggle below.
+// import { ThemeToggle } from "@/components/providers/ThemeToggle";
 import { LanguageToggle } from "@/components/providers/LanguageToggle";
 import { useLanguage, useTypedTranslation } from "@/components/providers/LanguageProvider";
 
@@ -164,12 +164,10 @@ export function Footer() {
             </Link>
             <span className="text-muted-foreground/40">•</span>
             <LanguageToggle />
-            {DARK_MODE_ENABLED && (
-              <>
-                <span className="text-muted-foreground/40">•</span>
-                <ThemeToggle showLabel={true} />
-              </>
-            )}
+            {/* Off for the alpha release:
+            <span className="text-muted-foreground/40">•</span>
+            <ThemeToggle showLabel={true} />
+            */}
           </div>
         </div>
       </div>

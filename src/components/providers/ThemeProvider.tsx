@@ -7,8 +7,6 @@ type Theme = "dark" | "light" | "system";
 interface ThemeProviderProps {
   children: React.ReactNode;
   defaultTheme?: Theme;
-  /** Pins the applied theme, ignoring the stored choice and the system setting. */
-  forcedTheme?: "dark" | "light";
   storageKey?: string;
 }
 
@@ -40,7 +38,6 @@ export function ThemeProvider({
   children,
   defaultTheme = "system",
   storageKey = "hope_for_strays_theme",
-  forcedTheme,
 }: ThemeProviderProps) {
   const [theme, setThemeState] = useState<Theme>(() => {
     if (typeof window !== "undefined") {
@@ -65,7 +62,7 @@ export function ThemeProvider({
     return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   };
 
-  const resolvedTheme: "dark" | "light" = forcedTheme ?? (theme === "system" ? (isClient ? getSystemTheme() : "light") : theme);
+  const resolvedTheme: "dark" | "light" = theme === "system" ? (isClient ? getSystemTheme() : "light") : theme;
 
   useEffect(() => {
     const root = window.document.documentElement;
