@@ -4,6 +4,7 @@ import React, { useRef, useState, useCallback, useId } from "react";
 import Image from "next/image";
 import { Upload, X, Loader2, AlertCircle, CheckCircle2 } from "lucide-react";
 import { optimizeImageForUpload } from "@/lib/client/imageOptimization";
+import { deleteStoredUpload } from "@/lib/client/storedUploads";
 
 export interface UploadedImage {
   url: string;
@@ -88,6 +89,8 @@ export function ImageUpload({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dragCounterRef = useRef(0);
   const dragTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  // The files uploaded by this mount: the only ones a removal may delete at once.
+  const uploadedHereRef = useRef(new Set<string>());
   const componentId = useId();
 
   const canAddMore = images.length < maxImages;
@@ -161,6 +164,7 @@ export function ImageUpload({
               id: `${componentId}-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`,
             };
             newImages.push(newImage);
+            uploadedHereRef.current.add(data.url);
 
             setUploadProgress((prev) => {
               const updated = { ...prev };
@@ -248,12 +252,11 @@ export function ImageUpload({
     setImages(newImages);
     onImagesChange(newImages);
 
-    // Asynchronously trigger server deletion for uploaded images if stored locally
-    if (targetImage && targetImage.url.startsWith("/uploads/")) {
-      const filename = targetImage.url.replace("/uploads/", "");
-      fetch(`/api/upload?filename=${encodeURIComponent(filename)}`, { method: "DELETE" }).catch(
-        () => {}
-      );
+    // Only a file this component uploaded, which nothing has saved, is deleted here. A file it was
+    // handed in `initialImages` belongs to a stored record, and the form's owner deletes it once a
+    // save that dropped it is confirmed (#273, `src/lib/client/storedUploads.ts`).
+    if (targetImage && uploadedHereRef.current.delete(targetImage.url)) {
+      deleteStoredUpload(targetImage.url);
     }
   };
 

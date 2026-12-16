@@ -689,7 +689,14 @@ describe("Nested Pet History Persistence (updates[] & medicalTimeline[])", () =>
       }) as unknown as Record<string, unknown>;
 
       expect(updatedPayload.id).toBeUndefined();
+      // Every scalar but the archive pair, which an edit never writes: only the archive action
+      // does (#306, tasks/decisions/2026-12-16-the-archive-pair-belongs-to-the-archive-action.md).
+      const ARCHIVE_PAIR = ["isArchived", "deletedAt"];
       for (const [key, value] of Object.entries(scalars)) {
+        if (ARCHIVE_PAIR.includes(key)) {
+          expect(updatedPayload, `an edit wrote archive column '${key}'`).not.toHaveProperty(key);
+          continue;
+        }
         expect(updatedPayload[key], `update payload drifted on column '${key}'`).toEqual(value);
       }
       expect(updatedPayload.updates).toEqual({ create: expect.any(Array) });
@@ -981,12 +988,18 @@ describe("Nested Pet History Persistence (updates[] & medicalTimeline[])", () =>
 
       expect((await updatePetStatus(petId, "Available")).success).toBe(true);
 
-      // The status column alone, outside any history transaction.
+      // The status column, plus the rehabilitation columns a status that is not rehabilitation
+      // clears (#208), outside any history transaction.
       expect(prismaSpies.transaction).not.toHaveBeenCalled();
       expect(prismaSpies.petUpdateDeleteMany).not.toHaveBeenCalled();
       expect(prismaSpies.timelineDeleteMany).not.toHaveBeenCalled();
       const args = prismaSpies.petUpdateMany.mock.calls.at(-1)?.[0] as { data: Record<string, unknown> };
-      expect(args.data).toEqual({ status: "Available" });
+      expect(args.data).toEqual({
+        status: "Available",
+        rehabStage: null,
+        rehabStageMs: null,
+        rehabProgressPercent: null,
+      });
       expect((await getPetById(petId))?.medicalTimeline?.length).toBe(2);
     });
 

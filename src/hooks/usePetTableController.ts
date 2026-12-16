@@ -5,7 +5,8 @@ import { Pet } from "@/types/pet";
 import { PetFormInput } from "@/lib/validations/pet";
 import type { PhotoNotificationOptions } from "@/actions/pets";
 import { usePetStore } from "@/lib/client/petStore";
-import { mergePetEdit } from "@/lib/domain/petEdit";
+import { mergePetEdit, withStatus } from "@/lib/domain/petEdit";
+import { deleteStoredUpload, droppedStoredUploads } from "@/lib/client/storedUploads";
 import { matchesAdminPetFilters, scopeByArchiveFilter } from "@/lib/presentation/adminPetFilters";
 import { buildPetStatusFilterOptions } from "@/lib/presentation/petStatusPresentation";
 import { exportPetsToCsv } from "@/lib/presentation/exportCsv";
@@ -122,10 +123,23 @@ export function usePetTableController(initialPets?: (Pet & { applicationCount?: 
         setStatusError(errorMessage);
       };
 
-      serverUpdatePet(editingPet.id, data, notification)
+      // The status the form opened with, so a form opened before an approval cannot write over
+      // Adopted (#291).
+      serverUpdatePet(editingPet.id, data, notification, { status: editingPet.status })
         .then((res) => {
           if (res && !res.success) {
             rollback(res.error || "Failed to update pet.");
+            return;
+          }
+          if (!res?.success) return;
+          // Only now, with the save confirmed, are the stored photos it dropped deleted: on
+          // "Remove image" they were only taken off the form, so a cancel or a refused save still
+          // finds them (#273). The form always submits its whole gallery.
+          for (const url of droppedStoredUploads(
+            [editingPet.image, ...(editingPet.galleryImages ?? [])],
+            [data.image, ...(data.galleryImages ?? editingPet.galleryImages ?? [])]
+          )) {
+            deleteStoredUpload(url);
           }
         })
         .catch((err) => {
@@ -146,7 +160,19 @@ export function usePetTableController(initialPets?: (Pet & { applicationCount?: 
         .then((res) => {
           if (res && !res.success) {
             rollback(res.error || "Failed to create pet.");
+            return;
           }
+          // The row takes the pet the server stored, its id included: the optimistic row's id was
+          // minted here, and an edit or archive sent with it found nothing (#304).
+          // ceiling: until this lands, the row carries the temporary id, and an edit or archive
+          // made in that window is refused as "Pet not found" and rolled back. Upgrade path: disable
+          // the row's actions while it is pending.
+          const stored = res?.data;
+          if (!stored) return;
+          replacePet(stored, created.id);
+          setLocalPets((prev) =>
+            prev ? prev.map((p) => (p.id === created.id ? { ...stored, applicationCount: 0 } : p)) : prev
+          );
         })
         .catch((err) => {
           console.warn("Background server create sync:", err);
@@ -203,7 +229,9 @@ export function usePetTableController(initialPets?: (Pet & { applicationCount?: 
     updatePetStatus(id, newStatus);
     setLocalPets((prev) => {
       const base = prev || pets;
-      return base.map((p) => (p.id === id ? { ...p, status: newStatus } : p));
+      // The server's rule, so a row moved out of rehabilitation opens in Edit without the fields
+      // the form refuses off that status (#208).
+      return base.map((p) => (p.id === id ? withStatus(p, newStatus) : p));
     });
 
     const rollback = (errorMessage: string) => {
@@ -217,7 +245,8 @@ export function usePetTableController(initialPets?: (Pet & { applicationCount?: 
       setStatusError(errorMessage);
     };
 
-    serverUpdatePetStatus(id, newStatus)
+    // The status the row showed, so a table loaded before an approval cannot undo it (#291).
+    serverUpdatePetStatus(id, newStatus, prevPet ? { status: prevPet.status } : undefined)
       .then((res) => {
         if (res && !res.success) {
           rollback(res.error || "Failed to update pet status.");

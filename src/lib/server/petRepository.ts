@@ -11,6 +11,8 @@ import {
   isStrictPersistence,
 } from "@/lib/persistenceMode";
 import { withDerivedAge } from "@/lib/domain/petAge";
+import { withStatus } from "@/lib/domain/petEdit";
+import { isRehabilitationStatus } from "@/lib/validations/pet";
 import {
   DbPetRecord,
   buildPetCreatePayload,
@@ -98,6 +100,43 @@ export class PetStoreUnavailableError extends Error {
     this.name = "PetStoreUnavailableError";
     this.cause = cause;
   }
+}
+
+/**
+ * A pet write the database did not confirm, with a database configured. Nothing was saved, and the
+ * mirror and the audit log were left alone. Carries the underlying error as `cause`; the message is
+ * what staff see, so it names no host or query.
+ */
+export class PetWriteFailedError extends Error {
+  readonly cause?: unknown;
+  constructor(cause?: unknown) {
+    super("The database did not confirm this change, so nothing was saved. Try again in a moment.");
+    this.name = "PetWriteFailedError";
+    this.cause = cause;
+  }
+}
+
+/**
+ * The catch of every pet write. With a database configured, a failure is refused rather than
+ * swallowed: the write is not mirrored and not audited, and the action reports it. Archiving is the
+ * shelter's "take this down" action, so an archive lost in an outage used to leave the animal up
+ * while staff believed it was down (#204). Strict persistence rethrows the query's own error.
+ *
+ * With no database configured the mirror is the whole store, and `handlePersistenceError` keeps the
+ * offline behaviour: the write lands in memory.
+ */
+function failWrite(context: string, id: string, err: unknown): void {
+  if (!isDatabasePersistent()) {
+    handlePersistenceError(context, err, "write");
+    return;
+  }
+  if (isStrictPersistence()) throw err;
+  // JSON-quoted: the id is caller-supplied, so a newline in it cannot forge a log line.
+  console.error(
+    `[Database Store] ${context} failed for ${JSON.stringify(id)}; nothing was saved:`,
+    err instanceof Error ? err.message : err
+  );
+  throw new PetWriteFailedError(err);
 }
 
 /**
@@ -294,8 +333,9 @@ export async function insertServerPet(newPet: Pet, actor: SessionUser): Promise<
       data: buildPetCreatePayload(newPet),
     });
   } catch (err) {
-    handlePersistenceError("Prisma pet creation", err, "write");
-    // Unique violations rethrow (see persistenceMode) — never mirror a conflicted id.
+    // Refused with a database configured, so the admin table never adopts an id the database did
+    // not store. A unique violation rethrows in every mode (see persistenceMode).
+    failWrite("Prisma pet creation", newPet.id, err);
   }
 
   serverPets = [newPet, ...serverPets.filter((p) => p.id !== newPet.id)];
@@ -319,11 +359,15 @@ export async function insertServerPet(newPet: Pet, actor: SessionUser): Promise<
  * condition and the stored id all come from it, never from this instance's mirror. `id` must be
  * that stored id verbatim.
  *
- * Both writes match only while the row still holds `baseline`'s status, and
- * `columns: "status"` writes the status column alone. That guards the window between the
- * caller's read and this write (an approval that set Adopted in between matches no row, and is
- * reported as `null`); it does not know what an older admin table showed —
- * `tasks/open/admin-pet-writes-send-no-expected-status.md`.
+ * Both writes match only while the row still holds `baseline`'s status. That guards the window
+ * between the caller's read and this write (an approval that set Adopted in between matches no
+ * row, and is reported as `null`). What an older admin table showed is checked by the actions,
+ * which refuse before calling this when the client's expected status is not `baseline`'s.
+ *
+ * `columns: "status"` writes the status column, and clears the rehabilitation columns when the new
+ * status is not rehabilitation (`withStatus`, #208). A full edit writes every column but the archive
+ * pair (`buildPetUpdatePayload`). Any failure other than "no row matched" throws
+ * {@link PetWriteFailedError} with a database configured (`failWrite`).
  */
 export async function updateServerPet(
   id: string,
@@ -351,16 +395,21 @@ export async function updateServerPet(
   // the enum does not know (`fromDbPetStatus` passes it through, and staff may move it to a
   // canonical one) has no enum value to match on.
   // ceiling: such a write matches on the id alone, so it is unguarded against a concurrent
-  // change; Prisma's enum read normally fails before such a row gets here —
-  // tasks/open/a-drifted-pet-status-fails-the-whole-prisma-read.md.
+  // change. Only the mirror can hold one: the column is the `PetStatus` enum, which refuses a
+  // drifted value (`tests/integration/db/pets.postgres.test.ts`).
   const expectedStatus = isKnownPetStatus(previous.status) ? toDbPetStatus(previous.status) : undefined;
   // Both writes match only while the row still holds the status the transition was checked
   // against, so an approval landing between the caller's read and this write is not overwritten.
-  // ceiling: status is the only column guarded. Any other change landing between the read and the
-  // write (an archive, another edit) is overwritten by a full edit, and an admin table or form that
-  // was already stale when submitted is not detected at all. Upgrade path: match on an `updatedAt`
-  // version the client sends back — tasks/open/admin-pet-writes-send-no-expected-status.md.
+  // An archive cannot be overwritten either way: no edit writes the archive pair.
+  // ceiling: status is the only column guarded, so two admins editing other columns of one animal
+  // is last-write-wins. Upgrade path: match on an `updatedAt` version every client write adopts —
+  // tasks/open/two-admins-editing-one-pet-is-last-write-wins.md.
   const where = { id: storedId, ...(expectedStatus ? { status: expectedStatus } : {}) };
+
+  // A status write's result: the baseline with the new status, rehabilitation fields cleared off a
+  // rehabilitation status. Not the caller's whole object, and not the mirror (see `written` below).
+  const statusWritten = withStatus(previous, updated.status);
+  const clearsRehabilitation = !isRehabilitationStatus(updated.status);
 
   try {
     if (columns === "status") {
@@ -369,7 +418,14 @@ export async function updateServerPet(
       // status, so the mirror is left alone.
       const { count } = await prisma.pet.updateMany({
         where,
-        data: { status: toDbPetStatus(updated.status) },
+        data: {
+          status: toDbPetStatus(updated.status),
+          // Only ever cleared here, never written from the baseline: a move into rehabilitation
+          // leaves whatever the row holds.
+          ...(clearsRehabilitation
+            ? { rehabStage: null, rehabStageMs: null, rehabProgressPercent: null }
+            : {}),
+        },
       });
       if (count === 0) {
         console.warn(
@@ -395,8 +451,7 @@ export async function updateServerPet(
   } catch (err) {
     // No row matched: deleted, or its status changed, since it was read. Nothing was written, and
     // the caller is told so rather than handed a pet as if it had been. The mirror is left alone,
-    // since the row may well still exist. Any other failure is still swallowed outside strict
-    // mode — tasks/open/admin-pet-writes-succeed-against-the-mirror-during-an-outage.md.
+    // since the row may well still exist. Any other failure is refused with a database configured.
     if (isRecordNotFound(err)) {
       if (isStrictPersistence()) throw err;
       console.warn(
@@ -405,7 +460,7 @@ export async function updateServerPet(
       );
       return null;
     }
-    handlePersistenceError("Prisma pet update", err, "write");
+    failWrite("Prisma pet update", storedId, err);
   }
 
   // The server-side home of the keep-when-not-replaced rule; callers pass whatever they hold and
@@ -421,19 +476,21 @@ export async function updateServerPet(
       ? updated.medicalTimeline
       : keptFrom.medicalTimeline,
   };
-  // What the database saw, which the returned pet and the permanent audit row report, when the
-  // write landed. (A failure other than a miss is still swallowed outside strict mode and reaches
-  // here unwritten: that is #204, tasks/open/admin-pet-writes-succeed-against-the-mirror-during-an-outage.md.)
-  // A status write changed one column of the row it was conditional on, so that is the baseline with the
-  // new status: not the caller's whole object, and not the mirror, which may hold an older or a
-  // newer snapshot than the baseline.
-  const written: Pet = columns === "status" ? { ...previous, status: updated.status } : updated;
+  // What the database saw, which the returned pet and the permanent audit row report. Reached only
+  // when the write landed, or with no database configured. A status write changed the status (and
+  // cleared rehabilitation) on the row it was conditional on, so that is `statusWritten`: not the
+  // caller's whole object, and not the mirror, which may hold an older or a newer snapshot than the
+  // baseline. A full edit leaves the stored archive pair, which `updated` carries from the baseline.
+  const written: Pet =
+    columns === "status"
+      ? statusWritten
+      : { ...updated, isArchived: previous.isArchived, deletedAt: previous.deletedAt };
   const stored: Pet = { ...written, id: storedId, ...history };
   // The mirror, though, keeps its own current copy under a status write, so a newer write this
   // instance made since the read is not reverted there.
   // `keptFrom` already carries the stored id and, since a status write replaces no history, its
   // own history.
-  const mirrored: Pet = columns === "status" ? { ...keptFrom, status: updated.status } : stored;
+  const mirrored: Pet = columns === "status" ? withStatus(keptFrom, updated.status) : stored;
   serverPets = serverPets.map((p) => (p.id === storedId ? mirrored : p));
 
   const auditedHistory = (pet: Pet): Partial<Pet> => {
@@ -460,13 +517,18 @@ export async function updateServerPet(
   return stored;
 }
 
-export async function archiveServerPet(id: string, archive: boolean, actor: SessionUser): Promise<boolean> {
-  let pet = serverPets.find((p) => p.id === id);
-  if (!pet && isDatabasePersistent()) {
-    const fromDb = await findServerPetByIdAsync(id);
-    if (fromDb) pet = fromDb;
-  }
-  if (!pet) return false;
+/**
+ * Archives or restores the animal the caller read, and reports whether the database wrote it.
+ *
+ * `baseline` is the caller's copy, as for {@link updateServerPet}: the action reads it with
+ * `readPetForEdit`, from the database and by the stored id verbatim. This used to look in the
+ * mirror first, fall back to a lookup that trims, and write with the caller's raw id, so
+ * `" pet-009"` was found, the write raised P2025, the miss was swallowed, and the action reported
+ * the animal archived (#292). It now writes the stored id, and a row gone since the read is
+ * `false`. Any other failure throws {@link PetWriteFailedError} with a database configured (#204).
+ */
+export async function archiveServerPet(baseline: Pet, archive: boolean, actor: SessionUser): Promise<boolean> {
+  const storedId = baseline.id;
 
   // One timestamp for all three representations (column, mirror, audit log) —
   // calling `new Date()` per site can straddle a boundary and disagree.
@@ -474,15 +536,20 @@ export async function archiveServerPet(id: string, archive: boolean, actor: Sess
 
   try {
     await prisma.pet.update({
-      where: { id },
+      where: { id: storedId },
       data: { isArchived: archive, deletedAt },
     });
   } catch (err) {
-    handlePersistenceError("Prisma pet archive", err, "write");
+    if (isRecordNotFound(err)) {
+      if (isStrictPersistence()) throw err;
+      console.warn(`[Database Store] Pet archive matched no row for ${JSON.stringify(storedId)}`);
+      return false;
+    }
+    failWrite("Prisma pet archive", storedId, err);
   }
 
   serverPets = serverPets.map((p) =>
-    p.id === id ? { ...p, isArchived: archive, deletedAt: deletedAt?.toISOString() ?? null } : p
+    p.id === storedId ? { ...p, isArchived: archive, deletedAt: deletedAt?.toISOString() ?? null } : p
   );
 
   recordAuditLog({
@@ -491,13 +558,9 @@ export async function archiveServerPet(id: string, archive: boolean, actor: Sess
     actorRole: actor.role,
     action: archive ? "PET_ARCHIVED" : "PET_RESTORED",
     entity: "Pet",
-    entityId: id,
-    details: { petName: pet.name, isArchived: archive, deletedAt: deletedAt?.toISOString() ?? null },
+    entityId: storedId,
+    details: { petName: baseline.name, isArchived: archive, deletedAt: deletedAt?.toISOString() ?? null },
   });
 
   return true;
-}
-
-export async function deleteServerPet(id: string, actor: SessionUser): Promise<boolean> {
-  return archiveServerPet(id, true, actor);
 }

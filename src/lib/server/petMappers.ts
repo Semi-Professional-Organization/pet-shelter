@@ -62,9 +62,9 @@ const DB_STATUS_SPELLINGS: Readonly<Record<string, Pet["status"]>> = Object.from
  */
 export function fromDbPetStatus(status: PrismaPetStatus | string): Pet["status"] {
   // ceiling: folds case, outer space and `_`; hyphens and abbreviations (`In-Rehabilitation`,
-  // `Rehab`) stay unrecognised and are refused. Not measured against production, which agents
-  // cannot read, and Prisma's enum may fail the read before this runs:
-  // `tasks/open/a-drifted-pet-status-fails-the-whole-prisma-read.md`.
+  // `Rehab`) stay unrecognised and are refused. Reached only by a value Prisma could decode: the
+  // column is the `PetStatus` enum (in production since `20260917_status_enums`), and PostgreSQL
+  // refuses a drifted spelling on write, pinned by `tests/integration/db/pets.postgres.test.ts`.
   const key = statusKey(status);
   // `hasOwn`, not a bare index: the column is free text, and `constructor` or `toString` would
   // otherwise return a prototype member. The cast is the honest gap: the domain type has no
@@ -377,7 +377,9 @@ export interface PetHistoryNestedCreate {
 }
 
 export type PetCreatePayload = PetPersistencePayload & PetHistoryNestedCreate & { id: string };
-export type PetUpdatePayload = PetPersistencePayload & Partial<PetHistoryNestedCreate>;
+/** An edit's columns: every scalar but the archive pair, which only the archive action writes. */
+export type PetUpdatePayload = Omit<PetPersistencePayload, "isArchived" | "deletedAt"> &
+  Partial<PetHistoryNestedCreate>;
 
 /**
  * Which history collections an update replaces. A collection not marked `true` is left exactly as
@@ -446,11 +448,17 @@ export function buildPetCreatePayload(pet: Pet): PetCreatePayload {
  * previous rows are removed by the surrounding transaction rather than here,
  * so this stays a pure projection of the pet. A collection not named is left
  * out entirely, so its stored rows are untouched.
+ *
+ * `isArchived` and `deletedAt` are left out too. Writing them back from the edit's copy is how a
+ * stale edit form un-archived an animal (#306), and how each edit truncated the archive time to the
+ * second, since `mapDbPetToPet` reads it back through `Date.toString()`.
  */
 export function buildPetUpdatePayload(pet: Pet, replace: PetHistoryReplacement): PetUpdatePayload {
   const history = buildPetHistoryNestedCreate(pet);
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- dropped on purpose, see above
+  const { isArchived, deletedAt, ...columns } = buildPetPersistencePayload(pet);
   return {
-    ...buildPetPersistencePayload(pet),
+    ...columns,
     ...(replace.updates ? { updates: history.updates } : {}),
     ...(replace.medicalTimeline ? { medicalTimeline: history.medicalTimeline } : {}),
   };

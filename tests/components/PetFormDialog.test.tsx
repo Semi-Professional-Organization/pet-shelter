@@ -324,3 +324,63 @@ describe("PetFormDialog birth date field", () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 });
+
+describe("what an edit submits about state the dialog has no control for", () => {
+  it("leaves the archive pair out, so a stale row cannot un-archive the animal (#306)", async () => {
+    const pet = makePet({ birthDate: "2024-06-12", isArchived: false, deletedAt: null });
+    const { onSave, user } = renderDialog(pet);
+
+    await user.click(screen.getByRole("button", { name: /update pet profile/i }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    const payload = onSave.mock.calls[0][0];
+    expect(payload).not.toHaveProperty("isArchived");
+    expect(payload).not.toHaveProperty("deletedAt");
+  });
+
+  it("saves a pet that left rehabilitation still holding its fields, and clears them (#208)", async () => {
+    // The shape a status change out of rehabilitation used to leave: the fields the form refuses
+    // off that status, rendered only in a block it hides. Save used to appear to do nothing.
+    const pet = makePet({
+      birthDate: "2024-06-12",
+      status: "Available",
+      rehabStage: "Hydrotherapy",
+      rehabStageMs: "Hidroterapi",
+      rehabProgressPercent: 60,
+    });
+    const { onSave, user } = renderDialog(pet);
+
+    await user.click(screen.getByRole("button", { name: /update pet profile/i }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    const payload = onSave.mock.calls[0][0];
+    expect(payload.rehabStage).toBeUndefined();
+    expect(payload.rehabStageMs).toBeUndefined();
+    expect(payload.rehabProgressPercent).toBeUndefined();
+  });
+
+  it("still loads them for an animal under care", async () => {
+    const pet = makePet({ status: "In Rehabilitation", rehabStage: "Hydrotherapy", rehabProgressPercent: 60 });
+    renderDialog(pet);
+
+    expect(screen.getByLabelText(/^rehabilitation stage$/i)).toHaveValue("Hydrotherapy");
+  });
+});
+
+describe("removing a photo the record already holds (#273)", () => {
+  it("deletes nothing until a save is confirmed, so cancelling keeps the file", async () => {
+    const fetchSpy = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", fetchSpy);
+    const pet = makePet({ birthDate: "2024-06-12", galleryImages: ["/uploads/stored-gallery.webp"] });
+    const { onSave, onOpenChange, user } = renderDialog(pet);
+
+    const removeButtons = screen.getAllByRole("button", { name: /remove image/i });
+    for (const button of removeButtons) await user.click(button);
+    await user.click(screen.getByRole("button", { name: /cancel/i }));
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(onSave).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+

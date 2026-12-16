@@ -33,8 +33,6 @@ function formFrom(pet: Pet): PetFormInput {
     rehabStage: pet.rehabStage,
     rehabStageMs: pet.rehabStageMs,
     rehabProgressPercent: pet.rehabProgressPercent,
-    isArchived: pet.isArchived ?? false,
-    deletedAt: pet.deletedAt ?? null,
     ...pet.medical,
     ...pet.compatibility,
   };

@@ -270,9 +270,9 @@ const petEditBaseSchema = z.object({
   updates: z.array(petUpdateSchema).optional(),
   medicalTimeline: z.array(medicalTimelineEventSchema).optional(),
 
-  // Soft Delete
-  isArchived: z.boolean().optional(),
-  deletedAt: z.string().nullable().optional(),
+  // No `isArchived` or `deletedAt`: the archive action sets the pair, and neither form does. An
+  // object schema drops keys it does not declare, so a payload carrying them is parsed without
+  // them and the stored pair is kept (#305, #306).
 });
 
 const editFields = petEditBaseSchema.shape;
@@ -280,7 +280,7 @@ const editFields = petEditBaseSchema.shape;
 /**
  * The form a new record is parsed with: the fields above, plus the defaults the admin dialog has
  * always been parsed with. `buildNewPet` states the same defaults for the browser store, which
- * does not parse. `birthDateIsEstimate`, the history lists and `deletedAt` deliberately get none.
+ * does not parse. `birthDateIsEstimate` and the history lists deliberately get none.
  */
 export const petBaseFormSchema = petEditBaseSchema.extend({
   galleryImages: editFields.galleryImages.default([]),
@@ -293,7 +293,6 @@ export const petBaseFormSchema = petEditBaseSchema.extend({
   goodWithCats: editFields.goodWithCats.default(true),
   goodWithKids: editFields.goodWithKids.default(true),
   energyLevel: editFields.energyLevel.default("Moderate"),
-  isArchived: editFields.isArchived.default(false),
 });
 
 /**
