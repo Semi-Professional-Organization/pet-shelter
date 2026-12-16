@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, AlertCircle } from "lucide-react";
 
 import { faqFormSchema, FaqFormInput, FAQ_CATEGORIES } from "@/lib/validations/faq";
+import { useDialogSubmitLock } from "@/hooks/useDialogSubmitLock";
 import { FAQ_CATEGORY_LABELS } from "@/lib/presentation/categoryTabs";
 import { FaqRecord } from "@/types/faq";
 import {
@@ -29,7 +30,8 @@ interface FaqFormDialogProps {
   nextDisplayOrder?: number;
   /** Server-side save failure, rendered next to the submit button. */
   error?: string | null;
-  onSave: (data: FaqFormInput) => Promise<void> | void;
+  /** Return `false` when the save failed and the dialog stays open for retry. */
+  onSave: (data: FaqFormInput) => Promise<boolean | void> | boolean | void;
 }
 
 const EMPTY: FaqFormInput = {
@@ -72,6 +74,7 @@ export function FaqFormDialog({
   // render-phase key comparison used by PetFormDialog.
   const [prevKey, setPrevKey] = useState<string | null>(null);
   const currentKey = open ? (editingFaq ? `edit-${editingFaq.id}` : "create-new") : null;
+  const { isLocked, runLocked } = useDialogSubmitLock(currentKey);
 
   if (currentKey !== prevKey) {
     setPrevKey(currentKey);
@@ -93,8 +96,10 @@ export function FaqFormDialog({
     }
   }
 
+  const busy = isSubmitting || isLocked;
+
   const submit = handleSubmit(async (values) => {
-    await onSave(values);
+    await runLocked(() => onSave(values));
   });
 
   return (
@@ -197,12 +202,12 @@ export function FaqFormDialog({
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
-              disabled={isSubmitting}
+              disabled={busy}
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting && <Loader2 className="size-4 animate-spin" />}
+            <Button type="submit" disabled={busy}>
+              {busy && <Loader2 className="size-4 animate-spin" />}
               {editingFaq ? "Save Changes" : "Create FAQ"}
             </Button>
           </DialogFooter>
