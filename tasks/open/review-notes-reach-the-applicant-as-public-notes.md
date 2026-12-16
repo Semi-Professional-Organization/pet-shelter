@@ -1,7 +1,12 @@
-# Review notes reach the applicant as the tracking lookup's public notes
+# Review notes reach the applicant, by the tracking lookup and the decision email
 
-**Status:** ASSERTED · opened 2026-12-17 · read from the code while fixing #169 and #300; it
-predates that work, which kept it exactly as it was
+**Status:** ASSERTED · opened 2026-12-17 · read from the code while fixing #169 and #300; the
+lookup half predates that work, which kept it as it was, and the email half grew with it
+
+Two routes carry an application's review notes to the applicant. Neither has been decided as
+meant to.
+
+## 1. The tracking lookup
 
 `lookupApplicationStatusAction` in `src/actions/applications.ts` answers anyone who holds an
 application's reference code and email. Its `publicNotes` field is the application's
@@ -17,13 +22,27 @@ browser receives whole. The comment on `PublicApplicationTrackingDTO` in
 `src/lib/validations/applicationTracking.ts` says the internal `adminReviewNotes` is deliberately
 absent from it, which is not what the lookup does.
 
-The #169 change appended a scheduled meeting after the reviewers' notes instead of replacing them,
-and switched the guard from `startsWith` to `includes` so that the applicant receives what they
-received before: nothing once a meeting is in the notes. It did not decide whether review notes
-should reach the applicant at all. That is a product call: the remarks box's placeholder speaks of
-"remarks sent in the email update", so some of the text may be meant for the applicant.
+The #169 change switched this guard from `startsWith` to `includes`, so the lookup hands the
+applicant what it did before the meeting was appended rather than replacing the notes.
 
-**Settles when:** either the lookup stops sending review notes (an applicant-facing field written
-for the purpose, or none), pinned by a test that looks up an application with review notes and
-receives no `publicNotes`; or a decision in `tasks/decisions/` records that review notes are
-applicant-facing, and the DTO comment and the review dialog are changed to say so.
+## 2. The decision email
+
+`updateApplicationStatus` sends the review dialog's remarks box to the applicant, under a heading
+such as "Coordinator Remarks" (`sendApplicationStatusUpdateEmail` in `src/lib/email.ts`), whenever
+a decision is saved
+with "notify applicant" ticked, and the box is pre-filled from the stored notes. Before #169,
+scheduling a meeting replaced the notes, so a later decision email carried only the meeting line.
+Since the meeting is appended, it carries whatever reviewers wrote before the meeting, and one
+line per meeting scheduled, earlier ones included, unless the reviewer edits the box first.
+
+## The question
+
+Whether a reviewer's notes are meant for the applicant is a product call. The remarks box's
+placeholder speaks of "remarks sent in the email update", so some of the text is; a note like "the
+landlord sounded hesitant" is not.
+
+**Settles when:** either the applicant-facing text is separated from the reviewers' notes (a field
+written for the applicant, or none), with the lookup and the email both reading only that, pinned
+by tests that look an application up and save a decision on one with review notes and find none of
+them sent; or a decision in `tasks/decisions/` records that review notes are applicant-facing, and
+the DTO comment and the review dialog are changed to say so.

@@ -13,11 +13,19 @@ the product owner). The owner's brief for the applications batch chose to append
 - The append happens inside the status transaction, from the row the transaction read
   (`atomicUpdateApplicationStatus` takes `{ append }`), not from the mirror's copy, so a note
   another instance wrote a moment earlier is kept rather than overwritten by a stale copy.
-- **What the applicant receives is unchanged.** The tracking lookup withheld the review notes
+- A reschedule appends another meeting line; the earlier ones stay, oldest first. Where the
+  tracking lookup reads a meeting back from the notes it reads only the latest line
+  (`readInterviewDetails`), so a moved meeting is never shown as the current one.
+- **The tracking lookup hands the applicant what it did before.** It withheld the review notes
   when they started with a meeting line. After an append the meeting is no longer at the start,
-  so the guard became "the notes contain a meeting line" (`publicNotesOf`). An applicant receives
-  no review notes once a meeting is scheduled, as before, and their own notes as before when none
-  is. Whether review notes should reach the applicant at all predates this and stays open:
+  so the guard became "the notes contain a meeting line" (`publicNotesOf`): no review notes once
+  a meeting is scheduled, as before, and the review notes as before when none is.
+- **The decision email does not.** It carries the review dialog's remarks box, which is pre-filled
+  from the notes. Scheduling used to wipe the notes, so a later decision email carried only the
+  meeting line; now it carries whatever reviewers wrote before the meeting, and every meeting
+  line, unless the reviewer edits the box before saving. That follows from appending and was not
+  separately decided. Whether review notes should reach the applicant at all, by the lookup or by
+  email, predates this and stays open:
   `tasks/open/review-notes-reach-the-applicant-as-public-notes.md`.
 
 The meeting line stays in the notes although the interview columns now hold the same facts: the
