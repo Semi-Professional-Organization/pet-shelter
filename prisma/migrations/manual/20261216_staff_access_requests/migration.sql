@@ -1,0 +1,71 @@
+-- Staff access requests (#322): two new "UserStatus" values and two nullable columns on
+-- "users". Purely additive. No existing row, value or default changes, so there is nothing
+-- to back-fill and nothing a later `prisma db push` would drop.
+--
+-- WHY THIS EXISTS
+--
+-- Signing up on /admin/login no longer creates a working account. It records a request,
+-- a "users" row with status PENDING and no usable password, which a Super Admin approves
+-- (it becomes an ordinary INVITED member and gets the invitation email) or rejects
+-- (status REJECTED, kept as a record). A request lapses 7 days after it was made;
+-- "accessRequestExpiresAt" holds that moment and "accessRequestNote" the requester's
+-- optional note to the approver.
+--
+-- ORDER MATTERS: APPLY THIS BEFORE THE CODE DEPLOYS
+--
+-- The new code writes PENDING and REJECTED and reads both columns. Without this file every
+-- request fails. With it and the old code, nothing changes: the old code never writes the
+-- new values and never reads the new columns.
+--
+-- ROLLING THE CODE BACK AFTER THIS IS LIVE: READ rollback.sql FIRST
+--
+-- Once a PENDING or REJECTED row exists, a build from before #322 cannot decode it: its
+-- Prisma client refuses an enum value it does not know, so every read of "users" that
+-- meets one throws, and staff sign-in fails. rollback.sql moves those rows to SUSPENDED,
+-- which every build understands and which still refuses sign-in. Run it BEFORE promoting
+-- the older build. The enum values themselves stay: PostgreSQL cannot drop one, and an
+-- unused value is harmless.
+--
+-- Safety:
+--   * `ALTER TYPE ... ADD VALUE` is allowed inside a transaction on PostgreSQL 12+, but the
+--     new values cannot be used in the same transaction. Nothing here uses them.
+--   * Safe to re-run: every statement is IF NOT EXISTS.
+--   * Every type and table is named with its schema, so the result does not depend on the
+--     session's search_path.
+--   * Takes the advisory lock the other manual migrations take, so concurrent appliers queue.
+--   * ADD COLUMN of a nullable column with no default is a catalogue change only; no table
+--     rewrite. The 5-second lock timeout gives up instead of stalling live reads behind it.
+--
+-- Apply: paste this whole file into the Neon SQL editor for the production branch, then run
+-- the checks at the bottom. Then `npm run db:check-drift` should report no drift.
+
+BEGIN;
+
+SELECT pg_advisory_xact_lock(4210771001);
+SET LOCAL lock_timeout = '5s';
+
+ALTER TYPE "public"."UserStatus" ADD VALUE IF NOT EXISTS 'PENDING';
+ALTER TYPE "public"."UserStatus" ADD VALUE IF NOT EXISTS 'REJECTED';
+
+ALTER TABLE "public"."users" ADD COLUMN IF NOT EXISTS "accessRequestExpiresAt" TIMESTAMP(3);
+ALTER TABLE "public"."users" ADD COLUMN IF NOT EXISTS "accessRequestNote" TEXT;
+
+COMMIT;
+
+-- Checks, after COMMIT.
+--
+-- 1. Expect ACTIVE, INVITED, SUSPENDED, PENDING, REJECTED:
+--
+--     SELECT enumlabel FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid
+--     WHERE t.typname = 'UserStatus' ORDER BY e.enumsortorder;
+--
+-- 2. Expect two rows, both nullable, no default:
+--
+--     SELECT column_name, data_type, is_nullable, column_default
+--     FROM information_schema.columns
+--     WHERE table_schema = 'public' AND table_name = 'users'
+--       AND column_name IN ('accessRequestExpiresAt', 'accessRequestNote');
+--
+-- 3. Expect the same per-status counts as before applying (no row changed):
+--
+--     SELECT status::text, count(*) FROM "public"."users" GROUP BY 1 ORDER BY 1;
