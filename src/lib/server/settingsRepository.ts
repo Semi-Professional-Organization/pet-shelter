@@ -35,7 +35,7 @@ const INITIAL_SETTINGS: ShelterSettingsOutput = {
   volunteerFormResponsesUrl: DEFAULT_VOLUNTEER_FORM_RESPONSES_URL,
   resendApiKey: "",
   emailFrom: "Hope for Strays <onboarding@resend.dev>",
-  shelterNotificationEmail: "fergeley@gmail.com",
+  shelterNotificationEmail: "applications@hopeforstrays.org",
   storageProvider: "local",
   s3Bucket: "",
   s3Region: "ap-southeast-1",
@@ -56,9 +56,16 @@ export function resetSettings(): void {
 
 registerStateReset("settings", resetSettings);
 
+function effectiveNotificationEmail(): string {
+  return process.env.SHELTER_NOTIFICATION_EMAIL?.trim() || serverSettings.shelterNotificationEmail;
+}
+
 /** Synchronous cached read. */
 export function getServerSettings(): ShelterSettingsOutput {
-  return serverSettings;
+  return {
+    ...serverSettings,
+    shelterNotificationEmail: effectiveNotificationEmail(),
+  };
 }
 
 /**
@@ -71,10 +78,7 @@ export function getServerSettings(): ShelterSettingsOutput {
  * that has not saved settings yet, and the defaults are what it should see. A
  * thrown query is answered the same way; `getServerSettingsWithSource` reports
  * both as `fromDatabase: false` so the admin form never treats them as saved.
- * The copy is not always the defaults: `updateServerSettings` writes it even
- * when the upsert failed —
- * `tasks/open/a-failed-settings-save-is-served-as-saved.md`. Pinned by
- * `tests/integration/emptyReadersAreAnswers.test.ts` (#65).
+ * Pinned by `tests/integration/emptyReadersAreAnswers.test.ts` (#65).
  */
 export async function getServerSettingsAsync(): Promise<ShelterSettingsOutput> {
   if (isDatabasePersistent()) {
@@ -86,6 +90,7 @@ export async function getServerSettingsAsync(): Promise<ShelterSettingsOutput> {
       if (row) {
         return {
           ...serverSettings,
+          shelterNotificationEmail: effectiveNotificationEmail(),
           shelterName: row.shelterName,
           email: row.email,
           phone: row.phone,
@@ -104,11 +109,11 @@ export async function getServerSettingsAsync(): Promise<ShelterSettingsOutput> {
       }
     } catch (err) {
       handlePersistenceError("Prisma shelter settings query", err, "read");
-      return serverSettings;
+      return getServerSettings();
     }
   }
 
-  return serverSettings;
+  return getServerSettings();
 }
 
 /**
@@ -174,7 +179,15 @@ export async function updateServerSettings(data: ShelterSettingsInput): Promise<
       };
       return serverSettings;
     } catch (err) {
-      handlePersistenceError("Prisma shelter settings update", err, "write");
+      // Never swallow a failed database write or copy unsaved settings into
+      // memory: `getServerSettingsAsync` reads `serverSettings` when the row is
+      // missing or a read fails, so mutating it here would serve unsaved values
+      // (including payment QR codes) to the public site until process restart.
+      console.error(
+        "[Database Store] Prisma shelter settings update failed:",
+        err instanceof Error ? err.message : err
+      );
+      throw err;
     }
   }
 
@@ -200,17 +213,17 @@ export async function getServerSettingsWithSource(): Promise<{
   fromDatabase: boolean;
 }> {
   if (!isDatabasePersistent()) {
-    return { settings: serverSettings, fromDatabase: false };
+    return { settings: getServerSettings(), fromDatabase: false };
   }
 
   try {
     const row = await prisma.shelterSettings.findUnique({
       where: { id: DEFAULT_SETTINGS_ID },
     });
-    if (!row) return { settings: serverSettings, fromDatabase: false };
+    if (!row) return { settings: getServerSettings(), fromDatabase: false };
   } catch (err) {
     handlePersistenceError("Prisma shelter settings query", err, "read");
-    return { settings: serverSettings, fromDatabase: false };
+    return { settings: getServerSettings(), fromDatabase: false };
   }
 
   return { settings: await getServerSettingsAsync(), fromDatabase: true };

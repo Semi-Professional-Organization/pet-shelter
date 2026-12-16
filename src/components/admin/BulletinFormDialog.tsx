@@ -19,6 +19,7 @@ import {
 import { BULLETIN_EMBED_HOSTS, BULLETIN_IMAGE_HOSTS } from "@/lib/domain/bulletinMedia";
 import { BulletinRecord } from "@/types/bulletin";
 import { shelterToday } from "@/lib/domain/bulletinSchedule";
+import { useDialogSubmitLock } from "@/hooks/useDialogSubmitLock";
 import {
   Dialog,
   DialogContent,
@@ -38,7 +39,8 @@ interface BulletinFormDialogProps {
   editingBulletin?: BulletinRecord | null;
   /** Server-side save failure, rendered next to the submit button. */
   error?: string | null;
-  onSave: (data: BulletinFormInput) => Promise<void> | void;
+  /** Return `false` when the save failed and the dialog stays open for retry. */
+  onSave: (data: BulletinFormInput) => Promise<boolean | void> | boolean | void;
 }
 
 const MEDIA_TYPE_LABELS: Record<(typeof BULLETIN_MEDIA_TYPES)[number], string> = {
@@ -156,6 +158,7 @@ export function BulletinFormDialog({
       ? `edit-${editingBulletin.id}`
       : "create-new"
     : null;
+  const { isLocked, runLocked } = useDialogSubmitLock(currentKey);
 
   if (currentKey !== prevKey) {
     setPrevKey(currentKey);
@@ -198,12 +201,14 @@ export function BulletinFormDialog({
   );
   const unknownMediaType = unrecognisedValue(editingBulletin?.mediaType, BULLETIN_MEDIA_TYPES);
 
+  const busy = isSubmitting || isLocked;
+
   const submit = handleSubmit(async (values) => {
-    await onSave(values);
+    await runLocked(() => onSave(values));
   });
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => { if (!isSubmitting || next) onOpenChange(next); }}>
       <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
@@ -400,12 +405,12 @@ export function BulletinFormDialog({
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
-              disabled={isSubmitting}
+              disabled={busy}
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting && <Loader2 className="size-4 animate-spin" />}
+            <Button type="submit" disabled={busy}>
+              {busy && <Loader2 className="size-4 animate-spin" />}
               {editingBulletin ? "Save Changes" : "Publish Bulletin"}
             </Button>
           </DialogFooter>

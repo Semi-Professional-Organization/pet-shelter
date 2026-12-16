@@ -4,25 +4,12 @@
 
 Each was seen and left: none sends a role somewhere it cannot use, which is what that change fixed.
 
-## 1. The new-application alert links to a hard-coded origin
-
-`src/lib/email.ts` writes `https://hopeforstrays.org/admin/applications` into the staff alert,
-where the invitation email in the same file uses `APP_BASE_URL`. Any other deployment's alert opens
-the production site.
-
-Agent-checkable trigger: `grep -n "hopeforstrays.org/admin" src/lib/email.ts` prints two lines
-today; closed when it prints none.
-
 ## 2. The receipts export is guarded by a role list and reports failure as success
 
 "Export Receipts CSV (LHDN)" on `/admin/audit` calls `fetchDonationReceiptsAction`, which checks
 `[ROLES.ADMIN, ROLES.COORDINATOR]` rather than a permission. The holders match `VIEW_AUDIT_LOG`
 today and would drift apart if that permission were granted to another role. A failed export is
 shown in the green success banner.
-
-## 3. "Reset Defaults" on the settings page only resets this browser's copy
-
-It rewrites localStorage and changes nothing on the server, with no message saying so.
 
 ## 4. Content editors are shown instructions only an operator can follow
 
@@ -44,20 +31,6 @@ failed query with its in-memory mirror, and the pet reads fall back the same way
 outage the boards show whatever the mirror holds — the bundled demo records on a fresh instance —
 with nothing to say they are not the shelter's. Same family as
 `tasks/decisions/2026-10-27-fixture-animals-are-display-only-during-an-outage.md`, which settled the public write and payment paths and left display as it is.
-
-## 7. The settings form starts from a personal email address
-
-The "Staff Notification Destination" field and a Super Admin's test-email recipient default to a
-hard-coded personal address, in `src/lib/client/settingsStore.ts`,
-`src/lib/server/settingsRepository.ts` and the settings form's placeholders. `loadShelterSettings`
-does not carry that field (`HYDRATED_SETTING_KEYS` in `src/actions/settings.ts`), so a stored
-value never replaces the default in the form. A Super Admin who presses "Send Test Email" without
-editing the field sends the shelter's test email to that inbox, and saving the form stores the
-address. Staff alerts are addressed from `SHELTER_NOTIFICATION_EMAIL` and are not affected, nor
-are members without `MANAGE_SETTINGS`, whose test email now defaults to their own address.
-
-Agent-checkable trigger: `grep -rn "@gmail.com" src` prints five lines today; closed when it
-prints none.
 
 ## 8. Smaller ones
 

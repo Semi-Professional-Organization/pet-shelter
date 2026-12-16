@@ -7,8 +7,7 @@ import { getPrismaDouble, resetPrismaDouble, type PrismaDouble } from "./support
  *
  * - Applications: an answer. An empty table returns `[]`, never the `applications.json` demo
  *   applicants; the fixtures are reached only from the `catch`.
- * - Settings: the in-memory copy, on both exits — the shipped defaults on a fresh process, though
- *   a failed save writes it too (`tasks/open/a-failed-settings-save-is-served-as-saved.md`).
+ * - Settings: the in-memory copy, on both exits — the shipped defaults on a fresh process.
  *   The row is created by the first admin save,
  *   so "no row" means "not saved yet", and the defaults are the right answer to it. What keeps
  *   that from overwriting real settings is `getServerSettingsWithSource` saying `fromDatabase:
