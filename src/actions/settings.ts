@@ -67,7 +67,6 @@ const QR_SETTING_KEYS = [
   "tngQrUrl",
   "bankQrUrl",
   "paymentPayload",
-  "shelterNotificationEmail",
 ] as const;
 
 function pickQrSettings(settings: unknown): Record<string, string> {
