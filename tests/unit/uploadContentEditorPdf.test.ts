@@ -54,6 +54,9 @@ describe("POST /api/upload for a Content Editor", () => {
     const response = await POST(upload("cat.png", "image/png", [0x89, 0x50, 0x4e, 0x47]));
 
     expect(response.status).toBe(403);
-    expect((await response.json()).error).toBe("Your role can upload PDF reports only.");
+    expect(await response.json()).toMatchObject({
+      code: "pdf_only_role",
+      detail: "Your role can upload PDF reports only.",
+    });
   });
 });

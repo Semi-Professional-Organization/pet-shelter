@@ -83,7 +83,11 @@ export default defineConfig({
     // `.env.local`. An empty value is also what stops `next dev` loading its own copy.
     // RESEND_API_KEY is blank in every mode: the specs mail real-looking addresses and
     // the shelter's notification inbox, and a blank key simulates the send.
-    env: { DATABASE_URL, RESEND_API_KEY: "" },
+    env: {
+      DATABASE_URL,
+      ALLOW_REMOTE_DB: process.env.E2E_ALLOW_REMOTE_DATABASE === "true" ? "true" : "",
+      RESEND_API_KEY: "",
+    },
     // Never attach to a server already listening. Its environment is whatever it was
     // started with — a `next dev` on `.env.local` would take every write below
     // straight to production, and the `env` above could not reach it. A port in use

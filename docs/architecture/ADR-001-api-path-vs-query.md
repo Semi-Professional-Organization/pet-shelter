@@ -308,7 +308,7 @@ Working, typechecked, tested code lives in [`docs/reference/api-standard/`](../r
 | `idempotency.ts` | `withIdempotency()` + reference store (W2) |
 | `conformance.ts` | The linter (§5) |
 | `app/api/v1/products/**` | Drop-in route handlers wiring all of the above |
-| `tests/` | 72 tests |
+| `tests/` | Tests for the kit and the linter |
 
 Note the schema builder uses `z.strictObject()` — the zod v4 spelling. `.strict()` is the
 deprecated v3 form.
@@ -323,8 +323,11 @@ and path-based rather than AST-based on purpose: it must run in a pre-commit hoo
 under a second, because a check that is slow gets turned off.
 
 ```bash
-npx tsx docs/reference/api-standard/conformance.ts src/app/api
+npm run api:check
 ```
+
+CI's Static job runs it over `src/app/api` and the kit's own `app/`, followed by the kit's
+tests (`npm run api:test`).
 
 | Check | Rule | Detects | Severity |
 |---|---|---|---|
@@ -342,32 +345,19 @@ npx tsx docs/reference/api-standard/conformance.ts src/app/api
 
 Exit code is `1` when any error-severity finding is present.
 
-### Current result against this repository
+### Exemptions
 
-```
-$ npx tsx docs/reference/api-standard/conformance.ts src/app/api
-scanned 1 route handler(s) under src/app/api
-
-src/app/api/upload/route.ts
-  ERROR  C5 (standard E1)   Ad-hoc error body `{ error: "..." }`.
-  ERROR  C6 (standard N4)   searchParams.get() with no schema parse.
-  ERROR  C9 (standard W2)   POST without Idempotency-Key handling.
-
-3 error(s), 0 warning(s)
-exit 1
-```
-
-These are real findings against [`src/app/api/upload/route.ts`](../../src/app/api/upload/route.ts)
-and are **not yet fixed** — remediating that route is out of scope for this ADR and should
-be tracked separately. It is the argument for having the linter at all: the one route the
-codebase has violates three rules, and none would have been caught by review.
+The rules are written for a public B2B API, and some do not fit a route here. Those are
+listed, each with its reason, in
+[`api-conformance-exemptions.json`](api-conformance-exemptions.json). An exemption names one
+route and one rule, and fails the run once it matches nothing.
 
 ### Verification
 
 ```bash
 npx tsc --noEmit                                                  # clean
-npx vitest run --config docs/reference/api-standard/vitest.config.mts   # 72/72
-npx tsx docs/reference/api-standard/conformance.ts docs/reference/api-standard/app   # exit 0
+npm run api:test                                                  # kit and linter tests
+npm run api:check                                                 # exit 0
 ```
 
 ---

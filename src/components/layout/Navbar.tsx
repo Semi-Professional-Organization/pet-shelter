@@ -12,7 +12,8 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { ThemeToggle } from "@/components/providers/ThemeToggle";
+// Dark mode is off for the alpha release; restore with the toggles below.
+// import { ThemeToggle } from "@/components/providers/ThemeToggle";
 import { LanguageToggle } from "@/components/providers/LanguageToggle";
 import { PetMatchQuiz } from "@/components/features/pets/PetMatchQuiz";
 import { SponsorshipModal } from "@/components/features/pets/SponsorshipModal";
@@ -163,13 +164,13 @@ export function Navbar() {
             </Button> */}
 
             <LanguageToggle />
-            <ThemeToggle />
+            {/* <ThemeToggle /> — off for the alpha release */}
           </div>
 
           {/* Mobile Menu Trigger & Controls */}
           <div className="flex items-center gap-1.5 lg:hidden">
             <LanguageToggle showIcon={false} />
-            <ThemeToggle />
+            {/* <ThemeToggle /> — off for the alpha release */}
             <Sheet open={isMobileOpen} onOpenChange={setIsMobileOpen}>
               <SheetTrigger
                 className="inline-flex size-9 items-center justify-center text-primary-foreground hover:bg-muted focus-visible:outline-primary-foreground rounded-xl"

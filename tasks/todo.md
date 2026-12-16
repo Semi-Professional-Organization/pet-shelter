@@ -11,6 +11,20 @@
 
 # Active Work Streams
 
+# Enforce the API routing standard in CI — issue #229
+
+**Branch:** `ci/api-conformance-check` · opened 2026-12-14
+
+- [x] Linter reads per-route exemptions; a stale one fails the run.
+- [x] `upload`: errors are problem+json (C5), DELETE parses its input (C6); three clients read `detail`.
+- [x] `api:check` and `api:test`, both run by CI's Static job.
+- [x] Header and ADR-001 §5 say what is enforced.
+
+## Review
+
+Not done, on purpose: no idempotency store for uploads (exempted, in `tasks/open/`); the C7 and
+C10 warnings stay; no pre-commit hook. The `upload` change needs the backend owner's review.
+
 # Header and nav accessibility — the pre-recolour WCAG findings
 
 **Branch:** `feature/frontend` · opened 2026-12-06 · from
@@ -1291,9 +1305,8 @@ Round 16 made a failed save visible in the pet form, closed `TARGET_PERSISTENCE_
 and recorded why repositories do not each check for a database. Round 17 corrected the operational
 runbook's `DATABASE_URL` row and marked the guard's one silent case as a ceiling. Not done, and
 filed: one shared walker for the eight tests that read `src/`
-(`tasks/open/tests-that-read-src-each-walk-it-their-own-way.md`), and scrubbing the environment in
-`integration-db`, which cannot be run here
-(`tasks/open/integration-db-tier-reads-the-developer-environment.md`).
+(`tasks/open/tests-that-read-src-each-walk-it-their-own-way.md`). The later Tier 3b environment
+change is recorded in `tasks/decisions/2026-12-16-database-tests-ignore-local-app-settings.md`.
 
 **Seen once, not explained:** `sponsorAuth.test.ts` failed as a whole file in one of four
 `npm test` runs made beside `npm run build`, and the error text was lost; filed as

@@ -2,19 +2,32 @@
  * Conformance linter for the API routing standard.
  *
  * A standard nobody can check is a wish. This walks a Next.js route tree and reports
- * violations of the rules the document asserts, so the convention is enforced in CI
- * rather than in code review from memory.
+ * violations of the rules the document asserts.
  *
- *   npx tsx docs/reference/api-standard/conformance.ts src/app/api
+ *   npm run api:check
  *
- * Deliberately text- and path-based rather than AST-based: it must run in a pre-commit
- * hook in well under a second, and every rule below is detectable from the route's shape
- * plus a handful of markers. It trades a little precision for being cheap enough that
- * nobody turns it off. Exit code is 1 when any `error`-severity finding is present.
+ * What is enforced: CI's Static job runs that command over `src/app/api` and the kit's
+ * own `app/`. An `error` finding fails the job; a `warn` finding is printed and does not.
+ *
+ * A rule that does not fit one route is exempted in the file passed to `--exemptions`
+ * (here `docs/architecture/api-conformance-exemptions.json`): a JSON array of
+ * `{ "route", "rule", "reason" }`, where `route` is the handler's path from the repo
+ * root. An exemption that no longer matches a finding fails the run, so none outlives
+ * the code it was written for.
+ *
+ * Deliberately text- and path-based rather than AST-based, so it stays cheap enough to
+ * run on every push. It trades a little precision for that. Exit code is 1 on an error
+ * finding or a stale exemption, and 2 when the arguments or the exemption file are unusable.
+ *
+ * ceiling: the rules match source text, so a pass is not proof of conformance. Known
+ * misses are listed in tasks/open/the-api-conformance-check-misses-some-route-shapes.md.
+ * The tests in `tests/conformance.test.ts` cover the runner and its exemptions, not how
+ * accurately each rule detects. The upgrade path is to check the syntax tree.
  */
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { join, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 
 type Severity = "error" | "warn";
 
@@ -24,6 +37,21 @@ interface Finding {
   severity: Severity;
   file: string;
   detail: string;
+}
+
+const RULES = new Set(Array.from({ length: 11 }, (_, i) => `C${i + 1}`));
+
+export interface Exemption {
+  route: string;
+  rule: string;
+  reason: string;
+}
+
+export interface LintResult {
+  scanned: { target: string; count: number }[];
+  findings: Finding[];
+  exempted: (Finding & { reason: string })[];
+  stale: Exemption[];
 }
 
 /** Dynamic segment names that do not say what they identify. */
@@ -236,31 +264,100 @@ function checkRouteFile(file: string, findings: Finding[]): void {
   }
 }
 
-function main(): void {
-  const targets = process.argv.slice(2);
-  if (targets.length === 0) {
-    console.error("usage: tsx conformance.ts <route-dir> [<route-dir> ...]");
-    process.exit(2);
-  }
+const posix = (path: string): string => path.replace(/\\/g, "/");
 
-  const findings: Finding[] = [];
+export function parseExemptions(json: string): Exemption[] {
+  const entries: unknown = JSON.parse(json);
+  if (!Array.isArray(entries)) throw new Error("expected a JSON array");
+
+  const seen = new Set<string>();
+  return entries.map((entry, index) => {
+    const { route, rule, reason } = (entry ?? {}) as Partial<Record<keyof Exemption, unknown>>;
+    const at = `entry ${index + 1}`;
+    if (typeof route !== "string" || !route.trim()) throw new Error(`${at} has no route`);
+    if (typeof rule !== "string" || !RULES.has(rule)) {
+      throw new Error(`${at} names an unknown rule: ${String(rule)}`);
+    }
+    if (typeof reason !== "string" || !reason.trim()) throw new Error(`${at} has no reason`);
+
+    const key = `${route} ${rule}`;
+    if (seen.has(key)) throw new Error(`${at} lists ${key} twice`);
+    seen.add(key);
+    return { route, rule, reason };
+  });
+}
+
+/** Scans each target directory. Throws when one cannot be read. */
+export function lint(targets: string[], exemptions: Exemption[]): LintResult {
+  const all: Finding[] = [];
+  const scanned: LintResult["scanned"] = [];
 
   for (const target of targets) {
     let files: string[];
     try {
       files = walk(target);
     } catch {
-      console.error(`  ! cannot read ${target}`);
-      process.exit(2);
+      throw new Error(`cannot read ${target}`);
     }
 
-    checkSiblingDynamicSegments(target, findings);
-    for (const file of files) checkRouteFile(file, findings);
-
-    console.log(`scanned ${files.length} route handler(s) under ${target}`);
+    checkSiblingDynamicSegments(target, all);
+    for (const file of files) checkRouteFile(file, all);
+    scanned.push({ target, count: files.length });
   }
 
-  if (findings.length === 0) {
+  const findings: Finding[] = [];
+  const exempted: LintResult["exempted"] = [];
+  const used = new Set<Exemption>();
+
+  for (const finding of all) {
+    const match = exemptions.find(
+      (e) => e.rule === finding.rule && e.route === posix(finding.file)
+    );
+    if (!match) {
+      findings.push(finding);
+      continue;
+    }
+    used.add(match);
+    exempted.push({ ...finding, reason: match.reason });
+  }
+
+  return { scanned, findings, exempted, stale: exemptions.filter((e) => !used.has(e)) };
+}
+
+function fail(message: string): never {
+  console.error(`  ! ${message}`);
+  process.exit(2);
+}
+
+function main(): void {
+  const targets: string[] = [];
+  let exemptionFile: string | undefined;
+
+  const args = process.argv.slice(2);
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] !== "--exemptions") targets.push(args[i]);
+    else exemptionFile = args[++i] ?? fail("--exemptions needs a file");
+  }
+  if (targets.length === 0) {
+    fail("usage: tsx conformance.ts [--exemptions <file.json>] <route-dir> [<route-dir> ...]");
+  }
+
+  let result: LintResult;
+  try {
+    const exemptions = exemptionFile
+      ? parseExemptions(readFileSync(exemptionFile, "utf8"))
+      : [];
+    result = lint(targets, exemptions);
+  } catch (error) {
+    fail((error as Error).message);
+  }
+
+  const { scanned, findings, exempted, stale } = result;
+  for (const { target, count } of scanned) {
+    console.log(`scanned ${count} route handler(s) under ${target}`);
+  }
+
+  if (findings.length + exempted.length + stale.length === 0) {
     console.log("\n  PASS — no conformance findings.\n");
     return;
   }
@@ -274,7 +371,7 @@ function main(): void {
 
   console.log("");
   for (const [file, list] of byFile) {
-    console.log(file);
+    console.log(posix(file));
     for (const finding of list) {
       const tag = finding.severity === "error" ? "ERROR" : " WARN";
       console.log(`  ${tag}  ${finding.rule} (standard ${finding.standardRule})`);
@@ -283,11 +380,27 @@ function main(): void {
     console.log("");
   }
 
+  for (const { rule, file, reason } of exempted) {
+    console.log(`EXEMPT  ${rule}  ${posix(file)}\n         ${reason}`);
+  }
+  for (const { rule, route } of stale) {
+    console.log(`STALE   ${rule}  ${route}\n         Matches no finding. Delete this exemption.`);
+  }
+
   const errors = findings.filter((f) => f.severity === "error").length;
   const warnings = findings.length - errors;
-  console.log(`${errors} error(s), ${warnings} warning(s)\n`);
+  console.log(
+    `\n${errors} error(s), ${warnings} warning(s), ${exempted.length} exempted, ` +
+      `${stale.length} stale exemption(s)\n`
+  );
 
-  if (errors > 0) process.exit(1);
+  if (errors + stale.length > 0) process.exit(1);
 }
 
-main();
+// Only when run as a script: the tests import `lint` from this file. Both paths are
+// resolved through links, or a linked checkout would skip `main` and exit 0.
+const realPath = (path: string): string => realpathSync.native(resolve(path));
+
+if (process.argv[1] && realPath(process.argv[1]) === realPath(fileURLToPath(import.meta.url))) {
+  main();
+}

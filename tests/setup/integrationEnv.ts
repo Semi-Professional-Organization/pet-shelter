@@ -1,44 +1,15 @@
-import { resolve } from "node:path";
-import { existsSync, readFileSync } from "node:fs";
-import { parse as parseDotenv } from "dotenv";
 import { afterAll } from "vitest";
 import { AMBIENT_VARIABLES } from "./ambientVariables";
 
 /**
- * Tier-3b environment wiring, registered on the `integration-db` project only.
- *
- * Three jobs, all of which have to happen before anything from `src/lib` loads:
- *
- *  1. Keep the database tier hermetic against the developer's shell and
- *     `.env.local` — scrub `AMBIENT_VARIABLES` except `DATABASE_URL` and
- *     `ALLOW_REMOTE_DB_TESTS`, so local `PGSSLMODE`, `STORAGE_PROVIDER`,
- *     `RESEND_API_KEY`, etc. never leak into `npm run test:db`.
- *  2. If `DATABASE_URL` was not already exported (e.g. direct vitest run
- *     instead of `npm run test:db`), read ONLY `DATABASE_URL` from `.env.local`
- *     or `.env` without importing the rest of the file.
- *  3. Close the pg pool when the run ends.
+ * Keep the database target set by npm or CI, and the optional explicit opt-in
+ * used by direct Vitest invocations against a disposable remote database.
+ * Ignore dotenv files and clear other inherited app and PostgreSQL settings
+ * before Prisma or any code under test loads.
  */
-
-const PRESERVED_DB_TIER_VARIABLES = new Set<string>([
-  "DATABASE_URL",
-  "ALLOW_REMOTE_DB_TESTS",
-]);
-
 for (const name of AMBIENT_VARIABLES) {
-  if (!PRESERVED_DB_TIER_VARIABLES.has(name)) {
+  if (name !== "DATABASE_URL" && name !== "ALLOW_REMOTE_DB_TESTS") {
     delete process.env[name];
-  }
-}
-
-if (process.env.DATABASE_URL === undefined) {
-  for (const filename of [".env.local", ".env"]) {
-    const filePath = resolve(process.cwd(), filename);
-    if (!existsSync(filePath)) continue;
-    const parsed = parseDotenv(readFileSync(filePath));
-    if (parsed.DATABASE_URL) {
-      process.env.DATABASE_URL = parsed.DATABASE_URL;
-      break;
-    }
   }
 }
 

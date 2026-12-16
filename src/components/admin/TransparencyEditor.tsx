@@ -948,7 +948,7 @@ function ReportsTab({
       const res = await fetch("/api/upload", { method: "POST", body });
       const json = await res.json();
       if (!res.ok || !json.url) {
-        setUploadError(json.error ?? "Upload failed");
+        setUploadError(json.detail ?? "Upload failed");
         return;
       }
       setForm((f) => ({ ...f, fileUrl: json.url }));
