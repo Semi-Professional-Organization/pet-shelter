@@ -16,7 +16,7 @@ vi.mock("@/lib/email", async (importOriginal) => ({
   sendInterviewInvitationEmail: vi.fn(async () => undefined),
 }));
 
-import { scheduleApplicationInterview } from "@/actions/applications";
+import { lookupApplicationStatusAction, scheduleApplicationInterview } from "@/actions/applications";
 import {
   atomicUpdateApplicationStatus,
   findServerApplicationById,
@@ -76,19 +76,44 @@ describe("scheduleApplicationInterview", () => {
     vi.mocked(sendInterviewInvitationEmail).mockClear();
   });
 
-  it("moves a submitted application to Under Review and answers with what it wrote", async () => {
+  it("moves a submitted application to Under Review and answers with the status it wrote", async () => {
     await insertServerApplication(application("app-meet-1", "SUBMITTED"));
 
     const result = await scheduleApplicationInterview({ applicationId: "app-meet-1", ...MEETING });
 
     const stored = findServerApplicationById("app-meet-1");
     expect(stored?.status).toBe("UNDER_REVIEW");
-    expect(result).toEqual({
-      success: true,
-      status: "UNDER_REVIEW",
-      adminReviewNotes: stored?.adminReviewNotes,
-    });
+    expect(result).toEqual({ success: true, status: "UNDER_REVIEW" });
     expect(stored?.adminReviewNotes).toContain("Location: Hope for Strays Shelter, Petaling Jaya");
+  });
+
+  it("appends the meeting after the review notes already written, which it used to replace", async () => {
+    // #169 section 3. Fails against the action before 2026-12-16, which wrote the meeting as
+    // the whole of the notes.
+    await insertServerApplication(application("app-meet-4", "UNDER_REVIEW"));
+
+    await scheduleApplicationInterview({ applicationId: "app-meet-4", ...MEETING });
+
+    expect(findServerApplicationById("app-meet-4")?.adminReviewNotes).toBe(
+      "Home check passed.\n\n" +
+        "[Meet & Greet Scheduled: 2026-11-02 at 14:00 (In-Person Visit) - Location: Hope for Strays Shelter, Petaling Jaya] Bring the resident dog."
+    );
+  });
+
+  it("hands the applicant no review notes once a meeting is in them, as before the append", async () => {
+    // The replaced notes started with the meeting, and the lookup withheld notes that did. The
+    // kept notes no longer start with it; the applicant must still receive none of them.
+    await insertServerApplication(application("app-meet-5", "SUBMITTED"));
+    await scheduleApplicationInterview({ applicationId: "app-meet-5", ...MEETING });
+
+    const lookup = await lookupApplicationStatusAction({
+      referenceId: "app-meet-5",
+      email: "sarah.tan@example.com",
+    });
+
+    expect(lookup.success).toBe(true);
+    expect(lookup.data?.publicNotes).toBeUndefined();
+    expect(lookup.data?.interviewDetails).toMatchObject({ interviewDate: "2026-11-02", interviewTime: "14:00" });
   });
 
   it("keeps a decided application's status", async () => {
