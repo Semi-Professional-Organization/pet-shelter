@@ -1,42 +1,44 @@
 import { resolve } from "node:path";
-import { existsSync } from "node:fs";
-import { config as loadDotenv } from "dotenv";
+import { existsSync, readFileSync } from "node:fs";
+import { parse as parseDotenv } from "dotenv";
 import { afterAll } from "vitest";
+import { AMBIENT_VARIABLES } from "./ambientVariables";
 
 /**
  * Tier-3b environment wiring, registered on the `integration-db` project only.
  *
- * Two jobs, both of which have to happen before anything from `src/lib` loads:
+ * Three jobs, all of which have to happen before anything from `src/lib` loads:
  *
- *  1. Put `DATABASE_URL` (and the auth secrets) into `process.env`.
- *  2. Close the pg pool when the run ends.
- *
- * Ordering matters. `setupFiles` are evaluated in order, and
- * `@/lib/server/prisma` reads `DATABASE_URL` once, when it first loads.
- * Registering this file after anything that loads it would leave Prisma with no
- * database at all, and every strict assertion would then fail for a missing
- * connection instead of the real schema, which is indistinguishable from a
- * genuine failure.
+ *  1. Keep the database tier hermetic against the developer's shell and
+ *     `.env.local` — scrub `AMBIENT_VARIABLES` except `DATABASE_URL` and
+ *     `ALLOW_REMOTE_DB_TESTS`, so local `PGSSLMODE`, `STORAGE_PROVIDER`,
+ *     `RESEND_API_KEY`, etc. never leak into `npm run test:db`.
+ *  2. If `DATABASE_URL` was not already exported (e.g. direct vitest run
+ *     instead of `npm run test:db`), read ONLY `DATABASE_URL` from `.env.local`
+ *     or `.env` without importing the rest of the file.
+ *  3. Close the pg pool when the run ends.
  */
 
-/**
- * Vitest does not read `.env.local`.
- *
- * That is a Next.js behaviour, not a Vite one — Vite exposes only `VITE_`-
- * prefixed variables, and only on `import.meta.env`, never on `process.env`.
- * Nothing in `vitest.config.mts` fills the gap, so without this call (or a
- * `DATABASE_URL` exported by the npm script) this lane would have no database.
- *
- * `.env.local` first (developer machine), then `.env` (CI writes one next to
- * its service container). `override: false` is the default and is what makes an
- * explicitly exported `DATABASE_URL` win over the file — which is exactly how
- * the "point it at a nonexistent database and prove the suite goes red" check
- * is performed.
- */
-for (const filename of [".env.local", ".env"]) {
-  const path = resolve(process.cwd(), filename);
-  if (existsSync(path)) {
-    loadDotenv({ path, quiet: true });
+const PRESERVED_DB_TIER_VARIABLES = new Set<string>([
+  "DATABASE_URL",
+  "ALLOW_REMOTE_DB_TESTS",
+]);
+
+for (const name of AMBIENT_VARIABLES) {
+  if (!PRESERVED_DB_TIER_VARIABLES.has(name)) {
+    delete process.env[name];
+  }
+}
+
+if (!process.env.DATABASE_URL) {
+  for (const filename of [".env.local", ".env"]) {
+    const filePath = resolve(process.cwd(), filename);
+    if (!existsSync(filePath)) continue;
+    const parsed = parseDotenv(readFileSync(filePath));
+    if (parsed.DATABASE_URL) {
+      process.env.DATABASE_URL = parsed.DATABASE_URL;
+      break;
+    }
   }
 }
 
