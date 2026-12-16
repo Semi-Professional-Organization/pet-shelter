@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
+import { DARK_MODE_ENABLED } from "@/lib/presentation/darkMode";
 import { LanguageProvider } from "@/components/providers/LanguageProvider";
 import { DonationQrProvider } from "@/components/providers/DonationQrProvider";
 import { getDonationQrConfig } from "@/lib/domain/donationQrConfig";
@@ -82,7 +83,7 @@ export default async function RootLayout({
             __html: `
               try {
                 const storedTheme = localStorage.getItem('hope_for_strays_theme');
-                const isDark = storedTheme === 'dark' || (!storedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                const isDark = ${DARK_MODE_ENABLED} && (storedTheme === 'dark' || (!storedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches));
                 if (isDark) {
                   document.documentElement.classList.add('dark');
                 } else {
@@ -95,7 +96,11 @@ export default async function RootLayout({
       </head>
       <body className="m-0 min-h-full bg-frame text-foreground font-sans">
         <LanguageProvider defaultLanguage="en">
-          <ThemeProvider defaultTheme="system" storageKey="hope_for_strays_theme">
+          <ThemeProvider
+            defaultTheme="system"
+            storageKey="hope_for_strays_theme"
+            forcedTheme={DARK_MODE_ENABLED ? undefined : "light"}
+          >
             <DonationQrProvider value={donationQr}>
               {/* Centered Application Frame with Softer Gray Tones */}
               <div className="w-full border border-frame-border bg-frame-panel shadow-xs flex flex-col min-h-screen">
