@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import {
   LOCAL_DATABASE_URL,
+  assertDevDatabaseIsLocal,
   isLocalDatabaseUrl,
   resolveDatabaseUrl,
 } from "../../prisma/env";
@@ -33,6 +34,27 @@ const CI_URL = "postgresql://ci:ci@db:5432/ci_db?schema=public";
 const SHELL_URL = "postgresql://shell:shell@localhost:5432/from_shell?schema=public";
 
 let restoreEnv: () => void;
+
+describe("the development database guard", () => {
+  it("allows both offline mode and the documented local database", () => {
+    expect(() => assertDevDatabaseIsLocal({ DATABASE_URL: "" })).not.toThrow();
+    expect(() => assertDevDatabaseIsLocal({ DATABASE_URL: LOCAL_DATABASE_URL })).not.toThrow();
+  });
+
+  it.each([NEON_URL, "not a PostgreSQL URL", `${LOCAL_DATABASE_URL}&host=remote.example`])(
+    "refuses a non-local target without including the connection string",
+    (DATABASE_URL) => {
+      const start = () => assertDevDatabaseIsLocal({ DATABASE_URL });
+      expect(start).toThrow(/^Refusing to start next dev with a non-local DATABASE_URL\./);
+      expect(start).not.toThrow(DATABASE_URL);
+    },
+  );
+
+  it("accepts a remote target only with the explicit development opt-in", () => {
+    expect(() => assertDevDatabaseIsLocal({ DATABASE_URL: NEON_URL, ALLOW_REMOTE_DB: "false" })).toThrow();
+    expect(() => assertDevDatabaseIsLocal({ DATABASE_URL: NEON_URL, ALLOW_REMOTE_DB: "true" })).not.toThrow();
+  });
+});
 
 beforeEach(() => {
   restoreEnv = snapshotProcessEnv();
