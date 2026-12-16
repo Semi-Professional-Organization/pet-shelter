@@ -63,8 +63,6 @@ prints none.
 
 - An Animal Manager can trigger supporter photo-update emails (pet saves need only `MANAGE_PETS`)
   without holding `SEND_SHELTER_EMAIL`.
-- "Remove image" in the pet form deletes the stored file before the form is saved, so cancelling
-  leaves the record pointing at a deleted file.
 - There is no `error.tsx` anywhere under `src/app`, so any uncaught error shows the framework's
   page. The FAQ editor, which has no outage fallback by design, does this without a database.
 

@@ -11,6 +11,47 @@
 
 # Active Work Streams
 
+# Pets CRUD, archive integrity and concurrency — #208 #204 #214 #273 #291 #292 #297 #304 #305 #306
+
+**Branch:** `fix/urgent-pets-crud-and-db` · opened 2026-12-16 · brief revised before building
+
+- [x] Audit the brief against `origin/main`. Seven of its fixes were wrong or incomplete; see Review.
+- [x] `withStatus`: leaving rehabilitation clears its fields in the server write, the table row and
+  the browser store; the dialog loads them only under care, so legacy rows recover on save (#208).
+- [x] Server mints `pet-<uuid>`; the table swaps its temporary row for the stored one; the browser
+  store's mutators read the latest list through a ref (#297, #304).
+- [x] The archive pair leaves both form schemas and the edit payload; the dialog resolves with
+  `petEditSchema` (#305, #306, and the `deletedAt` truncation entry).
+- [x] Expected status sent by the table and the form, checked by `updatePet`/`updatePetStatus` (#291).
+- [x] Create, edit, status and archive refuse a failed write with a database configured; archive
+  reads like the edits and writes the stored id, P2025 is "not found" (#204, #292).
+- [x] Stored photos a save dropped are deleted only after the server confirms it; `ImageUpload`
+  deletes only its own fresh uploads (#273).
+- [x] `tests/integration/db/pets.postgres.test.ts`; #214 settled by the enum refusing the write.
+
+## Review
+
+The brief was revised before building: deleting after `onSave` resolved would have deleted
+before the server confirmed (#273). Clearing rehab fields only on the server left the table row
+and legacy rows broken (#208). A refinement of the archive pair still accepted the consistent
+"not archived" pair a stale dialog sent (#305). An `updatedAt` token would have refused the
+admin's own second write (#291). Create had the same outage swallow (#204). #214's raw-SQL write
+cannot happen on the enum column.
+
+Evidence: the new and changed cases were run against `origin/main` code in a scratch worktree.
+18 of 41 tier-3a cases and 4 of 6 Postgres cases fail there; the rest are controls.
+
+Not done, on purpose:
+- `updatedAt` versioning: two admins editing other columns is last-write-wins
+  (`tasks/open/two-admins-editing-one-pet-is-last-write-wins.md`).
+- Orphaned uploads: a photo uploaded and then cancelled, or saved by a refused write, stays on
+  disk, as before.
+- The temporary-id window: an edit or archive of a new row before `createPet` answers is refused
+  and rolled back (`ceiling:` in `usePetTableController`).
+- `mapDbPetToPet` still reads `deletedAt` through `Date.toString()`. Nothing writes it back any
+  more and nothing renders it.
+- Other repositories still swallow write failures outside strict mode. This batch changed pets only.
+
 # Enforce the API routing standard in CI — issue #229
 
 **Branch:** `ci/api-conformance-check` · opened 2026-12-14
