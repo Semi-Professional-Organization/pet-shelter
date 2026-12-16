@@ -82,7 +82,8 @@ export default async function RootLayout({
             __html: `
               try {
                 const storedTheme = localStorage.getItem('hope_for_strays_theme');
-                const isDark = storedTheme === 'dark' || (!storedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                // Alpha release: light unless dark was chosen before; was also || (!storedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)
+                const isDark = storedTheme === 'dark';
                 if (isDark) {
                   document.documentElement.classList.add('dark');
                 } else {
@@ -95,7 +96,8 @@ export default async function RootLayout({
       </head>
       <body className="m-0 min-h-full bg-frame text-foreground font-sans">
         <LanguageProvider defaultLanguage="en">
-          <ThemeProvider defaultTheme="system" storageKey="hope_for_strays_theme">
+          {/* defaultTheme was "system"; light while dark mode is off for the alpha release */}
+          <ThemeProvider defaultTheme="light" storageKey="hope_for_strays_theme">
             <DonationQrProvider value={donationQr}>
               {/* Centered Application Frame with Softer Gray Tones */}
               <div className="w-full border border-frame-border bg-frame-panel shadow-xs flex flex-col min-h-screen">
