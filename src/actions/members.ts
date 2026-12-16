@@ -506,22 +506,32 @@ export async function toggleMemberStatus(
 /* -------------------------------------------------------------------------- */
 
 /**
+ * What a decision on an access request answers when its conditional write matched nothing: a
+ * second administrator decided first, the request lapsed, or the requester renewed it after the
+ * page was loaded. Each of these is fixed by reloading the list, which the action does too.
+ */
+const ACCESS_REQUEST_CHANGED_MESSAGE =
+  "This request was already handled, or it has changed. Refresh the list.";
+
+/**
  * Approves a live access request: it becomes an ordinary INVITED member with the chosen role,
  * and the invitation email goes out. The requester gets access only by using that link, which
  * is what proves they own the address — the request itself proved nothing.
  *
- * The write is conditional on the row still being a live PENDING request, so a second
- * administrator approving or rejecting at the same moment, or approval of a request that has
- * just lapsed, changes nothing and answers 409.
+ * `expectedExpiresAt` is the request's `accessRequestExpiresAt` exactly as the page received it.
+ * The write is conditional on the row still being that live PENDING request. A second
+ * administrator approving or rejecting at the same moment, approval of a request that has just
+ * lapsed, or approval of a request renewed since the page loaded changes nothing and answers 409.
  */
 export async function approveAccessRequest(
   userId: string,
-  role: CanonicalRole
+  role: CanonicalRole,
+  expectedExpiresAt: string
 ): Promise<ActionResult<MemberRecord>> {
   try {
     const actor = await requirePermission(PERMISSIONS.MANAGE_MEMBERS);
 
-    const parsed = approveAccessRequestSchema.safeParse({ userId, role });
+    const parsed = approveAccessRequestSchema.safeParse({ userId, role, expectedExpiresAt });
     if (!parsed.success) {
       return {
         success: false,
@@ -545,13 +555,12 @@ export async function approveAccessRequest(
       role: parsed.data.role,
       invitedBy: actor.id,
       mode: "approve",
+      expectedExpiresAt: new Date(parsed.data.expectedExpiresAt),
     });
     if (!issued) {
-      return {
-        success: false,
-        error: "This request was already handled, or it has lapsed. Refresh the list.",
-        status: 409,
-      };
+      // The page is stale, so it is re-rendered rather than left offering the same dead buttons.
+      revalidatePath(MEMBERS_PATH);
+      return { success: false, error: ACCESS_REQUEST_CHANGED_MESSAGE, status: 409 };
     }
     const { member, token, expiresAt } = issued;
 
@@ -605,12 +614,20 @@ export async function approveAccessRequest(
  * Declines an access request, lapsed or not. The row is kept as a record (owner's decision,
  * #322) with its name, address and note; who declined it and when is this audit entry. The
  * address can still be let in later through Invite, which reuses the row.
+ *
+ * `expectedExpiresAt` is the request's `accessRequestExpiresAt` exactly as the page received it,
+ * so a Reject aimed at a lapsed request cannot land on the fresh one the requester has since
+ * renewed it into, whose note nobody has read. That answers 409, like a decision someone else
+ * made first.
  */
-export async function rejectAccessRequest(userId: string): Promise<ActionResult<MemberRecord>> {
+export async function rejectAccessRequest(
+  userId: string,
+  expectedExpiresAt: string
+): Promise<ActionResult<MemberRecord>> {
   try {
     const actor = await requirePermission(PERMISSIONS.MANAGE_MEMBERS);
 
-    const parsed = rejectAccessRequestSchema.safeParse({ userId });
+    const parsed = rejectAccessRequestSchema.safeParse({ userId, expectedExpiresAt });
     if (!parsed.success) {
       return {
         success: false,
@@ -619,13 +636,13 @@ export async function rejectAccessRequest(userId: string): Promise<ActionResult<
       };
     }
 
-    const rejected = await rejectAccessRequestRecord(parsed.data.userId);
+    const rejected = await rejectAccessRequestRecord(
+      parsed.data.userId,
+      new Date(parsed.data.expectedExpiresAt)
+    );
     if (!rejected) {
-      return {
-        success: false,
-        error: "This request was already handled. Refresh the list.",
-        status: 409,
-      };
+      revalidatePath(MEMBERS_PATH);
+      return { success: false, error: ACCESS_REQUEST_CHANGED_MESSAGE, status: 409 };
     }
 
     recordAuditLog({

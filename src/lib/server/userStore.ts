@@ -101,6 +101,28 @@ export const INITIAL_STAFF_USERS: ReadonlyArray<Readonly<Omit<UserRecord, "statu
     },
   ].map((seed) => Object.freeze(seed)));
 
+/**
+ * Exactly the columns this module maps, named rather than left to Prisma.
+ *
+ * Without a `select`, Prisma asks for every column the schema declares, so a column added in a
+ * schema change but not yet migrated breaks the query. Here that is sign-in: the failure is
+ * swallowed as an outage, and every real account is answered "invalid password". These columns
+ * all existed before #322 added the access-request ones, so sign-in keeps working if the code
+ * deploys ahead of that migration. `tests/unit/userStore.test.ts` holds them to that.
+ */
+const USER_LIST_SELECT = {
+  id: true,
+  email: true,
+  name: true,
+  role: true,
+  status: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
+/** What sign-in reads: the listing's columns and the password hash, which a listing never returns. */
+const USER_SELECT = { ...USER_LIST_SELECT, passwordHash: true } as const;
+
 // In-memory fallback user store
 const usersStore: Map<string, UserRecord> = new Map();
 let isInitialized = false;
@@ -145,6 +167,7 @@ export async function findUserByEmail(email: string): Promise<UserRecord | null>
   try {
     const dbUser = await prisma.user.findUnique({
       where: { email: normalized },
+      select: USER_SELECT,
     });
     if (dbUser) {
       return {
@@ -173,6 +196,7 @@ export async function findUserById(id: string): Promise<UserRecord | null> {
   try {
     const dbUser = await prisma.user.findUnique({
       where: { id },
+      select: USER_SELECT,
     });
     if (dbUser) {
       return {
@@ -233,6 +257,7 @@ export async function createUser(data: {
         passwordHash: data.passwordHash,
         role: data.role,
       },
+      select: USER_SELECT,
     });
     createdUser = {
       id: dbCreated.id,
@@ -261,6 +286,7 @@ export async function createUser(data: {
 export async function listUsers(): Promise<Omit<UserRecord, "passwordHash">[]> {
   try {
     const dbUsers = await prisma.user.findMany({
+      select: USER_LIST_SELECT,
       orderBy: { createdAt: "asc" },
     });
     if (dbUsers && dbUsers.length > 0) {

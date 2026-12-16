@@ -22,6 +22,7 @@ import {
 } from "@/lib/domain/member";
 import type { UserStatus } from "@/lib/security/permissions";
 import { ROLES } from "@/lib/security/rbac";
+import { acceptInvitationSchema } from "@/lib/validations/member";
 
 // Mock Next.js next/headers cookies store
 const cookieStore = new Map<string, { name: string; value: string; [key: string]: unknown }>();
@@ -178,8 +179,10 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
    * The registerAction cases that stood here are gone with the action: there is no invite code
    * to check, no role to request and no password to choose, and nobody is signed in. What
    * replaces them is the property the public form now has to keep: every accepted request gets
-   * one answer, whatever the address already is, so the form cannot be used to test which
-   * addresses belong to shelter staff.
+   * a reply worded the same, whatever the address already is, so the reply cannot be used to
+   * test which addresses belong to shelter staff. The cap and the response time still can,
+   * slowly; both are recorded limits in tasks/open/the-public-access-request-form-has-known-limits.md.
+   * What is pinned here for timing is that every address costs one lookup and one write.
    */
   describe("requestAccessAction", () => {
     const NOW = new Date("2026-12-16T09:00:00.000Z");
@@ -263,6 +266,8 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
 
       // Exactly this object: no `user`, no session, nothing that differs by case.
       expect(res).toStrictEqual(RECEIVED);
+      // One lookup and one write, the INSERT; the UPDATE an existing address costs is not sent.
+      expect(vi.mocked(findMemberByEmail)).toHaveBeenCalledOnce();
       expect(vi.mocked(createAccessRequest)).toHaveBeenCalledOnce();
       expect(vi.mocked(createAccessRequest)).toHaveBeenCalledWith({
         email: "nurul@hopeforstrays.org",
@@ -271,18 +276,64 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
         passwordHash: UNUSABLE_HASH,
         expiresAt: SEVEN_DAYS_LATER,
       });
+      expect(vi.mocked(renewLapsedAccessRequest)).not.toHaveBeenCalled();
       expect(cookieStore.size).toBe(0);
       await expect(getCurrentUserAction()).resolves.toEqual({ user: null });
     });
+
+    // Built rather than escaped: these are the characters a pasted note can carry.
+    const LINE_SEPARATOR = String.fromCharCode(0x2028);
+    const PARAGRAPH_SEPARATOR = String.fromCharCode(0x2029);
 
     it.each([
       ["omitted", undefined],
       ["empty", ""],
       ["only whitespace", "   \n\t "],
+      ["only line breaks of every kind", `\n\r\n\r${LINE_SEPARATOR}${PARAGRAPH_SEPARATOR}\n`],
     ])("stores no note when the note is %s", async (_label, note) => {
       await requestAccessAction({ ...REQUEST, note });
 
       expect(vi.mocked(createAccessRequest)).toHaveBeenCalledWith(expect.objectContaining({ note: null }));
+    });
+
+    // The panel shows the note with its line breaks, and anyone can write one. A note of line
+    // breaks would otherwise be hundreds of blank lines tall on the Members page.
+    it.each([
+      ["a run of line feeds", `a${"\n".repeat(298)}b`, "a\n\nb"],
+      ["a run of CRLF pairs", `a${"\r\n".repeat(149)}b`, "a\n\nb"],
+      ["a run of Unicode line separators", `a${LINE_SEPARATOR.repeat(298)}b`, "a\n\nb"],
+      ["lines holding only spaces and tabs", "a\n \n\t\n   \n \nb", "a\n\nb"],
+      ["one blank line between paragraphs", "First line.\n\nSecond line.", "First line.\n\nSecond line."],
+      ["single line breaks", "Line one\nLine two\r\nLine three", "Line one\nLine two\nLine three"],
+    ])("stores at most one blank line in a row, given %s", async (_label, note, stored) => {
+      const res = await requestAccessAction({ ...REQUEST, note });
+
+      expect(res).toStrictEqual(RECEIVED);
+      expect(vi.mocked(createAccessRequest)).toHaveBeenCalledWith(expect.objectContaining({ note: stored }));
+    });
+
+    it("tidies a note before checking its length without stalling on a long run of spaces", async () => {
+      // Anyone can send the action a note far past the form's limit, and it is tidied before the
+      // length check. A backtracking pattern took seconds on this and a minute on 80,000 spaces.
+      const started = performance.now();
+
+      const res = await requestAccessAction({ ...REQUEST, note: `${" ".repeat(30_000)}x` });
+
+      expect(performance.now() - started).toBeLessThan(1_000);
+      expect(res).toStrictEqual(RECEIVED);
+      expect(vi.mocked(createAccessRequest)).toHaveBeenCalledWith(expect.objectContaining({ note: "x" }));
+    });
+
+    it("stores a renewal's note the same way", async () => {
+      vi.mocked(findMemberByEmail).mockResolvedValue(
+        memberRow({ status: "PENDING", accessRequestExpiresAt: new Date(NOW.getTime() - DAY_MS).toISOString() })
+      );
+
+      await requestAccessAction({ ...REQUEST, note: `again${"\n".repeat(50)}please` });
+
+      expect(vi.mocked(renewLapsedAccessRequest)).toHaveBeenCalledWith(
+        expect.objectContaining({ note: "again\n\nplease" })
+      );
     });
 
     it("audits the outcome against the new row, and nothing the requester typed", async () => {
@@ -311,6 +362,17 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
       const res = await requestAccessAction(REQUEST);
 
       expect(res).toStrictEqual(RECEIVED);
+      // One lookup and one write, as for a new address. The conditional UPDATE matches nothing
+      // here, but it is sent anyway: skipping it would make a known address a round trip faster.
+      expect(vi.mocked(findMemberByEmail)).toHaveBeenCalledOnce();
+      expect(vi.mocked(renewLapsedAccessRequest)).toHaveBeenCalledOnce();
+      expect(vi.mocked(renewLapsedAccessRequest)).toHaveBeenCalledWith({
+        email: REQUEST.email,
+        name: REQUEST.name,
+        note: null,
+        expiresAt: SEVEN_DAYS_LATER,
+        now: NOW,
+      });
       expect(vi.mocked(createAccessRequest)).not.toHaveBeenCalled();
       expect(cookieStore.size).toBe(0);
       expect(vi.mocked(scheduleAfterResponse)).not.toHaveBeenCalled();
@@ -326,6 +388,8 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
       const res = await requestAccessAction({ ...REQUEST, note: " Asking again " });
 
       expect(res).toStrictEqual(RECEIVED);
+      expect(vi.mocked(findMemberByEmail)).toHaveBeenCalledOnce();
+      expect(vi.mocked(renewLapsedAccessRequest)).toHaveBeenCalledOnce();
       expect(vi.mocked(renewLapsedAccessRequest)).toHaveBeenCalledWith({
         email: REQUEST.email,
         name: REQUEST.name,
@@ -348,6 +412,10 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
       const res = await requestAccessAction(REQUEST);
 
       expect(res).toStrictEqual(RECEIVED);
+      // Still one lookup and one write: the INSERT that lost, and no UPDATE after it.
+      expect(vi.mocked(findMemberByEmail)).toHaveBeenCalledOnce();
+      expect(vi.mocked(createAccessRequest)).toHaveBeenCalledOnce();
+      expect(vi.mocked(renewLapsedAccessRequest)).not.toHaveBeenCalled();
       expect(vi.mocked(scheduleAfterResponse)).not.toHaveBeenCalled();
       expect(lastAudit()?.details).toEqual({ outcome: "existing" });
     });
@@ -442,13 +510,70 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
       expect(getAuditLogs()).toEqual([]);
     });
 
-    it("accepts a name of exactly 100 characters and a note of exactly 300", async () => {
-      const res = await requestAccessAction({ ...REQUEST, name: "N".repeat(100), note: ` ${"n".repeat(300)} ` });
+    it("accepts a name of exactly 100 characters, a note of exactly 300, and an address of exactly 254", async () => {
+      const email = `${"a".repeat(248)}@x.org`;
+      expect(email).toHaveLength(254);
+
+      const res = await requestAccessAction({ name: "N".repeat(100), email, note: ` ${"n".repeat(300)} ` });
 
       expect(res).toStrictEqual(RECEIVED);
       expect(vi.mocked(createAccessRequest)).toHaveBeenCalledWith(
-        expect.objectContaining({ name: "N".repeat(100), note: "n".repeat(300) })
+        expect.objectContaining({ name: "N".repeat(100), email, note: "n".repeat(300) })
       );
+    });
+
+    // An approved request becomes an invitation, redeemed at /admin/invite through
+    // acceptInvitationSchema. An address the form took and that schema refuses would be approved,
+    // emailed a link, and could never be activated or re-invited.
+    const UNREDEEMABLE_ADDRESSES = [
+      "jörg@example.de",
+      "user@müller.de",
+      "us#er@example.com",
+      "a@b.c",
+      "first..last@example.com",
+      ".lead@example.com",
+      "user@ex_ample.com",
+      "user@example.com.",
+      // Renders right to left as if it were a shelter-domain address.
+      `x${String.fromCharCode(0x202e)}gro.syartsrofepoh@evil.com`,
+    ];
+
+    it.each(UNREDEEMABLE_ADDRESSES)(
+      "refuses %j, which no invitation could be redeemed for, before spending any budget",
+      async (email) => {
+        const res = await requestAccessAction({ ...REQUEST, email });
+
+        expect(res).toStrictEqual({ success: false, error: "Please enter a valid email address." });
+        expect(vi.mocked(checkSharedRateLimit)).not.toHaveBeenCalled();
+        expect(vi.mocked(findMemberByEmail)).not.toHaveBeenCalled();
+        expect(vi.mocked(createAccessRequest)).not.toHaveBeenCalled();
+      }
+    );
+
+    it("takes only addresses an invitation can be redeemed for", async () => {
+      const candidates = [
+        ...UNREDEEMABLE_ADDRESSES,
+        "ok.person@shelter.org",
+        "o'brien@example.ie",
+        "first.last+fosters@example.co.uk",
+        "  Mixed.Case@Example.ORG ",
+      ];
+      const redeemable = (email: string) =>
+        acceptInvitationSchema.safeParse({
+          email,
+          token: "token",
+          password: "Long-enough-and-unpublished-1",
+          confirmPassword: "Long-enough-and-unpublished-1",
+        }).success;
+
+      const taken: string[] = [];
+      for (const email of candidates) {
+        if ((await requestAccessAction({ ...REQUEST, email })).success) taken.push(email);
+      }
+
+      expect(taken.filter((email) => !redeemable(email))).toEqual([]);
+      // And the check is not vacuous: the ordinary addresses got through.
+      expect(taken).toHaveLength(4);
     });
 
     it("ignores a legacy invite code, password and role, and records the same request", async () => {
@@ -504,6 +629,9 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
       }
       for (const [alert] of vi.mocked(scheduleAfterResponse).mock.calls) await alert();
       expect(vi.mocked(sendAccessRequestAlertEmail)).toHaveBeenCalledOnce();
+      // From the shared budget, the one every instance spends. With no DATABASE_URL here it runs
+      // in memory, so the count above cannot tell a shared gate from a per-instance one; this can.
+      expect(vi.mocked(checkSharedRateLimit)).toHaveBeenCalledWith("access-request-alert", 1, 10 * 60 * 1000);
 
       vi.setSystemTime(NOW.getTime() + 10 * 60 * 1000 + 1000);
       vi.mocked(scheduleAfterResponse).mockClear();

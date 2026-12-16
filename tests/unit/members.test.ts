@@ -12,6 +12,7 @@ import {
   createInvitedMember,
   inviteFromAccessRequest,
   rejectAccessRequestRecord,
+  renewLapsedAccessRequest,
   updateMemberRoleRecord,
   updateMemberStatusRecord,
   type IssuedInvite,
@@ -52,6 +53,8 @@ const h = vi.hoisted(() => ({
   emailShouldFail: { value: false },
   /** When set, the next database read/write throws it. */
   dbError: { value: null as unknown },
+  /** When set, every read of the member projection (MEMBER_SELECT) fails; the DAL's own read still works. */
+  failMemberReads: { value: false },
 }));
 
 vi.mock("next/headers", () => ({
@@ -114,12 +117,22 @@ vi.mock("@/lib/server/prisma", () => {
   }
 
   function matchesExpiry(clause: unknown, expiresAt: Date | null): boolean {
-    const { gt, lte, ...rest } = clause as { gt?: Date; lte?: Date };
-    if (Object.keys(rest).length > 0 || (gt === undefined && lte === undefined)) {
+    if (clause === null || clause instanceof Date || typeof clause !== "object") {
       throw new Error(`fake prisma: unsupported expiry clause ${JSON.stringify(clause)}`);
     }
-    // As in SQL, a NULL column satisfies no comparison.
-    if (expiresAt === null) return false;
+    const { equals, gt, lte, ...rest } = clause as { equals?: Date | null; gt?: Date; lte?: Date };
+    if (
+      Object.keys(rest).length > 0 ||
+      (equals === undefined && gt === undefined && lte === undefined) ||
+      (equals !== undefined && equals !== null && !(equals instanceof Date))
+    ) {
+      throw new Error(`fake prisma: unsupported expiry clause ${JSON.stringify(clause)}`);
+    }
+    // As in SQL, a NULL column satisfies no comparison; only Prisma's `equals: null` (IS NULL)
+    // matches it, and then only with no other comparison beside it.
+    if (expiresAt === null) return equals === null && gt === undefined && lte === undefined;
+    if (equals === null) return false;
+    if (equals !== undefined && expiresAt.getTime() !== equals.getTime()) return false;
     if (gt !== undefined && !(expiresAt.getTime() > gt.getTime())) return false;
     if (lte !== undefined && !(expiresAt.getTime() <= lte.getTime())) return false;
     return true;
@@ -152,7 +165,16 @@ vi.mock("@/lib/server/prisma", () => {
   return {
     prisma: {
       user: {
-        findUnique: async ({ where }: { where: Record<string, unknown> }) => {
+        findUnique: async ({
+          where,
+          select,
+        }: {
+          where: Record<string, unknown>;
+          select?: Record<string, unknown>;
+        }) => {
+          if (h.failMemberReads.value && select && "inviteTokenHash" in select) {
+            throw new Error("Connection terminated unexpectedly");
+          }
           const found = h.users.find((u) => match(where, u));
           return found ? project(found) : null;
         },
@@ -208,8 +230,12 @@ vi.mock("@/lib/server/prisma", () => {
           where: Record<string, unknown>;
           data: Record<string, unknown>;
         }) => {
+          // Like Prisma's `update`, which accepts filters beside the unique id and raises P2025
+          // when the row they describe does not exist.
           const user = h.users.find((u) => match(where, u));
-          if (!user) throw new Error("Record to update not found.");
+          if (!user) {
+            throw Object.assign(new Error("No record was found for an update."), { code: "P2025" });
+          }
           Object.assign(user, data, { updatedAt: new Date() });
           return project(user);
         },
@@ -274,6 +300,15 @@ function addAccessRequest(
   });
 }
 
+/** A request's expiry as the Members page receives it: the MemberRecord's ISO string. */
+function seenExpiry(row: FakeUser): string {
+  expect(row.accessRequestExpiresAt, "a request the page shows has an expiry").not.toBeNull();
+  return row.accessRequestExpiresAt!.toISOString();
+}
+
+/** The 409 a decision answers when its write matched nothing: handled, lapsed, or renewed. */
+const REQUEST_CHANGED = "This request was already handled, or it has changed. Refresh the list.";
+
 /** Every role but SUPER_ADMIN, derived so a new role is refused by default here too. */
 const NON_SUPER_ADMIN_ROLES = CANONICAL_ROLES.filter((role) => role !== ROLES.SUPER_ADMIN);
 
@@ -326,6 +361,7 @@ describe("Member administration actions", () => {
     h.sentInvites.length = 0;
     h.emailShouldFail.value = false;
     h.dbError.value = null;
+    h.failMemberReads.value = false;
     superAdmin = addUser(nextSuperAdminSeed());
   });
 
@@ -875,36 +911,41 @@ describe("Member administration actions", () => {
       request = addAccessRequest({ id: "usr-request", email: "aisyah@example.org" });
     });
 
-    /** Nothing moved: still a waiting request, and nothing sent, audited or re-rendered. */
+    /** Nothing moved: still a waiting request, and nothing sent or audited. */
     function expectRequestUntouched() {
       expect(request).toMatchObject({ status: "PENDING", role: ROLES.STAFF, inviteTokenHash: null });
       expect(sendStaffInvitationEmail).not.toHaveBeenCalled();
       expect(h.auditLogs).toEqual([]);
+    }
+
+    /** Refused before any write: nothing moved, and nothing to re-render. */
+    function expectRefusedUntouched() {
+      expectRequestUntouched();
       expect(revalidatePath).not.toHaveBeenCalled();
     }
 
     it("returns 401 to a signed-out caller and changes nothing", async () => {
-      const res = await approveAccessRequest(request.id, ROLES.STAFF);
+      const res = await approveAccessRequest(request.id, ROLES.STAFF, seenExpiry(request));
 
       expect(res).toMatchObject({ success: false, status: 401 });
       expect(inviteFromAccessRequest).not.toHaveBeenCalled();
-      expectRequestUntouched();
+      expectRefusedUntouched();
     });
 
     it.each(NON_SUPER_ADMIN_ROLES)("returns 403 to a %s and changes nothing", async (role) => {
       await signInAs(addUser({ id: `usr-${role}`, email: `${role}@hopeforstrays.org`, role }));
 
-      const res = await approveAccessRequest(request.id, ROLES.STAFF);
+      const res = await approveAccessRequest(request.id, ROLES.STAFF, seenExpiry(request));
 
       expect(res).toMatchObject({ success: false, status: 403 });
       expect(inviteFromAccessRequest).not.toHaveBeenCalled();
-      expectRequestUntouched();
+      expectRefusedUntouched();
     });
 
     it("admits a pre-migration ADMIN session, the legacy name for Super Admin", async () => {
       await signInAs(addUser({ id: "usr-legacy", email: "legacy@hopeforstrays.org", role: "ADMIN" }));
 
-      const res = await approveAccessRequest(request.id, ROLES.STAFF);
+      const res = await approveAccessRequest(request.id, ROLES.STAFF, seenExpiry(request));
 
       expect(res).toMatchObject({ success: true, status: 200 });
       expect(request.status).toBe("INVITED");
@@ -916,17 +957,32 @@ describe("Member administration actions", () => {
     ])("returns 400 for %s and changes nothing", async (_label, role) => {
       await signInAs(superAdmin);
 
-      const res = await approveAccessRequest(request.id, role as CanonicalRole);
+      const res = await approveAccessRequest(request.id, role as CanonicalRole, seenExpiry(request));
 
       expect(res).toMatchObject({ success: false, status: 400 });
       expect(inviteFromAccessRequest).not.toHaveBeenCalled();
-      expectRequestUntouched();
+      expectRefusedUntouched();
     });
+
+    it.each(["", "next Tuesday", "2026-12-20", "2026-12-20T12:00:00+08:00"])(
+      "returns 400 when the expiry the page sent is %j, and changes nothing",
+      async (expected) => {
+        await signInAs(superAdmin);
+
+        const res = await approveAccessRequest(request.id, ROLES.STAFF, expected);
+
+        // Only the exact string the page was given can match, and the page is given UTC ISO.
+        expect(res).toMatchObject({ success: false, status: 400 });
+        expect(inviteFromAccessRequest).not.toHaveBeenCalled();
+        expectRefusedUntouched();
+      }
+    );
 
     it("turns a live request into an invitation with the chosen role and emails the issued token", async () => {
       await signInAs(superAdmin);
+      const shown = request.accessRequestExpiresAt!;
 
-      const res = await approveAccessRequest(request.id, ROLES.ANIMAL_MANAGER);
+      const res = await approveAccessRequest(request.id, ROLES.ANIMAL_MANAGER, seenExpiry(request));
 
       expect(res).toMatchObject({ success: true, status: 200 });
       expect(res.error).toBeUndefined();
@@ -939,6 +995,7 @@ describe("Member administration actions", () => {
           role: ROLES.ANIMAL_MANAGER,
           invitedBy: superAdmin.id,
           mode: "approve",
+          expectedExpiresAt: shown,
         })
       );
       // Approval works on the request's own row; it never mints a second one.
@@ -986,7 +1043,7 @@ describe("Member administration actions", () => {
 
     it("lets the approved person set a password with the emailed link and sign in", async () => {
       await signInAs(superAdmin);
-      await approveAccessRequest(request.id, ROLES.VOLUNTEER_COORDINATOR);
+      await approveAccessRequest(request.id, ROLES.VOLUNTEER_COORDINATOR, seenExpiry(request));
       expect(h.sentInvites).toHaveLength(1);
       h.cookieStore.clear();
 
@@ -1002,14 +1059,63 @@ describe("Member administration actions", () => {
       expect(h.cookieStore.get(SESSION_COOKIE_NAME)).toBeDefined();
     });
 
-    it("refuses a request that has lapsed: 409, no email, no audit", async () => {
+    it("refuses a request that lapsed while the page was open: 409, no email, no audit, page refreshed", async () => {
+      // The page saw this expiry while it was ahead; it is behind now.
       request.accessRequestExpiresAt = new Date(Date.now() - 1000);
       await signInAs(superAdmin);
 
-      const res = await approveAccessRequest(request.id, ROLES.STAFF);
+      const res = await approveAccessRequest(request.id, ROLES.STAFF, seenExpiry(request));
 
-      expect(res).toMatchObject({ success: false, status: 409 });
+      expect(res).toEqual({ success: false, error: REQUEST_CHANGED, status: 409 });
       expectRequestUntouched();
+      // Re-rendered, so the lapsed row stops offering an Approve that can only fail.
+      expect(revalidatePath).toHaveBeenCalledWith("/admin/members");
+    });
+
+    it("refuses a request renewed since the page loaded: 409, and the renewal stays waiting", async () => {
+      // The page loaded while the request was live. It has since lapsed, and the page still
+      // shows the expiry it had then.
+      request.accessRequestExpiresAt = new Date(Date.now() - DAY_MS);
+      const stale = seenExpiry(request);
+      // The requester asks again: a new name, note and expiry on the same row. Without the
+      // expiry check this would be approved, since the row is a live PENDING request again.
+      await expect(
+        renewLapsedAccessRequest({
+          email: request.email,
+          name: "Aisyah binti Rahman",
+          note: "I start Monday as the vet",
+          expiresAt: new Date(Date.now() + 7 * DAY_MS),
+        })
+      ).resolves.toBe(true);
+      await signInAs(superAdmin);
+
+      const res = await approveAccessRequest(request.id, ROLES.SUPER_ADMIN, stale);
+
+      expect(res).toEqual({ success: false, error: REQUEST_CHANGED, status: 409 });
+      expect(request).toMatchObject({
+        status: "PENDING",
+        role: ROLES.STAFF,
+        inviteTokenHash: null,
+        accessRequestNote: "I start Monday as the vet",
+      });
+      expect(sendStaffInvitationEmail).not.toHaveBeenCalled();
+      expect(h.auditLogs).toEqual([]);
+      expect(revalidatePath).toHaveBeenCalledWith("/admin/members");
+    });
+
+    it("reports, emails and audits an approval that committed, with no read after the write to fail", async () => {
+      // A read of the member row failing after the write had landed used to answer 500 for an
+      // approval that had happened, with no email and no audit entry.
+      h.failMemberReads.value = true;
+      await signInAs(superAdmin);
+
+      const res = await approveAccessRequest(request.id, ROLES.SUPER_ADMIN, seenExpiry(request));
+
+      expect(res).toMatchObject({ success: true, status: 200 });
+      expect(request).toMatchObject({ status: "INVITED", role: ROLES.SUPER_ADMIN });
+      expect(h.sentInvites).toEqual([expect.objectContaining({ email: request.email })]);
+      expect(h.auditLogs).toEqual([expect.objectContaining({ action: "MEMBER_REQUEST_APPROVED" })]);
+      expect(revalidatePath).toHaveBeenCalledWith("/admin/members");
     });
 
     it.each([
@@ -1025,36 +1131,39 @@ describe("Member administration actions", () => {
         },
       ],
     ])("refuses %s: 409, and the row keeps its status, role and token", async (_label, state) => {
+      // The page loaded while it was still a waiting request.
+      const seen = seenExpiry(request);
       Object.assign(request, state);
       const before = { ...request };
       await signInAs(superAdmin);
 
-      const res = await approveAccessRequest(request.id, ROLES.SUPER_ADMIN);
+      const res = await approveAccessRequest(request.id, ROLES.SUPER_ADMIN, seen);
 
       // Approve must not double as a way to promote a member or re-key their invitation.
-      expect(res).toMatchObject({ success: false, status: 409 });
+      expect(res).toEqual({ success: false, error: REQUEST_CHANGED, status: 409 });
       expect(request).toEqual(before);
       expect(sendStaffInvitationEmail).not.toHaveBeenCalled();
       expect(h.auditLogs).toEqual([]);
+      expect(revalidatePath).toHaveBeenCalledWith("/admin/members");
     });
 
-    it("answers 409 and sends nothing when another administrator handled it first", async () => {
+    it("answers 409, sends nothing and refreshes the page when another administrator handled it first", async () => {
       vi.mocked(inviteFromAccessRequest).mockResolvedValueOnce(null);
       await signInAs(superAdmin);
 
-      const res = await approveAccessRequest(request.id, ROLES.STAFF);
+      const res = await approveAccessRequest(request.id, ROLES.STAFF, seenExpiry(request));
 
-      expect(res).toMatchObject({ success: false, status: 409 });
+      expect(res).toEqual({ success: false, error: REQUEST_CHANGED, status: 409 });
       expect(sendStaffInvitationEmail).not.toHaveBeenCalled();
       expect(h.auditLogs).toEqual([]);
-      expect(revalidatePath).not.toHaveBeenCalled();
+      expect(revalidatePath).toHaveBeenCalledWith("/admin/members");
     });
 
     it("keeps the invitation and reports the failure when the email does not send", async () => {
       h.emailShouldFail.value = true;
       await signInAs(superAdmin);
 
-      const res = await approveAccessRequest(request.id, ROLES.STAFF);
+      const res = await approveAccessRequest(request.id, ROLES.STAFF, seenExpiry(request));
 
       // Partial success: the invitation exists and Resend can deliver it.
       expect(res.success).toBe(true);
@@ -1075,7 +1184,7 @@ describe("Member administration actions", () => {
         expect(sent.success).toBe(true);
       }
 
-      const res = await approveAccessRequest(request.id, ROLES.STAFF);
+      const res = await approveAccessRequest(request.id, ROLES.STAFF, seenExpiry(request));
 
       expect(res).toMatchObject({ success: false, status: 429 });
       expect(inviteFromAccessRequest).not.toHaveBeenCalled();
@@ -1088,7 +1197,7 @@ describe("Member administration actions", () => {
         role: ROLES.SUPER_ADMIN,
       });
       await signInAs(other);
-      const second = await approveAccessRequest(request.id, ROLES.STAFF);
+      const second = await approveAccessRequest(request.id, ROLES.STAFF, seenExpiry(request));
       expect(second).toMatchObject({ success: true, status: 200 });
     });
   });
@@ -1102,7 +1211,7 @@ describe("Member administration actions", () => {
     });
 
     it("returns 401 to a signed-out caller and changes nothing", async () => {
-      const res = await rejectAccessRequest(request.id);
+      const res = await rejectAccessRequest(request.id, seenExpiry(request));
 
       expect(res).toMatchObject({ success: false, status: 401 });
       expect(rejectAccessRequestRecord).not.toHaveBeenCalled();
@@ -1113,7 +1222,7 @@ describe("Member administration actions", () => {
     it.each(NON_SUPER_ADMIN_ROLES)("returns 403 to a %s and changes nothing", async (role) => {
       await signInAs(addUser({ id: `usr-${role}`, email: `${role}@hopeforstrays.org`, role }));
 
-      const res = await rejectAccessRequest(request.id);
+      const res = await rejectAccessRequest(request.id, seenExpiry(request));
 
       expect(res).toMatchObject({ success: false, status: 403 });
       expect(rejectAccessRequestRecord).not.toHaveBeenCalled();
@@ -1124,19 +1233,35 @@ describe("Member administration actions", () => {
     it("returns 400 when no request is named", async () => {
       await signInAs(superAdmin);
 
-      const res = await rejectAccessRequest("   ");
+      const res = await rejectAccessRequest("   ", seenExpiry(request));
 
       expect(res).toMatchObject({ success: false, status: 400 });
       expect(rejectAccessRequestRecord).not.toHaveBeenCalled();
+      expect(revalidatePath).not.toHaveBeenCalled();
     });
+
+    it.each(["", "next Tuesday", "2026-12-20"])(
+      "returns 400 when the expiry the page sent is %j, and changes nothing",
+      async (expected) => {
+        await signInAs(superAdmin);
+
+        const res = await rejectAccessRequest(request.id, expected);
+
+        expect(res).toMatchObject({ success: false, status: 400 });
+        expect(rejectAccessRequestRecord).not.toHaveBeenCalled();
+        expect(request.status).toBe("PENDING");
+        expect(revalidatePath).not.toHaveBeenCalled();
+      }
+    );
 
     it("declines the request and keeps its name, address and note on record", async () => {
       await signInAs(superAdmin);
+      const shown = request.accessRequestExpiresAt!;
 
-      const res = await rejectAccessRequest(request.id);
+      const res = await rejectAccessRequest(request.id, seenExpiry(request));
 
       expect(res).toMatchObject({ success: true, status: 200 });
-      expect(rejectAccessRequestRecord).toHaveBeenCalledWith(request.id);
+      expect(rejectAccessRequestRecord).toHaveBeenCalledWith(request.id, shown);
       expect(res.data).toMatchObject({ id: request.id, status: "REJECTED" });
       expect(request).toMatchObject({
         status: "REJECTED",
@@ -1159,38 +1284,77 @@ describe("Member administration actions", () => {
       request.accessRequestExpiresAt = new Date(Date.now() - DAY_MS);
       await signInAs(superAdmin);
 
-      const res = await rejectAccessRequest(request.id);
+      const res = await rejectAccessRequest(request.id, seenExpiry(request));
 
       expect(res).toMatchObject({ success: true, status: 200 });
       expect(request.status).toBe("REJECTED");
+    });
+
+    it("does not land on a lapsed request the requester renewed after the page loaded", async () => {
+      // The page shows a lapsed request, with only Reject offered.
+      request.accessRequestExpiresAt = new Date(Date.now() - DAY_MS);
+      const stale = seenExpiry(request);
+      // The requester asks again before the click: a fresh request, whose note nobody has read.
+      await expect(
+        renewLapsedAccessRequest({
+          email: request.email,
+          name: "Aisyah binti Rahman",
+          note: "I start Monday as the vet",
+          expiresAt: new Date(Date.now() + 7 * DAY_MS),
+        })
+      ).resolves.toBe(true);
+      await signInAs(superAdmin);
+
+      const res = await rejectAccessRequest(request.id, stale);
+
+      // REJECTED is final for an address, so landing here would close the renewal unread.
+      expect(res).toEqual({ success: false, error: REQUEST_CHANGED, status: 409 });
+      expect(request).toMatchObject({ status: "PENDING", accessRequestNote: "I start Monday as the vet" });
+      expect(request.accessRequestExpiresAt!.getTime()).toBeGreaterThan(Date.now());
+      expect(h.auditLogs).toEqual([]);
+      expect(revalidatePath).toHaveBeenCalledWith("/admin/members");
+    });
+
+    it("reports and audits a rejection that committed, with no read after the write to fail", async () => {
+      h.failMemberReads.value = true;
+      await signInAs(superAdmin);
+
+      const res = await rejectAccessRequest(request.id, seenExpiry(request));
+
+      expect(res).toMatchObject({ success: true, status: 200 });
+      expect(request.status).toBe("REJECTED");
+      expect(h.auditLogs).toEqual([expect.objectContaining({ action: "MEMBER_REQUEST_REJECTED" })]);
+      expect(revalidatePath).toHaveBeenCalledWith("/admin/members");
     });
 
     it.each([
       ["an already rejected request", "REJECTED"],
       ["an active member", "ACTIVE"],
       ["an invited member", "INVITED"],
-    ])("refuses %s: 409, status unchanged, no audit", async (_label, status) => {
+    ])("refuses %s: 409, status unchanged, no audit, page refreshed", async (_label, status) => {
+      // The page loaded while it was still a waiting request.
+      const seen = seenExpiry(request);
       request.status = status;
       await signInAs(superAdmin);
 
-      const res = await rejectAccessRequest(request.id);
+      const res = await rejectAccessRequest(request.id, seen);
 
       // Reject must never lock a real member out.
-      expect(res).toMatchObject({ success: false, status: 409 });
+      expect(res).toEqual({ success: false, error: REQUEST_CHANGED, status: 409 });
       expect(request.status).toBe(status);
       expect(h.auditLogs).toEqual([]);
-      expect(revalidatePath).not.toHaveBeenCalled();
+      expect(revalidatePath).toHaveBeenCalledWith("/admin/members");
     });
 
-    it("answers 409 with no audit when another administrator handled it first", async () => {
+    it("answers 409 with no audit, and refreshes the page, when another administrator handled it first", async () => {
       vi.mocked(rejectAccessRequestRecord).mockResolvedValueOnce(null);
       await signInAs(superAdmin);
 
-      const res = await rejectAccessRequest(request.id);
+      const res = await rejectAccessRequest(request.id, seenExpiry(request));
 
-      expect(res).toMatchObject({ success: false, status: 409 });
+      expect(res).toEqual({ success: false, error: REQUEST_CHANGED, status: 409 });
       expect(h.auditLogs).toEqual([]);
-      expect(revalidatePath).not.toHaveBeenCalled();
+      expect(revalidatePath).toHaveBeenCalledWith("/admin/members");
     });
   });
 

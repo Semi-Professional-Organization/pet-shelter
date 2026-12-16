@@ -41,6 +41,31 @@ export const ACCESS_REQUEST_TTL_DAYS = 7;
 /** The longest note a requester may leave for the approver. */
 export const ACCESS_REQUEST_NOTE_MAX_LENGTH = 300;
 
+/**
+ * The note as it is stored: every line break written as `\n`, whitespace-only lines emptied, no
+ * more than one blank line in a row, and the ends trimmed. A note with nothing left is null.
+ *
+ * The panel shows the note with its line breaks, and a stranger writes it. Without this, a
+ * 300-character note of line breaks would be 300 lines tall on the Members page (#322).
+ *
+ * ceiling: this limits blank lines, not lines. "a\n" repeated is still 150 lines, so the height
+ * limit belongs to the panel that shows the note, not here.
+ */
+export function normalizeAccessRequestNote(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const text = raw
+    // Every character that ends a line where the note is shown, not only "\n".
+    .replace(/\r\n?|[\v\f\u0085\u2028\u2029]/g, "\n")
+    // Line by line rather than /[^\S\n]+$/gm, which backtracks quadratically on a long run of
+    // spaces: 80,000 of them took a minute, and a server action accepts a megabyte.
+    .split("\n")
+    .map((line) => line.trimEnd())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return text.length > 0 ? text : null;
+}
+
 /** The longest name a requester may give; the column is unbounded text. */
 export const ACCESS_REQUEST_NAME_MAX_LENGTH = 100;
 
@@ -51,6 +76,10 @@ export const ACCESS_REQUEST_ALERT_WINDOW_MS = 10 * 60 * 1000;
  * The one answer every accepted request gets — new, renewed, or for an address that already
  * has an account, a live request or a declined one. The form is public, so a reply that
  * differed by case would tell anyone which addresses belong to shelter staff.
+ *
+ * Only the wording is the same for every address. The cap below and the response time can still
+ * tell a known address from a new one, slowly. Both are recorded limits:
+ * tasks/open/the-public-access-request-form-has-known-limits.md.
  */
 export const ACCESS_REQUEST_RECEIVED_MESSAGE =
   "Thank you. A shelter administrator will review your request. If it is approved, you will " +
@@ -66,13 +95,25 @@ export const ACCESS_REQUEST_UNAVAILABLE_MESSAGE =
   "Access requests are temporarily unavailable. Please try again in a few minutes.";
 
 /**
- * The most live (PENDING, unexpired) requests held at once. A request past it is refused
+ * The most live (PENDING, unexpired) requests the form accepts. A request past it is refused
  * with the same neutral wording as any other refusal.
  *
  * ceiling: this bounds what a flood does to the approval list, not where it comes from.
  * The shared per-address and per-email budgets bound one source; a caller spread across many
  * addresses can still fill the list, and real requests are then refused until it drains or a
  * Super Admin rejects the junk. The upgrade is a CAPTCHA on the form.
+ *
+ * ceiling: the count and the insert are not serialised, so requests that arrive together can
+ * all read a count under the cap and all insert. The list can overshoot the cap by however many
+ * run at once. The upgrade is to count and insert under one advisory lock.
+ *
+ * ceiling: a known address adds no row and a new one does, so with the list one short of full,
+ * the next request's reply shows whether the one before it was known. That leaks, slowly,
+ * whether an address already has a row. It is recorded in
+ * tasks/open/the-public-access-request-form-has-known-limits.md, for the owner to decide. It is
+ * left in place because sign-in timing already reveals the same thing far faster
+ * (tasks/open/sign-in-timing-reveals-which-addresses-have-accounts.md), so closing this alone
+ * would hide nothing.
  */
 export const MAX_OUTSTANDING_ACCESS_REQUESTS = 25;
 

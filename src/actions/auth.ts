@@ -35,7 +35,9 @@ import {
   ACCESS_REQUEST_UNAVAILABLE_MESSAGE,
   ACCESS_REQUESTS_FULL_MESSAGE,
   MAX_OUTSTANDING_ACCESS_REQUESTS,
+  normalizeAccessRequestNote,
 } from "@/lib/domain/member";
+import { staffEmailSchema } from "@/lib/validations/member";
 import { USER_STATUSES } from "@/lib/security/permissions";
 import { isPublishedStaffPassword } from "@/lib/security/publishedPasswords";
 
@@ -249,9 +251,12 @@ async function alertSuperAdmins(now: Date): Promise<void> {
  * Until then nothing on the row can authenticate, and the DAL refuses any session for a
  * non-ACTIVE member regardless.
  *
- * Every well-formed request that is not throttled gets the same answer, whatever the address
- * already is. The form is public, and "this address already has an account" would let anyone
- * test whether an address is shelter staff. What actually happened is in the audit log only.
+ * Every well-formed request that is not throttled gets a reply worded the same, whatever the
+ * address already is. The form is public, and "this address already has an account" would let
+ * anyone test whether an address is shelter staff. What actually happened is in the audit log
+ * only. The wording is all this guarantees: the cap and the response time can still, slowly, tell
+ * a known address from a new one. Both are recorded limits, see
+ * tasks/open/the-public-access-request-form-has-known-limits.md.
  */
 export async function requestAccessAction(data: {
   name: string;
@@ -260,9 +265,10 @@ export async function requestAccessAction(data: {
   note?: string;
 }): Promise<AccessRequestResponse> {
   const name = (data.name || "").trim();
-  const email = (data.email || "").trim().toLowerCase();
-  const noteText = (data.note || "").trim();
-  const note = noteText.length > 0 ? noteText : null;
+  // The schema the invitation is redeemed with, so the form never takes an address that, once
+  // approved, could not be activated. The bound is the longest address SMTP can carry.
+  const parsedEmail = staffEmailSchema.max(254).safeParse(data.email);
+  const note = normalizeAccessRequestNote(data.note);
 
   if (name.length < 2) {
     return { success: false, error: "Please enter a valid full name (at least 2 characters)." };
@@ -270,10 +276,11 @@ export async function requestAccessAction(data: {
   if (name.length > ACCESS_REQUEST_NAME_MAX_LENGTH) {
     return { success: false, error: `Please keep your name under ${ACCESS_REQUEST_NAME_MAX_LENGTH} characters.` };
   }
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (!parsedEmail.success) {
     return { success: false, error: "Please enter a valid email address." };
   }
-  if (noteText.length > ACCESS_REQUEST_NOTE_MAX_LENGTH) {
+  const email = parsedEmail.data;
+  if (note !== null && note.length > ACCESS_REQUEST_NOTE_MAX_LENGTH) {
     return { success: false, error: `Please keep your note under ${ACCESS_REQUEST_NOTE_MAX_LENGTH} characters.` };
   }
 
@@ -318,6 +325,9 @@ export async function requestAccessAction(data: {
   // ceiling: an INSERT and a no-op UPDATE do not take identical time, so a caller timing many
   // requests could in principle still tell a new address from a known one. The scrypt hash and
   // network jitter dwarf the difference; closing it fully needs a constant-time response delay.
+  //
+  // ceiling: whether this request adds to the count the cap reads depends on the address, so the
+  // cap can leak what the reply does not. See MAX_OUTSTANDING_ACCESS_REQUESTS.
   const passwordHash = await unusablePasswordHash();
   const now = new Date();
   const expiresAt = new Date(now.getTime() + ACCESS_REQUEST_TTL_DAYS * 24 * 60 * 60 * 1000);
