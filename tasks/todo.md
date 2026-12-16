@@ -58,6 +58,12 @@ applied `npm audit fix`. Audit went from 16 findings to 3 high, all one `effect`
 every Prisma release pins (`tasks/open/prisma-pins-an-effect-version-with-a-redos-advisory.md`).
 #332 merged first, and this branch merged `main` so its CI ran on 16.4.6.
 
+Review round 3, run after that merge, found a defect the first two missed. After a failed status
+change, the stale check refused the next one, and its rollback restored the first change's
+unconfirmed row. The table showed a status the database never held. `a3981e0c` rolls a refused
+write back to the last confirmed copy with the other pending writes re-applied, pinned by two
+overlap cases that fail on the commit before it.
+
 # Enforce the API routing standard in CI — issue #229
 
 **Branch:** `ci/api-conformance-check` · opened 2026-12-14
