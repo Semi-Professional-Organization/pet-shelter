@@ -28,15 +28,18 @@ export interface PrismaDouble {
   adoptionApplication: {
     findMany: ReturnType<typeof vi.fn>;
     /**
-     * Every single-row read: `findServerApplicationByIdAsync`, the re-read inside
+     * Every single-row read by id: `findServerApplicationByIdAsync`, the re-read inside
      * `atomicUpdateApplicationStatus`'s transaction, and `deleteServerApplication`
-     * for a row the mirror lacks. `findFirst`, which only the public tracking
-     * lookup calls, is left out until a suite here drives that path.
+     * for a row the mirror lacks.
      */
     findUnique: ReturnType<typeof vi.fn>;
+    /** The public tracking lookup, `findServerApplicationByReferenceAsync`. */
+    findFirst: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
     updateMany: ReturnType<typeof vi.fn>;
+    /** An approval closing the animal's other open applications, inside its transaction. */
+    updateManyAndReturn: ReturnType<typeof vi.fn>;
     delete: ReturnType<typeof vi.fn>;
   };
   auditLog: {
@@ -100,9 +103,11 @@ export function createPrismaDouble(): PrismaDouble {
     adoptionApplication: {
       findMany: vi.fn().mockResolvedValue([]),
       findUnique: vi.fn().mockResolvedValue(null),
+      findFirst: vi.fn().mockResolvedValue(null),
       create: vi.fn().mockResolvedValue({}),
       update: vi.fn().mockResolvedValue({}),
       updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+      updateManyAndReturn: vi.fn().mockResolvedValue([]),
       delete: vi.fn().mockResolvedValue({}),
     },
     auditLog: {
