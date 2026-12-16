@@ -36,10 +36,18 @@ import { mockRequestHeaders } from "../../setup/nextMocks";
  * bucket for unattributable callers is a site-wide outage waiting to happen.
  */
 
-vi.mock("@/lib/server/memberStore", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/server/memberStore")>()),
-  findMemberAuthStateById: vi.fn(),
-}));
+vi.mock("@/lib/server/memberStore", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/server/memberStore")>();
+  return {
+    ...actual,
+    findMemberAuthStateById: vi.fn(),
+    // The access-request half, real until section 3 arms it; its mockReset() hands them back.
+    unusablePasswordHash: vi.fn(actual.unusablePasswordHash),
+    countLiveAccessRequests: vi.fn(actual.countLiveAccessRequests),
+    findMemberByEmail: vi.fn(actual.findMemberByEmail),
+    createAccessRequest: vi.fn(actual.createAccessRequest),
+  };
+});
 
 vi.mock("@/lib/server/userStore", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/server/userStore")>()),
@@ -308,6 +316,54 @@ describe("getVerifiedSession - an account that no longer exists is not authentic
     await expect(getVerifiedSession()).resolves.toBeNull();
   });
 
+  // An access request is a users row too (#322), with the STAFF role on it. A cookie naming
+  // that id, however it was obtained, must buy nothing: STAFF reads applicants' personal data,
+  // so a gate that listed the statuses it refuses instead of the one it admits would hand that
+  // to anyone who filled in the public form.
+  it.each(["PENDING", "REJECTED"] as const)(
+    "rejects a session whose row is an access request in status %s",
+    async (status) => {
+      const { findMemberAuthStateById } = await import("@/lib/server/memberStore");
+      const { getVerifiedSession, canCurrentUser } = await import("@/lib/security/dal");
+      const { PERMISSIONS } = await import("@/lib/security/permissions");
+
+      await signIn(DELETED);
+      vi.mocked(findMemberAuthStateById).mockResolvedValue({
+        role: "STAFF",
+        status,
+        name: "Public Requester",
+        email: "requester@example.com",
+      });
+
+      await expect(getVerifiedSession()).resolves.toBeNull();
+      await expect(canCurrentUser(PERMISSIONS.VIEW_APPLICATIONS)).resolves.toBe(false);
+    }
+  );
+
+  it.each(["PENDING", "REJECTED"] as const)(
+    "rejects a fallback account whose status is %s",
+    async (status) => {
+      const { findMemberAuthStateById } = await import("@/lib/server/memberStore");
+      const { findUserById } = await import("@/lib/server/userStore");
+      const { getVerifiedSession } = await import("@/lib/security/dal");
+
+      await signIn(DELETED);
+      vi.mocked(findMemberAuthStateById).mockResolvedValue(null);
+      vi.mocked(findUserById).mockResolvedValue({
+        id: DELETED.id,
+        email: DELETED.email,
+        name: DELETED.name,
+        passwordHash: "scrypt:unused",
+        role: "STAFF",
+        status,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      });
+
+      await expect(getVerifiedSession()).resolves.toBeNull();
+    }
+  );
+
   it("revokes a deleted seeded administrator in production, where the in-memory seed still vouches for it", async () => {
     const { findMemberAuthStateById } = await import("@/lib/server/memberStore");
     const { findUserById } = await import("@/lib/server/userStore");
@@ -358,30 +414,47 @@ describe("getVerifiedSession - an account that no longer exists is not authentic
 // 3. Registration rate limiting, per address
 // ---------------------------------------------------------------------------
 
-describe("registerAction - an address budget the email cannot reset", () => {
-  const WRONG_CODE = "definitely-not-the-invite-secret";
+describe("requestAccessAction - an address budget the email cannot reset", () => {
+  /** What the form says to every request that clears both budgets. */
+  const RECEIVED = "RECEIVED";
 
-  beforeEach(() => {
+  beforeEach(async () => {
     // The operator asserting that their proxy overwrites this header. Without
     // it the address is untrusted and the budget deliberately does not run —
     // see `getClientAddress`. Set here rather than assumed, because the header
     // being believed is a configuration decision, not a default.
     vi.stubEnv("TRUSTED_PROXY_HEADER", "x-real-ip");
-  });
 
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  function register(email: string) {
-    return import("@/actions/auth").then(({ registerAction }) =>
-      registerAction({
-        name: "Brute Forcer",
-        email,
-        password: "correct-horse-battery",
-        staffInviteCode: WRONG_CODE,
-      })
+    // Every request that clears the budgets is recorded as a new one. `after` is doubled at
+    // the top of this file, so the Super Admin alert it schedules never runs. Only `id` is
+    // read off the created row.
+    const store = await import("@/lib/server/memberStore");
+    vi.mocked(store.unusablePasswordHash).mockResolvedValue("scrypt:unusable");
+    vi.mocked(store.countLiveAccessRequests).mockResolvedValue(0);
+    vi.mocked(store.findMemberByEmail).mockResolvedValue(null);
+    vi.mocked(store.createAccessRequest).mockResolvedValue(
+      { id: "usr-request-01" } as Awaited<ReturnType<typeof store.createAccessRequest>>
     );
+  });
+
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    const store = await import("@/lib/server/memberStore");
+    for (const fn of [
+      store.unusablePasswordHash,
+      store.countLiveAccessRequests,
+      store.findMemberByEmail,
+      store.createAccessRequest,
+    ]) {
+      vi.mocked(fn).mockReset();
+    }
+  });
+
+  function requestAccess(email: string): Promise<string> {
+    return import("@/actions/auth").then(async ({ requestAccessAction }) => {
+      const result = await requestAccessAction({ name: "Brute Forcer", email });
+      return result.success ? RECEIVED : (result.error ?? "");
+    });
   }
 
   it("does not run at all when no proxy header is trusted", async () => {
@@ -390,8 +463,7 @@ describe("registerAction - an address budget the email cannot reset", () => {
 
     const outcomes: string[] = [];
     for (let attempt = 0; attempt < 12; attempt += 1) {
-      const result = await register(`guess-${attempt}@example.com`);
-      outcomes.push(result.error ?? "SUCCESS");
+      outcomes.push(await requestAccess(`guess-${attempt}@example.com`));
     }
 
     // An untrusted header is attacker-supplied input, and a budget keyed on
@@ -399,42 +471,41 @@ describe("registerAction - an address budget the email cannot reset", () => {
     // honest answer is no address budget, not a guessed one — and above all not
     // the shared "unknown" bucket an earlier version used, which capped the
     // whole shelter at ten registrations a minute.
-    expect(outcomes.every((message) => message.includes("invite code"))).toBe(true);
+    expect(outcomes.every((outcome) => outcome === RECEIVED)).toBe(true);
   });
 
-  it("stops a caller who varies the email on every invite-code guess", async () => {
+  it("stops a caller who varies the email on every request", async () => {
     mockRequestHeaders().set("x-real-ip", "203.0.113.9");
 
     const outcomes: string[] = [];
     for (let attempt = 0; attempt < 12; attempt += 1) {
-      const result = await register(`guess-${attempt}@example.com`);
-      outcomes.push(result.error ?? "SUCCESS");
+      outcomes.push(await requestAccess(`guess-${attempt}@example.com`));
     }
 
     // The discriminating assertion. Keyed on the email — or on the composite
     // `register:${ip}:${email}` — every one of these twelve requests carries a
-    // brand-new key and draws a brand-new budget, so all twelve reach the
-    // invite comparison and the limiter never fires. Only a key with no
-    // attacker-supplied component stops this.
-    const throttled = outcomes.filter((message) => message.startsWith("Too many registration attempts"));
+    // brand-new key and draws a brand-new budget, so all twelve are recorded
+    // and the limiter never fires. Only a key with no attacker-supplied
+    // component stops this.
+    const throttled = outcomes.filter((outcome) => outcome.startsWith("Too many access requests"));
 
     expect(throttled.length).toBeGreaterThan(0);
-    expect(outcomes.slice(0, 10).every((message) => message.includes("invite code"))).toBe(true);
-    expect(outcomes[11]).toMatch(/^Too many registration attempts/);
+    expect(outcomes.slice(0, 10).every((outcome) => outcome === RECEIVED)).toBe(true);
+    expect(outcomes[11]).toMatch(/^Too many access requests/);
   });
 
   it("gives a different address its own budget", async () => {
     mockRequestHeaders().set("x-real-ip", "203.0.113.9");
     for (let attempt = 0; attempt < 12; attempt += 1) {
-      await register(`guess-${attempt}@example.com`);
+      await requestAccess(`guess-${attempt}@example.com`);
     }
 
     mockRequestHeaders().set("x-real-ip", "198.51.100.4");
-    const fromElsewhere = await register("someone@example.com");
+    const fromElsewhere = await requestAccess("someone@example.com");
 
     // A limiter that throttled every address once any address misbehaved would
     // be a denial-of-service handed to the attacker.
-    expect(fromElsewhere.error).toContain("invite code");
+    expect(fromElsewhere).toBe(RECEIVED);
   });
 
   it("keeps the per-email budget, so one address cannot be hammered from many", async () => {
@@ -442,11 +513,10 @@ describe("registerAction - an address budget the email cannot reset", () => {
     for (let attempt = 0; attempt < 7; attempt += 1) {
       // A different source address each time, so only the email budget can fire.
       mockRequestHeaders().set("x-real-ip", `198.51.100.${attempt}`);
-      const result = await register("victim@hopeforstrays.org");
-      outcomes.push(result.error ?? "SUCCESS");
+      outcomes.push(await requestAccess("victim@hopeforstrays.org"));
     }
 
-    expect(outcomes[6]).toMatch(/^Too many registration attempts/);
+    expect(outcomes[6]).toMatch(/^Too many access requests/);
   });
 
   it("reads only the configured header, ignoring one the client also sent", async () => {
@@ -457,22 +527,20 @@ describe("registerAction - an address budget the email cannot reset", () => {
     for (let attempt = 0; attempt < 12; attempt += 1) {
       mockRequestHeaders().set("x-real-ip", "203.0.113.9");
       mockRequestHeaders().set("x-forwarded-for", `192.0.2.${attempt}, 203.0.113.9`);
-      const result = await register(`guess-${attempt}@example.com`);
-      outcomes.push(result.error ?? "SUCCESS");
+      outcomes.push(await requestAccess(`guess-${attempt}@example.com`));
     }
 
-    expect(outcomes[11]).toMatch(/^Too many registration attempts/);
+    expect(outcomes[11]).toMatch(/^Too many access requests/);
   });
 
   it("takes the leftmost entry, which the trusted hop wrote", async () => {
     const outcomes: string[] = [];
     for (let attempt = 0; attempt < 12; attempt += 1) {
       mockRequestHeaders().set("x-real-ip", `203.0.113.77, 10.0.0.${attempt}`);
-      const result = await register(`guess-${attempt}@example.com`);
-      outcomes.push(result.error ?? "SUCCESS");
+      outcomes.push(await requestAccess(`guess-${attempt}@example.com`));
     }
 
-    expect(outcomes[11]).toMatch(/^Too many registration attempts/);
+    expect(outcomes[11]).toMatch(/^Too many access requests/);
   });
 
   it("refuses a header value that is not an address, rather than keying on it", async () => {
@@ -484,12 +552,11 @@ describe("registerAction - an address budget the email cannot reset", () => {
     const outcomes: string[] = [];
     for (let attempt = 0; attempt < 12; attempt += 1) {
       mockRequestHeaders().set("x-real-ip", `${junk}${attempt}`);
-      const result = await register(`guess-${attempt}@example.com`);
-      outcomes.push(result.error ?? "SUCCESS");
+      outcomes.push(await requestAccess(`guess-${attempt}@example.com`));
     }
 
     // Not an address, so no address budget — and, critically, no key either.
-    expect(outcomes.every((message) => message.includes("invite code"))).toBe(true);
+    expect(outcomes.every((outcome) => outcome === RECEIVED)).toBe(true);
   });
 });
 
@@ -629,7 +696,7 @@ describe("the other unauthenticated auth endpoints spend an address budget too",
       outcomes.push(result.error ?? "SUCCESS");
     }
 
-    // Same trade as registerAction: an untrusted address bounds nothing, and a
+    // Same trade as requestAccessAction: an untrusted address bounds nothing, and a
     // shared bucket would cap every sponsor at once.
     expect(outcomes.every((message) => !message.startsWith("Too many"))).toBe(true);
   });

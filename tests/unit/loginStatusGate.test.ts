@@ -108,6 +108,27 @@ describe("Login account-status gate", () => {
     expect(h.cookieStore.get("hope_shelter_session")).toBeUndefined();
   });
 
+  // An access request is a users row with an unusable password (#322), so it should never get
+  // this far. The fixture's hash matches anyway, to prove the status gate refuses on its own:
+  // a gate that listed only SUSPENDED and INVITED would admit both of these as STAFF.
+  it.each([USER_STATUSES.PENDING, USER_STATUSES.REJECTED])(
+    "refuses an access request in status %s even when the password matches, and issues no cookie",
+    async (status) => {
+      h.user.status = status;
+      h.user.role = ROLES.STAFF;
+
+      const res = await loginAction({ email: h.user.email, password: PASSWORD });
+
+      expect(res.success).toBe(false);
+      expect(res.user).toBeUndefined();
+      expect(h.cookieStore.size).toBe(0);
+      // Refused before the sign-in is stamped.
+      expect(memberStoreCalls.recordLogin).toBe(0);
+      // Answered as a wrong password: a requester was never sent an invitation to point at.
+      expect(res.error).toBe("Invalid staff email or password. Please check your credentials.");
+    }
+  );
+
   it("normalises a deprecated role stored on the row", async () => {
     h.user.role = "ADMIN";
 
