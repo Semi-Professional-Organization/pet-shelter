@@ -5,7 +5,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { shelterSettingsSchema, ShelterSettingsInput } from "@/lib/validations/settings";
 import { isPlaceholderFormUrl } from "@/lib/volunteerFormUrl";
-import { useSettingsStore } from "@/lib/client/settingsStore";
+import { DEFAULT_SHELTER_SETTINGS, useSettingsStore } from "@/lib/client/settingsStore";
 import {
   updateShelterSettings,
   sendTestEmailAction,
@@ -57,19 +57,22 @@ export function ShelterSettingsForm({
   /** The signed-in member's address, the test email's default for one who cannot read the settings. */
   ownEmail: string;
 }) {
-  const { settings, saveSettings, resetToDefaultSettings } = useSettingsStore();
+  const { settings, saveSettings } = useSettingsStore();
   const [activeTab, setActiveTab] = useState<
     "general" | "email" | "storage" | "donation"
   >("general");
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [defaultsLoadedNotice, setDefaultsLoadedNotice] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [showApiKey, setShowApiKey] = useState(false);
 
   // Test Email State. A member without MANAGE_SETTINGS never loads the shelter's
   // notification address, so their default is their own inbox, where they can watch
-  // the test arrive, rather than this browser's copy or the hard-coded fallback.
+  // the test arrive, rather than this browser's copy or a hard-coded personal address.
   const [testRecipient, setTestRecipient] = useState(
-    canManageSettings ? settings.shelterNotificationEmail || "fergeley@gmail.com" : ownEmail
+    canManageSettings
+      ? settings.shelterNotificationEmail || ownEmail || "applications@hopeforstrays.org"
+      : ownEmail
   );
   const [sendingTest, setSendingTest] = useState(false);
   const [testResult, setTestResult] = useState<{
@@ -141,6 +144,7 @@ export function ShelterSettingsForm({
 
   const onSubmit = async (data: ShelterSettingsInput) => {
     setSaveError(null);
+    setDefaultsLoadedNotice(false);
 
     const res = await updateShelterSettings(data);
 
@@ -154,6 +158,22 @@ export function ShelterSettingsForm({
     saveSettings(res.data ?? data);
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 4000);
+  };
+
+  /**
+   * Loads shipped default values into the form without writing to localStorage
+   * or the server yet. `keepDefaultValues: true` keeps `isDirty` accurate so an
+   * in-flight server hydration cannot overwrite the staged defaults, and saving
+   * remains an explicit click so a misclick never wipes live settings or QR codes.
+   */
+  const handleResetDefaults = () => {
+    setSaveError(null);
+    setSavedSuccess(false);
+    reset({ ...DEFAULT_SHELTER_SETTINGS }, { keepDefaultValues: true });
+    if (canManageSettings && DEFAULT_SHELTER_SETTINGS.shelterNotificationEmail) {
+      setTestRecipient(DEFAULT_SHELTER_SETTINGS.shelterNotificationEmail);
+    }
+    setDefaultsLoadedNotice(true);
   };
 
   const handleSendTestEmail = async (e: React.FormEvent) => {
@@ -199,7 +219,7 @@ export function ShelterSettingsForm({
         <div className="flex-1">
           <Input
             type="email"
-            placeholder="Enter test recipient email (e.g. fergeley@gmail.com)"
+            placeholder="Enter test recipient email (e.g. applications@hopeforstrays.org)"
             value={testRecipient}
             onChange={(e) => setTestRecipient(e.target.value)}
             className="text-xs bg-background"
@@ -561,7 +581,7 @@ export function ShelterSettingsForm({
                     <Input
                       id="shelterNotificationEmail"
                       type="email"
-                      placeholder="fergeley@gmail.com"
+                      placeholder="applications@hopeforstrays.org"
                       {...register("shelterNotificationEmail")}
                       className="text-sm py-2.5 font-mono"
                     />
@@ -642,13 +662,25 @@ export function ShelterSettingsForm({
           <DonationQrSettings form={form} canEdit={canEditQr} />
         )}
 
+        {defaultsLoadedNotice && (
+          <div
+            role="status"
+            className="border border-warning-border bg-warning-surface px-4 py-3 text-xs text-warning-text flex items-center gap-2 rounded-md"
+          >
+            <AlertTriangle className="size-4 shrink-0" />
+            <span>
+              Default values loaded into the form only — review all tabs (including Donation QR codes) and click <strong>Save All Settings</strong> to apply them to the server.
+            </span>
+          </div>
+        )}
+
         {/* Form Footer / Save Actions */}
         <div className="border-t border-border pt-5 flex items-center justify-between">
           <Button
             type="button"
             variant="outline"
             size="sm"
-            onClick={resetToDefaultSettings}
+            onClick={handleResetDefaults}
             className="text-xs text-muted-foreground"
           >
             <RotateCcw className="size-3.5 mr-1" /> Reset Defaults

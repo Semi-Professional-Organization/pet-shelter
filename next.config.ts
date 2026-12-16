@@ -1,4 +1,6 @@
 import type { NextConfig } from "next";
+import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
+import { assertDevDatabaseIsLocal } from "./prisma/env";
 
 const nextConfig: NextConfig = {
   experimental: {
@@ -48,4 +50,7 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default function config(phase: string): NextConfig {
+  if (phase === PHASE_DEVELOPMENT_SERVER) assertDevDatabaseIsLocal();
+  return nextConfig;
+}
