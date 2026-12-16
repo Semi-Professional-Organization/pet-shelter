@@ -1,5 +1,5 @@
 import type { Pet } from "@/types/pet";
-import type { PetFormInput } from "@/lib/validations/pet";
+import { isRehabilitationStatus, type PetFormInput } from "@/lib/validations/pet";
 import { withDerivedAge } from "@/lib/domain/petAge";
 
 /**
@@ -23,11 +23,32 @@ import { withDerivedAge } from "@/lib/domain/petAge";
  * `buildNewPet`, whose fallbacks therefore only run for a caller that did not parse (the browser
  * store).
  *
- * One hazard follows. `PetFormDialog` resolves *edits* with `petFormSchema` too, so every key
- * the merge would keep arrives filled in. That is harmless only because the dialog's `reset()`
- * loads every such key from the row. A defaulted key dropped from that `reset()` would arrive as
- * its default, indistinguishable from a submitted value, and overwrite the stored one.
+ * `PetFormDialog` resolves with `petEditSchema` as well, so a key its `reset()` does not load
+ * arrives absent and the merge keeps the stored value for it, rather than arriving as a default.
+ *
+ * **The archive pair is not part of either form.** `isArchived` and `deletedAt` are set by the
+ * archive action (`toggleArchivePet`) and by nothing else: an edit keeps the stored pair, and a new
+ * record starts active. The dialog has no control for them, so carrying them meant a stale row
+ * could submit "not archived" over an archive made since it loaded, and two independent keys could
+ * disagree (`tasks/decisions/2026-12-16-the-archive-pair-belongs-to-the-archive-action.md`).
  */
+
+/**
+ * The pet with a new status. A status that is not rehabilitation clears the rehabilitation
+ * fields, which `petFormSchema` refuses off that status: a status change used to keep them, and
+ * the edit form then failed validation on fields it hides (#208). The server's status write, the
+ * admin table's row and the browser store all change a status through this, so the three agree.
+ */
+export function withStatus(pet: Pet, status: Pet["status"]): Pet {
+  if (isRehabilitationStatus(status)) return { ...pet, status };
+  return {
+    ...pet,
+    status,
+    rehabStage: undefined,
+    rehabStageMs: undefined,
+    rehabProgressPercent: undefined,
+  };
+}
 
 /**
  * Ascending comparison on a `YYYY-MM-DD` string. Lexical order and calendar order coincide for
@@ -108,13 +129,8 @@ export function mergePetEdit(existing: Pet, input: PetFormInput): Pet {
     // here changes nothing it writes.
     updates: sortHistoryByDate(input.updates) ?? existing.updates,
     medicalTimeline: sortHistoryByDate(input.medicalTimeline) ?? existing.medicalTimeline,
-    // Each resolved on its own: an absent key keeps its stored value, so omitting both keeps the
-    // pair consistent (an omitted `isArchived` used to un-archive and leave `deletedAt` set).
-    // ceiling: a payload carrying only one of them can still make them disagree. Upgrade path:
-    // derive `deletedAt` from the archive transition
-    // (tasks/open/a-pet-edit-accepts-isarchived-and-deletedat-independently.md).
-    isArchived: input.isArchived ?? existing.isArchived ?? false,
-    deletedAt: input.deletedAt !== undefined ? input.deletedAt : existing.deletedAt,
+    // `isArchived` and `deletedAt` come from `existing` through the spread above and nowhere else:
+    // the archive action owns them (see the module comment).
     medical: {
       vaccinated: input.vaccinated ?? medical.vaccinated,
       microchipped: input.microchipped ?? medical.microchipped,
@@ -146,8 +162,9 @@ export function buildNewPet(id: string, input: PetFormInput): Pet {
     featured: input.featured ?? false,
     updates: sortHistoryByDate(input.updates),
     medicalTimeline: sortHistoryByDate(input.medicalTimeline),
-    isArchived: input.isArchived ?? false,
-    deletedAt: input.deletedAt || null,
+    // A new record starts active: archiving is the archive action's.
+    isArchived: false,
+    deletedAt: null,
     medical: {
       vaccinated: input.vaccinated ?? true,
       microchipped: input.microchipped ?? true,

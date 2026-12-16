@@ -74,7 +74,6 @@ const dialogForm = (): PetFormInput => ({
   goodWithCats: true,
   goodWithKids: true,
   energyLevel: "Moderate",
-  isArchived: false,
 });
 
 async function saveEdit(form: PetFormInput) {
