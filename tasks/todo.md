@@ -11,6 +11,47 @@
 
 # Active Work Streams
 
+# Urgent applications and tracking batch — #169, #206, #215, #299, #300
+
+**Branch:** `fix/urgent-applications-and-tracking` · opened 2026-12-16 · continued 2026-12-17
+from `tasks/open/HANDOFF-urgent-applications-and-tracking-batch.md` (deleted at this close)
+
+- [x] Board follows the server's list (`useOptimistic` over props); a refusal undoes its own row
+  only; the dialog keeps its error; Home Visit tab calls `recordApplicationHomeVisit`.
+- [x] Readers take an empty read as an answer (#206); the id leg of the lookup is lower-cased (#300);
+  three admin actions lose their `|| findServerApplicationById` fallback.
+- [x] Approval closes, in the mirror and the audit log, exactly what Postgres closed
+  (`updateManyAndReturn`, #215).
+- [x] Lookup errors are public-safe (#299); a meet and greet is appended to the review notes, and
+  the applicant receives what they did before (`includes`, not `startsWith`).
+- [x] Client application store deleted; its localStorage key purged when the form opens.
+- [x] `tests/integration/db/applications.postgres.test.ts` on a throwaway `postgres:17`.
+- [x] Ledger, decision, two lessons, this stream.
+
+## Review
+
+- **Verified:** `npm run test:db` 7 files, 54 tests pass on a throwaway `postgres:17` (port 5432
+  checked free first; the container was stopped after and the port refused). The new suite against
+  origin/main's repository and actions: 5 of 7 fail, each for its issue (#300 id lookup, #169
+  notes replaced, #215 twin and legacy rows rejected in the mirror plus a missing cold-sibling audit
+  row, #215 legacy approval, #206 empty read served from the mirror); submission and home visit pass
+  on both as controls. Patch re-applied, `git diff` empty. `typecheck` clean; `lint` 0 errors,
+  16 pre-existing warnings; `docs:check` OK; `arch:check` exit 0; `test:all` 188 files, 3088 pass,
+  7 skipped (the first run failed `agentEntryPoint` once: it read the six ledger entries deleted
+  but not yet committed; green on the rerun after the commit).
+- **Build:** the first `npm run build` (throwaway secrets inline) compiled and generated 37/37
+  pages, then stopped with Next's `SecurityFatalError` advisory for 16.4.2. The one retry exited 0.
+  origin/main's own CI built 16.4.2 green (run 49845410863), and main has since moved to 16.4.6
+  (#332), which this branch picks up when it merges.
+- **Not done, on purpose:** whether review notes should reach the applicant at all (opened as
+  `tasks/open/review-notes-reach-the-applicant-as-public-notes.md`; this batch kept what the
+  applicant receives unchanged). The interview date's UTC default, `petRepository`,
+  `PetFormDialog`, settings, FAQs, bulletins and #322 are other streams' scope. The lower-case id
+  leg is a ceiling, commented in the repository: an id minted with a capital letter would not be
+  found.
+- **Not observed:** the Home Visit step lighting on the deployed tracking page; the open entry is
+  narrowed to that.
+
 # Enforce the API routing standard in CI — issue #229
 
 **Branch:** `ci/api-conformance-check` · opened 2026-12-14
