@@ -129,23 +129,31 @@ export function FaqDataTable({ initialFaqs }: { initialFaqs: FaqRecord[] }) {
     setIsFormOpen(true);
   }
 
-  async function handleSave(data: FaqFormInput) {
+  async function handleSave(data: FaqFormInput): Promise<boolean> {
     // A failed save reports into the dialog, not the page banner: the banner
     // sits behind the still-open modal, so routing errors there showed the
     // admin nothing while the Save button silently re-enabled.
     setSaveError(null);
-    const result = editingFaq
-      ? await updateFaqAction(editingFaq.id, data)
-      : await createFaqAction(data);
+    let result: { success: boolean; error?: string };
+    try {
+      result = editingFaq
+        ? await updateFaqAction(editingFaq.id, data)
+        : await createFaqAction(data);
+    } catch (err) {
+      console.error("[faqs] save failed before returning a result", err);
+      setSaveError("Could not reach the server. Please refresh and try again.");
+      return false;
+    }
 
     if (!result.success) {
       setSaveError(result.error ?? "Could not save the FAQ entry.");
-      return;
+      return false;
     }
 
     setIsFormOpen(false);
     setEditingFaq(null);
     router.refresh();
+    return true;
   }
 
   /** Next free slot at the end of the currently selected category. */

@@ -59,6 +59,59 @@ from `tasks/open/HANDOFF-urgent-applications-and-tracking-batch.md` (deleted at 
   claim corrected in the decision, the code comment and the PR body; the behaviour is the open
   entry's product call, widened to the email, and declined here.
 
+# Pets CRUD, archive integrity and concurrency — #208 #204 #214 #273 #291 #292 #297 #304 #305 #306
+
+**Branch:** `fix/urgent-pets-crud-and-db` · opened 2026-12-16 · brief revised before building
+
+- [x] Audit the brief against `origin/main`. Seven of its fixes were wrong or incomplete; see Review.
+- [x] `withStatus`: leaving rehabilitation clears its fields in the server write, the table row and
+  the browser store; the dialog loads them only under care, so legacy rows recover on save (#208).
+- [x] Server mints `pet-<uuid>`; the table swaps its temporary row for the stored one; the browser
+  store's mutators read the latest list through a ref (#297, #304).
+- [x] The archive pair leaves both form schemas and the edit payload; the dialog resolves with
+  `petEditSchema` (#305, #306, and the `deletedAt` truncation entry).
+- [x] Expected status sent by the table and the form, checked by `updatePet`/`updatePetStatus` (#291).
+- [x] Create, edit, status and archive refuse a failed write with a database configured; archive
+  reads like the edits and writes the stored id, P2025 is "not found" (#204, #292).
+- [x] Stored photos a save dropped are deleted only after the server confirms it; `ImageUpload`
+  deletes only its own fresh uploads (#273).
+- [x] `tests/integration/db/pets.postgres.test.ts`; #214 settled by the enum refusing the write.
+
+## Review
+
+The brief was revised before building: deleting after `onSave` resolved would have deleted
+before the server confirmed (#273). Clearing rehab fields only on the server left the table row
+and legacy rows broken (#208). A refinement of the archive pair still accepted the consistent
+"not archived" pair a stale dialog sent (#305). An `updatedAt` token would have refused the
+admin's own second write (#291). Create had the same outage swallow (#204). #214's raw-SQL write
+cannot happen on the enum column.
+
+Evidence: the new and changed cases were run against `origin/main` code in a scratch worktree.
+18 of 41 tier-3a cases and 4 of 6 Postgres cases fail there; the rest are controls.
+
+Not done, on purpose:
+- `updatedAt` versioning: two admins editing other columns is last-write-wins
+  (`tasks/open/two-admins-editing-one-pet-is-last-write-wins.md`).
+- Orphaned uploads: a photo uploaded and then cancelled, or saved by a refused write, stays on
+  disk, as before.
+- The temporary-id window: an edit or archive of a new row before `createPet` answers is refused
+  and rolled back (`ceiling:` in `usePetTableController`).
+- `mapDbPetToPet` still reads `deletedAt` through `Date.toString()`. Nothing writes it back any
+  more and nothing renders it.
+- Other repositories still swallow write failures outside strict mode. This batch changed pets only.
+
+Follow-on, at the owner's request (2026-12-17): the local `npm run build` stopped on Next's
+known-vulnerability check for 16.4.2 (CI's build did not), so #332 patched `next` to 16.4.6 and
+applied `npm audit fix`. Audit went from 16 findings to 3 high, all one `effect` advisory that
+every Prisma release pins (`tasks/open/prisma-pins-an-effect-version-with-a-redos-advisory.md`).
+#332 merged first, and this branch merged `main` so its CI ran on 16.4.6.
+
+Review round 3, run after that merge, found a defect the first two missed. After a failed status
+change, the stale check refused the next one, and its rollback restored the first change's
+unconfirmed row. The table showed a status the database never held. `a3981e0c` rolls a refused
+write back to the last confirmed copy with the other pending writes re-applied, pinned by two
+overlap cases that fail on the commit before it.
+
 # Enforce the API routing standard in CI — issue #229
 
 **Branch:** `ci/api-conformance-check` · opened 2026-12-14

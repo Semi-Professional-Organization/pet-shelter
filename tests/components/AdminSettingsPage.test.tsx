@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { setupUser } from "./support/render";
 import type { ReactElement } from "react";
 import { signInAs } from "../setup/authSession";
@@ -60,7 +60,9 @@ async function renderSettingsAs(role: Role): Promise<void> {
 
 describe("/admin/settings", () => {
   beforeEach(() => {
+    localStorage.clear();
     settingsActions.loadShelterSettings.mockReset().mockResolvedValue({ settings: {}, fromDatabase: true });
+    settingsActions.updateShelterSettings.mockReset();
     settingsActions.getVolunteerFormLinks.mockReset().mockResolvedValue({ volunteerFormResponsesUrl: "" });
   });
 
@@ -100,5 +102,60 @@ describe("/admin/settings", () => {
     } finally {
       browserSession.role = null;
     }
+  });
+
+  it("never defaults a Super Admin's notification or test email to a personal Gmail address (#272)", async () => {
+    await renderSettingsAs(ROLES.SUPER_ADMIN);
+    await setupUser().click(screen.getByRole("button", { name: /Transactional Email \(Resend\)/i }));
+
+    const notificationInput = screen.getByLabelText(/Staff Notification Destination/i);
+    const testRecipientInput = screen.getByPlaceholderText(/Enter test recipient email/i);
+
+    expect(notificationInput).toHaveValue("applications@hopeforstrays.org");
+    expect(testRecipientInput).toHaveValue("applications@hopeforstrays.org");
+    expect((notificationInput as HTMLInputElement).placeholder).not.toMatch(/@gmail\.com/i);
+    expect((testRecipientInput as HTMLInputElement).placeholder).not.toMatch(/@gmail\.com/i);
+  });
+
+  it("loads defaults into the form with an explicit save notice on Reset Defaults without writing to the server (#268)", async () => {
+    settingsActions.loadShelterSettings.mockResolvedValue({
+      settings: { shelterName: "Custom Sanctuary" },
+      fromDatabase: true,
+    });
+
+    await renderSettingsAs(ROLES.SUPER_ADMIN);
+    const nameInput = await screen.findByLabelText(/Organisation \/ Sanctuary Name/i);
+    await waitFor(() => expect(nameInput).toHaveValue("Custom Sanctuary"));
+
+    await setupUser().click(screen.getByRole("button", { name: /Reset Defaults/i }));
+
+    expect(nameInput).toHaveValue("Hope for Strays");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /Default values loaded into the form only.*Save All Settings/i
+    );
+    expect(settingsActions.updateShelterSettings).not.toHaveBeenCalled();
+  });
+
+  it("overwrites a stale browser-cached personal notification email when hydrating from the server", async () => {
+    localStorage.setItem(
+      "hope_for_strays_settings_v2",
+      JSON.stringify({ shelterNotificationEmail: "stale-personal@example.test" })
+    );
+    settingsActions.loadShelterSettings.mockResolvedValue({
+      settings: { shelterNotificationEmail: "alerts@hopeforstrays.org" },
+      fromDatabase: true,
+    });
+
+    await renderSettingsAs(ROLES.SUPER_ADMIN);
+    await setupUser().click(screen.getByRole("button", { name: /Transactional Email \(Resend\)/i }));
+
+    await waitFor(() =>
+      expect(screen.getByLabelText(/Staff Notification Destination/i)).toHaveValue(
+        "alerts@hopeforstrays.org"
+      )
+    );
+    expect(screen.getByPlaceholderText(/Enter test recipient email/i)).toHaveValue(
+      "alerts@hopeforstrays.org"
+    );
   });
 });
