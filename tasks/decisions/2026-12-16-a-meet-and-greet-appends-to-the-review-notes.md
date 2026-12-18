@@ -27,6 +27,11 @@ the product owner). The owner's brief for the applications batch chose to append
   separately decided. Whether review notes should reach the applicant at all, by the lookup or by
   email, predates this and stays open:
   `tasks/open/review-notes-reach-the-applicant-as-public-notes.md`.
+- **Amended 2026-12-18, before this entry reached `main`:** the two bullets above no longer
+  hold, and the open entry they cite is closed. The owner decided that review notes never reach
+  the applicant: the lookup carries none at all (`publicNotesOf` and its `includes` guard are
+  deleted), and the decision email carries only a message written for the applicant, never the
+  notes. The append itself is unchanged. `tasks/decisions/2026-12-18-review-notes-are-internal.md`.
 
 The meeting line stays in the notes although the interview columns now hold the same facts: the
 portal reads the columns first, but rows from before them carry their meeting only in the notes,
