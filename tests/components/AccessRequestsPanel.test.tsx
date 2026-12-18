@@ -139,6 +139,29 @@ describe("Access requests panel", () => {
     expect(renewed.querySelector("time")).toHaveAttribute("dateTime", iso(-1 * DAY));
   });
 
+  it("dates a request in shelter time whatever zone the machine rendering it is in", () => {
+    // Vercel renders in UTC; the shelter, its admins and its invitation emails are in
+    // Asia/Kuala_Lumpur. 18:00 UTC on 20 Jun is already 21 Jun there.
+    const zone = process.env.TZ;
+    process.env.TZ = "UTC";
+    try {
+      expect(new Date("2020-06-20T18:00:00.000Z").getDate()).toBe(20); // the switch took
+      renderTable([
+        OPERATOR,
+        row("late", "Late Evening Requester", {
+          status: "PENDING",
+          accessRequestExpiresAt: "2020-06-20T18:00:00.000Z",
+        }),
+      ]);
+
+      expect(within(panel()).getByRole("listitem")).toHaveTextContent(
+        "Requested 14 Jun 2020 · Lapses 21 Jun 2020"
+      );
+    } finally {
+      process.env.TZ = zone;
+    }
+  });
+
   it("caps a tall note's height instead of letting it stretch the panel", () => {
     // 300 characters, the most a note may hold, almost all of them line breaks.
     const note = `a${"\n".repeat(298)}b`;

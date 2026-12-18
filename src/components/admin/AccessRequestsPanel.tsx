@@ -28,11 +28,17 @@ import {
  * The form that collected it is public.
  */
 
+/**
+ * A date in shelter time, as the invitation email states its expiry, so the same request reads
+ * the same on every machine: the server renders in UTC, which is a day behind Malaysia from
+ * 16:00 to midnight UTC.
+ */
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-MY", {
     day: "numeric",
     month: "short",
     year: "numeric",
+    timeZone: "Asia/Kuala_Lumpur",
   });
 }
 
