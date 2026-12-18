@@ -82,6 +82,14 @@ from `tasks/open/HANDOFF-urgent-applications-and-tracking-batch.md` (deleted at 
   without the marker, and now carries a `ceiling:` line with the way past it. The deleted store
   entry settled on "the store and its call are removed", which holds. Later rounds are recorded
   in PR #334's body only, so recording them adds nothing to the diff.
+- **Review notes made internal (owner's decision, 2026-12-18, widening this PR's scope).** The
+  decision email carries only a new `applicantMessage` (emailed, not stored); the lookup and its
+  DTO lose `publicNotes`. Seven new cases failed first against `2657de5a` (five integration, two
+  component), then passed; `test:all` 198 files, 3318 pass, 7 skipped. The e2e spec matched the
+  old box label by a lower-case regex the hand-off's grep missed, so it was updated and is
+  unobserved until CI's Playwright run; the Postgres tier's edit is checked only by CI's "Strict
+  persistence against Postgres". Not done, on purpose: storing the message, `email.ts`, scrubbing
+  old notes. `tasks/decisions/2026-12-18-review-notes-are-internal.md`.
 
 # Staff sign-up becomes a request a Super Admin approves — issue #322
 
