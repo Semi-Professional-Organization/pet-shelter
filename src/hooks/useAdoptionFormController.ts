@@ -102,7 +102,10 @@ export function useAdoptionFormController({
 }: UseAdoptionFormControllerProps) {
   // Clears the copy the removed browser application store kept. It wrote every applicant's
   // email, phone, address and notes to localStorage, on what may be a shared device, and nothing
-  // ever read it (#298). Only this browser's copy, and only once the form is opened again here.
+  // ever read it (#298).
+  // ceiling: clears a browser only when someone opens the adoption form in it again; a shared
+  // device whose later users never do keeps the copy. A purge from a component every public page
+  // mounts would reach those too.
   useEffect(() => {
     try {
       window.localStorage.removeItem(LEGACY_APPLICATION_STORAGE_KEY);
