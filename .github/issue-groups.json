@@ -82,6 +82,7 @@
       "key": "agent-briefs",
       "title": "Agent briefs",
       "summary": "Ready-to-run briefs, one per planned pull request: each names its branch, the issues it closes and when it can start, then gives the prompt to paste into a fresh session.",
+      "parent": 352,
       "issues": [341, 342, 343, 345]
     }
   ],
