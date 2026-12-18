@@ -58,6 +58,15 @@ from `tasks/open/HANDOFF-urgent-applications-and-tracking-batch.md` (deleted at 
   meeting used to wipe, so "what the applicant receives is unchanged" was true of the lookup only:
   claim corrected in the decision, the code comment and the PR body; the behaviour is the open
   entry's product call, widened to the email, and declined here.
+- **Playwright, PR #334's CI (2026-12-17).** The golden path for application review timed out on
+  its next click after a save, while every jsdom suite passed: the `useOptimistic` overlay built
+  a new array on each render and TanStack reset its page index on each, a render loop for as long
+  as a change was pending. Fixed in `6d785b56` (overlay cached per list and change), pinned by
+  `tests/components/applicationBoardRowsAreStable.test.ts`, which fails on the controller before
+  it; lesson `2026-12-18-an-optimistic-overlay-must-hand-a-table-the-same-array.md`. Not run
+  locally in a browser: Docker Desktop was not running on 2026-12-18, so CI's golden path is the
+  check. Merged `origin/main` (#329, #330, #332: Next 16.4.6) in `0ac29279`; `tasks/todo.md` was
+  the only conflict, both streams kept.
 
 # Pets CRUD, archive integrity and concurrency — #208 #204 #214 #273 #291 #292 #297 #304 #305 #306
 
