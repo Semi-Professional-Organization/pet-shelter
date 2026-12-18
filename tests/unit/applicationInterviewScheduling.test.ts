@@ -146,9 +146,10 @@ describe("scheduleApplicationInterview", () => {
     expect(lookup.data?.interviewDetails).toBeUndefined();
   });
 
-  it("hands the applicant no review notes once a meeting is in them, as before the append", async () => {
-    // The replaced notes started with the meeting, and the lookup withheld notes that did. The
-    // kept notes no longer start with it; the applicant must still receive none of them.
+  it("hands the applicant no review notes once a meeting is appended to them", async () => {
+    // The kept notes no longer start with the meeting; the applicant must still receive none of
+    // them. The lookup carries no review notes at all since 2026-12-18 (owner's decision on
+    // PR #334), so the whole answer is searched rather than one field.
     await insertServerApplication(application("app-meet-5", "SUBMITTED"));
     await scheduleApplicationInterview({ applicationId: "app-meet-5", ...MEETING });
 
@@ -158,7 +159,7 @@ describe("scheduleApplicationInterview", () => {
     });
 
     expect(lookup.success).toBe(true);
-    expect(lookup.data?.publicNotes).toBeUndefined();
+    expect(JSON.stringify(lookup)).not.toContain("Home check passed.");
     expect(lookup.data?.interviewDetails).toMatchObject({ interviewDate: "2026-11-02", interviewTime: "14:00" });
   });
 

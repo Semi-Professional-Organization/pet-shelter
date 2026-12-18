@@ -288,9 +288,9 @@ describe("an application from submission to approval, on Postgres", () => {
     expect(scheduled).toMatchObject({ success: true, status: "UNDER_REVIEW" });
     expect(row?.interviewAt?.toISOString()).toBe("2999-02-01T14:00:00.000Z");
 
-    // The applicant still receives none of the notes once a meeting is in them.
+    // The applicant receives none of the review notes (owner's decision on PR #334, 2026-12-18).
     const lookup = await lookupApplicationStatusAction({ referenceId: app.referenceCode!, email: EMAIL });
-    expect(lookup.data?.publicNotes).toBeUndefined();
+    expect(JSON.stringify(lookup)).not.toContain("Reference call done.");
     expect(lookup.data?.interviewDetails).toMatchObject({ interviewDate: "2999-02-01", interviewTime: "14:00" });
     expect(lookup.data?.milestone).toBe("INTERVIEW");
   });

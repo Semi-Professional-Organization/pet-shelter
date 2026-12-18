@@ -32,7 +32,9 @@ export interface PublicInterviewDetails {
  * Built field-by-field in `lookupApplicationStatusAction` rather than by
  * spreading the record, so a column added to `AdoptionApplicationRecord` is
  * never published by accident. `identification` (NRIC/passport), `phone`,
- * `address` and the internal `adminReviewNotes` are all deliberately absent.
+ * `address` and the reviewers' `adminReviewNotes` are all deliberately absent.
+ * The only text read from those notes is a legacy meet and greet's
+ * instructions, in `interviewDetails`, which were written for the applicant.
  */
 export interface PublicApplicationTrackingDTO {
   id: string;
@@ -46,7 +48,6 @@ export interface PublicApplicationTrackingDTO {
   status: ApplicationStatus;
   createdAt: string;
   updatedAt: string;
-  publicNotes?: string;
   interviewDetails?: PublicInterviewDetails;
 
   /** Milestone progress, derived server-side so the page renders one answer. */

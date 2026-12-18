@@ -393,7 +393,9 @@ export async function updateApplicationStatus(
       return result;
     }
 
-    // Non-blocking transactional email notification for status change
+    // Non-blocking transactional email notification for status change. The applicant reads only
+    // the message written for them, never the review notes saved above: those are the
+    // reviewers' own (owner's decision on PR #334, 2026-12-18). The message is not stored.
     if (existingApp && validated.notifyApplicant !== false) {
       const updatedApp: AdoptionApplicationRecord = {
         ...existingApp,
@@ -404,7 +406,7 @@ export async function updateApplicationStatus(
       sendApplicationStatusUpdateEmail(
         updatedApp,
         validated.status,
-        validated.adminReviewNotes
+        validated.applicantMessage || undefined
       ).catch((err) => console.error("[Status Email Notification Error]", err));
     }
 
@@ -426,8 +428,8 @@ export async function updateApplicationStatus(
 
 /**
  * How a scheduled meet and greet is written into the review notes. The tracking lookup reads
- * it back for interviews that predate the milestone columns, and keeps any notes that hold one
- * away from the applicant (see `publicNotesOf`).
+ * the latest one back for interviews that predate the milestone columns
+ * (`readInterviewDetails`); it hands the applicant nothing else from the notes.
  */
 const MEET_AND_GREET_NOTE_MARKER = "[Meet & Greet Scheduled:";
 
@@ -656,23 +658,6 @@ function readInterviewDetails(app: AdoptionApplicationRecord): PublicInterviewDe
   };
 }
 
-/**
- * The review notes the tracking lookup hands the applicant: none once the notes hold a
- * scheduled meet and greet, whose details the lookup returns separately.
- *
- * `includes`, not the `startsWith` this was: scheduling now appends the meeting after the
- * reviewers' notes instead of replacing them (#169), and `startsWith` would have handed those
- * notes, meeting line and all, to the applicant where the replaced text had handed nothing. So
- * what this lookup hands an applicant is what it was before the append. The decision email is
- * another matter: it carries the review dialog's remarks, which now keep the notes a meeting
- * used to wipe. Whether review notes should reach the applicant at all is open:
- * `tasks/open/review-notes-reach-the-applicant-as-public-notes.md`.
- */
-function publicNotesOf(app: AdoptionApplicationRecord): string | undefined {
-  const notes = app.adminReviewNotes;
-  return notes && !notes.includes(MEET_AND_GREET_NOTE_MARKER) ? notes : undefined;
-}
-
 /** What the public tracker is told when a lookup fails for any reason but its own input (#299). */
 const LOOKUP_UNAVAILABLE_MESSAGE =
   "We could not look up your application right now. Please try again in a few minutes.";
@@ -735,9 +720,10 @@ export async function lookupApplicationStatusAction(
     });
 
     // 6. Construct public-safe sanitized DTO. Built field by field, never
-    //    spread: `identification` (NRIC/passport), phone and address must not
-    //    cross to an unauthenticated caller, and a future column must not
-    //    publish itself by being added to the record.
+    //    spread: `identification` (NRIC/passport), phone, address and the
+    //    reviewers' `adminReviewNotes` must not cross to an unauthenticated
+    //    caller, and a future column must not publish itself by being added to
+    //    the record.
     const publicDto: PublicApplicationTrackingDTO = {
       id: app.id,
       referenceCode: app.referenceCode,
@@ -750,7 +736,6 @@ export async function lookupApplicationStatusAction(
       status: app.status,
       createdAt: app.createdAt,
       updatedAt: app.updatedAt,
-      publicNotes: publicNotesOf(app),
       interviewDetails,
       milestone: progress.currentMilestone,
       milestoneIndex: progress.currentIndex,

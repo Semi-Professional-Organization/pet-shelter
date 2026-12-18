@@ -209,6 +209,54 @@ describe("applications review dialog", () => {
 });
 
 /**
+ * Review notes stay with the reviewers (the owner's decision on PR #334, 2026-12-18).
+ *
+ * The decision tab's one text box was pre-filled from the stored review notes, and the server
+ * emailed whatever it held to the applicant whenever "notify" was ticked. That box is now the
+ * reviewers' notes alone; what the applicant reads is a second box, empty, sent as
+ * `applicantMessage`. Both cases fail against the dialog before 2026-12-18, which had no such box.
+ */
+describe("the decision dialog keeps review notes internal", () => {
+  const NOTED: AdoptionApplicationRecord = { ...APPLICATION, adminReviewNotes: "Landlord sounded hesitant" };
+
+  beforeEach(() => {
+    actions.updateApplicationStatus.mockReset().mockResolvedValue({ success: true });
+  });
+
+  it("sends the message typed for the applicant, not the pre-filled notes, as the applicant message", async () => {
+    render(<ApplicationDataTable initialApplications={[NOTED]} canReview={true} canDelete={false} />);
+
+    const user = setupUser();
+    const dialog = await openDetail();
+    await user.click(within(dialog).getByRole("button", { name: "Under Review" }));
+    await user.type(within(dialog).getByLabelText(/Message to the applicant/i), "See you on Saturday");
+    await user.click(within(dialog).getByRole("button", { name: /Save Decision/i }));
+
+    await waitFor(() => expect(actions.updateApplicationStatus).toHaveBeenCalledTimes(1));
+    expect(actions.updateApplicationStatus).toHaveBeenCalledWith({
+      id: NOTED.id,
+      status: "UNDER_REVIEW",
+      adminReviewNotes: "Landlord sounded hesitant",
+      notifyApplicant: true,
+      applicantMessage: "See you on Saturday",
+    });
+  });
+
+  it("offers no message to write when the applicant is not being emailed", async () => {
+    render(<ApplicationDataTable initialApplications={[NOTED]} canReview={true} canDelete={false} />);
+
+    const user = setupUser();
+    const dialog = await openDetail();
+    const message = within(dialog).getByLabelText(/Message to the applicant/i);
+    expect(message).toBeEnabled();
+
+    await user.click(within(dialog).getByLabelText(/Dispatch automated status update email/i));
+
+    expect(message).toBeDisabled();
+  });
+});
+
+/**
  * The board follows the server's list after a change (#169).
  *
  * Every action revalidates `/admin/applications`, so the server's fresh list arrives as new

@@ -134,17 +134,21 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
    * The decision dialog's save. Applied on screen at once, but the answer is the
    * server's: the dialog waits for it, so a refused transition is reported where it was
    * made rather than after the dialog has said it worked.
+   *
+   * `notes` are the reviewers' own and are stored; `applicantMessage` is what the decision
+   * email tells the applicant, and is not stored.
    */
   const handleUpdateStatusWithNotes = async (
     id: string,
     status: ApplicationStatus,
     notes: string,
-    notifyApplicant = true
+    notifyApplicant = true,
+    applicantMessage?: string
   ): Promise<{ success: boolean; error?: string }> => {
     setStatusError(null);
     try {
       const serverRes = await runChange({ id, patch: { status, adminReviewNotes: notes } }, () =>
-        serverUpdateStatus({ id, status, adminReviewNotes: notes, notifyApplicant })
+        serverUpdateStatus({ id, status, adminReviewNotes: notes, notifyApplicant, applicantMessage })
       );
       if (serverRes && !serverRes.success) {
         return { success: false, error: serverRes.error || "Failed to update application status." };

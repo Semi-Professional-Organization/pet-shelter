@@ -60,12 +60,17 @@ interface ApplicationDetailDialogProps {
   application: AdoptionApplicationRecord | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Resolves with the server's answer, which the dialog waits for before it reports. */
+  /**
+   * Resolves with the server's answer, which the dialog waits for before it reports. `notes`
+   * are the reviewers' own and never reach the applicant; `applicantMessage` is what the
+   * decision email says to them, and is not stored.
+   */
   onUpdateStatus: (
     id: string,
     status: ApplicationStatus,
     notes: string,
-    notifyApplicant?: boolean
+    notifyApplicant?: boolean,
+    applicantMessage?: string
   ) => Promise<{ success: boolean; error?: string }>;
   /**
    * REVIEW_APPLICATIONS. Without it the decision, scheduling and home visit tabs are not
@@ -84,6 +89,7 @@ export function ApplicationDetailDialog({
   const [activeTab, setActiveTab] = useState<"review" | "interview" | "homeVisit">("review");
   const [status, setStatus] = useState<ApplicationStatus>("SUBMITTED");
   const [notes, setNotes] = useState("");
+  const [applicantMessage, setApplicantMessage] = useState("");
   const [notifyApplicant, setNotifyApplicant] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -117,6 +123,7 @@ export function ApplicationDetailDialog({
     if (application) {
       setStatus(application.status);
       setNotes(application.adminReviewNotes || "");
+      setApplicantMessage("");
       setErrorMessage(null);
       setSuccessMessage(null);
       setActiveTab("review");
@@ -161,7 +168,13 @@ export function ApplicationDetailDialog({
     setSuccessMessage(null);
     setSaving(true);
     try {
-      const result = await onUpdateStatus(application.id, status, notes, notifyApplicant);
+      const result = await onUpdateStatus(
+        application.id,
+        status,
+        notes,
+        notifyApplicant,
+        notifyApplicant ? applicantMessage : undefined
+      );
       if (!result.success) {
         setErrorMessage(result.error || "Failed to update status.");
         return;
@@ -470,12 +483,14 @@ export function ApplicationDetailDialog({
                 </div>
               </div>
 
+              {/* The reviewers' own notes: stored, and never sent to the applicant (owner's decision
+                  on PR #334, 2026-12-18). What the applicant reads is the message box below. */}
               <div className="space-y-1.5">
-                <Label htmlFor="app-notes" className="text-xs font-semibold">Coordinator Review Remarks</Label>
+                <Label htmlFor="app-notes" className="text-xs font-semibold">Internal Review Notes (Never Sent to Applicant)</Label>
                 <Textarea
                   id="app-notes"
                   rows={3}
-                  placeholder="Log housing verification notes, applicant feedback, or remarks sent in the email update..."
+                  placeholder="Housing verification, reference calls, concerns for the review team..."
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   className="text-xs leading-relaxed"
@@ -495,6 +510,20 @@ export function ApplicationDetailDialog({
                   <Mail className="size-3.5 text-muted-foreground" />
                   Dispatch automated status update email with live tracking link to <strong>{application.email}</strong>
                 </Label>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="applicant-message" className="text-xs font-semibold">Message to the Applicant (Emailed, Not Saved)</Label>
+                <Textarea
+                  id="applicant-message"
+                  rows={2}
+                  maxLength={2000}
+                  disabled={!notifyApplicant}
+                  placeholder="Optional. Added to the status update email; not kept on the application."
+                  value={applicantMessage}
+                  onChange={(e) => setApplicantMessage(e.target.value)}
+                  className="text-xs leading-relaxed"
+                />
               </div>
 
               <div className="flex justify-end gap-3 pt-2">
