@@ -10,6 +10,9 @@ import { UnauthorizedError } from "@/lib/security/rbac";
  * which checks only the signature. So after the production lockdown suspended the seeded
  * accounts, a Super Admin cookie issued before it could still write the public expense
  * ledger and edit FAQs. See `tasks/decisions/2026-09-18-content-actions-honour-suspension.md`.
+ *
+ * A PENDING or REJECTED row is an access request, not a member (#322), so a cookie naming one
+ * is refused the same way: the DAL admits ACTIVE only, and these cases keep it an allow-list.
  */
 
 vi.mock("@/lib/server/memberStore", async (importOriginal) => ({
@@ -33,7 +36,7 @@ const MEMBER = {
 
 const REFUSED = new UnauthorizedError().message;
 
-async function memberRowIs(state: "SUSPENDED" | "DELETED" | "ACTIVE") {
+async function memberRowIs(state: "SUSPENDED" | "DELETED" | "PENDING" | "REJECTED" | "ACTIVE") {
   const { findMemberAuthStateById } = await import("@/lib/server/memberStore");
   const { findUserById } = await import("@/lib/server/userStore");
   vi.mocked(findMemberAuthStateById).mockResolvedValue(
@@ -51,7 +54,7 @@ describe("content actions refuse a member the database no longer vouches for", (
     await setSessionCookie(MEMBER);
   });
 
-  for (const state of ["SUSPENDED", "DELETED"] as const) {
+  for (const state of ["SUSPENDED", "DELETED", "PENDING", "REJECTED"] as const) {
     describe(`when the member is ${state.toLowerCase()}`, () => {
       beforeEach(() => memberRowIs(state));
 

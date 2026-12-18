@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { loginAction, registerAction } from "@/actions/auth";
+import { loginAction } from "@/actions/auth";
 import { acceptInvitation } from "@/actions/members";
 import { hashPassword } from "@/lib/security/crypto";
 import { getCurrentSession } from "@/lib/security/session";
@@ -26,7 +26,6 @@ vi.mock("@/lib/server/userStore", async (importOriginal) => {
 });
 
 const ROOT = join(__dirname, "..", "..", "..");
-const TEST_INVITE_CODE = "test-staff-invite-code-2026";
 const REAL_PASSWORD = "CorrectHorseBattery1";
 
 async function databaseRow(overrides: Partial<UserRecord> & { password: string }): Promise<UserRecord> {
@@ -138,21 +137,11 @@ describe("a published password cannot be set, in any environment", () => {
     vi.unstubAllEnvs();
   });
 
-  it("is refused at self-registration", async () => {
-    vi.stubEnv("STAFF_INVITE_SECRET", TEST_INVITE_CODE);
-
-    const res = await registerAction({
-      name: "New Staff Member",
-      email: "new.staff@test.com",
-      password: "staff123",
-      staffInviteCode: TEST_INVITE_CODE,
-    });
-
-    expect(res.success).toBe(false);
-    expect(res.error).toMatch(/published/i);
-    expect(await getCurrentSession()).toBeNull();
-  });
-
+  // "is refused at self-registration" stood here. Self-registration is gone (#322): the public
+  // form records an access request, which takes no password at all, so there is nothing to
+  // refuse there. A requester chooses a password only by redeeming the invitation an approval
+  // sends, and that is the case below. That a password sent to the request form is ignored is
+  // pinned in tests/unit/auth.test.ts ("ignores a legacy invite code, password and role").
   it("is refused when an invitation is redeemed", async () => {
     const res = await acceptInvitation({
       email: "invitee@hopeforstrays.org",

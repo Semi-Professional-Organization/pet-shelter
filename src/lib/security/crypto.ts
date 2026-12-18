@@ -72,7 +72,7 @@ export function verifySignature(payload: string, signature: string): boolean {
 }
 
 /**
- * Constant-time comparison of two secret strings (invite codes, shared keys).
+ * Constant-time comparison of two secret strings (signatures, shared keys).
  *
  * Both sides are hashed first so the comparison always runs over equal-length
  * buffers: `crypto.timingSafeEqual` throws on a length mismatch, and bailing

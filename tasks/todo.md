@@ -83,6 +83,37 @@ from `tasks/open/HANDOFF-urgent-applications-and-tracking-batch.md` (deleted at 
   entry settled on "the store and its call are removed", which holds. Later rounds are recorded
   in PR #334's body only, so recording them adds nothing to the diff.
 
+# Staff sign-up becomes a request a Super Admin approves — issue #322
+
+**Branch:** `claude/staff-access-requests` · opened 2026-12-16
+
+- [x] Plan revised three times on #322; owner answered two rounds of questions (final).
+- [x] Migration SQL + PGlite rehearsal (10 checks); `rollback.sql` for the enum trap.
+- [x] `requestAccessAction`: one reply for every address, a cap of 25, 7-day lapse, shared alert.
+- [x] Approve (issues the existing invitation), Reject (kept), Invite reuses the row.
+- [x] Request form and Access requests panel; `STAFF_INVITE_SECRET` removed everywhere.
+- [x] Adversarial review (5 dimensions, each verified): 34 findings, 33 confirmed, fixed or recorded.
+- [x] `/code-review` rounds clean; every gate green after merging main (build passes on Next 16.4.6).
+- [ ] Owner applies `migration.sql` to production, then the PR merges.
+
+## Review
+
+- **Shipped:** the request/approve/reject lifecycle, with each decision one guarded write that
+  returns the row and carries the expiry the admin's page showed, so a stale page cannot decide a
+  renewed request. Sign-in reads only pre-#322 columns, so a deploy ahead of the migration breaks
+  the new feature and the Members page but not sign-in.
+- **Evidence beyond fakes:** the Postgres file (11 tests) ran on a local PGlite server built from
+  the real migration SQL; it is the only check that the adapter reports P2002/P2025 as the code
+  expects and that the expiry round-trips exactly. Not run: the whole integration-db tier, a
+  browser pass of the UI, the migration on Neon.
+- **Not done, on purpose:** no CAPTCHA, trailing alert or constant-time reply (each a recorded
+  `ceiling:`); the cap's slow row-existence leak is left because sign-in timing on `main` reveals
+  the same far faster (both in `tasks/open/`); no retention rule for rejected and lapsed rows
+  (owner's call, `tasks/open/`); no marker on a row whose invitation email failed (needs a new
+  field); the encrypted `STAFF_INVITE_SECRET` line in `.env.production.enc` is left for an
+  operator with the key; `.github/issue-groups.json` still says "staff invite code" in one
+  group summary, left because that file drives a live GitHub issue.
+
 # Pets CRUD, archive integrity and concurrency — #208 #204 #214 #273 #291 #292 #297 #304 #305 #306
 
 **Branch:** `fix/urgent-pets-crud-and-db` · opened 2026-12-16 · brief revised before building

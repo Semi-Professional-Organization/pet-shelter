@@ -58,6 +58,15 @@ order below is what keeps §2 safe.
    later `_contract` migration, after production has run the new code without trouble. The
    `20260922_pets_birth_date` / `20260922_pets_birth_date_contract` pair is the worked example.
    This is what lets the old deployment run on the new schema when you roll back.
+
+   **Except a new enum value that the new code writes.** Adding the value is additive, but once
+   the new code has stored it, an older build's Prisma client throws on every read whose result
+   includes it, so the old deployment does not run cleanly on the new data. Such a migration
+   ships a `rollback.sql` that moves those rows to a value every build knows, and a code rollback
+   is safe only once it has run: before the older build is promoted, and again once that build is
+   live, to catch rows the new code wrote in between. `20261216_staff_access_requests` (#322:
+   `PENDING` and `REJECTED` on `UserStatus`) is the worked example; its `rollback.sql` header
+   names what breaks.
 2. **Rehearse** where a `rehearse.mjs` exists (embedded Postgres, never production).
 3. **Try it on real data.** Neon Console → Branches → **Create branch** from `production`, at the
    current point in time. Run `migration.sql` in the SQL Editor on that branch, check the result,
@@ -76,7 +85,11 @@ order below is what keeps §2 safe.
 Try these in order and stop at the first one that works:
 
 1. **Do nothing to the database.** If the migration was additive (§3 step 1), roll back the code
-   (§2) and leave the new columns in place, unused.
+   (§2) and leave the new columns in place, unused. **Not if it added an enum value the new code
+   writes** (§3 step 1's exception): then step 2 is required, before the code rollback and again
+   once the older build is live. Do not judge that step 1 worked by signing in: after
+   `20261216_staff_access_requests`, sign-in keeps working while the Members page fails with
+   "Could not reach the staff database" until its `rollback.sql` has run.
 2. **`rollback.sql`** beside the migration, if it has one. Read its header first: a rollback for a
    dropped column cannot bring back the data
    (`tasks/lessons/2026-09-22-a-rollback-file-for-a-drop-column-is-fiction-unless-something-kept-the.md`).

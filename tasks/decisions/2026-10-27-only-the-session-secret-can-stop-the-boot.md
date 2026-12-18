@@ -1,5 +1,7 @@
 # Only the session secret can stop the boot
 
+> **Superseded in part by `2026-12-16-staff-sign-up-is-a-request-not-an-invite-code.md`:** `STAFF_INVITE_SECRET` is gone (#322); the session-secret rule stands.
+
 **Decided:** 2026-10-27, by the owner (asked for #129 to be fixed at its root).
 
 ## What changed

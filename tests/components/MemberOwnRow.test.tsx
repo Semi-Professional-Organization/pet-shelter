@@ -3,7 +3,9 @@ import { render, screen, within } from "@testing-library/react";
 import type { MemberRecord } from "@/lib/domain/member";
 
 vi.mock("@/actions/members", () => ({
+  approveAccessRequest: vi.fn(),
   inviteMember: vi.fn(),
+  rejectAccessRequest: vi.fn(),
   resendInvitation: vi.fn(),
   toggleMemberStatus: vi.fn(),
   updateMemberRole: vi.fn(),
@@ -30,6 +32,8 @@ function member(id: string, name: string): MemberRecord {
     invitedBy: null,
     hasPendingInvite: false,
     inviteExpiresAt: null,
+    accessRequestExpiresAt: null,
+    accessRequestNote: null,
     createdAt: "2026-10-01T00:00:00.000Z",
     updatedAt: "2026-10-01T00:00:00.000Z",
   };
@@ -43,7 +47,7 @@ function editRoleButtonInRowOf(name: string): HTMLElement {
 
 describe("Staff & Permissions own row", () => {
   it("offers no role change on your own row, and says why", () => {
-    render(<MemberDataTable members={[member("me", "Operator"), member("other", "Colleague")]} currentUserId="me" />);
+    render(<MemberDataTable members={[member("me", "Operator"), member("other", "Colleague")]} currentUserId="me" now={Date.now()} />);
 
     const button = editRoleButtonInRowOf("Operator");
     expect(button).toBeDisabled();
@@ -54,7 +58,7 @@ describe("Staff & Permissions own row", () => {
   });
 
   it("still offers it on everyone else's", () => {
-    render(<MemberDataTable members={[member("me", "Operator"), member("other", "Colleague")]} currentUserId="me" />);
+    render(<MemberDataTable members={[member("me", "Operator"), member("other", "Colleague")]} currentUserId="me" now={Date.now()} />);
 
     expect(editRoleButtonInRowOf("Colleague")).toBeEnabled();
   });

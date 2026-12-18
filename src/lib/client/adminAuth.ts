@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { loginAction, registerAction, logoutAction, getCurrentUserAction } from "@/actions/auth";
+import { loginAction, requestAccessAction, logoutAction, getCurrentUserAction } from "@/actions/auth";
+import { ACCESS_REQUEST_RECEIVED_MESSAGE } from "@/lib/domain/member";
 import type { Role } from "@/lib/security/permissions";
 
 const AUTH_STORAGE_KEY = "hope_for_strays_admin_session";
@@ -42,7 +43,8 @@ function forgetCachedUser(): void {
 
 /**
  * Opens the console after a session was created outside the admin layout's own
- * hook: sign-in, registration, invitation acceptance.
+ * hook: sign-in and invitation acceptance. A request for access creates no session and
+ * never comes here.
  *
  * A full document load, never `router.push`. `src/app/admin/layout.tsx` also wraps
  * /admin/login and /admin/invite, mounts there while signed out, and an App Router
@@ -52,9 +54,8 @@ function forgetCachedUser(): void {
  * redirects to the first section the member's live role opens.
  *
  * The browser's cached user is what the console falls back on if its first session
- * check fails, so it must describe the new session: `signInStaff` and `registerStaff`
- * cache the session the server sealed, and the invitation page calls `cacheUser`, before
- * any of them gets here.
+ * check fails, so it must describe the new session: `signInStaff` caches the session the
+ * server sealed, and the invitation page calls `cacheUser`, before either gets here.
  */
 export function enterAdminConsole(): void {
   // The rule's advice, useRouter().push(), is exactly the navigation the layout bounced.
@@ -86,27 +87,39 @@ export async function signInStaff(email: string, password: string): Promise<Auth
   }
 }
 
-/** Registers a staff account (always STAFF) and caches it, as `signInStaff` does. */
-export async function registerStaff(data: {
+type AccessRequestResult = {
+  success: boolean;
+  /** On success, the one reply every address gets (`ACCESS_REQUEST_RECEIVED_MESSAGE`). */
+  message?: string;
+  error?: string;
+  retryAfterSeconds?: number;
+};
+
+/**
+ * Asks for staff access from the public form (#322). A Super Admin approves or rejects the
+ * request; approval emails an invitation, and the person sets their password from its link.
+ *
+ * Deliberately caches no user and leaves nobody to `enterAdminConsole`: asking signs no one
+ * in, and a cached user here would hand the console a fallback session the server never
+ * sealed.
+ */
+export async function requestStaffAccess(data: {
   name: string;
   email: string;
-  password: string;
-  role?: Role;
-  staffInviteCode?: string;
-}): Promise<AuthResult> {
+  note?: string;
+}): Promise<AccessRequestResult> {
   try {
-    const result = await registerAction(data);
-    if (result.success && result.user) {
-      cacheUser(result.user);
-      return { success: true };
+    const result = await requestAccessAction(data);
+    if (result.success) {
+      return { success: true, message: result.message || ACCESS_REQUEST_RECEIVED_MESSAGE };
     }
     return {
       success: false,
-      error: result.error || "Registration failed",
+      error: result.error || "Your request could not be sent.",
       retryAfterSeconds: result.retryAfterSeconds,
     };
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Registration failed";
+    const msg = err instanceof Error ? err.message : "Your request could not be sent.";
     return { success: false, error: msg };
   }
 }

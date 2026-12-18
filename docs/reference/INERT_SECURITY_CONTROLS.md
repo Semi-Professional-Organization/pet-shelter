@@ -59,6 +59,10 @@ described this hole in a comment, accurately, and nobody had closed it.
 **The specified fix did not work.** `register:${ip}:${email}` was measured throttling **zero** of
 twelve invite-code guesses.
 
+> **Since 2026-12-16 there is no invite code to guess.** #322 replaced staff sign-up by code with an
+> access request that a Super Admin approves; the same two `register` budgets now bound how fast
+> requests are filed. The lesson below is unchanged.
+
 > **Transferable:** a rate-limit key containing *any* attacker-supplied component bounds nothing,
 > and **adding a second component makes it worse, not better**. A composite key is a *narrower* key:
 > more distinct keys, more buckets, more total budget. Widening a key never narrows what it limits.

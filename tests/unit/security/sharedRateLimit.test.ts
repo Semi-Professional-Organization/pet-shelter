@@ -24,6 +24,17 @@ vi.mock("next/headers", () => ({
   headers: async () => requestHeaders.current,
 }));
 
+// The access-request reads and writes, doubled at the repository boundary so the order of the
+// budget queries and the member lookups can be compared.
+vi.mock("@/lib/server/memberStore", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/server/memberStore")>()),
+  unusablePasswordHash: vi.fn(),
+  countLiveAccessRequests: vi.fn(),
+  findMemberByEmail: vi.fn(),
+  createAccessRequest: vi.fn(),
+  renewLapsedAccessRequest: vi.fn(),
+}));
+
 // Imported inside each test, after the mock, so no real client is built first.
 const subject = () => import("@/lib/security/sharedRateLimit");
 
@@ -117,12 +128,23 @@ describe("checkSharedRateLimit", () => {
   });
 });
 
-describe("registerAction on the shared budgets", () => {
-  beforeEach(() => {
+describe("requestAccessAction on the shared budgets", () => {
+  beforeEach(async () => {
     prismaDouble.$queryRaw.mockReset();
     requestHeaders.current = new Headers();
     vi.stubEnv("DATABASE_URL", "postgresql://unit.test/none");
-    vi.stubEnv("STAFF_INVITE_SECRET", "test-staff-invite-code-2026");
+
+    // An address that already has a row, whose answer is the ordinary one and which schedules no
+    // alert: a scheduled alert would spend a third budget row after the response and blur the
+    // query order these cases read. Only `id` is read off the row.
+    const store = await import("@/lib/server/memberStore");
+    vi.mocked(store.unusablePasswordHash).mockReset().mockResolvedValue("scrypt:unusable");
+    vi.mocked(store.countLiveAccessRequests).mockReset().mockResolvedValue(0);
+    vi.mocked(store.findMemberByEmail)
+      .mockReset()
+      .mockResolvedValue({ id: "usr-existing-01" } as Awaited<ReturnType<typeof store.findMemberByEmail>>);
+    vi.mocked(store.createAccessRequest).mockReset();
+    vi.mocked(store.renewLapsedAccessRequest).mockReset().mockResolvedValue(false);
   });
 
   afterEach(() => {
@@ -131,20 +153,29 @@ describe("registerAction on the shared budgets", () => {
   });
 
   const attempt = async (email: string) => {
-    const { registerAction } = await import("@/actions/auth");
-    return registerAction({ name: "Probe", email, password: "ValidPassword123!", staffInviteCode: "wrong-code" });
+    const { requestAccessAction } = await import("@/actions/auth");
+    return requestAccessAction({ name: "Probe Person", email });
+  };
+
+  /** Every member read or write the action made, in call order. */
+  const memberStoreCallOrder = async () => {
+    const store = await import("@/lib/server/memberStore");
+    return [store.countLiveAccessRequests, store.findMemberByEmail, store.createAccessRequest, store.renewLapsedAccessRequest]
+      .flatMap((fn) => vi.mocked(fn).mock.invocationCallOrder);
   };
 
   it("refuses with 'temporarily unavailable', not 'too many', and starts no countdown", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     prismaDouble.$queryRaw.mockRejectedValue(new Error("connection refused"));
+    const { ACCESS_REQUEST_UNAVAILABLE_MESSAGE } = await import("@/lib/domain/member");
 
     const res = await attempt("outage@test.com");
 
-    expect(res.success).toBe(false);
+    expect(res).toStrictEqual({ success: false, error: ACCESS_REQUEST_UNAVAILABLE_MESSAGE });
     expect(res.error).toMatch(/temporarily unavailable/i);
     expect(res.error).not.toMatch(/too many/i);
-    expect(res.retryAfterSeconds).toBeUndefined();
+    // An unreadable budget refuses outright: nothing about the address is looked up.
+    expect(await memberStoreCallOrder()).toEqual([]);
   });
 
   it("says 'unavailable' when the shared address budget cannot be read", async () => {
@@ -159,21 +190,37 @@ describe("registerAction on the shared budgets", () => {
     expect(res.retryAfterSeconds).toBeUndefined();
     // Refused at the address budget: the email budget is never read.
     expect(prismaDouble.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(await memberStoreCallOrder()).toEqual([]);
   });
 
-  it("spends both budgets in the shared table before checking the invite code", async () => {
+  it("spends both budgets in the shared table before any member lookup", async () => {
     vi.stubEnv("TRUSTED_PROXY_HEADER", "x-real-ip");
     requestHeaders.current = new Headers({ "x-real-ip": "203.0.113.9" });
     prismaDouble.$queryRaw.mockResolvedValue([{ count: 1, retryAfterSeconds: 60 }]);
     const { rateLimitKeyDigest } = await subject();
+    const { ACCESS_REQUEST_RECEIVED_MESSAGE } = await import("@/lib/domain/member");
 
     const res = await attempt("both-budgets@test.com");
 
-    expect(res.error).toMatch(/valid staff invite code is required/);
+    expect(res).toStrictEqual({ success: true, message: ACCESS_REQUEST_RECEIVED_MESSAGE });
     expect(prismaDouble.$queryRaw.mock.calls.map((call) => call[1])).toEqual([
       rateLimitKeyDigest("register:ip:203.0.113.9"),
       rateLimitKeyDigest("register:email:both-budgets@test.com"),
     ]);
+    const lookups = await memberStoreCallOrder();
+    expect(lookups.length).toBeGreaterThan(0);
+    expect(Math.max(...prismaDouble.$queryRaw.mock.invocationCallOrder)).toBeLessThan(Math.min(...lookups));
+  });
+
+  it("refuses a spent email budget without looking the address up", async () => {
+    // No trusted proxy header, so the email budget is the only one that runs.
+    prismaDouble.$queryRaw.mockResolvedValueOnce([{ count: 6, retryAfterSeconds: 23 }]);
+
+    const res = await attempt("spent-email@test.com");
+
+    expect(res.error).toMatch(/^Too many access requests/);
+    expect(res.retryAfterSeconds).toBe(23);
+    expect(await memberStoreCallOrder()).toEqual([]);
   });
 
   it("spends the address budget in the shared table, digested", async () => {
@@ -184,7 +231,7 @@ describe("registerAction on the shared budgets", () => {
 
     const res = await attempt("fresh-address@test.com");
 
-    expect(res.error).toMatch(/Too many registration attempts/);
+    expect(res.error).toMatch(/^Too many access requests/);
     expect(res.retryAfterSeconds).toBe(37);
     expect(prismaDouble.$queryRaw).toHaveBeenCalledTimes(1);
     const { rateLimitKeyDigest } = await subject();

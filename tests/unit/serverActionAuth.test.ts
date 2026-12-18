@@ -45,7 +45,8 @@ const AUTH_TOKENS = [
 const INTENTIONALLY_PUBLIC: Record<string, string> = {
   // Authentication itself cannot require a session.
   loginAction: "establishes the session",
-  registerAction: "account creation",
+  requestAccessAction:
+    "records a PENDING access request (#322); creates no usable account, sets no session, and answers every address alike",
   logoutAction: "clears the session; safe for anyone",
   getCurrentUserAction: "returns the caller's own session or null",
   acceptInvitation:
@@ -184,6 +185,26 @@ describe("server action authorization", () => {
     const names = new Set(actions.map((a) => a.name));
     const stale = Object.keys(INTENTIONALLY_PUBLIC).filter((n) => !names.has(n));
     expect(stale).toEqual([]);
+  });
+
+  it("gates approving and rejecting an access request on MANAGE_MEMBERS", () => {
+    // The public form only records a request; these two decide it. Either one reachable without
+    // MANAGE_MEMBERS would let a stranger approve their own request, so they are named here
+    // rather than left to the general sweep, which would also pass for a weaker permission.
+    const decisions = [
+      ["approveAccessRequest", "inviteFromAccessRequest("],
+      ["rejectAccessRequest", "rejectAccessRequestRecord("],
+    ] as const;
+    for (const [name, write] of decisions) {
+      const found = actions.filter((a) => a.name === name);
+      expect(found.map((a) => a.file), `${name} should be a server action in members.ts`).toEqual(["members.ts"]);
+      expect(INTENTIONALLY_PUBLIC, `${name} must not be public`).not.toHaveProperty(name);
+
+      // Checked before the write it guards, not merely somewhere in the body.
+      const gate = found[0].body.indexOf("requirePermission(PERMISSIONS.MANAGE_MEMBERS)");
+      expect(gate, `${name} must call requirePermission(PERMISSIONS.MANAGE_MEMBERS)`).toBeGreaterThanOrEqual(0);
+      expect(gate, `${name} must check the permission before ${write}`).toBeLessThan(found[0].body.indexOf(write));
+    }
   });
 
   it("does not expose an ungated settings reader", () => {

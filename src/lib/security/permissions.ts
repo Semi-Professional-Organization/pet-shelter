@@ -61,6 +61,10 @@ export const USER_STATUSES = {
   ACTIVE: "ACTIVE",
   INVITED: "INVITED",
   SUSPENDED: "SUSPENDED",
+  /** An access request from the public form, awaiting a Super Admin (#322). */
+  PENDING: "PENDING",
+  /** A declined access request, kept as a record. */
+  REJECTED: "REJECTED",
 } as const;
 
 export type UserStatus = (typeof USER_STATUSES)[keyof typeof USER_STATUSES];
@@ -220,5 +224,6 @@ export function isCanonicalRole(role: unknown): role is CanonicalRole {
 
 /** True when `status` is a valid `UserStatus`. */
 export function isUserStatus(status: unknown): status is UserStatus {
-  return typeof status === "string" && status in USER_STATUSES;
+  // Own keys only: `in` walks the prototype chain, so "constructor" or "toString" passed.
+  return typeof status === "string" && Object.hasOwn(USER_STATUSES, status);
 }

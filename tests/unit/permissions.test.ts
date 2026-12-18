@@ -72,6 +72,20 @@ describe("Role normalisation", () => {
     expect(isUserStatus("SUSPENDED")).toBe(true);
     expect(isUserStatus("DELETED")).toBe(false);
   });
+
+  it("classifies the access request statuses as user statuses (#322)", () => {
+    // A PENDING or REJECTED users row is an access request; a guard that did not know the
+    // status would read the row as malformed rather than as a request.
+    expect(isUserStatus("PENDING")).toBe(true);
+    expect(isUserStatus("REJECTED")).toBe(true);
+  });
+
+  it("does not accept a property USER_STATUSES only inherits", () => {
+    // `status in USER_STATUSES` walked the prototype chain, so these passed as statuses.
+    for (const inherited of ["constructor", "toString", "hasOwnProperty", "__proto__"]) {
+      expect(isUserStatus(inherited)).toBe(false);
+    }
+  });
 });
 
 describe("Role -> permission matrix", () => {
