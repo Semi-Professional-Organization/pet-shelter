@@ -91,11 +91,12 @@ With no `RESEND_API_KEY`, `src/lib/email.ts` writes an `EMAIL_SENT` audit row wi
 **not the body, so no link can be recovered from logs**. In production that means:
 
 - **Staff invitations cannot be delivered.** "Invite" in Staff & Permissions creates a pending
-  account whose link nobody receives. Do not use it to create the Super Admin.
+  account whose link nobody receives, and approving an access request (#322) sends the same
+  invitation. Do not use either to create the Super Admin.
 - Applicants get no confirmation, staff get no new-application alert, donors get no e-receipt email,
   and sponsors get no welcome or photo updates. The records themselves are still written.
 
-Enabling email is `docs/runbooks/EMAIL_DELIVERABILITY_BEST_PRACTICES.md`. Until then, use §4.
+Enabling email is `docs/runbooks/EMAIL_DELIVERABILITY_BEST_PRACTICES.md`. Until then, use §5.
 
 ## 3. Which seeded accounts to expect
 
@@ -115,6 +116,9 @@ marked "later seed" exist only if it was run again. Check the roster in Staff & 
 ## 4. Procedure A — in the app (recommended; every step is audited)
 
 Do this **before** the published-password fix deploys.
+
+> **No longer applies; kept as the record of what it was.** #322 (2026-12-16) removed the invite
+> code step 1 needs, and PR #46 is on `main`, so production refuses step 3's password. Use §5.
 
 1. **Get the invite code.** Vercel → the project → Settings → Environment Variables →
    `STAFF_INVITE_SECRET` (Production). If Vercel shows it as a sensitive value that cannot be

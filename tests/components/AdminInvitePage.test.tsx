@@ -8,7 +8,6 @@ const mocks = vi.hoisted(() => ({ acceptInvitation: vi.fn(), enterAdminConsole: 
 vi.mock("@/actions/members", () => ({ acceptInvitation: mocks.acceptInvitation }));
 vi.mock("@/actions/auth", () => ({
   loginAction: vi.fn(),
-  registerAction: vi.fn(),
   logoutAction: vi.fn(),
   getCurrentUserAction: vi.fn(),
 }));

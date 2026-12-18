@@ -108,6 +108,7 @@ Rejecting the alternatives, briefly:
 > `STAFF_INVITE_SECRET` is reported at boot with `console.error` and disables only its own feature,
 > because failing the boot for them took every public page down on 2026-10-17. Each accessor still
 > refuses per call. See `tasks/decisions/2026-10-27-only-the-session-secret-can-stop-the-boot.md`.
+> Since 2026-12-16 (#322) there is no `STAFF_INVITE_SECRET`; only `ADMIN_SECRET_KEY` is logged.
 
 ---
 
@@ -139,6 +140,12 @@ currently enforces it.
 > `.env.example` placeholder, or one of the hardcoded fallbacks in the table above, exactly or
 > with its quotes left on. A value of only quote marks now reads as unset, for all three. See
 > `tasks/decisions/2026-10-17-the-staff-invite-code-length-is-the-operators-call.md`.
+
+> **Superseded in part, 2026-12-16.** `STAFF_INVITE_SECRET`, `getStaffInviteSecret()` and
+> `allowShort` are gone. #322 replaced staff sign-up by invite code with an access request that a
+> Super Admin approves, so §3.2 and §3.4 describe code that no longer exists, and the secrets module
+> now resolves two secrets. See
+> `tasks/decisions/2026-12-16-staff-sign-up-is-a-request-not-an-invite-code.md`.
 
 ### 3.2 Rewrite the invite guard — `src/actions/auth.ts`
 

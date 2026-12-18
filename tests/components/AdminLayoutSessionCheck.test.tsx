@@ -7,7 +7,6 @@ const actions = vi.hoisted(() => ({ getCurrentUserAction: vi.fn() }));
 vi.mock("@/actions/auth", () => ({
   getCurrentUserAction: actions.getCurrentUserAction,
   loginAction: vi.fn(),
-  registerAction: vi.fn(),
   logoutAction: vi.fn(),
 }));
 vi.mock("@/actions/settings", () => ({

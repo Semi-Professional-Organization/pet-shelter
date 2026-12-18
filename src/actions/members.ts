@@ -23,7 +23,9 @@ import {
   createInvitedMember,
   findMemberByEmail,
   findMemberById,
+  inviteFromAccessRequest,
   listMemberRecords,
+  rejectAccessRequestRecord,
   reissueInvite,
   updateMemberRoleRecord,
   updateMemberStatusRecord,
@@ -33,7 +35,9 @@ import {
 } from "@/lib/server/memberStore";
 import {
   acceptInvitationSchema,
+  approveAccessRequestSchema,
   inviteMemberSchema,
+  rejectAccessRequestSchema,
   toggleMemberStatusSchema,
   updateMemberRoleSchema,
 } from "@/lib/validations/member";
@@ -92,6 +96,23 @@ function toFailure(error: unknown, fallback: string): ActionResult<never> {
   return { success: false, error: fallback, status: 500 };
 }
 
+/**
+ * PENDING and REJECTED rows are access requests, not members. Their only ways forward are
+ * Approve, Reject and Invite; the role and status controls would otherwise let "Reactivate"
+ * approve a stranger without an invitation (and audit it as a reactivation), or "Suspend"
+ * overwrite a declined request's record.
+ */
+function refuseAccessRequestTarget(target: MemberRecord): ActionResult<never> | null {
+  if (target.status === USER_STATUSES.PENDING || target.status === USER_STATUSES.REJECTED) {
+    return {
+      success: false,
+      error: "This is an access request, not a member. Use Approve or Reject instead.",
+      status: 409,
+    };
+  }
+  return null;
+}
+
 /* -------------------------------------------------------------------------- */
 /*  Read                                                                      */
 /* -------------------------------------------------------------------------- */
@@ -147,7 +168,9 @@ export async function inviteMember(
     }
 
     const existing = await findMemberByEmail(parsed.data.email);
-    if (existing) {
+    const isRequest =
+      existing?.status === USER_STATUSES.PENDING || existing?.status === USER_STATUSES.REJECTED;
+    if (existing && !isRequest) {
       return {
         success: false,
         error: `${parsed.data.email} already has a staff account (${existing.status.toLowerCase()}).`,
@@ -155,12 +178,31 @@ export async function inviteMember(
       };
     }
 
-    const { member, token, expiresAt } = await createInvitedMember({
-      email: parsed.data.email,
-      name: parsed.data.name,
-      role: parsed.data.role,
-      invitedBy: actor.id,
-    });
+    // An address that once asked for access — still waiting, lapsed, or declined — is invited on
+    // the same row, so its request history stays attached to the member it became.
+    const issued = existing
+      ? await inviteFromAccessRequest({
+          userId: existing.id,
+          role: parsed.data.role,
+          invitedBy: actor.id,
+          mode: "invite",
+          name: parsed.data.name,
+        })
+      : await createInvitedMember({
+          email: parsed.data.email,
+          name: parsed.data.name,
+          role: parsed.data.role,
+          invitedBy: actor.id,
+        });
+    if (!issued) {
+      // The request was approved or invited by someone else between the read and the write.
+      return {
+        success: false,
+        error: `${parsed.data.email} was just handled by another administrator. Refresh the list.`,
+        status: 409,
+      };
+    }
+    const { member, token, expiresAt } = issued;
 
     const emailResult = await sendStaffInvitationEmail({
       email: member.email,
@@ -187,6 +229,7 @@ export async function inviteMember(
         inviteExpiresAt: expiresAt.toISOString(),
         emailDispatched: emailResult.success,
         emailSimulated: Boolean(emailResult.simulated),
+        ...(existing ? { fromAccessRequestStatus: existing.status } : {}),
       },
     });
 
@@ -198,7 +241,7 @@ export async function inviteMember(
       return {
         success: true,
         data: member,
-        error: `Account created, but the invitation email failed to send (${emailResult.error}). Use "Resend Invitation".`,
+        error: `Account created, but the invitation email failed to send (${emailResult.error}). Use "Resend" on their row.`,
         status: 201,
       };
     }
@@ -313,6 +356,8 @@ export async function updateMemberRole(
     if (!target) {
       return { success: false, error: "Staff member not found.", status: 404 };
     }
+    const requestRefusal = refuseAccessRequestTarget(target);
+    if (requestRefusal) return requestRefusal;
 
     if (target.role === parsed.data.newRole) {
       return { success: true, data: target, status: 200 };
@@ -393,6 +438,8 @@ export async function toggleMemberStatus(
     if (!target) {
       return { success: false, error: "Staff member not found.", status: 404 };
     }
+    const requestRefusal = refuseAccessRequestTarget(target);
+    if (requestRefusal) return requestRefusal;
 
     if (target.id === actor.id && nextStatus === USER_STATUSES.SUSPENDED) {
       return {
@@ -451,6 +498,167 @@ export async function toggleMemberStatus(
     return { success: true, data: updated, status: 200 };
   } catch (error) {
     return toFailure(error, "Failed to update member status.");
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Access requests (#322)                                                    */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * What a decision on an access request answers when its conditional write matched nothing: a
+ * second administrator decided first, the request lapsed, or the requester renewed it after the
+ * page was loaded. Each of these is fixed by reloading the list, which the action does too.
+ */
+const ACCESS_REQUEST_CHANGED_MESSAGE =
+  "This request was already handled, or it has changed. Refresh the list.";
+
+/**
+ * Approves a live access request: it becomes an ordinary INVITED member with the chosen role,
+ * and the invitation email goes out. The requester gets access only by using that link, which
+ * is what proves they own the address — the request itself proved nothing.
+ *
+ * `expectedExpiresAt` is the request's `accessRequestExpiresAt` exactly as the page received it.
+ * The write is conditional on the row still being that live PENDING request. A second
+ * administrator approving or rejecting at the same moment, approval of a request that has just
+ * lapsed, or approval of a request renewed since the page loaded changes nothing and answers 409.
+ */
+export async function approveAccessRequest(
+  userId: string,
+  role: CanonicalRole,
+  expectedExpiresAt: string
+): Promise<ActionResult<MemberRecord>> {
+  try {
+    const actor = await requirePermission(PERMISSIONS.MANAGE_MEMBERS);
+
+    const parsed = approveAccessRequestSchema.safeParse({ userId, role, expectedExpiresAt });
+    if (!parsed.success) {
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message ?? "Invalid approval.",
+        status: 400,
+      };
+    }
+
+    // Bound outbound mail per administrator, on the same budget as inviting.
+    const limit = checkRateLimit(`invite-member:${actor.id}`, 10, 60_000);
+    if (!limit.success) {
+      return {
+        success: false,
+        error: `Too many invitations sent. Please wait ${limit.retryAfterSeconds} seconds.`,
+        status: 429,
+      };
+    }
+
+    const issued = await inviteFromAccessRequest({
+      userId: parsed.data.userId,
+      role: parsed.data.role,
+      invitedBy: actor.id,
+      mode: "approve",
+      expectedExpiresAt: new Date(parsed.data.expectedExpiresAt),
+    });
+    if (!issued) {
+      // The page is stale, so it is re-rendered rather than left offering the same dead buttons.
+      revalidatePath(MEMBERS_PATH);
+      return { success: false, error: ACCESS_REQUEST_CHANGED_MESSAGE, status: 409 };
+    }
+    const { member, token, expiresAt } = issued;
+
+    const emailResult = await sendStaffInvitationEmail({
+      email: member.email,
+      name: member.name,
+      roleLabel: ROLE_LABELS[member.role],
+      roleDescription: ROLE_DESCRIPTIONS[member.role],
+      token,
+      expiresAt,
+      invitedByName: actor.name,
+      userId: member.id,
+    });
+
+    recordAuditLog({
+      actorId: actor.id,
+      actorEmail: actor.email,
+      actorRole: actor.role,
+      action: "MEMBER_REQUEST_APPROVED",
+      entity: "User",
+      entityId: member.id,
+      details: {
+        memberEmail: member.email,
+        memberName: member.name,
+        assignedRole: member.role,
+        inviteExpiresAt: expiresAt.toISOString(),
+        emailDispatched: emailResult.success,
+        emailSimulated: Boolean(emailResult.simulated),
+      },
+    });
+
+    revalidatePath(MEMBERS_PATH);
+
+    if (!emailResult.success) {
+      // The invitation exists and is resendable, so this is a partial success, as in inviteMember.
+      return {
+        success: true,
+        data: member,
+        error: `Request approved, but the invitation email failed to send (${emailResult.error}). Use "Resend" on their row.`,
+        status: 200,
+      };
+    }
+
+    return { success: true, data: member, status: 200 };
+  } catch (error) {
+    return toFailure(error, "Failed to approve the access request.");
+  }
+}
+
+/**
+ * Declines an access request, lapsed or not. The row is kept as a record (owner's decision,
+ * #322) with its name, address and note; who declined it and when is this audit entry. The
+ * address can still be let in later through Invite, which reuses the row.
+ *
+ * `expectedExpiresAt` is the request's `accessRequestExpiresAt` exactly as the page received it,
+ * so a Reject aimed at a lapsed request cannot land on the fresh one the requester has since
+ * renewed it into, whose note nobody has read. That answers 409, like a decision someone else
+ * made first.
+ */
+export async function rejectAccessRequest(
+  userId: string,
+  expectedExpiresAt: string
+): Promise<ActionResult<MemberRecord>> {
+  try {
+    const actor = await requirePermission(PERMISSIONS.MANAGE_MEMBERS);
+
+    const parsed = rejectAccessRequestSchema.safeParse({ userId, expectedExpiresAt });
+    if (!parsed.success) {
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message ?? "Invalid request.",
+        status: 400,
+      };
+    }
+
+    const rejected = await rejectAccessRequestRecord(
+      parsed.data.userId,
+      new Date(parsed.data.expectedExpiresAt)
+    );
+    if (!rejected) {
+      revalidatePath(MEMBERS_PATH);
+      return { success: false, error: ACCESS_REQUEST_CHANGED_MESSAGE, status: 409 };
+    }
+
+    recordAuditLog({
+      actorId: actor.id,
+      actorEmail: actor.email,
+      actorRole: actor.role,
+      action: "MEMBER_REQUEST_REJECTED",
+      entity: "User",
+      entityId: rejected.id,
+      details: { memberEmail: rejected.email, memberName: rejected.name },
+    });
+
+    revalidatePath(MEMBERS_PATH);
+    return { success: true, data: rejected, status: 200 };
+  } catch (error) {
+    return toFailure(error, "Failed to reject the access request.");
   }
 }
 

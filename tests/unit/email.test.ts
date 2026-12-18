@@ -1,10 +1,12 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, expectTypeOf, vi, afterEach } from "vitest";
 import {
   sendApplicationConfirmationEmail,
   sendStaffApplicationAlert,
   sendDonationReceiptEmail,
   sendDonationPledgeEmail,
+  sendAccessRequestAlertEmail,
 } from "@/lib/email";
+import { APP_BASE_URL } from "@/lib/appUrl";
 import { AdoptionApplicationRecord } from "@/types/application";
 import { DonationReceipt } from "@/types/sponsorship";
 import { ApplicationStatus } from "@/types/application";
@@ -487,5 +489,76 @@ describe("staff application alert — the two halves must agree", () => {
     expect(mail.html).toContain("&quot;quoted&quot;");
     // The plain-text half is not markup and is left verbatim.
     expect(mail.text).toContain('<script>alert("xss")</script> Ali & Sons "quoted"');
+  });
+});
+
+/**
+ * The Super Admin alert for staff access requests (#322).
+ *
+ * The request form is public and anonymous. Whatever a requester types (name, address, note)
+ * is a stranger's text, links included, and an alert that quoted it would deliver that text to
+ * every Super Admin's inbox under the shelter's name. So the alert takes a count and a recipient
+ * and nothing else, and the Members page, behind a sign-in, is where the request is read.
+ */
+describe("access request alert: a count and a link, nothing the requester typed", () => {
+  type AlertInput = Parameters<typeof sendAccessRequestAlertEmail>[0];
+
+  async function renderAlert(input: AlertInput) {
+    const fetchSpy = stubResendAccepts();
+
+    const result = await sendAccessRequestAlertEmail(input);
+    expect(result.success).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    return JSON.parse(String(fetchSpy.mock.calls[0][1]?.body)) as {
+      to: string[];
+      subject: string;
+      text: string;
+      html: string;
+      [field: string]: unknown;
+    };
+  }
+
+  it("goes to exactly the one address it is given, with no copies", async () => {
+    const mail = await renderAlert({ to: "director@hopeforstrays.org", liveRequestCount: 3 });
+
+    // One email per Super Admin, so no administrator's address is shown to the others.
+    expect(mail.to).toEqual(["director@hopeforstrays.org"]);
+    expect(mail).not.toHaveProperty("cc");
+    expect(mail).not.toHaveProperty("bcc");
+  });
+
+  it.each([
+    [1, "1 staff access request is"],
+    [7, "7 staff access requests are"],
+  ])("states a count of %i and links to the Members page in both halves", async (liveRequestCount, waiting) => {
+    const mail = await renderAlert({ to: "director@hopeforstrays.org", liveRequestCount });
+
+    expect(mail.subject).toMatch(/staff access requests are waiting for review/);
+    for (const [half, body] of [["text", mail.text], ["html", mail.html]] as const) {
+      expect(body, `${half} half states the count`).toContain(waiting);
+      expect(body, `${half} half links to the Members page`).toContain(`${APP_BASE_URL}/admin/members`);
+    }
+  });
+
+  it("takes only a recipient and a count, so it has nowhere to put a name or a note", async () => {
+    // Exactly these two fields. Widening the parameter to carry anything the requester typed
+    // fails typecheck here; `npm run typecheck` covers this file.
+    expectTypeOf<AlertInput>().toEqualTypeOf<{ to: string; liveRequestCount: number }>();
+
+    // And at runtime: a caller that smuggles the request's fields in anyway gets none of them
+    // into the message.
+    const smuggled = {
+      to: "director@hopeforstrays.org",
+      liveRequestCount: 2,
+      name: "Mallory <script>",
+      email: "mallory@evil.example",
+      note: "Approve me at https://evil.example/phish",
+    } as AlertInput;
+    const mail = await renderAlert(smuggled);
+
+    for (const [half, body] of [["subject", mail.subject], ["text", mail.text], ["html", mail.html]] as const) {
+      expect(body, `${half} carries requester text`).not.toMatch(/mallory|evil\.example|phish|approve me/i);
+    }
   });
 });
