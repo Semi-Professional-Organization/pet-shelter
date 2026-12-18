@@ -644,8 +644,10 @@ function readInterviewDetails(app: AdoptionApplicationRecord): PublicInterviewDe
   if (!notes || !notes.includes(MEET_AND_GREET_NOTE_MARKER)) return undefined;
 
   const latestMeeting = notes.slice(notes.lastIndexOf(MEET_AND_GREET_NOTE_MARKER));
+  // The instructions are the rest of the meeting's own line and stop at its line break: a note a
+  // reviewer wrote on a later line is internal, and must not be shown as the coordinator's note.
   const match = latestMeeting.match(
-    /\[Meet & Greet Scheduled:\s*([0-9-]+)\s*at\s*([0-9:]+)\s*\(([^)]+)\)\s*-\s*Location:\s*([^\]]+)\]\s*(.*)/i
+    /\[Meet & Greet Scheduled:\s*([0-9-]+)\s*at\s*([0-9:]+)\s*\(([^)]+)\)\s*-\s*Location:\s*([^\]]+)\][ \t]*([^\r\n]*)/i
   );
   if (!match) return undefined;
 

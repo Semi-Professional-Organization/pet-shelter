@@ -143,4 +143,26 @@ describe("the tracking lookup", () => {
     });
     expect(JSON.stringify(result)).not.toContain(REVIEW_NOTES);
   });
+
+  /**
+   * A meeting scheduled with no instructions, and a reviewer's note written under it later. The
+   * legacy reader took the instructions as everything after the meeting's closing bracket, and
+   * its `\s*` crossed the line break, so the note below became the applicant's "Coordinator
+   * Note" (review round 8 of #334). Instructions are the rest of the meeting's own line only.
+   */
+  it("does not take a note on a later line as the meeting's instructions", async () => {
+    databaseHolds({
+      ...ROW,
+      status: "UNDER_REVIEW",
+      adminReviewNotes:
+        "[Meet & Greet Scheduled: 2026-12-20 at 10:00 (In-Person Visit) - Location: Shelter]\n\n" +
+        REVIEW_NOTES,
+    });
+
+    const result = await lookupApplicationStatusAction({ referenceId: ROW.referenceCode!, email: ROW.email });
+
+    expect(result.data?.interviewDetails).toMatchObject({ interviewDate: "2026-12-20", location: "Shelter" });
+    expect(result.data?.interviewDetails?.coordinatorNotes).toBeUndefined();
+    expect(JSON.stringify(result)).not.toContain(REVIEW_NOTES);
+  });
 });
