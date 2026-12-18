@@ -29,7 +29,11 @@ describe("requestStaffAccess", () => {
   beforeEach(() => {
     for (const action of Object.values(actions)) action.mockReset();
     localStorage.clear();
-    setItem = vi.spyOn(localStorage, "setItem");
+    // Spy where setItem lives. jsdom's Storage (Node 24, CI) inherits it, and defining an own
+    // `setItem` there stores an ITEM named "setItem" instead of installing the spy, so writes
+    // bypass it. The setup's shim (Node 26) owns it. The probe below proves the spy sees writes.
+    const owner = Object.hasOwn(localStorage, "setItem") ? localStorage : Object.getPrototypeOf(localStorage);
+    setItem = vi.spyOn(owner, "setItem");
     // jsdom implements no navigation, and this version reports an attempt straight to stderr.
     stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
   });
@@ -51,6 +55,15 @@ describe("requestStaffAccess", () => {
     expect(navigations()).toEqual([]);
     expect(routerMock.push).not.toHaveBeenCalled();
   }
+
+  it("sees a write to storage, and the spy itself stores nothing", () => {
+    // The probe the storage checks rely on: without it, a spy that never installed would let
+    // "nothing was cached" pass whatever the wrapper wrote.
+    expect(localStorage.length).toBe(0);
+    localStorage.setItem("probe", "1");
+    expect(setItem).toHaveBeenCalledWith("probe", "1");
+    expect(localStorage.length).toBe(1);
+  });
 
   it("watches for navigation the way jsdom reports it", () => {
     // The probe the other cases rely on: a real `enterAdminConsole` is seen. If jsdom moves
