@@ -11,6 +11,7 @@ import { getPetById, updatePet, updatePetStatus } from "@/actions/pets";
 import { findServerPetById, findServerPetByIdAsync, updateServerPet } from "@/lib/server/petRepository";
 import { dispatchPetPhotoUpdate } from "@/lib/domain/photoUpdateDispatch";
 import { getAuditLogs } from "@/lib/domain/auditLog";
+import { petFormSchema } from "@/lib/validations/pet";
 
 /**
  * Tier 3a — the admin pet edit and status change start from the database, write with the stored
@@ -137,14 +138,17 @@ describe("when the mirror and the database disagree", () => {
     expect(findServerPetById(PET_ID)?.customQrUrl).not.toBe("https://example.test/newer-qr.png");
   });
 
-  it("a status change writes the status column and nothing else", async () => {
+  // The write gained the three rehabilitation columns on purpose (#208): `newerRow()` carries
+  // rehabilitation fields on an Available animal, the shape a status change used to leave, and a
+  // status that is not rehabilitation clears them. Still no other column.
+  it("a status change writes the status, clears rehabilitation fields, and nothing else", async () => {
     const result = await updatePetStatus(PET_ID, "Pending");
 
     expect(result).toEqual({ success: true });
     const { where, data } = statusWriteCall();
     // Conditional on the status it was read with, so a change in between matches no row.
     expect(where).toEqual({ id: PET_ID, status: "Available" });
-    expect(data).toEqual({ status: "Pending" });
+    expect(data).toEqual({ status: "Pending", rehabStage: null, rehabStageMs: null, rehabProgressPercent: null });
     expect(double.pet.update).not.toHaveBeenCalled();
     expect(double.petUpdate.deleteMany).not.toHaveBeenCalled();
     expect(double.medicalTimelineEvent.deleteMany).not.toHaveBeenCalled();
@@ -153,6 +157,7 @@ describe("when the mirror and the database disagree", () => {
       status: "Pending",
       description: "Edited on another instance after this one loaded the fixture.",
     });
+    expect(findServerPetById(PET_ID)?.rehabStage).toBeUndefined();
   });
 
   it("an edit carries over the database's birthDateIsEstimate, not the mirror's", async () => {
@@ -172,6 +177,8 @@ describe("when the mirror and the database disagree", () => {
 
 describe("an edit that omits a key the form usually sends (#212)", () => {
   it("keeps the stored gallery, QR, archive state and featured flag", async () => {
+    // Changed on purpose (#306): the edit no longer writes the archive pair at all, so the stored
+    // pair is kept by the database rather than written back from the edit's copy.
     const archivedAt = new Date("2026-10-01T00:00:00.000Z");
     double.pet.findUnique.mockResolvedValue({
       ...newerRow(),
@@ -192,10 +199,11 @@ describe("an edit that omits a key the form usually sends (#212)", () => {
 
     expect(result.success).toBe(true);
     const { data } = petUpdateCall();
+    expect(data).not.toHaveProperty("isArchived");
+    expect(data).not.toHaveProperty("deletedAt");
     expect(data).toMatchObject({
       galleryImages: ["https://example.test/newer-gallery.jpg"],
       customQrUrl: "https://example.test/newer-qr.png",
-      isArchived: true,
       featured: true,
       vaccinated: false,
       energyLevel: "High",
@@ -207,11 +215,9 @@ describe("an edit that omits a key the form usually sends (#212)", () => {
       isArchived: true,
       featured: true,
     });
-    // The stored archive time, in what is written and in what is returned: not cleared, and not
-    // replaced by another moment. Exact to the second only: the kept value round-trips through
-    // `Date.toString()` and loses its milliseconds, which this whole-second fixture cannot see
-    // (tasks/open/a-pet-edit-round-trips-deletedat-through-date-tostring.md).
-    expect(new Date(data.deletedAt as Date).toISOString()).toBe(new Date(archivedAt).toISOString());
+    // The stored archive time in what is returned: not cleared, and not replaced by another
+    // moment. Nothing writes it, so its milliseconds survive; `pets.postgres.test.ts` pins that
+    // against a real column.
     expect(new Date(result.data!.deletedAt!).toISOString()).toBe(new Date(archivedAt).toISOString());
   });
 
@@ -305,7 +311,10 @@ describe("a write that writes nothing", () => {
     const result = await updatePetStatus(PET_ID, "Available");
 
     expect(result).toEqual({ success: true });
-    expect(statusWriteCall()).toEqual({ where: { id: PET_ID }, data: { status: "Available" } });
+    expect(statusWriteCall()).toEqual({
+      where: { id: PET_ID },
+      data: { status: "Available", rehabStage: null, rehabStageMs: null, rehabProgressPercent: null },
+    });
   });
 });
 
@@ -349,12 +358,14 @@ describe("updateServerPet", () => {
 
     // The row it was conditional on, with the one column it wrote.
     expect(stored).toMatchObject({ status: "Pending", description: pet.description });
-    // The permanent audit row records only the change this write made.
+    // The permanent audit row records only the change this write made: the status, and since #208
+    // the rehabilitation fields `newerRow()` carries on an animal that is not under care, which a
+    // status that is not rehabilitation clears.
     const { before, after } = getAuditLogs(1)[0].details as Record<string, Record<string, unknown>>;
     const changed = Object.keys(after).filter(
       (key) => JSON.stringify(after[key]) !== JSON.stringify(before[key])
     );
-    expect(changed).toEqual(["status"]);
+    expect(changed.sort()).toEqual(["rehabProgressPercent", "rehabStage", "rehabStageMs", "status"]);
     // The mirror is not reverted to the baseline's description.
     expect(findServerPetById(PET_ID)).toMatchObject({
       status: "Pending",
@@ -426,5 +437,91 @@ describe("photo notifications", () => {
     expect(result.success).toBe(true);
     expect(dispatchPetPhotoUpdate).toHaveBeenCalledTimes(1);
     expect(vi.mocked(dispatchPetPhotoUpdate).mock.calls[0][0].newImageUrls).toEqual([added]);
+  });
+});
+
+describe("a screen that was already stale when the admin acted (#291)", () => {
+  /** The row after an approval, as every other instance and the database now hold it. */
+  const adopted = () => ({ ...newerRow(), status: "Adopted" as const, rehabStage: null, rehabStageMs: null, rehabProgressPercent: null });
+
+  it("refuses a status change from a table that still showed Available, and writes nothing", async () => {
+    double.pet.findUnique.mockResolvedValue(adopted());
+
+    const result = await updatePetStatus(PET_ID, "Available", { status: "Available" });
+
+    expect(result.success).toBe(false);
+    expect(result.error).toMatch(/changed to Adopted since your screen loaded it/);
+    expect(double.pet.updateMany).not.toHaveBeenCalled();
+    expect(getAuditLogs(5).filter((e) => e.action === "PET_UPDATED")).toEqual([]);
+  });
+
+  it("refuses an edit from a form opened before the approval, and writes nothing", async () => {
+    double.pet.findUnique.mockResolvedValue(adopted());
+
+    const result = await updatePet(PET_ID, editForm(), undefined, { status: "Available" });
+
+    expect(result.success).toBe(false);
+    expect(result.error).toMatch(/changed to Adopted/);
+    expect(double.pet.update).not.toHaveBeenCalled();
+    expect(double.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("accepts a screen that showed the stored status, the legacy spelling included", async () => {
+    double.pet.findUnique.mockResolvedValue({ ...newerRow(), status: "In_Rehabilitation" });
+
+    const result = await updatePetStatus(PET_ID, "Available", { status: "Rehabilitation" });
+
+    expect(result).toEqual({ success: true });
+    expect(statusWriteCall().where).toEqual({ id: PET_ID, status: "In_Rehabilitation" });
+  });
+});
+
+describe("a status change out of rehabilitation (#208)", () => {
+  it("clears the rehabilitation fields in the write and the mirror, and the pet then passes the form", async () => {
+    double.pet.findUnique.mockResolvedValue({ ...newerRow(), status: "In_Rehabilitation" });
+
+    const result = await updatePetStatus(PET_ID, "Available", { status: "In Rehabilitation" });
+
+    expect(result).toEqual({ success: true });
+    expect(statusWriteCall().data).toEqual({ status: "Available", rehabStage: null, rehabStageMs: null, rehabProgressPercent: null });
+    const mirrored = findServerPetById(PET_ID)!;
+    expect(mirrored).toMatchObject({ status: "Available" });
+    expect(mirrored.rehabStage).toBeUndefined();
+    expect(mirrored.rehabProgressPercent).toBeUndefined();
+    const form = {
+      ...editForm(),
+      status: mirrored.status,
+      rehabStage: mirrored.rehabStage,
+      rehabStageMs: mirrored.rehabStageMs,
+      rehabProgressPercent: mirrored.rehabProgressPercent,
+    };
+    expect(petFormSchema.safeParse(form).success).toBe(true);
+  });
+
+  it("leaves the rehabilitation columns alone on a move into rehabilitation", async () => {
+    const result = await updatePetStatus(PET_ID, "In Rehabilitation", { status: "Available" });
+
+    expect(result).toEqual({ success: true });
+    expect(statusWriteCall().data).toEqual({ status: "In_Rehabilitation" });
+  });
+});
+
+describe("an edit from a stale row of an archived animal (#306, #305)", () => {
+  const archivedAt = new Date("2026-11-01T10:20:30.456Z");
+
+  it("leaves the animal archived whatever archive state the payload carries", async () => {
+    double.pet.findUnique.mockResolvedValue({ ...newerRow(), isArchived: true, deletedAt: archivedAt });
+    // What a dialog built from a pre-archive copy of the row used to submit, and what an untrusted
+    // caller can still send: a consistent "not archived" pair, then a lone flag, then a bad date.
+    for (const pair of [{ isArchived: false, deletedAt: null }, { isArchived: false }, { deletedAt: "not a date" }]) {
+      double.pet.update.mockClear();
+      const result = await updatePet(PET_ID, { ...editForm(), ...pair } as ReturnType<typeof editForm>);
+
+      expect(result.success, JSON.stringify(pair)).toBe(true);
+      const { data } = petUpdateCall();
+      expect(data).not.toHaveProperty("isArchived");
+      expect(data).not.toHaveProperty("deletedAt");
+      expect(result.data?.isArchived).toBe(true);
+    }
   });
 });

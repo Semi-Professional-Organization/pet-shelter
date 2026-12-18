@@ -9,7 +9,8 @@ import {
 } from "@/lib/validations/pet";
 import { Pet } from "@/types/pet";
 import { matchesStatusFilter } from "@/lib/presentation/petStatusPresentation";
-import { buildNewPet, mergePetEdit } from "@/lib/domain/petEdit";
+import { buildNewPet, mergePetEdit, withStatus } from "@/lib/domain/petEdit";
+import { normalizePetStatus } from "@/lib/domain/stateMachine";
 import { matchesPetSearch } from "@/lib/domain/petSearch";
 import { getVerifiedSession } from "@/lib/security/dal";
 import { AdminPrincipal, verifyAdminSession } from "@/lib/security/adminSession";
@@ -142,11 +143,10 @@ export async function getPetById(id: string): Promise<Pet | null> {
   // fixture on either route. That residual is deliberate for a page, and only for a page: the
   // public adoption and sponsorship writes read with `findPetForWriteAsync` instead
   // (`tasks/decisions/2026-10-27-fixture-animals-are-display-only-during-an-outage.md`); the
-  // admin edits further down read with `readPetForEdit`, which refuses an unreadable database,
-  // but their writes and the archive still report success when the database refuses them
-  // (`tasks/open/admin-pet-writes-succeed-against-the-mirror-during-an-outage.md`). So: do not delete this guard on
-  // the grounds that the repository "returns null now" — it does not, on those two paths — and
-  // do not read it as closing them.
+  // admin edits and the archive further down read with `readPetForEdit`, which refuses an
+  // unreadable database, and their writes refuse a failure the database reports (#204). So: do not
+  // delete this guard on the grounds that the repository "returns null now" — it does not, on
+  // those two paths — and do not read it as closing them.
   const requested = id.trim();
   const pet = await findServerPetByIdAsync(requested);
   if (!pet || pet.id !== requested || pet.isArchived) return null;
@@ -201,6 +201,28 @@ async function readPetForEdit(id: string): Promise<Pet | null> {
   return pet && pet.id === id ? pet : null;
 }
 
+/**
+ * The status the admin's table or form showed when the change was made, sent back so the server
+ * can tell a stale screen from a current one (#291). Optional for other callers; the admin table
+ * always sends it.
+ */
+export type ExpectedPetState = { status: Pet["status"] };
+
+/**
+ * Why a write from a stale screen is refused, or `null` when the screen was current.
+ *
+ * The server reads the animal at the start of each request, and its write matches only the status
+ * it read, so a change *between that read and the write* was already refused. A change made
+ * *before the click* was not: an approval set Adopted, an admin whose table still said Available
+ * picked Available, and Adopted → Available being a legal move, the approval was undone. Compared
+ * through `normalizePetStatus`, so the legacy "Rehabilitation" spelling matches its canonical one.
+ */
+function staleScreenError(existing: Pet, expected: ExpectedPetState | undefined): string | null {
+  if (!expected) return null;
+  if (normalizePetStatus(expected.status) === normalizePetStatus(existing.status)) return null;
+  return `This pet's status changed to ${existing.status} since your screen loaded it. Reload and try again.`;
+}
+
 export async function createPet(
   data: PetFormInput
 ): Promise<{ success: boolean; data?: Pet; error?: string }> {
@@ -210,7 +232,10 @@ export async function createPet(
 
     // `buildNewPet`, shared with the browser store: it states a new record's defaults, derives
     // `age` and `ageCategory` from the birthday, and stores an empty QR as null.
-    const newPet = buildNewPet(`pet-${Date.now()}`, validated);
+    // The id is minted here and nowhere else: the admin table swaps its optimistic row for the
+    // returned pet, so it edits by the id the database stored (#304). A UUID, not `Date.now()`,
+    // which two creates in one millisecond shared, and the insert then refused (#297).
+    const newPet = buildNewPet(`pet-${crypto.randomUUID()}`, validated);
 
     await insertServerPet(newPet, actor);
 
@@ -240,19 +265,25 @@ export type PhotoNotificationOptions = PhotoNotificationInput;
 export async function updatePet(
   id: string,
   data: PetFormInput,
-  notification?: PhotoNotificationOptions
+  notification?: PhotoNotificationOptions,
+  expected?: ExpectedPetState
 ): Promise<{ success: boolean; data?: Pet; error?: string }> {
   try {
     const actor = await getAdminActorOrThrow();
     // `petEditSchema`, not `petFormSchema`: the same rules with no defaults, so a key the caller
     // left out stays absent and `mergePetEdit` keeps the stored value for it. With the defaults,
-    // an omitted gallery, QR, `featured` or `isArchived` was written as a reset (#212).
+    // an omitted gallery, QR or `featured` was written as a reset (#212). Neither schema carries
+    // the archive pair, which only `toggleArchivePet` sets.
     const validated = petEditSchema.parse(data);
     const existing = await readPetForEdit(id);
 
     if (!existing) {
       return { success: false, error: "Pet not found" };
     }
+
+    // A form opened before an approval must not write its old status over Adopted (#291).
+    const stale = staleScreenError(existing, expected);
+    if (stale) return { success: false, error: stale };
 
     const parsedNotification = notification
       ? photoNotificationSchema.safeParse(notification)
@@ -343,7 +374,10 @@ export async function toggleArchivePet(
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const actor = await getAdminActorOrThrow();
-    const ok = await archiveServerPet(id, archive, actor);
+    // Read as the edits read: from the database, refused in an outage, and by the stored id
+    // verbatim, so a padded or miscased id is "not found" rather than archived by another (#292).
+    const existing = await readPetForEdit(id);
+    const ok = existing ? await archiveServerPet(existing, archive, actor) : false;
     if (!ok) {
       return { success: false, error: "Pet not found" };
     }
@@ -369,7 +403,8 @@ export async function deletePet(id: string): Promise<{ success: boolean; error?:
 
 export async function updatePetStatus(
   id: string,
-  status: Pet["status"]
+  status: Pet["status"],
+  expected?: ExpectedPetState
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const actor = await getAdminActorOrThrow();
@@ -378,17 +413,20 @@ export async function updatePetStatus(
       return { success: false, error: "Pet not found" };
     }
 
-    const updated: Pet = { ...existing, status };
-    // A status change replaces no history, and writes only the status column.
-    const stored = await updateServerPet(id, updated, actor, {}, {
+    // A table that showed Available when an approval had already set Adopted (#291).
+    const stale = staleScreenError(existing, expected);
+    if (stale) return { success: false, error: stale };
+
+    // A status change replaces no history. It writes the status column, and clears the
+    // rehabilitation fields when the new status is not rehabilitation (#208).
+    const stored = await updateServerPet(id, withStatus(existing, status), actor, {}, {
       columns: "status",
       baseline: existing,
     });
     if (!stored) {
       // The write is conditional on the status read above, so this is a row deleted or a status
       // changed (an approval, another admin) between that read and the write. One message covers
-      // both. It says nothing about a table that was already stale when the admin clicked —
-      // tasks/open/admin-pet-writes-send-no-expected-status.md.
+      // both. A table already stale when the admin clicked is refused above instead.
       return { success: false, error: PET_CHANGED_WHILE_SAVING };
     }
 

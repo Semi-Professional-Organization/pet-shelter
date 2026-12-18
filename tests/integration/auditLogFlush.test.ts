@@ -156,12 +156,12 @@ describe("audit log write flushing", () => {
   describe("as a privileged mutation actually uses it", () => {
     it("records an actor for an archive, and the flush proves the row was written", async () => {
       const { resetAuditLogs, flushAuditLogWrites } = await import("@/lib/domain/auditLog");
-      const { archiveServerPet } = await import("@/lib/server/petRepository");
+      const { archiveServerPet, findServerPetById } = await import("@/lib/server/petRepository");
       resetAuditLogs();
 
-      // `pet-001` is a committed fixture, so the cache lookup inside the
-      // repository resolves without needing a database.
-      await archiveServerPet("pet-001", true, {
+      // `pet-001` is a committed fixture, so the mirror holds the baseline the
+      // action would have read, without needing a database.
+      await archiveServerPet(findServerPetById("pet-001")!, true, {
         id: "usr-admin-01",
         email: "admin@hopeforstrays.org",
         name: "Dr. Sarah Tan",
@@ -183,10 +183,10 @@ describe("audit log write flushing", () => {
 
     it("fails the flush when that mutation's audit row cannot be stored", async () => {
       const { flushAuditLogWrites } = await import("@/lib/domain/auditLog");
-      const { archiveServerPet } = await import("@/lib/server/petRepository");
+      const { archiveServerPet, findServerPetById } = await import("@/lib/server/petRepository");
       prismaDouble.auditLog.create.mockRejectedValue(new Error("audit insert refused"));
 
-      await archiveServerPet("pet-002", true, {
+      await archiveServerPet(findServerPetById("pet-002")!, true, {
         id: "usr-admin-01",
         email: "admin@hopeforstrays.org",
         name: "Dr. Sarah Tan",

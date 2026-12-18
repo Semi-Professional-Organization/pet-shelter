@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { buildNewPet, mergePetEdit } from "@/lib/domain/petEdit";
+import { buildNewPet, mergePetEdit, withStatus } from "@/lib/domain/petEdit";
 import { petEditSchema, petFormSchema, type PetFormInput } from "@/lib/validations/pet";
 import type { Pet } from "@/types/pet";
 
@@ -141,10 +141,15 @@ describe("mergePetEdit", () => {
     expect(merged.deletedAt).toBe("2026-10-01T00:00:00.000Z");
   });
 
-  it("takes a submitted archive state and timestamp", () => {
-    const merged = mergePetEdit(stored(), { ...minimalEdit(), isArchived: false, deletedAt: null });
-    expect(merged.isArchived).toBe(false);
-    expect(merged.deletedAt).toBeNull();
+  // Inverted on purpose (#305, #306): this used to pin that an edit takes a submitted pair, which
+  // is how a stale admin form un-archived an animal. The archive action owns the pair
+  // (tasks/decisions/2026-12-16-the-archive-pair-belongs-to-the-archive-action.md). The cast stands
+  // for an untrusted Server Action payload, which the form type no longer admits.
+  it("ignores a submitted archive state and timestamp: the archive action owns them", () => {
+    const untrusted = { ...minimalEdit(), isArchived: false, deletedAt: null } as PetFormInput;
+    const merged = mergePetEdit(stored(), untrusted);
+    expect(merged.isArchived).toBe(true);
+    expect(merged.deletedAt).toBe("2026-10-01T00:00:00.000Z");
   });
 
   it("keeps a verified birthday when the estimate flag is absent", () => {
@@ -259,6 +264,56 @@ describe("buildNewPet", () => {
   it("stores an empty QR as null", () => {
     expect(buildNewPet("pet-new", { ...minimalEdit(), customQrUrl: "" }).customQrUrl).toBeNull();
   });
+
+  it("starts active whatever the payload says about archiving", () => {
+    const untrusted = { ...minimalEdit(), isArchived: true, deletedAt: "not a date" } as PetFormInput;
+    expect(buildNewPet("pet-new", untrusted)).toMatchObject({ isArchived: false, deletedAt: null });
+  });
+});
+
+describe("withStatus (#208)", () => {
+  it("clears the rehabilitation fields on a status that is not rehabilitation", () => {
+    for (const status of ["Available", "Pending", "Adopted"] as const) {
+      const moved = withStatus(stored(), status);
+      expect(moved.status).toBe(status);
+      expect(moved.rehabStage, status).toBeUndefined();
+      expect(moved.rehabStageMs, status).toBeUndefined();
+      expect(moved.rehabProgressPercent, status).toBeUndefined();
+    }
+  });
+
+  it("keeps them on a rehabilitation status, in either spelling", () => {
+    for (const status of ["In Rehabilitation", "Rehabilitation"] as const) {
+      expect(withStatus(stored(), status)).toMatchObject({
+        status,
+        rehabStage: "Hydrotherapy",
+        rehabStageMs: "Hidroterapi",
+        rehabProgressPercent: 60,
+      });
+    }
+  });
+
+  it("leaves a pet that has moved out of rehabilitation valid for the edit form", () => {
+    const moved = withStatus(stored(), "Available");
+    const form = {
+      ...minimalEdit(),
+      status: moved.status,
+      rehabStage: moved.rehabStage,
+      rehabStageMs: moved.rehabStageMs,
+      rehabProgressPercent: moved.rehabProgressPercent,
+    };
+    expect(petFormSchema.safeParse(form).success).toBe(true);
+    // And the stored copy did not, which is what made Edit fail silently.
+    expect(
+      petFormSchema.safeParse({ ...form, rehabStage: stored().rehabStage }).success
+    ).toBe(false);
+  });
+
+  it("changes nothing else", () => {
+    const { status, rehabStage, rehabStageMs, rehabProgressPercent } = stored();
+    const restored = { ...withStatus(stored(), "Available"), status, rehabStage, rehabStageMs, rehabProgressPercent };
+    expect(restored).toEqual(stored());
+  });
 });
 
 describe("petEditSchema", () => {
@@ -269,7 +324,6 @@ describe("petEditSchema", () => {
       "galleryImages",
       "customQrUrl",
       "featured",
-      "isArchived",
       "vaccinated",
       "microchipped",
       "spayedNeutered",
@@ -280,6 +334,21 @@ describe("petEditSchema", () => {
     ]) {
       expect(edit, key).not.toHaveProperty(key);
       expect(form, key).toHaveProperty(key);
+    }
+  });
+
+  it("drops the archive pair from either schema, a valid pair or an invalid timestamp alike", () => {
+    for (const pair of [
+      { isArchived: false, deletedAt: null },
+      { isArchived: true },
+      { deletedAt: "not a date" },
+    ]) {
+      const payload = { ...minimalEdit(), ...pair };
+      for (const schema of [petEditSchema, petFormSchema]) {
+        const parsed = schema.parse(payload);
+        expect(parsed).not.toHaveProperty("isArchived");
+        expect(parsed).not.toHaveProperty("deletedAt");
+      }
     }
   });
 

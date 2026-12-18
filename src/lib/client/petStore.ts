@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Pet } from "@/types/pet";
 import initialPetsData from "@/data/pets.json";
 import { withDerivedAge } from "@/lib/domain/petAge";
 import type { PetFormInput } from "@/lib/validations/pet";
-import { buildNewPet, mergePetEdit } from "@/lib/domain/petEdit";
+import { buildNewPet, mergePetEdit, withStatus } from "@/lib/domain/petEdit";
 
 const STORAGE_KEY = "hope_for_strays_pets_v1";
 
@@ -27,12 +27,20 @@ export function usePetStore() {
 
   const [isLoaded, setIsLoaded] = useState(false);
 
+  // The list as last saved, which every mutator below reads. A mutator called from an earlier
+  // render's callback, such as the admin table's server-sync `.then`, would otherwise act on that
+  // render's `pets`: a row added since was invisible to it, so swapping a new pet's temporary id
+  // for the stored one did nothing, and a rollback wrote back a list missing later changes.
+  const petsRef = useRef(pets);
+
   useEffect(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
+        const parsed = JSON.parse(saved) as Pet[];
+        petsRef.current = parsed;
         // eslint-disable-next-line react-hooks/set-state-in-effect
-        setPets(JSON.parse(saved));
+        setPets(parsed);
       }
     } catch (e) {
       console.error(e);
@@ -41,6 +49,7 @@ export function usePetStore() {
   }, []);
 
   const savePets = useCallback((newPets: Pet[]) => {
+    petsRef.current = newPets;
     setPets(newPets);
     if (typeof window !== "undefined") {
       try {
@@ -55,16 +64,19 @@ export function usePetStore() {
     (input: PetFormInput): Pet => {
       // The same builder `createPet` uses, so a new record gets the same defaults and keeps its
       // gallery and QR on both sides (#212).
+      // A temporary id: the admin table swaps this row for the one `createPet` stored, with
+      // `replacePet(stored, newPet.id)`, once the server confirms.
       const newPet = buildNewPet(`pet-${Date.now()}`, input);
-      const updated = [newPet, ...pets];
+      const updated = [newPet, ...petsRef.current];
       savePets(updated);
       return newPet;
     },
-    [pets, savePets]
+    [savePets]
   );
 
   const updatePet = useCallback(
     (id: string, input: PetFormInput): Pet | null => {
+      const pets = petsRef.current;
       const index = pets.findIndex((p) => p.id === id);
       if (index === -1) return null;
 
@@ -77,33 +89,36 @@ export function usePetStore() {
       savePets(updated);
       return updatedPet;
     },
-    [pets, savePets]
+    [savePets]
   );
 
   const updatePetStatus = useCallback(
     (id: string, status: Pet["status"]): boolean => {
+      const pets = petsRef.current;
       const index = pets.findIndex((p) => p.id === id);
       if (index === -1) return false;
 
       const updated = [...pets];
-      updated[index] = { ...updated[index], status };
+      // The server's rule: leaving rehabilitation clears its fields (#208).
+      updated[index] = withStatus(updated[index], status);
       savePets(updated);
       return true;
     },
-    [pets, savePets]
+    [savePets]
   );
 
   const deletePet = useCallback(
     (id: string): boolean => {
-      const updated = pets.filter((p) => p.id !== id);
+      const updated = petsRef.current.filter((p) => p.id !== id);
       savePets(updated);
       return true;
     },
-    [pets, savePets]
+    [savePets]
   );
 
   const toggleArchivePet = useCallback(
     (id: string, isArchived: boolean): boolean => {
+      const pets = petsRef.current;
       const index = pets.findIndex((p) => p.id === id);
       if (index === -1) return false;
 
@@ -116,12 +131,14 @@ export function usePetStore() {
       savePets(updated);
       return true;
     },
-    [pets, savePets]
+    [savePets]
   );
 
+  /** Puts `pet` in place of the row with `previousId`, which defaults to its own id. */
   const replacePet = useCallback(
-    (pet: Pet): boolean => {
-      const index = pets.findIndex((p) => p.id === pet.id);
+    (pet: Pet, previousId: string = pet.id): boolean => {
+      const pets = petsRef.current;
+      const index = pets.findIndex((p) => p.id === previousId);
       if (index === -1) return false;
 
       const updated = [...pets];
@@ -129,7 +146,7 @@ export function usePetStore() {
       savePets(updated);
       return true;
     },
-    [pets, savePets]
+    [savePets]
   );
 
   const resetToDefaultPets = useCallback(() => {

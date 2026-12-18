@@ -4,7 +4,7 @@ import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Pet, PetStatus } from "@/types/pet";
-import { petFormSchema, PetFormInput, isRehabilitationStatus } from "@/lib/validations/pet";
+import { petEditSchema, PetFormInput, isRehabilitationStatus } from "@/lib/validations/pet";
 import { normalizePetStatus, getAllowedPetStatusTransitions } from "@/lib/domain/stateMachine";
 import { ImageUpload } from "@/components/admin/ImageUpload";
 import { QrImageUpload } from "@/components/admin/QrImageUpload";
@@ -75,7 +75,10 @@ export function PetFormDialog({
     watch,
     formState: { errors, isSubmitting },
   } = useForm<PetFormInput>({
-    resolver: zodResolver(petFormSchema),
+    // `petEditSchema`, which fills no defaults: a key `reset()` below does not load arrives absent,
+    // and the server keeps its stored value, instead of arriving as a default and overwriting it
+    // (#306). A new record's defaults are applied by `createPet`, which parses with `petFormSchema`.
+    resolver: zodResolver(petEditSchema),
     defaultValues: {
       name: "",
       species: "dog",
@@ -167,11 +170,19 @@ export function PetFormDialog({
         featured: editingPet.featured || false,
         intakeDate: editingPet.intakeDate,
         customQrUrl: editingPet.customQrUrl || "",
-        rehabStage: editingPet.rehabStage,
-        rehabStageMs: editingPet.rehabStageMs,
-        rehabProgressPercent: editingPet.rehabProgressPercent,
-        isArchived: editingPet.isArchived ?? false,
-        deletedAt: editingPet.deletedAt || null,
+        // Loaded only while the animal is under care. A row that left rehabilitation before its
+        // status change cleared them (#208) still holds them, and the schema refuses them off that
+        // status: loaded, they failed validation inside the hidden rehabilitation block and Save
+        // appeared to do nothing. Left out, the save clears them.
+        ...(isRehabilitationStatus(editingPet.status)
+          ? {
+              rehabStage: editingPet.rehabStage,
+              rehabStageMs: editingPet.rehabStageMs,
+              rehabProgressPercent: editingPet.rehabProgressPercent,
+            }
+          : {}),
+        // No `isArchived` or `deletedAt`: this dialog has no control for them, and a stale row's
+        // copy un-archived an animal archived since it loaded (#306). The archive action owns them.
         vaccinated: editingPet.medical.vaccinated,
         microchipped: editingPet.medical.microchipped,
         spayedNeutered: editingPet.medical.spayedNeutered,
@@ -213,8 +224,6 @@ export function PetFormDialog({
         rehabStage: undefined,
         rehabStageMs: undefined,
         rehabProgressPercent: undefined,
-        isArchived: false,
-        deletedAt: null,
         vaccinated: true,
         microchipped: true,
         spayedNeutered: true,
