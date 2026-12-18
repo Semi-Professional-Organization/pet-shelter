@@ -14,13 +14,36 @@ type BoardChange =
   | { id: string; patch: Partial<AdoptionApplicationRecord> }
   | { id: string; remove: true };
 
+/**
+ * Every overlay already built, by the rows it was built on and the change it shows.
+ *
+ * `useOptimistic` runs `applyBoardChange` again on every render while a change is in flight, and
+ * React hands it the same rows and the same change object each time. Without this the overlay was
+ * a new array on each of those renders. TanStack Table resets its page index whenever `data` is a
+ * new array, and the reset is a state update, so it rendered the board again: the page froze in
+ * that loop the moment a reviewer saved a decision or confirmed a delete. TanStack's own rule is
+ * that `data` keeps its reference until its rows change; this keeps it.
+ */
+const overlays = new WeakMap<AdoptionApplicationRecord[], WeakMap<BoardChange, AdoptionApplicationRecord[]>>();
+
 function applyBoardChange(
   rows: AdoptionApplicationRecord[],
   change: BoardChange
 ): AdoptionApplicationRecord[] {
-  return "remove" in change
-    ? rows.filter((app) => app.id !== change.id)
-    : rows.map((app) => (app.id === change.id ? { ...app, ...change.patch } : app));
+  let byChange = overlays.get(rows);
+  if (!byChange) {
+    byChange = new WeakMap();
+    overlays.set(rows, byChange);
+  }
+  let shown = byChange.get(change);
+  if (!shown) {
+    shown =
+      "remove" in change
+        ? rows.filter((app) => app.id !== change.id)
+        : rows.map((app) => (app.id === change.id ? { ...app, ...change.patch } : app));
+    byChange.set(change, shown);
+  }
+  return shown;
 }
 
 /**
