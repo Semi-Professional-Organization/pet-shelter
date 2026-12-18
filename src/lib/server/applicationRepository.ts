@@ -539,9 +539,12 @@ export async function atomicUpdateApplicationStatus(
       // Mirror follows the database: marked only when a row was, and by that row's id, so the
       // name fallback cannot mark an animal the transaction never touched.
       if (adoptedPetId) markCachedPetAdopted(adoptedPetId, currentApp.petName);
-    } else {
-      // No database: the mirror is the store, so what it marks is the transition.
-      adoptedPetId = markCachedPetAdopted(currentApp.petId ?? "", currentApp.petName)?.id ?? null;
+    } else if (currentApp.petId) {
+      // No database: the mirror is the store, so what it marks is the transition, under the
+      // transaction's own rule. An application with no `petId` names no animal: the transaction
+      // adopts none and closes no siblings, so the mirror does neither, and the lookup's name
+      // fallback is never reached from here.
+      adoptedPetId = markCachedPetAdopted(currentApp.petId, currentApp.petName)?.id ?? null;
     }
     if (adoptedPetId) {
       recordAuditLog({

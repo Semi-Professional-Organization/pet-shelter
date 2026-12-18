@@ -4,6 +4,7 @@ import {
   findServerApplicationById,
   insertServerApplication,
 } from "@/lib/server/applicationRepository";
+import { findServerPetById } from "@/lib/server/petRepository";
 import { getAuditLogs, resetAuditLogs } from "@/lib/domain/auditLog";
 import { TEST_ADMIN_ACTOR } from "../setup/authSession";
 import type { AdoptionApplicationRecord } from "@/types/application";
@@ -80,5 +81,23 @@ describe("an approval with no database", () => {
     expect(findServerApplicationById("unit-legacy-other")?.status).toBe("UNDER_REVIEW");
     expect(findServerApplicationById("unit-legacy-same-name")?.status).toBe("UNDER_REVIEW");
     expect(autoRejected()).toEqual([]);
+  });
+
+  /**
+   * Adopting is held to the same rule as closing (round 5 of #334's review). The mirror's animal
+   * lookup falls back to the name when it is given no id, so a legacy approval for "Milo" adopted
+   * the catalogue's Milo, `pet-002`, while the close-out above left that animal's own open
+   * applications standing: an adopted animal a reviewer could approve again. The transaction
+   * adopts no animal for an application with no `petId`; with no database, neither does this.
+   */
+  it("adopts no animal when the approved application has no petId", async () => {
+    const before = findServerPetById("pet-002");
+    expect(before?.name, "the fixture this case leans on").toBe("Milo");
+    await insertServerApplication(application("unit-legacy-adopts", { petId: "" }));
+
+    expect((await atomicUpdateApplicationStatus("unit-legacy-adopts", "APPROVED", "Approved.", TEST_ADMIN_ACTOR)).success).toBe(true);
+
+    expect(findServerPetById("pet-002")?.status).toBe(before?.status);
+    expect(getAuditLogs(1000).filter((e) => e.action === "PET_STATUS_TRANSITION_ADOPTED")).toEqual([]);
   });
 });
