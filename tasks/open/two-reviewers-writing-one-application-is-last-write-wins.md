@@ -1,0 +1,34 @@
+# Two reviewers writing one application at once is last-write-wins on its notes
+
+**Status:** ASSERTED · opened 2026-12-18 · raised by review round 3 of PR #334, reasoned from the
+code, not reproduced
+
+`atomicUpdateApplicationStatus` in `src/lib/server/applicationRepository.ts` reads the application
+inside its transaction, builds the review notes it will write, then writes them with an
+`updateMany` whose guard is `{ id, status: oldStatus }` (around line 474). The guard catches a
+status that moved between the read and the write. It does not compare the notes. Postgres runs at
+READ COMMITTED, so a second transaction that changed only the notes in that window goes unnoticed,
+and the first one's write replaces it.
+
+Two cases, for an application left in the same status:
+
+- Reviewer A schedules a meet and greet, which appends a meeting line to the notes N it read.
+  Reviewer B saves the review tab at the same moment with notes N2. If B commits first, A writes
+  N plus the meeting line, and N2 is gone.
+- Two reviewers schedule a meeting at once. The second writes N plus its own meeting line, and the
+  first meeting line is gone.
+
+This is not new with PR #334. Before it, scheduling replaced the notes with the meeting line, so
+the first case lost N2 on `main` too, and the second lost both N and the first meeting line. The
+append loses no more than the replacement did. The review tab adds a slower window of the same
+kind: it is pre-filled from the notes when the dialog opens and sends the whole box back on save,
+so a save replaces anything written since the dialog opened.
+
+The same shape for animals is `tasks/open/two-admins-editing-one-pet-is-last-write-wins.md`.
+
+**Settles when:** a write to an application's notes is refused, or merged, when the notes changed
+since the copy it was built from. For example, the guard also compares the notes the transaction
+read, an append is done in SQL, or the dialog sends the notes it was opened with and the server
+refuses a mismatch. The refusal is shown to the reviewer, and a test runs two writes against one
+row and finds neither lost nor silently replaced. Or a decision in `tasks/decisions/` accepts
+last-write-wins for application notes, with the reason.

@@ -66,7 +66,17 @@ from `tasks/open/HANDOFF-urgent-applications-and-tracking-batch.md` (deleted at 
   it; lesson `2026-12-18-an-optimistic-overlay-must-hand-a-table-the-same-array.md`. Not run
   locally in a browser: Docker Desktop was not running on 2026-12-18, so CI's golden path is the
   check. Merged `origin/main` (#329, #330, #332: Next 16.4.6) in `0ac29279`; `tasks/todo.md` was
-  the only conflict, both streams kept.
+  the only conflict, both streams kept. CI on `12a3ed92`: every check green, Playwright 29/29
+  with no retries (was 27 passed, 1 failed, 1 flaky).
+- **Round 2** (`/code-review high`, whole diff after the fix and the merge): one finding, the
+  decision email carrying notes from before a meeting. Confirmed by reading the dialog and
+  `email.ts`; it is round 1's class, already §2 of the review-notes entry, so declined and put in
+  the PR body as the one decision the owner makes before merging.
+- **Round 3:** one finding, concurrent writes to one application's notes losing one of them.
+  Traced against `main`: scheduling replaced the notes there, so every interleaving lost as much
+  or more; the append adds no loss. Recorded as
+  `tasks/open/two-reviewers-writing-one-application-is-last-write-wins.md`, declined (a refusal
+  path is new behaviour). Rounds 2 and 3: no in-scope correctness finding.
 
 # Pets CRUD, archive integrity and concurrency — #208 #204 #214 #273 #291 #292 #297 #304 #305 #306
 
