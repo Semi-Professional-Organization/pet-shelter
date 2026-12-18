@@ -77,6 +77,11 @@ from `tasks/open/HANDOFF-urgent-applications-and-tracking-batch.md` (deleted at 
   or more; the append adds no loss. Recorded as
   `tasks/open/two-reviewers-writing-one-application-is-last-write-wins.md`, declined (a refusal
   path is new behaviour). Rounds 2 and 3: no in-scope correctness finding.
+- **Round 4:** two findings. The decision-email class again, declined as above. A nit: the old
+  localStorage copy is cleared only where the adoption form is opened again; the comment said so
+  without the marker, and now carries a `ceiling:` line with the way past it. The deleted store
+  entry settled on "the store and its call are removed", which holds. Later rounds are recorded
+  in PR #334's body only, so recording them adds nothing to the diff.
 
 # Pets CRUD, archive integrity and concurrency — #208 #204 #214 #273 #291 #292 #297 #304 #305 #306
 
