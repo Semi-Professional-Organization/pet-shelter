@@ -11,6 +11,86 @@
 
 # Active Work Streams
 
+# Urgent applications and tracking batch — #169, #206, #215, #299, #300
+
+**Branch:** `fix/urgent-applications-and-tracking` · opened 2026-12-16 · continued 2026-12-17
+from `tasks/open/HANDOFF-urgent-applications-and-tracking-batch.md` (deleted at this close)
+
+- [x] Board follows the server's list (`useOptimistic` over props); a refusal undoes its own row
+  only; the dialog keeps its error; Home Visit tab calls `recordApplicationHomeVisit`.
+- [x] Readers take an empty read as an answer (#206); the id leg of the lookup is lower-cased (#300);
+  three admin actions lose their `|| findServerApplicationById` fallback.
+- [x] Approval closes, in the mirror and the audit log, exactly what Postgres closed
+  (`updateManyAndReturn`, #215).
+- [x] Lookup errors are public-safe (#299); a meet and greet is appended to the review notes, and
+  the lookup hands the applicant what it did before (`includes`, not `startsWith`).
+- [x] Client application store deleted; its localStorage key purged when the form opens.
+- [x] `tests/integration/db/applications.postgres.test.ts` on a throwaway `postgres:17`.
+- [x] Ledger, decision, two lessons, this stream.
+
+## Review
+
+- **Verified:** `npm run test:db` 7 files, 54 tests pass on a throwaway `postgres:17` (port 5432
+  checked free first; the container was stopped after and the port refused). The new suite against
+  origin/main's repository and actions: 5 of 7 fail, each for its issue (#300 id lookup, #169
+  notes replaced, #215 twin and legacy rows rejected in the mirror plus a missing cold-sibling audit
+  row, #215 legacy approval, #206 empty read served from the mirror); submission and home visit pass
+  on both as controls. Patch re-applied, `git diff` empty. `typecheck` clean; `lint` 0 errors,
+  16 pre-existing warnings; `docs:check` OK; `arch:check` exit 0; `test:all` 188 files, 3088 pass,
+  7 skipped (the first run failed `agentEntryPoint` once: it read the six ledger entries deleted
+  but not yet committed; green on the rerun after the commit).
+- **Build:** the first `npm run build` (throwaway secrets inline) compiled and generated 37/37
+  pages, then stopped with Next's `SecurityFatalError` advisory for 16.4.2. The one retry exited 0.
+  origin/main's own CI built 16.4.2 green (run 49845410863), and main has since moved to 16.4.6
+  (#332), which this branch picks up when it merges.
+- **Not done, on purpose:** whether review notes should reach the applicant at all, by the lookup
+  or the decision email (`tasks/open/review-notes-reach-the-applicant-as-public-notes.md`; the
+  lookup hands over what it did before, the email now keeps notes a meeting used to wipe). The
+  interview date's UTC default, `petRepository`,
+  `PetFormDialog`, settings, FAQs, bulletins and #322 are other streams' scope. The lower-case id
+  leg is a ceiling, commented in the repository: an id minted with a capital letter would not be
+  found.
+- **Not observed:** the Home Visit step lighting on the deployed tracking page; the open entry is
+  narrowed to that.
+- **Review, PR #334.** Round 1 (`/code-review high`), two findings. (1) A reschedule left the
+  moved meeting first in the notes and the legacy reader returned it: fixed, the reader takes the
+  latest line only, two unit cases seen failing first. (2) The decision email now carries notes a
+  meeting used to wipe, so "what the applicant receives is unchanged" was true of the lookup only:
+  claim corrected in the decision, the code comment and the PR body; the behaviour is the open
+  entry's product call, widened to the email, and declined here.
+- **Playwright, PR #334's CI (2026-12-17).** The golden path for application review timed out on
+  its next click after a save, while every jsdom suite passed: the `useOptimistic` overlay built
+  a new array on each render and TanStack reset its page index on each, a render loop for as long
+  as a change was pending. Fixed in `6d785b56` (overlay cached per list and change), pinned by
+  `tests/components/applicationBoardRowsAreStable.test.ts`, which fails on the controller before
+  it; lesson `2026-12-18-an-optimistic-overlay-must-hand-a-table-the-same-array.md`. Not run
+  locally in a browser: Docker Desktop was not running on 2026-12-18, so CI's golden path is the
+  check. Merged `origin/main` (#329, #330, #332: Next 16.4.6) in `0ac29279`; `tasks/todo.md` was
+  the only conflict, both streams kept. CI on `12a3ed92`: every check green, Playwright 29/29
+  with no retries (was 27 passed, 1 failed, 1 flaky).
+- **Round 2** (`/code-review high`, whole diff after the fix and the merge): one finding, the
+  decision email carrying notes from before a meeting. Confirmed by reading the dialog and
+  `email.ts`; it is round 1's class, already §2 of the review-notes entry, so declined and put in
+  the PR body as the one decision the owner makes before merging.
+- **Round 3:** one finding, concurrent writes to one application's notes losing one of them.
+  Traced against `main`: scheduling replaced the notes there, so every interleaving lost as much
+  or more; the append adds no loss. Recorded as
+  `tasks/open/two-reviewers-writing-one-application-is-last-write-wins.md`, declined (a refusal
+  path is new behaviour). Rounds 2 and 3: no in-scope correctness finding.
+- **Round 4:** two findings. The decision-email class again, declined as above. A nit: the old
+  localStorage copy is cleared only where the adoption form is opened again; the comment said so
+  without the marker, and now carries a `ceiling:` line with the way past it. The deleted store
+  entry settled on "the store and its call are removed", which holds. Later rounds are recorded
+  in PR #334's body only, so recording them adds nothing to the diff.
+- **Review notes made internal (owner's decision, 2026-12-18, widening this PR's scope).** The
+  decision email carries only a new `applicantMessage` (emailed, not stored); the lookup and its
+  DTO lose `publicNotes`. Seven new cases failed first against `2657de5a` (five integration, two
+  component), then passed; `test:all` 198 files, 3318 pass, 7 skipped. The e2e spec matched the
+  old box label by a lower-case regex the hand-off's grep missed, so it was updated and is
+  unobserved until CI's Playwright run; the Postgres tier's edit is checked only by CI's "Strict
+  persistence against Postgres". Not done, on purpose: storing the message, `email.ts`, scrubbing
+  old notes. `tasks/decisions/2026-12-18-review-notes-are-internal.md`.
+
 # Staff sign-up becomes a request a Super Admin approves — issue #322
 
 **Branch:** `claude/staff-access-requests` · opened 2026-12-16

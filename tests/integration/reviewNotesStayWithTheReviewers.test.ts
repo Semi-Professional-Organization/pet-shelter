@@ -1,0 +1,168 @@
+import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
+import { getPrismaDouble, makeDbApplication, resetPrismaDouble, type PrismaDouble } from "./support/prismaDouble";
+import { signInAs } from "../setup/authSession";
+import type { AdoptionApplication } from "@prisma/client";
+
+vi.mock("@/lib/server/prisma", async () => {
+  const { createPrismaDouble } = await import("./support/prismaDouble");
+  const double = createPrismaDouble();
+  return { prisma: double, default: double, disconnectPrisma: vi.fn().mockResolvedValue(undefined) };
+});
+
+// The decision email is what is under test: the double records what it was handed, and no mail
+// leaves the test.
+vi.mock("@/lib/email", () => ({
+  sendApplicationConfirmationEmail: vi.fn().mockResolvedValue(undefined),
+  sendStaffApplicationAlert: vi.fn().mockResolvedValue(undefined),
+  sendApplicationStatusUpdateEmail: vi.fn().mockResolvedValue(undefined),
+  sendInterviewInvitationEmail: vi.fn().mockResolvedValue(undefined),
+}));
+
+import { lookupApplicationStatusAction, updateApplicationStatus } from "@/actions/applications";
+import { sendApplicationStatusUpdateEmail } from "@/lib/email";
+
+/**
+ * Tier 3a: a reviewer's notes on an application stay with the reviewers.
+ *
+ * The owner's decision on PR #334, 2026-12-18. Two routes carried `adminReviewNotes` to the
+ * applicant: the decision email, which sent the review dialog's notes box (pre-filled from the
+ * stored notes) whenever "notify" was ticked, and the public tracking lookup, whose `publicNotes`
+ * held the notes until a meet and greet was written into them. The email now carries only a
+ * message written for the applicant, which is not stored; the lookup carries no notes at all.
+ *
+ * The email cases and the first lookup case fail against `src/actions/applications.ts` as it
+ * stood on 2026-12-18 (`2657de5a`); the meet and greet case passes on both, as the control that
+ * the applicant-facing meeting instructions still arrive.
+ */
+let double: PrismaDouble;
+
+beforeAll(async () => {
+  double = await getPrismaDouble();
+});
+
+beforeEach(() => {
+  resetPrismaDouble(double);
+  vi.mocked(sendApplicationStatusUpdateEmail).mockClear();
+});
+
+const REVIEW_NOTES = "Landlord sounded hesitant";
+
+const ROW = makeDbApplication({
+  id: "itest-app-review-notes",
+  referenceCode: "HFS-APP-202612-R7NW",
+  email: "applicant@example.test",
+  status: "SUBMITTED",
+  adminReviewNotes: REVIEW_NOTES,
+  petId: null,
+});
+
+/** The database holds `row`, for the single-row read, the lookup and the conditional write. */
+function databaseHolds(row: AdoptionApplication) {
+  double.adoptionApplication.findUnique.mockImplementation(async (args?: { where?: { id?: string } }) =>
+    args?.where?.id === row.id ? row : null
+  );
+  double.adoptionApplication.findFirst.mockImplementation(
+    async (args?: { where?: { OR?: Array<{ id?: unknown; referenceCode?: unknown }> } }) =>
+      args?.where?.OR?.some((clause) => clause.id === row.id || clause.referenceCode === row.referenceCode)
+        ? row
+        : null
+  );
+  double.adoptionApplication.updateMany.mockResolvedValue({ count: 1 });
+}
+
+/**
+ * Saves a decision as the review dialog does: the notes box, pre-filled from the stored notes,
+ * goes with it, and the applicant is to be told. Answers with what the decision email was handed
+ * as its applicant-facing text, its third argument.
+ */
+async function decide(extra: { applicantMessage?: string } = {}): Promise<unknown> {
+  databaseHolds(ROW);
+  await signInAs("COORDINATOR");
+
+  const result = await updateApplicationStatus({
+    id: ROW.id,
+    status: "UNDER_REVIEW",
+    adminReviewNotes: REVIEW_NOTES,
+    notifyApplicant: true,
+    ...extra,
+  });
+
+  expect(result).toEqual({ success: true });
+  expect(sendApplicationStatusUpdateEmail).toHaveBeenCalledTimes(1);
+  return vi.mocked(sendApplicationStatusUpdateEmail).mock.calls[0][2];
+}
+
+describe("the decision email", () => {
+  it("does not carry the review notes saved with the decision", async () => {
+    const sent = await decide();
+
+    expect(String(sent ?? "")).not.toContain(REVIEW_NOTES);
+  });
+
+  it("carries exactly the message written for the applicant", async () => {
+    const sent = await decide({ applicantMessage: "See you on Saturday" });
+
+    expect(sent).toBe("See you on Saturday");
+  });
+
+  it.each([
+    ["no message", {}],
+    ["a message of only spaces", { applicantMessage: "   " }],
+  ])("carries no message when the reviewer wrote %s", async (_label, extra) => {
+    const sent = await decide(extra);
+
+    expect(sent).toBeUndefined();
+  });
+});
+
+describe("the tracking lookup", () => {
+  it("tells the applicant nothing of the review notes", async () => {
+    databaseHolds(ROW);
+
+    const result = await lookupApplicationStatusAction({ referenceId: ROW.referenceCode!, email: ROW.email });
+
+    expect(result).toMatchObject({ success: true, data: { id: ROW.id } });
+    expect(JSON.stringify(result)).not.toContain(REVIEW_NOTES);
+  });
+
+  it("still tells the applicant a meet and greet's instructions, which are written for them", async () => {
+    // A legacy row, with its meeting in the notes only, after what reviewers wrote.
+    databaseHolds({
+      ...ROW,
+      status: "UNDER_REVIEW",
+      adminReviewNotes:
+        `${REVIEW_NOTES}\n\n` +
+        "[Meet & Greet Scheduled: 2026-11-02 at 14:00 (In-Person Visit) - Location: Shelter] Bring the resident dog.",
+    });
+
+    const result = await lookupApplicationStatusAction({ referenceId: ROW.referenceCode!, email: ROW.email });
+
+    expect(result.data?.interviewDetails).toMatchObject({
+      interviewDate: "2026-11-02",
+      coordinatorNotes: "Bring the resident dog.",
+    });
+    expect(JSON.stringify(result)).not.toContain(REVIEW_NOTES);
+  });
+
+  /**
+   * A meeting scheduled with no instructions, and a reviewer's note written under it later. The
+   * legacy reader took the instructions as everything after the meeting's closing bracket, and
+   * its `\s*` crossed the line break, so the note below became the applicant's "Coordinator
+   * Note" (review round 8 of #334). Instructions are the rest of the meeting's own line only.
+   */
+  it("does not take a note on a later line as the meeting's instructions", async () => {
+    databaseHolds({
+      ...ROW,
+      status: "UNDER_REVIEW",
+      adminReviewNotes:
+        "[Meet & Greet Scheduled: 2026-12-20 at 10:00 (In-Person Visit) - Location: Shelter]\n\n" +
+        REVIEW_NOTES,
+    });
+
+    const result = await lookupApplicationStatusAction({ referenceId: ROW.referenceCode!, email: ROW.email });
+
+    expect(result.data?.interviewDetails).toMatchObject({ interviewDate: "2026-12-20", location: "Shelter" });
+    expect(result.data?.interviewDetails?.coordinatorNotes).toBeUndefined();
+    expect(JSON.stringify(result)).not.toContain(REVIEW_NOTES);
+  });
+});
