@@ -91,6 +91,12 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [deleteCandidate, setDeleteCandidate] = useState<AdoptionApplicationRecord | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
+  // Decisions saved but not emailed, by application id. Apart from `statusError`, which the next
+  // change on any row clears: each stands until a later save emails its applicant or it is
+  // dismissed, so one applicant's is not lost to another's.
+  // ceiling: held in this page only, so a reload loses them. Write the skip to the audit log if
+  // that ever leaves an applicant untold.
+  const [emailWarnings, setEmailWarnings] = useState<Record<string, string | undefined>>({});
 
   const filteredData = useMemo(() => {
     return applications.filter((app) => {
@@ -124,12 +130,17 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
     });
   }
 
+  const setEmailWarning = (id: string, warning?: string) =>
+    setEmailWarnings((current) => ({ ...current, [id]: warning }));
+
   const handleQuickStatus = (id: string, nextStatus: ApplicationStatus) => {
     setStatusError(null);
     runChange({ id, patch: { status: nextStatus } }, () => serverUpdateStatus({ id, status: nextStatus }))
       .then((serverRes) => {
         if (serverRes && !serverRes.success) {
           setStatusError(serverRes.error || "Failed to update application status.");
+        } else {
+          setEmailWarning(id, serverRes?.warning);
         }
       })
       .catch((err) => {
@@ -144,7 +155,8 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
    * made rather than after the dialog has said it worked.
    *
    * `notes` are the reviewers' own and are stored; `applicantMessage` is what the decision
-   * email tells the applicant, kept only in the audit log.
+   * email tells the applicant, kept only in the audit log. A `warning` comes with a decision
+   * that was saved but not emailed.
    */
   const handleUpdateStatusWithNotes = async (
     id: string,
@@ -152,7 +164,7 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
     notes: string,
     notifyApplicant = true,
     applicantMessage?: string
-  ): Promise<{ success: boolean; error?: string }> => {
+  ): Promise<{ success: boolean; error?: string; warning?: string }> => {
     setStatusError(null);
     try {
       const serverRes = await runChange({ id, patch: { status, adminReviewNotes: notes } }, () =>
@@ -161,7 +173,9 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
       if (serverRes && !serverRes.success) {
         return { success: false, error: serverRes.error || "Failed to update application status." };
       }
-      return { success: true };
+      // A save that asked for no email leaves an earlier warning standing: still nobody was told.
+      if (notifyApplicant) setEmailWarning(id, serverRes?.warning);
+      return { success: true, warning: serverRes?.warning };
     } catch (err) {
       console.warn("Background server update sync:", err);
       return {
@@ -203,6 +217,7 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
       isDetailOpen,
       deleteCandidate,
       statusError,
+      emailWarnings,
     },
     handlers: {
       setGlobalFilter,
@@ -212,6 +227,7 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
       setIsDetailOpen,
       setDeleteCandidate,
       setStatusError,
+      setEmailWarning,
       handleQuickStatus,
       handleUpdateStatusWithNotes,
       confirmDelete,

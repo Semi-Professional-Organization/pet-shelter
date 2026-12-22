@@ -58,6 +58,7 @@ export function ApplicationDataTable({
     isDetailOpen,
     deleteCandidate,
     statusError,
+    emailWarnings,
   } = state;
   const {
     setGlobalFilter,
@@ -67,6 +68,7 @@ export function ApplicationDataTable({
     setIsDetailOpen,
     setDeleteCandidate,
     setStatusError,
+    setEmailWarning,
     handleQuickStatus,
     handleUpdateStatusWithNotes,
     confirmDelete,
@@ -217,6 +219,27 @@ export function ApplicationDataTable({
           </Button>
         </div>
       )}
+
+      {applications
+        .filter((app) => emailWarnings[app.id])
+        .map((app) => (
+          <div
+            key={app.id}
+            role="alert"
+            className="tone-soft tone-warning border p-3.5 text-xs flex items-center justify-between gap-2"
+          >
+            <span>{`${app.applicantName}: ${emailWarnings[app.id]}`}</span>
+            <Button
+              variant="ghost"
+              size="xs"
+              aria-label={`Dismiss the warning for ${app.applicantName}`}
+              onClick={() => setEmailWarning(app.id)}
+              className="text-xs"
+            >
+              Dismiss
+            </Button>
+          </div>
+        ))}
 
       {/* Top Toolbar */}
       <div className="border border-border bg-card p-4 sm:p-5 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">

@@ -453,6 +453,9 @@ describe("agent guard", () => {
       expect(covered("npm run issues:groups -- --apply", tool)).toBe(true);
       expect(covered("node scripts/issue-groups.mjs --apply", tool)).toBe(true);
       expect(covered("npm run issues:groups", tool)).toBe(false);
+      expect(covered("npm run issues:fields -- --apply", tool)).toBe(true);
+      expect(covered("node scripts/issue-fields.mjs --apply", tool)).toBe(true);
+      expect(covered("node scripts/issue-fields.mjs --pull 57", tool)).toBe(false);
       expect(covered("node scripts/issue-groups.mjs --suggest --evaluate", tool)).toBe(false);
     });
 

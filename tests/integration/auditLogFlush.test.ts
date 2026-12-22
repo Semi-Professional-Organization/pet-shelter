@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, beforeAll, vi } from "vitest";
+import { inspect } from "node:util";
 import { getPrismaDouble, resetPrismaDouble, type PrismaDouble } from "./support/prismaDouble";
 
 /**
@@ -127,6 +128,22 @@ describe("audit log write flushing", () => {
       await expect(flushAuditLogWrites()).rejects.toThrow(/audit_logs table is missing/);
     });
 
+    it("logs it as well, since most callers never flush", async () => {
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const { recordAuditLog, flushAuditLogWrites } = await import("@/lib/domain/auditLog");
+        recordAuditLog(ENTRY);
+        await flushAuditLogWrites().catch(() => undefined);
+
+        expect(logged).toHaveBeenCalledExactlyOnceWith(
+          expect.stringContaining("[Audit]"),
+          expect.objectContaining({ action: "PET_ARCHIVED" })
+        );
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
     it("keeps the in-memory trail readable even though the row was lost", async () => {
       const { recordAuditLog, flushAuditLogWrites, getAuditLogs } = await import(
         "@/lib/domain/auditLog"
@@ -150,6 +167,103 @@ describe("audit log write flushing", () => {
       // A sticky error would make every later assertion in a suite fail with a
       // failure that belongs to an earlier test.
       await expect(flushAuditLogWrites()).resolves.toBeUndefined();
+    });
+  });
+
+  /**
+   * The failure used to be reported in development only, so in production an entry was lost without
+   * a trace (#369). The log names the entry but never its contents: details hold applicants'
+   * personal data, and a Prisma or Postgres message can print the row it refused.
+   */
+  describe("when the write fails outside strict persistence", () => {
+    const PERSONAL = "880101-14-5678";
+    const PERSONAL_ENTRY = {
+      ...ENTRY,
+      action: "APPLICATION_STATUS_REJECTED",
+      entity: "AdoptionApplication",
+      entityId: `app-${PERSONAL}`,
+      actorEmail: `${PERSONAL}@example.test`,
+      details: { applicantMessage: PERSONAL },
+    };
+
+    async function loggedFor(
+      failure: unknown,
+      environment: "production" | "development",
+      database = "postgresql://double.invalid/never-dialled"
+    ) {
+      vi.stubEnv("STRICT_PERSISTENCE", "false");
+      vi.stubEnv("DATABASE_URL", database);
+      vi.stubEnv("NODE_ENV", environment);
+      prismaDouble.auditLog.create.mockRejectedValue(failure);
+      const logged = (["error", "warn"] as const).map((level) =>
+        vi.spyOn(console, level).mockImplementation(() => {})
+      );
+      try {
+        const { recordAuditLog, flushAuditLogWrites } = await import("@/lib/domain/auditLog");
+        recordAuditLog(PERSONAL_ENTRY);
+        await flushAuditLogWrites();
+        return logged.flatMap((spy) => spy.mock.calls);
+      } finally {
+        for (const spy of logged) spy.mockRestore();
+      }
+    }
+
+    const prismaValidation = () =>
+      Object.assign(new Error(`Invalid create() invocation: { details: "${PERSONAL}" }`), {
+        name: "PrismaClientValidationError",
+      });
+    const refusedRow = () =>
+      Object.assign(new Error(`Failing row contains (${PERSONAL}).`), {
+        code: "P2039",
+        meta: {
+          modelName: "AuditLog",
+          driverAdapterError: { cause: { originalCode: "22P05", originalMessage: PERSONAL } },
+        },
+      });
+    const unwrappedAdapterError = () =>
+      Object.assign(new Error(PERSONAL), {
+        name: "DriverAdapterError",
+        cause: { originalCode: "53300", originalMessage: PERSONAL },
+      });
+    const rawDriverError = () =>
+      Object.assign(new Error(`Token "${PERSONAL}" is invalid.`), { code: "22P02", detail: PERSONAL });
+
+    it.each([
+      ["a Prisma validation error", prismaValidation, { name: "PrismaClientValidationError" }],
+      ["a row Postgres refused", refusedRow, { code: "P2039", sqlState: "22P05" }],
+      ["an adapter error that arrived unwrapped", unwrappedAdapterError, { sqlState: "53300" }],
+      ["an error of any other shape", rawDriverError, { code: "22P02" }],
+      [
+        "a connection that could not be had in time",
+        () => new Error("timeout exceeded when trying to connect"),
+        { reason: "timeout exceeded when trying to connect" },
+      ],
+      ["something that is not an error", () => PERSONAL, { name: "string" }],
+    ])("logs %s in production, without the entry's contents", async (_label, failure, identified) => {
+      const calls = await loggedFor(failure(), "production");
+
+      expect(calls).toEqual([
+        [
+          expect.stringContaining("[Audit]"),
+          expect.objectContaining({
+            action: "APPLICATION_STATUS_REJECTED",
+            entity: "AdoptionApplication",
+            failure: expect.objectContaining(identified),
+          }),
+        ],
+      ]);
+      expect(inspect(calls, { depth: 10 })).not.toContain(PERSONAL);
+    });
+
+    it("logs nothing with no database configured, where memory is the store", async () => {
+      expect(await loggedFor(prismaValidation(), "production", "")).toEqual([]);
+    });
+
+    it("keeps the contents out of the development log too", async () => {
+      const calls = await loggedFor(prismaValidation(), "development");
+
+      expect(calls).toHaveLength(1);
+      expect(inspect(calls, { depth: 10 })).not.toContain(PERSONAL);
     });
   });
 

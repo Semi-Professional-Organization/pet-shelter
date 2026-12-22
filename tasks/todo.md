@@ -1,3 +1,37 @@
+# #126: read the age spellings `approximateBirthDate` misses (2026-12-23)
+
+Problem: compact and unlisted spellings read as a smaller unit, or as the intake date (newborn).
+Claim: keep the word boundary, and also let a unit run straight into a number that has an age
+unit of its own (`2y3m`). Allow an `old` suffix (`2 yrsold`), and list `mons?`, `mts?`, `mgg`.
+
+Revised after critique: the first draft, `(?![a-z])`, let any digit follow, so the litter note
+`2m3f 8 weeks` would have read as 2 months instead of 8 weeks.
+
+- [x] Tests first, red on `main`: every shape in the #126 regression table, `3 mgg`, and
+      combinations (compact pairs, a new unit beside an old one in both orders)
+- [x] Pin what must not change: `3 minggu`, `2m3f 8 weeks`, a word starting with a unit letter
+      (`3 young`, `2 weekends`), the rollover cases
+- [x] Change the three patterns and the comments that describe them
+- [x] Old against new over a generated corpus: every difference falls in a named class
+- [x] `npx tsx prisma/migrations/manual/20260922_pets_birth_date_contract/rehearse.mjs`
+- [x] Ledger: trim the #126 entry to what is left; decision entry for pinning the years and weeks
+      boundaries (the 2026-10-14 decision names this as its reversal condition)
+- [x] Cherry-pick the six review notes (`f5712106`) as their own commit
+- [ ] Gates, `/code-review`, PR (`Part of #126`)
+
+## Review
+
+Old against new on 7,067 generated strings: 845 that read as newborn now read an age, none went
+the other way, and every one of the 401 that now read younger holds two quantities, where the
+first or larger unit wins as it does when spaced. Contract rehearsal: 85 passed. Removing the end
+rule from the patterns turns 9 tests red.
+
+Out of scope, stays open: decimals, fractions, ranges, junk counts, the three estimate-rule copies,
+and spellings #126 does not list (`6-month-old`, `8wo`, `3 mnt`), added to its open entry.
+
+Known consequence: a newly read spelling carries the known decimal misread with it. `2.5yrsold`
+goes from newborn to 5 years, as `2.5 yrs` already reads. `1.5y6m` goes from 6 months to 5 years.
+
 # Dependency upgrades, every major (2026-12-23)
 
 - [x] Same-major updates, `parse5` advisory fix
@@ -52,6 +86,28 @@ Not done, on purpose:
 - **Not done, on purpose:** the line in `.env.production.enc` and the hosting dashboard's variable
   (the owner's, neither urgent); the pre-commit hook still blocks a committed `ADMIN_SECRET_KEY`
   value, because the old one is still in use on older builds.
+
+# Application emails survive the end of the request — #369
+
+**Branch:** `fix/369-application-emails-after-response` · opened 2026-12-23
+
+- [x] The four application emails go through `scheduleAfterResponse`.
+- [x] A decision saved without its email says so, in the dialog and on the board.
+- [x] A failed audit write is logged wherever a database is configured, without the entry's contents.
+
+## Review
+
+- **Verified:** each new case failed before the code it covers, but for the one control. Typecheck,
+  lint, docs, API and architecture checks clean; unit, integration and components all pass. Four review rounds;
+  the last two found no in-scope correctness bug.
+- **Left as they are:** the dialog shows the warning in its red error box, and a reload loses the
+  board's warnings. The freeze itself was never reproduced.
+- **Not done, on purpose:** a resend button and the audit viewer (out of scope). The skipped email is
+  not sent by itself: saving the decision again sends it, and the warning says so. The log line leaves
+  out the entry's id and actor, since either can be an email address. Found and filed, not fixed:
+  `tasks/open/a-caretaker-question-can-be-cut-off-with-the-request.md`,
+  `tasks/open/an-email-send-has-no-time-limit.md` and
+  `tasks/open/a-skipped-decision-email-could-be-sent-from-the-row-just-written.md`.
 
 # The audit log keeps the message to the applicant (follows #334)
 
