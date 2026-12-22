@@ -89,6 +89,14 @@ from `tasks/open/HANDOFF-urgent-applications-and-tracking-batch.md` (deleted at 
   unobserved until CI's Playwright run; the Postgres tier's edit is checked only by CI's "Strict
   persistence against Postgres". Not done, on purpose: storing the message, scrubbing
   old notes. `tasks/decisions/2026-12-18-review-notes-are-internal.md`.
+- **Rounds 9 to 14 (2026-12-22), continued from the round 9 hand-off, deleted at this close.** The
+  tracker repeats only when, how and where a meeting is; the applicant message reaches every
+  status's HTML email; the review dialog follows the server's status, resets every field between
+  applications, is locked from submit to close, and stays open after a home visit. Nine entries
+  opened or widened in `tasks/open/` hold what was declined. Per-round tallies are in the PR body.
+  Not run this session: `npm run build` and `test:db` locally; CI's build, Postgres and Playwright
+  jobs passed on `8e7aca79`. The unit project timed out in up to five files per run while another
+  session held the CPU; each file passed when re-run or in CI.
 
 # Staff sign-up becomes a request a Super Admin approves — issue #322
 

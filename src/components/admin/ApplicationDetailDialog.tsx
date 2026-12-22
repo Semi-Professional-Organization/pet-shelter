@@ -283,7 +283,7 @@ export function ApplicationDetailDialog({
       if (!res.success) {
         setErrorMessage(res.error || "Failed to record the home visit.");
       } else {
-        setSuccessMessage("Home visit recorded. The applicant's tracking page now shows it.");
+        setSuccessMessage("Home visit recorded.");
         // Left open: a visit saves nothing from the other tabs, which may hold unsaved work.
       }
     } catch (err) {

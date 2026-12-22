@@ -515,7 +515,8 @@ describe("recording a home visit", () => {
 
     const dialog = await recordVisit();
 
-    expect(await within(dialog).findByText(/Home visit recorded/)).toBeInTheDocument();
+    // No claim about the applicant's page: a rejected application's shows no home visit.
+    expect(await within(dialog).findByText("Home visit recorded.")).toBeInTheDocument();
     expect(actions.recordApplicationHomeVisit).toHaveBeenCalledWith({
       applicationId: APPLICATION.id,
       homeVisitDate: "2026-12-14",
