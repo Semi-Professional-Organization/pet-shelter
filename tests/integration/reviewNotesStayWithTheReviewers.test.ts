@@ -175,6 +175,20 @@ describe("the kept copy of the message to the applicant", () => {
     expect(sent).toBe("Hi 🐾 all");
   });
 
+  it("is not lost to the same characters in the review notes, which share its row", async () => {
+    databaseHolds(ROW);
+    await signInAs("COORDINATOR");
+
+    await updateApplicationStatus({
+      id: ROW.id,
+      status: "UNDER_REVIEW",
+      adminReviewNotes: `Called${"🐾"[0]}`,
+      applicantMessage: `${String.fromCharCode(0)} See you ${String.fromCharCode(0)}`,
+    });
+
+    expect(decisionEntry()?.details).toMatchObject({ notes: "Called", applicantMessage: "See you" });
+  });
+
   it("is not kept when no email was to be sent, since the applicant was told nothing", async () => {
     databaseHolds(ROW);
     await signInAs("COORDINATOR");

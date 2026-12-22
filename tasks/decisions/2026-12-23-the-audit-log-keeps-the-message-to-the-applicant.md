@@ -22,6 +22,9 @@ kept only when the email box is ticked: unticked, the applicant was to be told n
   reports only that the review was saved, and resending is by hand from the kept text.
 - **Reading it back has limits**, recorded in
   `tasks/open/a-kept-applicant-message-is-hard-to-read-back.md`.
+- **It outlives the application.** Deleting an application leaves its audit entries, as it always has
+  for the review notes in them, so removing an applicant's data on request means redacting those
+  entries by hand.
 - **No backfill.** Messages sent before this are only in the email provider's log.
 
 Pinned by `tests/integration/reviewNotesStayWithTheReviewers.test.ts`.
