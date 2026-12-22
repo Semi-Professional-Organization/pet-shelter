@@ -1,3 +1,27 @@
+# Better Auth, step 2: the tables (2026-12-23)
+
+**Branch:** `feat/better-auth-schema` · plan `docs/tasks/TARGET_BETTER_AUTH_MIGRATION.md`, claim and
+verdicts `tasks/open/CLAIM-better-auth-migration.md`
+
+- [x] Kill conditions committed first, then five testers against a draft of the SQL
+- [x] `20261223_better_auth`: migration, rollback, backfill, check query, rehearsal
+- [x] `AuthSession`, `AuthAccount`, `AuthVerification`, and two `User` fields
+- [x] Plan, decision, lesson, two open entries
+- [ ] Owner applies `migration.sql` to Preview and production, then merges
+
+## Review
+
+- **Verified:** typecheck, lint (0 errors, 12 warnings as before), docs, api and arch checks; unit,
+  integration and components 3399 passed, 7 skipped; `next build`; `npm run test:db` 75 passed on
+  PostgreSQL 17.12 with the file applied; the rehearsal 36 of 36.
+- **Not run locally:** `npm run test:e2e`. CI runs it, and builds its database from `schema.prisma`, so
+  a green CI run says nothing about the SQL file. The rehearsal is what does.
+- **Not verified:** production's schema, and how the Neon editor sends a pasted file. The second no
+  longer matters: each file is one statement.
+- **Not done, on purpose:** the `better-auth` package and anything under `src/` (step 3); running the
+  backfill (step 3); the hidden error in the member dialogs (`tasks/open/`); the schema-auditor agent's
+  model count, wrong long before this.
+
 # #126: read the age spellings `approximateBirthDate` misses (2026-12-23)
 
 Problem: compact and unlisted spellings read as a smaller unit, or as the intake date (newborn).

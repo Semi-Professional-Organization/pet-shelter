@@ -7,7 +7,7 @@
  * production. CI builds its database from schema.prisma and never runs these files, so this is
  * the only automatic proof that they match it. "Before" and "after" are both Prisma's own DDL
  * (`prisma migrate diff`), and index and constraint NAMES are compared as well as columns: a
- * wrong name is what blocks `npm run db:push`, and a comparison of columns alone passes it.
+ * wrongly named index blocks `npm run db:push`, and a comparison of columns alone passes it.
  *
  * ceiling: "after" is the schema in this tree, so a later migration that changes these four
  * tables (step 5 drops "passwordHash") fails this file. Rehearse from this commit then.
@@ -31,7 +31,8 @@ const [MIGRATION, ROLLBACK, BACKFILL, VERIFY] = [
 ].map(read);
 
 // The schema before this change, pinned so the rehearsal still means something after the merge.
-// A shallow clone without the commit can fetch it: `git fetch --depth=1 origin cd513ed8`.
+// A shallow clone without the commit can fetch it: `git fetch --depth=1 origin <BASE>`,
+// with all 40 characters.
 const BASE = "cd513ed879a80b384d06f61891621f0c42661528";
 const scratch = mkdtempSync(join(tmpdir(), "rehearse-better-auth-"));
 const oldSchema = join(scratch, "schema.prisma");

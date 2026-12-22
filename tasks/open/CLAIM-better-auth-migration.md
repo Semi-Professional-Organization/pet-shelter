@@ -228,9 +228,38 @@ this step existed in the repository.
 - [x] **Reversibility** — roll the code back and leave the tables; `rollback.sql` drops them.
 
 ### Hygiene
-- [ ] No ride-alongs — judged on the finished diff.
-- [ ] Ledger — written at close.
+- [x] No ride-alongs — two ledger entries came out of the falsification itself: one new
+      (`production-may-still-have-the-receipt-tax-columns.md`), one corrected
+      (`staff-account-flows-with-no-way-forward.md` §3). Nothing under `src/` changed.
+- [x] Ledger — `decisions/2026-12-23-the-better-auth-tables-ship-empty.md`, a lesson, the entries above.
 
 **Not verified:** A1 and A2. Agents do not read production.
+
+### Verdict, step 2 (2026-12-23, on the finished files)
+
+None of E1 to E8 fired. All on throwaway databases. "The rehearsal" is `rehearse.mjs`, 36 of 36.
+
+- E1: on PostgreSQL 17.12, `npm run db:check-drift` listed 11 additive statements before the file and
+  "No drift" after it had run twice. The rehearsal compares 62 facts with Prisma's own DDL, names
+  included; 14.25, 15.20, 16.16 and 18.7 gave the same result.
+- E2: every value in 40 users rows, and every existing column, index and constraint on every table, was
+  unchanged; a second run changed nothing.
+- E3: `main`'s code and client passed all 75 database tests, and its seed ran, on the migrated database.
+- E4: this branch's client on the unmigrated database failed the 11 access-request tests, each on the
+  insert (P2022), and passed the other 64. Applied, it passed all 75. The real modules showed the same:
+  sign-in, sessions and every update work; only the two inserts fail. `npm run db:seed:local` also
+  needs the columns, which matters only for a local database.
+- E5: `better-auth@1.7.31` found nothing left to create after the file. Sign-in, sessions, reset and
+  password change all worked. So did 1.8.0-beta.13, whose core tables are the same.
+- E6: in the rehearsal, and on 14 to 18. A person suspended before ever accepting gets a row holding
+  their placeholder, which opens nothing.
+- E7: the rollback matched the old schema exactly, twice, and the file applied again after it.
+- E8: no test changed. 3399 passed and 7 skipped, as before this step.
+
+### Left open by step 2
+
+- [ ] **Owner:** apply `migration.sql` to the Preview branch and to production, then merge.
+- [ ] **Owner:** the drift check in step 1 of that file also answers
+      `production-may-still-have-the-receipt-tax-columns.md`.
 
 **Settles when:** step 5 of the plan has merged, or a kill condition fires and the plan is dropped.

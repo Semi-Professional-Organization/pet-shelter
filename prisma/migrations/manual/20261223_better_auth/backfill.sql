@@ -20,6 +20,9 @@
 --
 -- INVITED, PENDING and REJECTED people are left out. The hash they hold is an unusable placeholder,
 -- and with DO NOTHING a copy of it would stay after they choose a password and lock them out.
+-- Somebody suspended before they ever accepted is SUSPENDED, so their placeholder is copied. It opens
+-- nothing, and no screen makes them INVITED again. If that is ever done by SQL, delete their
+-- "auth_accounts" row too.
 --
 -- Safety: one DO block, applied completely or not at all, and safe to re-run. It writes nothing to
 -- "users" and does not block sign-in. If it stops with "canceling statement due to lock timeout",

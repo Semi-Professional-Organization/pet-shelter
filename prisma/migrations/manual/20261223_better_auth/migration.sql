@@ -43,19 +43,24 @@
 --     lock, which every sign-in and session check waits behind: about a quarter of a second in
 --     rehearsal, and never more than the time it takes to give up.
 --   * Every table is named with its schema, so the result does not depend on the search_path.
---   * Constraint and index names are the ones Prisma generates. With any other name, db:check-drift
---     reports a RENAME, counts it as destructive, and blocks `npm run db:push`.
+--   * Constraint and index names are the ones Prisma generates. With any other name db:check-drift
+--     reports a RENAME for ever, and for an index it counts that as destructive and blocks
+--     `npm run db:push`.
 --
--- Apply, to production and to the database Vercel previews use:
+-- Apply, as docs/runbooks/RUNBOOK_RELEASE_AND_ROLLBACK.md section 3 has it:
 --   1. From the main checkout, on an up-to-date `main`: `npm run db:check-drift`. The "Target:"
---      line must name the database you mean. Expect "No drift". DROP COLUMN lines for "donations",
+--      line must name production. Expect "No drift". DROP COLUMN lines for "donations",
 --      "donation_pledges" and "pet_sponsorships" are not from this work: they mean
 --      20261105_drop_receipt_tax_columns was never finished there. They do not stop this file.
 --      Anything else: stop and ask.
---   2. Paste this whole file into the Neon SQL editor, on the right branch, and run it once.
---   3. Paste verify.sql and run it. Expect one row: OK, 45 things expected, 45 match, 0 differ.
---   4. Merge, update `main`, and run `npm run db:check-drift` again. Expect what step 1 showed.
--- Between steps 2 and 4, a checkout without step 2 (`main` included) reports six DESTRUCTIVE
+--   2. In the Neon SQL editor, on the branch Vercel previews use: paste this whole file and run it
+--      once. Then paste verify.sql and run it. Expect one row: OK, 45 things expected, 45 match,
+--      0 differ. This is also the trial on a copy of real data. If previews have no branch of
+--      their own, make a throwaway one from production for it.
+--   3. Snapshot production: Neon Console, Backup & Restore, Create snapshot.
+--   4. On the production branch, do the same as in step 2.
+--   5. Merge, update `main`, and run `npm run db:check-drift` again. Expect what step 1 showed.
+-- Between steps 4 and 5, a checkout without step 2 (`main` included) reports six DESTRUCTIVE
 -- statements: two DROP CONSTRAINT, one ALTER TABLE "users" and three DROP TABLE. That is expected.
 -- Do not "fix" it: a forced `prisma db push` from such a checkout would try to drop all of this.
 -- Do not run backfill.sql now. It belongs to step 3; its header says when.
