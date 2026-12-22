@@ -15,7 +15,7 @@ vi.mock("@/actions/applications", () => ({ submitApplication }));
 
 import { AdoptionForm } from "@/components/features/adoptions/AdoptionForm";
 import { AdoptionWizard } from "@/components/features/adoptions/AdoptionWizard";
-import { adoptionFormSchema } from "@/hooks/useAdoptionFormController";
+import { adoptionFormSchema, LEGACY_APPLICATION_STORAGE_KEY } from "@/hooks/useAdoptionFormController";
 import { renderWithLanguage, setupUser, makePet } from "./support/render";
 
 const VALID = {
@@ -518,6 +518,36 @@ describe("AdoptionForm", () => {
       expect(screen.getAllByText(/hubungan & pengenalan/i).length).toBeGreaterThan(0);
       expect(screen.getByText(/persekitaran kediaman/i)).toBeInTheDocument();
       expect(screen.getByText(/pengalaman & pelan penjagaan/i)).toBeInTheDocument();
+    });
+  });
+
+  /**
+   * The applicant's details stay with the server (#298). The browser's application store copied
+   * every submission's email, phone, address and notes into localStorage, on what may be a
+   * shared device, and nothing read them. Fails against the form before 2026-12-16.
+   */
+  describe("browser storage", () => {
+    it("keeps no copy of a submitted application in localStorage", async () => {
+      renderForm();
+      const user = setupUser();
+
+      await submitCompletedApplication(user);
+      await waitFor(() => expect(submitApplication).toHaveBeenCalledTimes(1));
+      await screen.findByText(/application submitted|permohonan dihantar/i);
+
+      expect(window.localStorage.getItem(LEGACY_APPLICATION_STORAGE_KEY)).toBeNull();
+      expect(JSON.stringify({ ...window.localStorage })).not.toContain(VALID.email);
+    });
+
+    it("clears the copy an earlier version of the form left behind", () => {
+      window.localStorage.setItem(
+        LEGACY_APPLICATION_STORAGE_KEY,
+        JSON.stringify([{ id: "app-local-1", email: "earlier@example.com", phone: "012-345 6789" }])
+      );
+
+      renderForm();
+
+      expect(window.localStorage.getItem(LEGACY_APPLICATION_STORAGE_KEY)).toBeNull();
     });
   });
 });

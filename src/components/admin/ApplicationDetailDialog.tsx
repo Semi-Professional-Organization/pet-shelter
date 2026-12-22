@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AdoptionApplicationRecord, ApplicationStatus } from "@/types/application";
 import {
   Dialog,
@@ -27,8 +27,10 @@ import {
   Copy,
   Check,
   MessageCircle,
+  House,
 } from "lucide-react";
-import { scheduleApplicationInterview } from "@/actions/applications";
+import { recordApplicationHomeVisit, scheduleApplicationInterview } from "@/actions/applications";
+import { splitInterviewDateTime } from "@/lib/domain/applicationWorkflow";
 import { CANONICAL_ROLES, PERMISSIONS, ROLE_LABELS, roleHasPermission } from "@/lib/security/permissions";
 import {
   APPLICATION_STATUS_SEQUENCE,
@@ -43,40 +45,59 @@ const REVIEWER_ROLES = new Intl.ListFormat("en", { type: "disjunction" }).format
   )
 );
 
+/** Today's date on this device's calendar, as `YYYY-MM-DD`: not `toISOString`, which is the UTC day. */
+function localDayString(now = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+const DEFAULT_MEETING_LOCATION = "Hope for Strays Shelter, No. 18 Jalan SS 2/72, Petaling Jaya";
+
 interface ApplicationDetailDialogProps {
+  /**
+   * The application as the board's current list has it, so it follows the server after a
+   * change. The board refreshes from the server after every action, scheduling and home visits
+   * included, so the dialog reports and writes nothing to the board itself.
+   */
   application: AdoptionApplicationRecord | null;
+  /** A change to this application is still in flight, so the form waits for the row it leaves. */
+  changing: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Resolves with the server's answer, which the dialog waits for before it reports. */
+  /**
+   * Resolves with the server's answer, which the dialog waits for before it reports. `notes`
+   * are the reviewers' own and never reach the applicant; `applicantMessage` is what the
+   * decision email says to them, and is not stored.
+   */
   onUpdateStatus: (
     id: string,
     status: ApplicationStatus,
     notes: string,
-    notifyApplicant?: boolean
+    notifyApplicant?: boolean,
+    applicantMessage?: string
   ) => Promise<{ success: boolean; error?: string }>;
-  /** Shows on the board what a successful schedule wrote; it writes nothing itself. */
-  onInterviewScheduled: (
-    id: string,
-    written: { status: ApplicationStatus; adminReviewNotes: string }
-  ) => void;
   /**
-   * REVIEW_APPLICATIONS. Without it the decision and scheduling tabs are not
-   * offered: both actions refuse a member who may only read applications.
+   * REVIEW_APPLICATIONS. Without it the decision, scheduling and home visit tabs are not
+   * offered: all three actions refuse a member who may only read applications.
    */
   canReview: boolean;
 }
 
 export function ApplicationDetailDialog({
   application,
+  changing,
   open,
   onOpenChange,
   onUpdateStatus,
-  onInterviewScheduled,
   canReview,
 }: ApplicationDetailDialogProps) {
-  const [activeTab, setActiveTab] = useState<"review" | "interview">("review");
-  const [status, setStatus] = useState<ApplicationStatus>("SUBMITTED");
-  const [notes, setNotes] = useState("");
+  const [activeTab, setActiveTab] = useState<"review" | "interview" | "homeVisit">("review");
+  // What the reviewer has entered, or null until they do. An untouched field shows, and saves,
+  // the application as the board's list has it now: held from when the dialog opened, a save
+  // after the server closed the application would have reopened it.
+  const [enteredStatus, setEnteredStatus] = useState<ApplicationStatus | null>(null);
+  const [enteredNotes, setEnteredNotes] = useState<string | null>(null);
+  const [applicantMessage, setApplicantMessage] = useState("");
   const [notifyApplicant, setNotifyApplicant] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -86,22 +107,37 @@ export function ApplicationDetailDialog({
   const [interviewDate, setInterviewDate] = useState("");
   const [interviewTime, setInterviewTime] = useState("14:00");
   const [meetingType, setMeetingType] = useState<"in_person" | "video_call">("in_person");
-  const [location, setLocation] = useState(
-    "Hope for Strays Shelter, No. 18 Jalan SS 2/72, Petaling Jaya"
-  );
+  const [location, setLocation] = useState(DEFAULT_MEETING_LOCATION);
   const [interviewNotes, setInterviewNotes] = useState("");
   const [scheduling, setScheduling] = useState(false);
   const [saving, setSaving] = useState(false);
+  // Saved, and about to close by itself.
+  const [closing, setClosing] = useState(false);
 
+  // Home Visit State
+  const [homeVisitDate, setHomeVisitDate] = useState("");
+  const [homeVisitTime, setHomeVisitTime] = useState("10:00");
+  const [recordingHomeVisit, setRecordingHomeVisit] = useState(false);
+
+  // The form resets when a different application opens, or the dialog reopens: not when the
+  // server's copy of the open application changes underneath it. `application` follows the
+  // board's list, which moves while a request is in flight and again when it settles, and a
+  // reset then would wipe the answer the dialog is about to report.
   const [prevKey, setPrevKey] = useState<string | null>(null);
-  const currentKey =
-    application && open ? `${application.id}-${application.status}-${open}` : null;
+  const currentKey = application && open ? application.id : null;
 
   if (currentKey !== prevKey) {
     setPrevKey(currentKey);
     if (application) {
-      setStatus(application.status);
-      setNotes(application.adminReviewNotes || "");
+      setClosing(false);
+      setEnteredStatus(null);
+      setEnteredNotes(null);
+      setApplicantMessage("");
+      setNotifyApplicant(true);
+      setInterviewTime("14:00");
+      setMeetingType("in_person");
+      setLocation(DEFAULT_MEETING_LOCATION);
+      setInterviewNotes("");
       setErrorMessage(null);
       setSuccessMessage(null);
       setActiveTab("review");
@@ -110,10 +146,34 @@ export function ApplicationDetailDialog({
       const tomorrow = new Date();
       tomorrow.setDate(tomorrow.getDate() + 1);
       setInterviewDate(tomorrow.toISOString().split("T")[0]);
+
+      // A home visit is recorded once it has happened: today, or the visit already on record.
+      const recorded = application.homeVisitAt ? splitInterviewDateTime(application.homeVisitAt) : null;
+      setHomeVisitDate(recorded?.date ?? localDayString());
+      setHomeVisitTime(recorded?.time ?? "10:00");
     }
   }
 
+  // Closing is by hand, or by this timer after a success. It dies with the dialog it was set in,
+  // so it cannot close one opened since.
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(closeTimer.current), [currentKey]);
+
   if (!application) return null;
+
+  // The dialog stays open while a request is in flight: closed, it could report the answer
+  // nowhere, and a refused decision would look saved.
+  const busy = saving || scheduling || recordingHomeVisit;
+  const handleOpenChange = (next: boolean) => {
+    if (next || !busy) onOpenChange(next);
+  };
+  const closeAfter = (ms: number) => {
+    setClosing(true);
+    closeTimer.current = setTimeout(() => onOpenChange(false), ms);
+  };
+
+  const status = enteredStatus ?? application.status;
+  const notes = enteredNotes ?? application.adminReviewNotes ?? "";
 
   const trackingUrl =
     typeof window !== "undefined"
@@ -141,7 +201,13 @@ export function ApplicationDetailDialog({
     setSuccessMessage(null);
     setSaving(true);
     try {
-      const result = await onUpdateStatus(application.id, status, notes, notifyApplicant);
+      const result = await onUpdateStatus(
+        application.id,
+        status,
+        notes,
+        notifyApplicant,
+        notifyApplicant ? applicantMessage : undefined
+      );
       if (!result.success) {
         setErrorMessage(result.error || "Failed to update status.");
         return;
@@ -150,9 +216,7 @@ export function ApplicationDetailDialog({
       setSaving(false);
     }
     setSuccessMessage("Application review saved successfully!");
-    setTimeout(() => {
-      onOpenChange(false);
-    }, 600);
+    closeAfter(600);
   };
 
   const handleScheduleInterview = async (e: React.FormEvent) => {
@@ -185,16 +249,10 @@ export function ApplicationDetailDialog({
             ? "Meet & Greet scheduled! Confirmation email dispatched."
             : "Meet & Greet scheduled. No email was sent."
         );
-        setStatus(res.status);
-        // The server has already written the status and the meeting's notes; the board
-        // only shows them. A status save here would be a second write.
-        onInterviewScheduled(application.id, {
-          status: res.status,
-          adminReviewNotes: res.adminReviewNotes,
-        });
-        setTimeout(() => {
-          onOpenChange(false);
-        }, 800);
+        // The server has already written the status and the meeting's notes, and the board
+        // shows them from its refreshed list. A status save here would be a second write.
+        setEnteredStatus(null);
+        closeAfter(800);
       }
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : "Error scheduling interview");
@@ -203,8 +261,45 @@ export function ApplicationDetailDialog({
     }
   };
 
+  /**
+   * Records the pre-adoption home visit, which lights the fourth step of the applicant's
+   * tracking portal (#58). A milestone, not a decision: the status is left as it is.
+   */
+  const handleRecordHomeVisit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    if (!homeVisitDate || !homeVisitTime) {
+      setErrorMessage("Please enter the date and time of the home visit.");
+      return;
+    }
+
+    setRecordingHomeVisit(true);
+    try {
+      const res = await recordApplicationHomeVisit({
+        applicationId: application.id,
+        homeVisitDate,
+        homeVisitTime,
+      });
+
+      if (!res.success) {
+        setErrorMessage(res.error || "Failed to record the home visit.");
+      } else {
+        setSuccessMessage("Home visit recorded.");
+        // Left open: a visit saves nothing from the other tabs, which may hold unsaved work.
+      }
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : "Error recording the home visit");
+    } finally {
+      setRecordingHomeVisit(false);
+    }
+  };
+
+  const recordedHomeVisit = application.homeVisitAt ? splitInterviewDateTime(application.homeVisitAt) : null;
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-2xl max-h-[92vh] overflow-y-auto p-6 sm:p-8 bg-card border-border">
         <DialogHeader className="mb-4 pb-3 border-b border-border">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -330,8 +425,8 @@ export function ApplicationDetailDialog({
           {!canReview && (
             <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
               <p className="text-xs text-muted-foreground leading-relaxed">
-                You can read this application. Recording a decision or scheduling a meet and
-                greet needs the {REVIEWER_ROLES} role.
+                You can read this application. Recording a decision, scheduling a meet and
+                greet or recording a home visit needs the {REVIEWER_ROLES} role.
               </p>
               <Button
                 type="button"
@@ -345,8 +440,11 @@ export function ApplicationDetailDialog({
             </div>
           )}
 
-          {/* Tab Navigation */}
+          {/* One switch for every control, from a submit until the answer, or the close after it: what
+              is typed or sent in between would be lost with the dialog. */}
           {canReview && (
+          <fieldset disabled={busy || closing || changing} className="min-w-0 space-y-6">
+          {/* Tab Navigation */}
           <div className="border-b border-border flex gap-4 pt-2">
             <button
               type="button"
@@ -371,11 +469,22 @@ export function ApplicationDetailDialog({
               <Calendar className="size-3.5" />
               Schedule Meet & Greet
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("homeVisit")}
+              className={`pb-2 text-xs font-bold uppercase tracking-wider transition-colors border-b-2 flex items-center gap-1.5 ${
+                activeTab === "homeVisit"
+                  ? "border-primary text-primary-ink"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <House className="size-3.5" />
+              Home Visit
+            </button>
           </div>
-          )}
 
           {/* Tab 1: Review & Decision */}
-          {canReview && activeTab === "review" && (
+          {activeTab === "review" && (
             <div className="space-y-4">
               
               {/* Quick 1-Click Status Selection Pills */}
@@ -388,7 +497,7 @@ export function ApplicationDetailDialog({
                       <button
                         key={option}
                         type="button"
-                        onClick={() => setStatus(option)}
+                        onClick={() => setEnteredStatus(option)}
                         aria-pressed={status === option}
                         className={`py-2 px-3 rounded-lg text-xs font-semibold border transition ${
                           status === option
@@ -403,14 +512,16 @@ export function ApplicationDetailDialog({
                 </div>
               </div>
 
+              {/* The reviewers' own notes: stored, and never sent to the applicant (owner's decision
+                  on PR #334, 2026-12-18). What the applicant reads is the message box below. */}
               <div className="space-y-1.5">
-                <Label htmlFor="app-notes" className="text-xs font-semibold">Coordinator Review Remarks</Label>
+                <Label htmlFor="app-notes" className="text-xs font-semibold">Internal Review Notes (Never Sent to Applicant)</Label>
                 <Textarea
                   id="app-notes"
                   rows={3}
-                  placeholder="Log housing verification notes, applicant feedback, or remarks sent in the email update..."
+                  placeholder="Housing verification, reference calls, concerns for the review team..."
                   value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
+                  onChange={(e) => setEnteredNotes(e.target.value)}
                   className="text-xs leading-relaxed"
                 />
               </div>
@@ -430,6 +541,20 @@ export function ApplicationDetailDialog({
                 </Label>
               </div>
 
+              <div className="space-y-1.5">
+                <Label htmlFor="applicant-message" className="text-xs font-semibold">Message to the Applicant (Emailed, Not Saved)</Label>
+                <Textarea
+                  id="applicant-message"
+                  rows={2}
+                  maxLength={2000}
+                  disabled={!notifyApplicant}
+                  placeholder="Optional. Added to the status update email; not kept on the application."
+                  value={applicantMessage}
+                  onChange={(e) => setApplicantMessage(e.target.value)}
+                  className="text-xs leading-relaxed"
+                />
+              </div>
+
               <div className="flex justify-end gap-3 pt-2">
                 <Button
                   type="button"
@@ -444,7 +569,6 @@ export function ApplicationDetailDialog({
                   type="button"
                   size="sm"
                   onClick={handleSave}
-                  disabled={saving}
                   className="text-xs font-semibold uppercase tracking-wider px-6"
                 >
                   {saving ? "Saving..." : "Save Decision"}
@@ -454,7 +578,7 @@ export function ApplicationDetailDialog({
           )}
 
           {/* Tab 2: Schedule Meet & Greet */}
-          {canReview && activeTab === "interview" && (
+          {activeTab === "interview" && (
             <form onSubmit={handleScheduleInterview} className="space-y-4">
               <div className="p-3 tone-soft tone-info border rounded-lg text-xs">
                 Scheduling a Meet & Greet moves a submitted application to <strong>Under Review</strong> (any other status stays as it is) and adds the session to the applicant&apos;s live tracking dashboard. The invitation email goes out only if the box below is ticked.
@@ -514,7 +638,7 @@ export function ApplicationDetailDialog({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="interviewNotes" className="text-xs font-semibold">Coordinator Instructions (Visible to Applicant)</Label>
+                <Label htmlFor="interviewNotes" className="text-xs font-semibold">Coordinator Instructions (Sent Only in the Invitation Email)</Label>
                 <Textarea
                   id="interviewNotes"
                   rows={2}
@@ -551,7 +675,6 @@ export function ApplicationDetailDialog({
                 </Button>
                 <Button
                   type="submit"
-                  disabled={scheduling}
                   size="sm"
                   className="text-xs font-semibold uppercase tracking-wider px-6 gap-1.5"
                 >
@@ -567,6 +690,79 @@ export function ApplicationDetailDialog({
                 </Button>
               </div>
             </form>
+          )}
+
+          {/* Tab 3: Record Home Visit */}
+          {activeTab === "homeVisit" && (
+            <form onSubmit={handleRecordHomeVisit} className="space-y-4">
+              <div className="p-3 tone-soft tone-info border rounded-lg text-xs">
+                Record the pre-adoption home visit once it has taken place. It lights the
+                <strong> Home Visit</strong> step on the applicant&apos;s live tracking page; the
+                application&apos;s status stays as it is, and no email is sent.
+              </div>
+
+              {recordedHomeVisit && (
+                <p className="text-xs text-muted-foreground">
+                  Home visit on record: <strong className="text-foreground">{recordedHomeVisit.date}</strong> at{" "}
+                  <strong className="text-foreground">{recordedHomeVisit.time}</strong>. Saving again replaces it.
+                </p>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="homeVisitDate" className="text-xs font-semibold">Visit Date *</Label>
+                  <Input
+                    id="homeVisitDate"
+                    type="date"
+                    value={homeVisitDate}
+                    onChange={(e) => setHomeVisitDate(e.target.value)}
+                    required
+                    className="text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="homeVisitTime" className="text-xs font-semibold">Visit Time *</Label>
+                  <Input
+                    id="homeVisitTime"
+                    type="time"
+                    value={homeVisitTime}
+                    onChange={(e) => setHomeVisitTime(e.target.value)}
+                    required
+                    className="text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => onOpenChange(false)}
+                  className="text-xs"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="text-xs font-semibold uppercase tracking-wider px-6 gap-1.5"
+                >
+                  {recordingHomeVisit ? (
+                    <>
+                      <Loader2 className="size-3.5 animate-spin" /> Recording...
+                    </>
+                  ) : (
+                    <>
+                      <House className="size-3.5" /> Record Home Visit
+                    </>
+                  )}
+                </Button>
+              </div>
+            </form>
+          )}
+          </fieldset>
           )}
         </div>
       </DialogContent>

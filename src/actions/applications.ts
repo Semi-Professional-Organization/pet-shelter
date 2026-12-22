@@ -30,7 +30,6 @@ import {
   insertServerApplication,
   atomicUpdateApplicationStatus,
   deleteServerApplication,
-  findServerApplicationById,
   findServerApplicationByIdAsync,
   findServerApplicationByReferenceAsync,
   recordApplicationMilestones,
@@ -293,9 +292,9 @@ export async function submitApplication(
         // `insertServerApplication`.)
         //
         // `petName` — it was taken from the request while the resolved animal sat in scope, and
-        // two places downstream treat that name as identifying. `atomicUpdateApplicationStatus`
-        // auto-rejects other open applications matching on `petName` as well as `petId`, and
-        // `markCachedPetAdopted` marks the first pet matching *either* id or name. A submission
+        // two places downstream treated that name as identifying. `atomicUpdateApplicationStatus`
+        // auto-rejected other open applications matching on `petName` as well as `petId` (until
+        // #215; it matches a non-empty `petId` only now), and `markCachedPetAdopted` marks the first pet matching *either* id or name. A submission
         // naming a popular animal it was not for could therefore close that animal's real
         // applications on approval, and flip the wrong pet to Adopted when it sorted earlier in
         // the mirror.
@@ -379,7 +378,9 @@ export async function updateApplicationStatus(
     assertHasPermission(session, PERMISSIONS.REVIEW_APPLICATIONS);
 
     const validated = updateApplicationStatusSchema.parse(input);
-    const existingApp = (await findServerApplicationByIdAsync(validated.id)) || findServerApplicationById(validated.id);
+    // No `|| findServerApplicationById`: the reader already serves the mirror when there is no
+    // database or it is down, and after an empty read the mirror holds only fixtures (#206).
+    const existingApp = await findServerApplicationByIdAsync(validated.id);
 
     const result = await atomicUpdateApplicationStatus(
       validated.id,
@@ -392,7 +393,9 @@ export async function updateApplicationStatus(
       return result;
     }
 
-    // Non-blocking transactional email notification for status change
+    // Non-blocking transactional email notification for status change. The applicant reads only
+    // the message written for them, never the review notes saved above: those are the
+    // reviewers' own (owner's decision on PR #334, 2026-12-18). The message is not stored.
     if (existingApp && validated.notifyApplicant !== false) {
       const updatedApp: AdoptionApplicationRecord = {
         ...existingApp,
@@ -403,7 +406,7 @@ export async function updateApplicationStatus(
       sendApplicationStatusUpdateEmail(
         updatedApp,
         validated.status,
-        validated.adminReviewNotes
+        validated.applicantMessage || undefined
       ).catch((err) => console.error("[Status Email Notification Error]", err));
     }
 
@@ -424,36 +427,44 @@ export async function updateApplicationStatus(
 }
 
 /**
- * Schedules a meet and greet. Answers with the status and review notes it wrote, so the
- * board can show them without a write of its own: the review dialog used to follow a
+ * How a scheduled meet and greet is written into the review notes. The tracking lookup reads
+ * the latest one back for interviews that predate the milestone columns
+ * (`readInterviewDetails`); it hands the applicant nothing else from the notes.
+ */
+const MEET_AND_GREET_NOTE_MARKER = "[Meet & Greet Scheduled:";
+
+/**
+ * Schedules a meet and greet. Answers with the status it wrote; the board shows the rest from
+ * the server's list, which `revalidatePath` refreshes. The review dialog used to follow a
  * schedule with a status save, which replaced these notes, sent a second email and reopened
  * an application already decided.
+ *
+ * The meeting is appended to the review notes, after whatever reviewers had written there,
+ * which it used to replace (#169).
  */
 export async function scheduleApplicationInterview(
   input: ScheduleInterviewInput
-): Promise<
-  | { success: true; status: ApplicationStatus; adminReviewNotes: string }
-  | { success: false; error: string }
-> {
+): Promise<{ success: true; status: ApplicationStatus } | { success: false; error: string }> {
   try {
     const session = await getVerifiedSession();
     assertHasPermission(session, PERMISSIONS.REVIEW_APPLICATIONS);
 
     const validated = scheduleInterviewSchema.parse(input);
-    const app = (await findServerApplicationByIdAsync(validated.applicationId)) || findServerApplicationById(validated.applicationId);
+    const app = await findServerApplicationByIdAsync(validated.applicationId);
 
     if (!app) {
       return { success: false, error: "Application not found" };
     }
 
     const meetingTypeLabel = validated.meetingType === "video_call" ? "Virtual Video Call" : "In-Person Visit";
-    const formattedNotes = `[Meet & Greet Scheduled: ${validated.interviewDate} at ${validated.interviewTime} (${meetingTypeLabel}) - Location: ${validated.location}] ${validated.coordinatorNotes || ""}`.trim();
+    const formattedNotes = `${MEET_AND_GREET_NOTE_MARKER} ${validated.interviewDate} at ${validated.interviewTime} (${meetingTypeLabel}) - Location: ${validated.location}] ${validated.coordinatorNotes || ""}`.trim();
 
     // A submitted application moves to Under Review; any other status is kept. Either way
-    // the review notes become the meeting's details. A write the repository refused stops
-    // here, before the milestones, the audit entry and the invitation claim it happened.
+    // the meeting's details are appended to the review notes, inside the transaction, after
+    // what the database holds. A write the repository refused stops here, before the
+    // milestones, the audit entry and the invitation claim it happened.
     const status: ApplicationStatus = app.status === "SUBMITTED" ? "UNDER_REVIEW" : app.status;
-    const written = await atomicUpdateApplicationStatus(app.id, status, formattedNotes, session);
+    const written = await atomicUpdateApplicationStatus(app.id, status, { append: formattedNotes }, session);
     if (!written.success) {
       return { success: false, error: written.error || "Failed to schedule interview" };
     }
@@ -513,7 +524,7 @@ export async function scheduleApplicationInterview(
       // Safe outside Next.js runtime
     }
 
-    return { success: true, status, adminReviewNotes: formattedNotes };
+    return { success: true, status };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Failed to schedule interview";
     return { success: false, error: msg };
@@ -536,8 +547,7 @@ export async function recordApplicationHomeVisit(
     assertHasPermission(session, PERMISSIONS.REVIEW_APPLICATIONS);
 
     const validated = recordHomeVisitSchema.parse(input);
-    const app = (await findServerApplicationByIdAsync(validated.applicationId)) ||
-      findServerApplicationById(validated.applicationId);
+    const app = await findServerApplicationByIdAsync(validated.applicationId);
 
     if (!app) {
       return { success: false, error: "Application not found" };
@@ -609,9 +619,17 @@ export async function deleteApplication(id: string): Promise<{ success: boolean;
  *
  * ceiling: the second branch recovers interviews by regex from the free-text
  * `adminReviewNotes` field, which is how every interview scheduled before the
- * milestone columns existed was recorded. It is a read-only compatibility path
- * — nothing writes that format any more — and should be deleted once no
+ * milestone columns existed was recorded, and still serves a meeting whose columns
+ * were not written on an application that had none. It should be deleted once no
  * application predating those columns is still open.
+ *
+ * Only the latest meeting line is read. Scheduling appends one per meeting (#169), oldest
+ * first, so an earlier line is a meeting that was moved; when the latest cannot be read, no
+ * meeting is shown, as when it replaced the notes.
+ *
+ * Both branches answer with when, how and where only. The coordinator's instructions go out in
+ * the invitation email: on the stored line nothing separates them from what a reviewer typed
+ * after them in the internal notes box, so nothing past the closing bracket is read.
  */
 function readInterviewDetails(app: AdoptionApplicationRecord): PublicInterviewDetails | undefined {
   if (app.interviewAt) {
@@ -627,10 +645,13 @@ function readInterviewDetails(app: AdoptionApplicationRecord): PublicInterviewDe
   }
 
   const notes = app.adminReviewNotes;
-  if (!notes || !notes.includes("[Meet & Greet Scheduled:")) return undefined;
+  if (!notes || !notes.includes(MEET_AND_GREET_NOTE_MARKER)) return undefined;
 
-  const match = notes.match(
-    /\[Meet & Greet Scheduled:\s*([0-9-]+)\s*at\s*([0-9:]+)\s*\(([^)]+)\)\s*-\s*Location:\s*([^\]]+)\]\s*(.*)/i
+  const latestMeeting = notes.slice(notes.lastIndexOf(MEET_AND_GREET_NOTE_MARKER));
+  // The location stops at the line break too: with the bracket edited away, it would otherwise
+  // run on through the reviewers' notes to the next one.
+  const match = latestMeeting.match(
+    /\[Meet & Greet Scheduled:\s*([0-9-]+)\s*at\s*([0-9:]+)\s*\(([^)]+)\)\s*-\s*Location:[ \t]*([^\]\r\n]+)\]/i
   );
   if (!match) return undefined;
 
@@ -639,9 +660,12 @@ function readInterviewDetails(app: AdoptionApplicationRecord): PublicInterviewDe
     interviewTime: match[2],
     meetingType: match[3].toLowerCase().includes("virtual") ? "video_call" : "in_person",
     location: match[4].trim(),
-    coordinatorNotes: match[5]?.trim() || undefined,
   };
 }
+
+/** What the public tracker is told when a lookup fails for any reason but its own input (#299). */
+const LOOKUP_UNAVAILABLE_MESSAGE =
+  "We could not look up your application right now. Please try again in a few minutes.";
 
 /**
  * Public, rate-limited, privacy-safe status lookup for adoption applicants.
@@ -701,9 +725,10 @@ export async function lookupApplicationStatusAction(
     });
 
     // 6. Construct public-safe sanitized DTO. Built field by field, never
-    //    spread: `identification` (NRIC/passport), phone and address must not
-    //    cross to an unauthenticated caller, and a future column must not
-    //    publish itself by being added to the record.
+    //    spread: `identification` (NRIC/passport), phone, address and the
+    //    reviewers' `adminReviewNotes` must not cross to an unauthenticated
+    //    caller, and a future column must not publish itself by being added to
+    //    the record.
     const publicDto: PublicApplicationTrackingDTO = {
       id: app.id,
       referenceCode: app.referenceCode,
@@ -716,10 +741,6 @@ export async function lookupApplicationStatusAction(
       status: app.status,
       createdAt: app.createdAt,
       updatedAt: app.updatedAt,
-      publicNotes:
-        app.adminReviewNotes && !app.adminReviewNotes.startsWith("[Meet & Greet")
-          ? app.adminReviewNotes
-          : undefined,
       interviewDetails,
       milestone: progress.currentMilestone,
       milestoneIndex: progress.currentIndex,
@@ -728,7 +749,13 @@ export async function lookupApplicationStatusAction(
 
     return { success: true, data: publicDto };
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Failed to lookup application status";
-    return { success: false, error: msg };
+    // Never `err.message`: the caller is anonymous. A ZodError's message is its serialised issue
+    // array, and a failed read (strict persistence rethrows one) carries Prisma's or the
+    // driver's own text (#299). Same handling as `submitApplication`.
+    if (err instanceof ZodError) {
+      return { success: false, error: err.issues[0]?.message ?? "Please check your reference code and email." };
+    }
+    console.error("[lookupApplicationStatusAction] Unexpected failure", describeFailureForLog(err));
+    return { success: false, error: LOOKUP_UNAVAILABLE_MESSAGE };
   }
 }

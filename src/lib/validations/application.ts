@@ -76,8 +76,11 @@ export function toApplicationInput(values: AdoptionFormValues): ApplicationFormI
 export const updateApplicationStatusSchema = z.object({
   id: z.string().min(1),
   status: z.enum(["SUBMITTED", "UNDER_REVIEW", "APPROVED", "REJECTED"]),
+  /** The reviewers' own notes, stored on the application and never sent to the applicant. */
   adminReviewNotes: z.string().optional(),
   notifyApplicant: z.boolean().optional(),
+  /** Written for the applicant: emailed with the decision when `notifyApplicant`, never stored. */
+  applicantMessage: z.string().trim().max(2000).optional(),
 });
 
 export type UpdateApplicationStatusInput = z.input<typeof updateApplicationStatusSchema>;

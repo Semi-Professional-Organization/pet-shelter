@@ -252,10 +252,11 @@ describe("layer boundaries", () => {
       f.startsWith("src/lib/client/")
     );
 
+    // Five since the unread browser application store was deleted (#298).
     expect(
       clientModules.length,
       "No modules found under src/lib/client/ — has L-F4 moved?"
-    ).toBeGreaterThanOrEqual(6);
+    ).toBeGreaterThanOrEqual(5);
 
     const violations: string[] = [];
     for (const file of Object.keys(graph)) {
