@@ -128,6 +128,22 @@ describe("audit log write flushing", () => {
       await expect(flushAuditLogWrites()).rejects.toThrow(/audit_logs table is missing/);
     });
 
+    it("logs it as well, since most callers never flush", async () => {
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const { recordAuditLog, flushAuditLogWrites } = await import("@/lib/domain/auditLog");
+        recordAuditLog(ENTRY);
+        await flushAuditLogWrites().catch(() => undefined);
+
+        expect(logged).toHaveBeenCalledExactlyOnceWith(
+          expect.stringContaining("[Audit]"),
+          expect.objectContaining({ action: "PET_ARCHIVED" })
+        );
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
     it("keeps the in-memory trail readable even though the row was lost", async () => {
       const { recordAuditLog, flushAuditLogWrites, getAuditLogs } = await import(
         "@/lib/domain/auditLog"

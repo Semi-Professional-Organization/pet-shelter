@@ -354,7 +354,7 @@ export async function submitApplication(
  * same decision again is allowed (an unchanged status is a legal transition), and sends it.
  */
 const DECISION_NOT_EMAILED_WARNING =
-  "The decision was saved, but the applicant was not emailed, because we could not read their application at that moment. To send the email, open the application and save the decision again.";
+  "The decision was saved, but the applicant was not emailed, because we could not read their application at that moment. To send the email, open the application and save the decision again, with any message for them.";
 
 /**
  * Saves a review decision. `warning` comes only with `success: true`: the decision stands, but the

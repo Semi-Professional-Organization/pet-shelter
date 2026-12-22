@@ -186,6 +186,22 @@ describe("applications review dialog", () => {
     expect(within(dialog).getByLabelText(/Message to the applicant/i)).toHaveValue("See you on Saturday");
   });
 
+  /** Review round 2 of #376: a save that emails nobody took the warning down. */
+  it("keeps the board's warning through a save that asked for no email", async () => {
+    actions.updateApplicationStatus.mockResolvedValueOnce({ success: true, warning: NOT_EMAILED });
+    board(true, false);
+    const user = setupUser();
+    await user.selectOptions(statusSelect()!, "UNDER_REVIEW");
+    expect(await screen.findByRole("alert")).toHaveTextContent(`Sarah Tan: ${NOT_EMAILED}`);
+
+    const dialog = await openDetail();
+    await user.click(within(dialog).getByLabelText(/Dispatch automated status update email/i));
+    await user.click(within(dialog).getByRole("button", { name: /Save Decision/i }));
+
+    expect(await within(dialog).findByText(/saved successfully/i)).toBeInTheDocument();
+    expect(screen.getByText(`Sarah Tan: ${NOT_EMAILED}`)).toBeInTheDocument();
+  });
+
   /** Review round 1 of #376: one unnamed warning, which the next change on any row erased. */
   it("names each applicant whose quick change was not emailed, until a later save reaches them", async () => {
     actions.updateApplicationStatus.mockResolvedValue({ success: true, warning: NOT_EMAILED });

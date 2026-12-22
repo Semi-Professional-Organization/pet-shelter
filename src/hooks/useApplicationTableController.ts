@@ -92,8 +92,8 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
   const [deleteCandidate, setDeleteCandidate] = useState<AdoptionApplicationRecord | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   // Decisions saved but not emailed, by application id. Apart from `statusError`, which the next
-  // change on any row clears: each stands until a later save of its own application goes through
-  // or it is dismissed, so one applicant's is not lost to another's.
+  // change on any row clears: each stands until a later save emails its applicant or it is
+  // dismissed, so one applicant's is not lost to another's.
   const [emailWarnings, setEmailWarnings] = useState<Record<string, string | undefined>>({});
 
   const filteredData = useMemo(() => {
@@ -171,7 +171,8 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
       if (serverRes && !serverRes.success) {
         return { success: false, error: serverRes.error || "Failed to update application status." };
       }
-      setEmailWarning(id, serverRes?.warning);
+      // A save that asked for no email leaves an earlier warning standing: still nobody was told.
+      if (notifyApplicant) setEmailWarning(id, serverRes?.warning);
       return { success: true, warning: serverRes?.warning };
     } catch (err) {
       console.warn("Background server update sync:", err);

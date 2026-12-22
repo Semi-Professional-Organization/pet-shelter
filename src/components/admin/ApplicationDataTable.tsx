@@ -225,6 +225,7 @@ export function ApplicationDataTable({
         .map((app) => (
           <div
             key={app.id}
+            role="alert"
             className="tone-soft tone-warning border p-3.5 text-xs flex items-center justify-between gap-2"
           >
             <span>{`${app.applicantName}: ${emailWarnings[app.id]}`}</span>
