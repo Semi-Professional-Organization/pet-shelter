@@ -12,22 +12,56 @@ import { problems, readPullRequest } from "./lib/prIssues.mjs";
 
 const NAME = "check-pr-issues";
 
-/** `get` answers one REST path, or null when GitHub has nothing there. */
-export function check(number, repo, get) {
-  const pull = get(`repos/${repo}/pulls/${number}`);
-  if (!pull) throw new Error(`no pull request #${number} in ${repo}`);
+// ceiling: the first 100 issues a merge closes. More would read as undeclared; page them then.
+const CLOSING = `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){
+  closingIssuesReferences(first:100){nodes{number repository{nameWithOwner}}}}}}`;
+
+/**
+ * `github` reads: `pull(number)` with its rendered `body_html`, `closing(number)` for the issue
+ * numbers a merge will close, and `issue(number)`, null when there is nothing there.
+ */
+export function check(number, repo, github) {
+  const pull = github.pull(number);
   // Dependabot's description is release notes, full of other repositories' numbers. Other apps,
   // coding agents among them, write their own and are held to the rule.
   if (pull.user?.login === "dependabot[bot]") return [];
-  const read = readPullRequest(pull, repo);
-  const issue = (n) => {
-    const found = get(`repos/${repo}/issues/${n}`);
-    return found && !found.pull_request ? found : null;
+  const read = readPullRequest({ title: pull.title, html: pull.body_html, closing: github.closing(number) }, repo);
+  const open = new Set(
+    read.uncovered.filter((n) => {
+      const issue = github.issue(n);
+      return issue !== null && !issue.pull_request && issue.state === "open";
+    }),
+  );
+  const found = problems(read, open);
+  const base = pull.base?.ref;
+  if (found.length > 0 && base !== pull.base?.repo?.default_branch) {
+    found.push(`This merges into ${base}, not the default branch, so GitHub will close nothing: use \`Part of #N\`.`);
+  }
+  return found;
+}
+
+function reader(repo) {
+  const { run, graphql } = ghClient(NAME);
+  const [owner, name] = repo.split("/");
+  const read = (path, ...headers) => JSON.parse(run("gh", ["api", path, ...headers]));
+  return {
+    pull: (number) => read(`repos/${repo}/pulls/${number}`, "-H", "Accept: application/vnd.github.full+json"),
+    closing: (number) => {
+      const answer = graphql(CLOSING, { owner, name, number });
+      const nodes = answer.data?.repository?.pullRequest?.closingIssuesReferences?.nodes;
+      if (!nodes) throw new Error(`could not read what #${number} closes: ${JSON.stringify(answer.errors ?? answer)}`);
+      return nodes.filter((node) => node.repository.nameWithOwner.toLowerCase() === repo.toLowerCase()).map((node) => node.number);
+    },
+    issue: (number) => {
+      try {
+        return read(`repos/${repo}/issues/${number}`);
+      } catch (error) {
+        // A number in a title that is nothing here. Any other failure must not pass the check.
+        if (/HTTP 404|HTTP 410/.test(error.message)) return null;
+        throw error;
+      }
+    },
   };
-  // "This fixes #376's regression", where #376 is a pull request, declares nothing.
-  const declared = read.noIssue || read.declaring.some((n) => issue(n) !== null);
-  const open = new Set(read.uncovered.filter((n) => issue(n)?.state === "open"));
-  return problems(read, { declared, open });
 }
 
 function main(argv) {
@@ -38,18 +72,9 @@ function main(argv) {
     process.stderr.write(`usage: node scripts/${NAME}.mjs <pull request number> [--repo owner/name]\n`);
     return 2;
   }
-  const { rest } = ghClient(NAME);
   let found;
   try {
-    found = check(number, repo, (path) => {
-      try {
-        return rest("GET", path);
-      } catch (error) {
-        // A number that is nothing here, such as a colour. Any other failure must not pass the check.
-        if (/HTTP 404|HTTP 410/.test(error.message)) return null;
-        throw error;
-      }
-    });
+    found = check(number, repo, reader(repo));
   } catch (error) {
     // 2, not 1: the description was not judged.
     process.stderr.write(`${NAME}: ${error.message}\n`);

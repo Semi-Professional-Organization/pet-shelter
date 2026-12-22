@@ -1,123 +1,121 @@
 import { describe, it, expect } from "vitest";
-import { problems, readPullRequest } from "../../scripts/lib/prIssues.mjs";
+import { plain, problems, readPullRequest } from "../../scripts/lib/prIssues.mjs";
 import { check } from "../../scripts/check-pr-issues.mjs";
 
-/** Tests for `scripts/check-pr-issues.mjs`. Nothing here reaches GitHub. */
+/**
+ * Tests for `scripts/check-pr-issues.mjs`. Nothing here reaches GitHub; the HTML is the shape its
+ * renderer gave on 2026-12-23, with the `data-*` attributes left out.
+ */
 
 const REPO = "acme/shelter";
-const read = (body: string, title = "fix: a thing") => {
-  const { noIssue, declaring, uncovered } = readPullRequest({ title, body }, REPO);
-  return { declared: noIssue || declaring.length > 0, uncovered };
-};
+const issue = (n: number) => `<a class="issue-link js-issue-link" href="https://github.com/acme/shelter/issues/${n}">#${n}</a>`;
+const pr = (n: number) => `<a class="issue-link js-issue-link" href="https://github.com/acme/shelter/pull/${n}">#${n}</a>`;
+const p = (inner: string) => `<p dir="auto">${inner}</p>`;
+const read = (html: string, closing: number[] = [], title = "fix: a thing") => readPullRequest({ title, html, closing }, REPO);
 
 describe("readPullRequest", () => {
-  it.each([
-    "Closes #12",
-    "closes: #12",
-    "This fixes #12.",
-    "Resolved #12",
-    "Part of #12",
-    "Closes https://github.com/acme/shelter/issues/12",
-    "Fixes acme/shelter#12",
-    "- Closes #12\r\n",
-  ])("takes %j as a declaration that covers the issue", (body) => {
-    expect(read(body)).toEqual({ declared: true, uncovered: [] });
+  it("takes what GitHub will close as declared and covered", () => {
+    expect(read(p(`Closes ${issue(12)}`), [12])).toEqual({ declared: true, uncovered: [] });
   });
-
-  it.each(["No issue", "no issue.", "- [x] No issue", "- No issue: a typo", "No issue (a typo)", "No issue - a typo", "No issue, only a typo", "No issue; a typo", "Some text.\n\nNo issue\n"])("takes %j as naming none", (body) => {
-    expect(read(body).declared).toBe(true);
-  });
-
-  it.each(["", "See #12", "Refs #12", "No issue was found with the form.", "There is no issue", "- [ ] No issue", "The form had\nno issue-tracking link."])(
-    "does not take %j as a declaration",
-    (body) => {
-      expect(read(body).declared).toBe(false);
-    },
-  );
 
   // The two shapes GitHub silently ignores: a list after one keyword, and a number in a table.
-  it("leaves the second number of `Closes #1, #2` uncovered, as GitHub does", () => {
-    expect(read("Closes #1, #2").uncovered).toEqual([2]);
+  it("leaves uncovered an issue GitHub will not close", () => {
+    expect(read(p(`Closes ${issue(1)}, ${issue(2)}`), [1]).uncovered).toEqual([2]);
+    const table = `<table><tr>\n<th>${issue(273)}</th>\n</tr></table>`;
+    expect(read(table)).toEqual({ declared: false, uncovered: [273] });
   });
 
-  it("leaves a number in prose or a table uncovered", () => {
-    expect(read("Fixes ten defects (#204, #273).\n\n| #273 | photo |\n\nNo issue").uncovered).toEqual([204, 273]);
+  it.each([
+    p(`Part of ${issue(12)}`),
+    p(`<strong>Part of</strong> ${issue(12)}`),
+    p(`Part of: ${issue(12)}.`),
+    `<ul>\n<li>part of ${issue(12)}</li>\n</ul>`,
+  ])("takes %j as part of the issue", (html) => {
+    expect(read(html)).toEqual({ declared: true, uncovered: [] });
   });
 
-  it.each(["Part of #1, #2 and #3", "Closes #1\nRefs #2, #3", "Closes #1\nRef: #2, and #3"])(
-    "lets one `Part of` or `Refs` cover a list: %j",
-    (body) => {
-      expect(read(body).uncovered).toEqual([]);
+  it.each([
+    p("No issue"),
+    p("No issue, only a typo"),
+    p("No issue (a typo)"),
+    p("Some text.<br>\nno issue."),
+    `<ul class="contains-task-list">\n<li class="task-list-item"><input type="checkbox" disabled="" checked=""> No issue</li>\n</ul>`,
+  ])("takes %j as naming none", (html) => {
+    expect(read(html).declared).toBe(true);
+  });
+
+  it.each([
+    "",
+    p("No issue was found with the form."),
+    p("The form had<br>\nno issue-tracking link."),
+    `<ul class="contains-task-list">\n<li class="task-list-item"><input type="checkbox" disabled=""> No issue</li>\n</ul>`,
+    `<pre class="notranslate"><code class="notranslate">No issue\n</code></pre>`,
+    p(`Refs ${issue(12)}`),
+    p(`Counterpart of ${issue(12)}`),
+  ])("does not take %j as a declaration", (html) => {
+    expect(read(html).declared).toBe(false);
+  });
+
+  it("lets one `Part of` or `Refs` cover a list", () => {
+    expect(read(p(`Part of ${issue(1)}, ${issue(2)} and ${issue(3)}<br>\nRefs: ${issue(4)}, and ${issue(5)}`)).uncovered).toEqual([]);
+  });
+
+  it("does not join a keyword to a number across code", () => {
+    expect(read(p(`Refs <code class="notranslate">x</code> ${issue(1)}`)).uncovered).toEqual([1]);
+  });
+
+  it("reads a link written with its own words as a mention", () => {
+    expect(read(p(`<a href="https://github.com/acme/shelter/issues/7">the bug</a>`)).uncovered).toEqual([7]);
+  });
+
+  it.each([p(pr(12)), p('<a href="https://github.com/other/repo/issues/12">other/repo#12</a>'), `<p>${"#12"}</p>`])(
+    "reads no issue of this repository in %j",
+    (html) => {
+      expect(read(html).uncovered).toEqual([]);
     },
   );
 
-  it.each([
-    ["Still open: #246/#243/#57", [57, 243, 246]],
-    ["Range #204-#210, and pre-#330.", [204, 210, 330]],
-    ["Strips `<!--` markers. Also #273.", [273]],
-    ["```\n<!--\n```\n#273", [273]],
-    ["Strips <!-- markers. Also #273.", [273]],
-    ["Write ``` to fence; leaves #273 and `x``", [273]],
-    ["A stray ` then #273 then ``x``", [273]],
-    ["``` x ``` is literal.\n\nLeaves #273.", [273]],
-    ["````md\n```\n#1\n````\n#273", [273]],
-  ])("reads every number in %j", (body, numbers) => {
-    expect(read(body).uncovered).toEqual(numbers);
+  it("counts the numbers in a title, which is not rendered", () => {
+    expect(read("", [], "test: fail on flaky tests (#145, #146/#147)").uncovered).toEqual([145, 146, 147]);
   });
+});
 
-  it("counts a number in the title as a mention, and no declaration from it", () => {
-    expect(read("", "test: fail on flaky tests, closes #145")).toEqual({ declared: false, uncovered: [145] });
-  });
-
-  it.each([
-    "`Closes #12`",
-    "```\nCloses #12\n```",
-    "~~~sh\n#12\n~~~",
-    "``a ` #12``",
-    "<!-- Closes #12 -->",
-    "<!--\nCloses #12",
-    "other/repo#12",
-    "https://github.com/other/repo/issues/12",
-    "https://github.com/acme/shelter/pull/12#issuecomment-99",
-    "a &#39; entity",
-    "# 12 things",
-  ])("reads no reference in %j", (body) => {
-    expect(read(body)).toEqual({ declared: false, uncovered: [] });
+describe("plain", () => {
+  it("answers nothing for a description GitHub rendered as null", () => {
+    expect(plain(null, REPO)).toBe("");
   });
 });
 
 describe("problems", () => {
   it("says nothing about a declared pull request whose other mentions are not open issues", () => {
-    expect(problems({ uncovered: [330] }, { declared: true, open: new Set() })).toEqual([]);
+    expect(problems({ declared: true, uncovered: [330] }, new Set())).toEqual([]);
   });
 
   it("names each open issue left uncovered", () => {
-    expect(problems({ uncovered: [1, 2, 3] }, { declared: true, open: new Set([1, 3]) })[0]).toContain("#1, #3.");
+    expect(problems({ declared: true, uncovered: [1, 2, 3] }, new Set([1, 3]))[0]).toContain("#1, #3.");
   });
 });
 
 describe("check", () => {
-  const github = (body: string, login = "someone") => (path: string) => {
-    if (path.endsWith("/pulls/9")) return { title: "fix: a thing", body, user: { login, type: "Bot" } };
-    if (path.endsWith("/issues/1")) return { state: "open" };
-    if (path.endsWith("/issues/2")) return { state: "closed" };
-    if (path.endsWith("/issues/3")) return { state: "open", pull_request: {} };
-    return null;
-  };
-
-  it("asks only about open issues, not closed ones, pull requests or stray numbers", () => {
-    expect(check(9, REPO, github("No issue\n\nAfter #2 and #3, unlike #4."))).toEqual([]);
-    expect(check(9, REPO, github("No issue\n\nSee #1."))[0]).toContain("#1.");
+  const github = ({ html, login = "someone", base = "main", closing = [] as number[] }) => ({
+    pull: () => ({ title: "fix: #3 and #4", body_html: html, user: { login }, base: { ref: base, repo: { default_branch: "main" } } }),
+    closing: () => closing,
+    issue: (n: number) => (n === 1 ? { state: "open" } : n === 2 ? { state: "closed" } : n === 3 ? { state: "open", pull_request: {} } : null),
   });
 
-  it("takes a closed issue as a declaration, and a pull request or a stray number as none", () => {
-    expect(check(9, REPO, github("Fixes #2"))).toEqual([]);
-    expect(check(9, REPO, github("This fixes #3's regression"))).toHaveLength(1);
-    expect(check(9, REPO, github("Fixes #4"))).toHaveLength(1);
+  it("asks only about open issues, not closed ones, pull requests or stray numbers", () => {
+    expect(check(9, REPO, github({ html: p(`No issue<br>\nAfter ${issue(2)}`) }))).toEqual([]);
+    expect(check(9, REPO, github({ html: p(`No issue<br>\nSee ${issue(1)}`) }))[0]).toContain("#1.");
+  });
+
+  it("says that a pull request into another branch closes nothing", () => {
+    const found = check(9, REPO, github({ html: p(`Closes ${issue(1)}`), base: "feat/below" }));
+    expect(found.at(-1)).toContain("merges into feat/below");
+    expect(check(9, REPO, github({ html: p("No issue"), base: "feat/below" }))).toEqual([]);
   });
 
   it("skips Dependabot alone, not every app", () => {
-    expect(check(9, REPO, github("Bumps a thing. #1", "dependabot[bot]"))).toEqual([]);
-    expect(check(9, REPO, github("Fixes things in #1", "agent[bot]"))).toHaveLength(2);
+    expect(check(9, REPO, github({ html: p(issue(1)), login: "dependabot[bot]" }))).toEqual([]);
+    expect(check(9, REPO, github({ html: p(issue(1)), login: "agent[bot]" }))).toHaveLength(2);
   });
 });

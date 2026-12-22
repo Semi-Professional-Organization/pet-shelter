@@ -8,6 +8,11 @@
 
 #330 and #377, which left #273 and #270 open, now fail. #376, #378 and #383 pass.
 
+The first version parsed Markdown itself, and four review rounds each found an input that fooled
+it. It now reads GitHub's rendering and GitHub's own list of what a merge closes. That list was
+timed on a throwaway draft pull request (#386): current 83 ms after opening, and within about two
+seconds of an edit.
+
 Not done, on purpose:
 - Nothing closes an issue itself. GitHub does that from the keyword.
 - No PR template, and no audit of open issues against the code.
