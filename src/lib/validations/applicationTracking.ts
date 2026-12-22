@@ -22,7 +22,6 @@ export interface PublicInterviewDetails {
   interviewTime: string;
   location: string;
   meetingType: "in_person" | "video_call";
-  coordinatorNotes?: string;
   coordinatorName?: string;
 }
 
@@ -32,7 +31,9 @@ export interface PublicInterviewDetails {
  * Built field-by-field in `lookupApplicationStatusAction` rather than by
  * spreading the record, so a column added to `AdoptionApplicationRecord` is
  * never published by accident. `identification` (NRIC/passport), `phone`,
- * `address` and the internal `adminReviewNotes` are all deliberately absent.
+ * `address` and the reviewers' `adminReviewNotes` are all deliberately absent.
+ * All that is read from those notes is the date, time, format and place of a
+ * legacy meet and greet, in `interviewDetails`.
  */
 export interface PublicApplicationTrackingDTO {
   id: string;
@@ -46,7 +47,6 @@ export interface PublicApplicationTrackingDTO {
   status: ApplicationStatus;
   createdAt: string;
   updatedAt: string;
-  publicNotes?: string;
   interviewDetails?: PublicInterviewDetails;
 
   /** Milestone progress, derived server-side so the page renders one answer. */

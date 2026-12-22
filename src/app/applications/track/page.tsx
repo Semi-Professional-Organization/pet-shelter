@@ -366,12 +366,6 @@ function ApplicationTrackerContent() {
                       </div>
                     </div>
 
-                    {result.interviewDetails.coordinatorNotes && (
-                      <div className="bg-background/80 p-3 rounded-lg text-xs border border-info-border ">
-                        <strong>{t("tracking.coordinatorNote", "Coordinator Note:")}</strong> {result.interviewDetails.coordinatorNotes}
-                      </div>
-                    )}
-
                     <div className="pt-2 flex flex-wrap gap-3">
                       {result.interviewDetails.meetingType === "video_call" ? (
                         <a

@@ -168,12 +168,16 @@ export function findServerApplicationById(id: string): AdoptionApplicationRecord
  * Reads one application from the database. Pure read: a successful fetch is
  * *returned*, never pushed into the mirror — cache coherence must not be a
  * side effect of a find.
+ *
+ * **An empty read is an answer**, as it is for `getServerApplicationsAsync`: the mirror is
+ * reached only from the `catch` or with no database configured. Falling through after a
+ * successful miss served the `applications.json` demo records on a healthy database (#206).
  */
 export async function findServerApplicationByIdAsync(id: string): Promise<AdoptionApplicationRecord | null> {
   if (isDatabasePersistent()) {
     try {
       const dbApp = await prisma.adoptionApplication.findUnique({ where: { id } });
-      if (dbApp) return mapDbApplicationToRecord(dbApp as unknown as DbApplicationRecord);
+      return dbApp ? mapDbApplicationToRecord(dbApp as unknown as DbApplicationRecord) : null;
     } catch (err) {
       handlePersistenceError("Prisma find application by id", err, "read");
       return findServerApplicationById(id); // DB unreachable: fall back to the mirror.
@@ -205,6 +209,19 @@ export function findServerApplicationByReference(reference: string): AdoptionApp
  * This resolves the applicant's *claim* only. It performs no authorization —
  * the caller must still match the record's email before returning anything, as
  * `lookupApplicationStatusAction` does.
+ *
+ * The two columns are matched in their own case, because Postgres compares them exactly: a
+ * reference code as given (the caller passes it through `normalizeReferenceCode`, which
+ * upper-cases it), an id lower-cased. Matching the id with the upper-cased input missed every
+ * application whenever a database answered, including every emailed tracking link, which
+ * `getTrackingUrl` builds from the id (#300).
+ *
+ * ceiling: the id leg assumes ids are lower case, which holds for every id this codebase has
+ * minted (`app-<uuid>`, `app-<timestamp>`, the `app-NNN` fixtures). An id written with a capital
+ * letter by some other route would not be found by it; `mode: "insensitive"` would find it, at
+ * the cost of an index-less scan on an anonymous endpoint.
+ *
+ * An empty read is an answer, as in `findServerApplicationByIdAsync` (#206).
  */
 export async function findServerApplicationByReferenceAsync(
   reference: string
@@ -214,9 +231,9 @@ export async function findServerApplicationByReferenceAsync(
   if (isDatabasePersistent()) {
     try {
       const dbApp = await prisma.adoptionApplication.findFirst({
-        where: { OR: [{ referenceCode: trimmed }, { id: trimmed }] },
+        where: { OR: [{ referenceCode: trimmed }, { id: trimmed.toLowerCase() }] },
       });
-      if (dbApp) return mapDbApplicationToRecord(dbApp as unknown as DbApplicationRecord);
+      return dbApp ? mapDbApplicationToRecord(dbApp as unknown as DbApplicationRecord) : null;
     } catch (err) {
       handlePersistenceError("Prisma find application by reference", err, "read");
       return findServerApplicationByReference(trimmed); // DB unreachable: fall back to the mirror.
@@ -346,6 +363,24 @@ export async function recordApplicationMilestones(
 }
 
 /**
+ * What a status write does to the review notes: `undefined` keeps them, a string replaces them,
+ * and `{ append }` adds an entry after what is already there. Scheduling a meet and greet appends:
+ * it used to replace whatever reviewers had written (#169).
+ */
+export type ReviewNotesChange = string | { append: string } | undefined;
+
+function applyReviewNotesChange(current: string | null | undefined, change: ReviewNotesChange): string | null {
+  if (change === undefined) return current ?? null;
+  if (typeof change === "string") return change;
+  const kept = current?.trimEnd();
+  return kept ? `${kept}\n\n${change.append}` : change.append;
+}
+
+function autoRejectionNote(petName: string, day: string): string {
+  return `Automatically closed: ${petName} was adopted by an approved applicant on ${day}.`;
+}
+
+/**
  * Atomic status update with FSM enforcement, a single ACID Prisma transaction,
  * and audit trail.
  *
@@ -361,11 +396,14 @@ export async function recordApplicationMilestones(
  * no audit entry. The caller must never be told an approval succeeded while the
  * database says otherwise, and the auto-reject cascade must never run for a pet
  * the database did not actually mark Adopted.
+ *
+ * The notes are resolved against the row the transaction read, not the mirror's copy, so an
+ * appended entry lands after what Postgres holds.
  */
 export async function atomicUpdateApplicationStatus(
   applicationId: string,
   targetStatus: ApplicationStatus,
-  notes: string | undefined,
+  notes: ReviewNotesChange,
   actor: SessionUser
 ): Promise<{ success: boolean; error?: string }> {
   let appIndex = serverApplications.findIndex((a) => a.id === applicationId);
@@ -408,6 +446,16 @@ export async function atomicUpdateApplicationStatus(
   // mirror is per-process, so deriving it from the cache wrote a transition Postgres never made
   // for a legacy application with no `petId`, and none at all for one the mirror was cold on.
   let adoptedPetId: string | null = null;
+  // The review notes the transaction wrote. Typed by assertion so the closure's assignment is
+  // not narrowed away at the read below.
+  let writtenNotes = null as string | null;
+  // The other open applications this approval closed, and the note they were closed with: from
+  // the transaction's own `RETURNING` when there is a database, so the mirror and the audit log
+  // name exactly the rows Postgres changed (#215), never a row matched by pet name or by a shared
+  // empty `petId`, and every row it changed, including ones this instance's mirror never held.
+  let closedSiblingIds: string[] = [];
+  let closedSiblingNote = "";
+  let closedForPetId: string | null = null;
 
   if (isDatabasePersistent()) {
     try {
@@ -422,11 +470,12 @@ export async function atomicUpdateApplicationStatus(
         const oldStatus = current.status as ApplicationStatus;
         validateApplicationTransition(oldStatus, targetStatus);
 
+        writtenNotes = applyReviewNotesChange(current.adminReviewNotes, notes);
         const updated = await tx.adoptionApplication.updateMany({
           where: { id: applicationId, status: oldStatus },
           data: {
             status: targetStatus,
-            adminReviewNotes: notes !== undefined ? notes : current.adminReviewNotes,
+            adminReviewNotes: writtenNotes,
             updatedAt: new Date(),
           },
         });
@@ -446,17 +495,19 @@ export async function atomicUpdateApplicationStatus(
           });
           if (adopted.count > 0) adoptedPetId = current.petId;
 
-          await tx.adoptionApplication.updateMany({
+          const note = autoRejectionNote(current.petName, today);
+          const closed = await tx.adoptionApplication.updateManyAndReturn({
             where: {
               petId: current.petId,
               id: { not: applicationId },
               status: { in: ["SUBMITTED", "UNDER_REVIEW"] },
             },
-            data: {
-              status: "REJECTED",
-              adminReviewNotes: `Automatically closed: ${current.petName} was adopted by an approved applicant on ${today}.`,
-            },
+            data: { status: "REJECTED", adminReviewNotes: note },
+            select: { id: true },
           });
+          closedSiblingIds = closed.map((row) => row.id);
+          closedSiblingNote = note;
+          closedForPetId = current.petId;
         }
       });
     } catch (err) {
@@ -488,9 +539,12 @@ export async function atomicUpdateApplicationStatus(
       // Mirror follows the database: marked only when a row was, and by that row's id, so the
       // name fallback cannot mark an animal the transaction never touched.
       if (adoptedPetId) markCachedPetAdopted(adoptedPetId, currentApp.petName);
-    } else {
-      // No database: the mirror is the store, so what it marks is the transition.
-      adoptedPetId = markCachedPetAdopted(currentApp.petId ?? "", currentApp.petName)?.id ?? null;
+    } else if (currentApp.petId) {
+      // No database: the mirror is the store, so what it marks is the transition, under the
+      // transaction's own rule. An application with no `petId` names no animal: the transaction
+      // adopts none and closes no siblings, so the mirror does neither, and the lookup's name
+      // fallback is never reached from here.
+      adoptedPetId = markCachedPetAdopted(currentApp.petId, currentApp.petName)?.id ?? null;
     }
     if (adoptedPetId) {
       recordAuditLog({
@@ -504,31 +558,43 @@ export async function atomicUpdateApplicationStatus(
       });
     }
 
-    serverApplications = serverApplications.map((otherApp) => {
-      if (
-        otherApp.id !== applicationId &&
-        (otherApp.petId === currentApp.petId ||
-          otherApp.petName.toLowerCase() === currentApp.petName.toLowerCase()) &&
-        (otherApp.status === "SUBMITTED" || otherApp.status === "UNDER_REVIEW")
-      ) {
-        recordAuditLog({
-          actorId: actor.id,
-          actorEmail: actor.email,
-          actorRole: actor.role,
-          action: "APPLICATION_AUTO_REJECTED_DUE_TO_ADOPTION",
-          entity: "AdoptionApplication",
-          entityId: otherApp.id,
-          details: { approvedApplicationId: applicationId, petId: currentApp.petId },
-        });
-        return {
-          ...otherApp,
-          status: "REJECTED" as ApplicationStatus,
-          adminReviewNotes: `Automatically closed: ${currentApp.petName} was adopted by an approved applicant on ${today}.`,
-          updatedAt: today,
-        };
-      }
-      return otherApp;
-    });
+    if (!isDatabasePersistent() && currentApp.petId) {
+      // No database: the mirror is the store, so it applies the transaction's own rule, a
+      // non-empty `petId` and nothing else.
+      closedSiblingIds = serverApplications
+        .filter(
+          (otherApp) =>
+            otherApp.id !== applicationId &&
+            otherApp.petId === currentApp.petId &&
+            (otherApp.status === "SUBMITTED" || otherApp.status === "UNDER_REVIEW")
+        )
+        .map((otherApp) => otherApp.id);
+      closedSiblingNote = autoRejectionNote(currentApp.petName, today);
+      closedForPetId = currentApp.petId;
+    }
+
+    const closed = new Set(closedSiblingIds);
+    serverApplications = serverApplications.map((otherApp) =>
+      closed.has(otherApp.id)
+        ? {
+            ...otherApp,
+            status: "REJECTED" as ApplicationStatus,
+            adminReviewNotes: closedSiblingNote,
+            updatedAt: today,
+          }
+        : otherApp
+    );
+    for (const closedId of closedSiblingIds) {
+      recordAuditLog({
+        actorId: actor.id,
+        actorEmail: actor.email,
+        actorRole: actor.role,
+        action: "APPLICATION_AUTO_REJECTED_DUE_TO_ADOPTION",
+        entity: "AdoptionApplication",
+        entityId: closedId,
+        details: { approvedApplicationId: applicationId, petId: closedForPetId },
+      });
+    }
   }
 
   serverApplications = serverApplications.map((a) =>
@@ -536,7 +602,10 @@ export async function atomicUpdateApplicationStatus(
       ? {
           ...a,
           status: targetStatus,
-          adminReviewNotes: notes !== undefined ? notes : a.adminReviewNotes,
+          // With a database, what the transaction wrote; without one the mirror is the store.
+          adminReviewNotes:
+            (isDatabasePersistent() ? writtenNotes : applyReviewNotesChange(a.adminReviewNotes, notes)) ??
+            undefined,
           updatedAt: today,
         }
       : a
@@ -549,7 +618,8 @@ export async function atomicUpdateApplicationStatus(
     action: `APPLICATION_STATUS_${targetStatus}`,
     entity: "AdoptionApplication",
     entityId: applicationId,
-    details: { before: oldStatus, after: targetStatus, notes },
+    // The note this write supplied: the whole text it set, or the entry it appended.
+    details: { before: oldStatus, after: targetStatus, notes: typeof notes === "object" ? notes.append : notes },
   });
 
   return { success: true };

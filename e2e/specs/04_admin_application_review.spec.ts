@@ -32,7 +32,7 @@ test.describe("admin application review", () => {
     const dialog = applications.dialog();
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText(/application status/i)).toBeVisible();
-    await expect(dialog.getByText(/coordinator review remarks/i)).toBeVisible();
+    await expect(dialog.getByText(/internal review notes/i)).toBeVisible();
   });
 
   test("offers every state the machine allows, as pressable controls", async ({ adminPage }) => {

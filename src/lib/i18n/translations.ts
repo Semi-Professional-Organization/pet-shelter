@@ -272,7 +272,6 @@ export interface TranslationDictionary {
     locationLabel: string;
     virtualMeeting: string;
     inPersonMeeting: string;
-    coordinatorNote: string;
     joinMeetingBtn: string;
     viewMapBtn: string;
     approvedTitle: string;
@@ -650,7 +649,6 @@ export const translations: Record<Language, TranslationDictionary> = {
       locationLabel: "Location / Link:",
       virtualMeeting: "Virtual Video Call",
       inPersonMeeting: "In-Person Shelter Visit",
-      coordinatorNote: "Coordinator Note:",
       joinMeetingBtn: "Join Video Meeting →",
       viewMapBtn: "View Location on Google Maps",
       approvedTitle: "Congratulations! Your Adoption is Approved!",
@@ -1023,7 +1021,6 @@ export const translations: Record<Language, TranslationDictionary> = {
       locationLabel: "Lokasi / Pautan:",
       virtualMeeting: "Panggilan Video Maya",
       inPersonMeeting: "Lawatan Fizikal ke Pusat Perlindungan",
-      coordinatorNote: "Nota Penyelaras:",
       joinMeetingBtn: "Sertai Panggilan Video →",
       viewMapBtn: "Lihat Lokasi di Google Maps",
       approvedTitle: "Tahniah! Permohonan Adopsi Anda Telah Diluluskan!",

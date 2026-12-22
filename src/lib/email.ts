@@ -439,6 +439,12 @@ export async function sendApplicationStatusUpdateEmail(
   // has a badge rule, so this cannot fall back to the informational sky it used to.
   const badgeClass = `badge badge-${designToneFor(newStatus)}`;
 
+  // The coordinator's message, in every status's email, with the line breaks they typed.
+  const messageUnder = (heading: string) =>
+    notes
+      ? `<p><strong>${heading}:</strong><br/><em style="white-space: pre-wrap;">${escapeHtml(notes)}</em></p>`
+      : "";
+
   if (newStatus === "APPROVED") {
     subject = `🎉 Application Approved! Welcome to the family, ${app.applicantName} (${petName})`;
     statusTitle = `Great News! Your Application for ${petName} is Approved!`;
@@ -453,7 +459,7 @@ export async function sendApplicationStatusUpdateEmail(
         <li><strong>Medical Dossier:</strong> We will provide full vaccination passports, deworming history, and microchip registration certificates (100% Free of charge).</li>
         <li><strong>Starter Essentials:</strong> Bring a secure pet carrier (for cats) or leash/collar (for dogs) on adoption day.</li>
       </ol>
-      ${notes ? `<p><strong>Coordinator Remarks:</strong><br/><em>${escapeHtml(notes)}</em></p>` : ""}
+      ${messageUnder("Coordinator Remarks")}
       <div style="text-align:center;margin:20px 0;">
         <a href="${trackingUrl}" class="btn-track">🔍 View Official Adoption Dossier &rarr;</a>
       </div>
@@ -467,7 +473,7 @@ export async function sendApplicationStatusUpdateEmail(
         Our adoption coordinators are currently reviewing your application details, housing profile, and compatibility requirements for <strong>${escapeHtml(petName)}</strong>.
       </div>
       <p>A team member may reach out to you via phone (<strong>${escapeHtml(app.phone)}</strong>) or email if additional verification or reference checks are required.</p>
-      ${notes ? `<p><strong>Coordinator Notes:</strong><br/><em>${escapeHtml(notes)}</em></p>` : ""}
+      ${messageUnder("Coordinator Notes")}
       <div style="text-align:center;margin:20px 0;">
         <a href="${trackingUrl}" class="btn-track">🔍 Track Application Progress &rarr;</a>
       </div>
@@ -484,13 +490,14 @@ export async function sendApplicationStatusUpdateEmail(
              does not need a red panel shouting at the applicant as well. -->
         After careful evaluation of ${escapeHtml(petName)}'s specific behavioral needs and current shelter applications, we regret to inform you that we are unable to proceed with this adoption match at this time.
       </div>
-      ${notes ? `<p><strong>Shelter Feedback:</strong><br/><em>${escapeHtml(notes)}</em></p>` : ""}
+      ${messageUnder("Shelter Feedback")}
       <p>We receive multiple inquiries for our rescues, and our decisions are made solely with the animal's specific temperament and long-term wellbeing in mind. We warmly encourage you to check back for other wonderful animals who may be an ideal match for your home.</p>
     `;
   } else {
     subject = `Application Status Update: ${petName} (${newStatus})`;
     statusTitle = `Application Status: ${newStatus}`;
-    messageBody = `<p>Your application status has been updated to <strong>${newStatus}</strong>.</p>`;
+    messageBody = `<p>Your application status has been updated to <strong>${newStatus}</strong>.</p>
+      ${messageUnder("Coordinator Notes")}`;
   }
 
   const plainText = `
@@ -584,7 +591,7 @@ ${SHELTER_NAME}
     ${details.coordinatorNotes ? `
       <div style="background:${EMAIL_BRAND.muted};border:1px solid ${EMAIL_BRAND.border};padding:12px;border-radius:6px;margin:16px 0;font-size:13px;">
         <strong>Coordinator Instructions:</strong><br/>
-        <em>${escapeHtml(details.coordinatorNotes)}</em>
+        <em style="white-space: pre-wrap;">${escapeHtml(details.coordinatorNotes)}</em>
       </div>
     ` : ""}
 
