@@ -1,7 +1,7 @@
 # Better Auth migration (staff), claim and kill conditions
 
-**Status:** planning · opened 2026-12-23
-session: f8e3529a-1a55-43aa-8ec8-22696c3ff8e8 · phase: falsification · paths: `tasks/open/CLAIM-better-auth-migration.md`, `docs/tasks/TARGET_BETTER_AUTH_MIGRATION.md`
+**Status:** building, step 1 of 5 · opened 2026-12-23 · planned by session
+f8e3529a-1a55-43aa-8ec8-22696c3ff8e8, built by the session named under "Building it"
 
 Problem: staff authentication is hand-rolled and lacks password reset, revocable sessions and a
 path to MFA.
@@ -26,8 +26,6 @@ SURVIVED, K1 to K4: none fired. `better-auth@1.7.31`, Prisma 7.10.1, embedded Po
 memory adapter; each printed sign-in 200, wrong password 401, suspended sign-in 401 with no
 cookie, and a null session after deleting the user's sessions. The throwaway used two of the roles
 and two of the statuses. Plan: `docs/tasks/TARGET_BETTER_AUTH_MIGRATION.md`.
-
-The Build Gate has not been emitted: it comes after the owner approves, before step 1.
 
 # Building it, from 2026-12-23
 

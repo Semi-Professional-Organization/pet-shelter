@@ -41,7 +41,7 @@ Not done, on purpose:
 
 ## Review
 
-- **Verified** on `26f2ecda`: unit 2684 (7 skipped), components 457, integration 195; typecheck,
+- **Verified** on `e66d4975`, which sits on `26f2ecda`: unit 2684 (7 skipped), components 457, integration 195; typecheck,
   lint (0 errors), docs, api and arch checks; `next build` and `next start` with `SESSION_SECRET`
   alone, where the old cookie gets 403 from `/api/upload` even with its secret still set.
 - **Not run:** `test:db` (one mocked field changed there) and Playwright, both left to CI.

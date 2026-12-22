@@ -235,7 +235,7 @@ export function resolveSecret(name: string, opts: ResolveSecretOptions): string 
         `[security/secrets] ${name} starts or ends with a quote mark or an invisible ` +
           `character, which is part of the value: anyone entering it must include it ` +
           `too. Check whether it was meant to be; a random key may legitimately end ` +
-          `in one, and changing it would refuse every caller sending the old value.`
+          `in one, and changing it breaks everything the old value signed or encrypted.`
       );
     }
     return value;

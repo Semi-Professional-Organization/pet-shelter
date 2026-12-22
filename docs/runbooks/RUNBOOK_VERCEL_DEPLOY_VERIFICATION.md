@@ -21,8 +21,9 @@ something that looks like success. A green deployment is not evidence that the a
 
 `SESSION_SECRET` is resolved at module scope, and only module scope runs during a build:
 `next build` compiles `instrumentation.ts` but never calls `register()`. The boot checks it again
-through `assertSecretsConfigured()`, and writes anything it has to say under `[security/secrets]` in
-the runtime log. On Vercel that is each function's cold start, so load a page first, then search.
+through `assertSecretsConfigured()`. In the runtime log, search for `SecretConfigurationError` (a
+refused boot) and for `[security/secrets]` (a warning, with the site serving). On Vercel the boot is
+each function's cold start, so load a page first, then search.
 
 > `EMAIL_FROM` is the name the code reads. Do not set `SENDER_EMAIL` — nothing reads it.
 
@@ -37,9 +38,12 @@ the runtime log. On Vercel that is each function's cold start, so load a page fi
 
 > **`ADMIN_SECRET_KEY` is retired.** The `admin_session` cookie it unlocked was removed on
 > 2026-12-23, so nothing reads the variable. Once that change is deployed, delete it from every
-> Vercel environment. Leaving it set is harmless. A build from before the change still accepts the
-> cookie wherever the variable is set, so after deleting it do not set it again for a rollback:
-> that build then logs the missing value at boot, refuses the cookie and serves everything else.
+> Vercel environment. Leaving it set is harmless to the new build.
+>
+> **An older deployment still accepts the cookie, with the key it was built with.** Vercel fixes a
+> deployment's variables when it is created, so deleting the variable does not reach one that
+> already exists, and an Instant Rollback to one brings the cookie back. After such a rollback, go
+> forward again as soon as the reason for it is fixed.
 
 ---
 

@@ -148,6 +148,9 @@ currently enforces it.
 > now resolves two secrets. See
 > `tasks/decisions/2026-12-16-staff-sign-up-is-a-request-not-an-invite-code.md`.
 
+> **Superseded in part, 2026-12-23.** `ADMIN_SECRET_KEY` and `getAdminSecretKey()` are gone with the
+> legacy admin cookie (§3.5), so the module resolves one secret, `SESSION_SECRET`.
+
 ### 3.2 Rewrite the invite guard — `src/actions/auth.ts`
 
 1. **Delete** `&& inviteCode !== "HOPE2026" && inviteCode !== "1234"`. Unconditional literals are the
