@@ -160,22 +160,32 @@ export function deriveBirthDate(pet: { birthDate?: string; age?: string; intakeD
  * The age units this module understands, English and Malay. Applied to an already-lowercased
  * string, so none needs the `i` flag.
  *
- * **Every unit ends at a word boundary, and every abbreviation is listed explicitly.** Those two
- * properties are one decision, not two. A bare `m` with no boundary matches the *m* of `minggu`
- * — Malay for *weeks* — and read "3 minggu" as three months, ten weeks early, for exactly the
- * operators the Malay vocabulary was added to serve. But adding the boundary alone is a worse
- * bug: `\b` after a bare `m` or `y` rejects any abbreviation that continues with letters, so
- * `2 mth`, `2 mths`, `3 mnth` and `5 yo` all stop parsing and fall silently through to the
- * intake date. Measured, both ways. The boundary is only safe because `mths?`, `mnths?`, `mos?`
- * and `yo` are spelled out beside the bare forms.
+ * **A unit ends at a word boundary, or runs straight into the next number and its unit, and every
+ * abbreviation is listed explicitly.** Those are one decision. A bare `m` with no end rule matches
+ * the *m* of `minggu` — Malay for *weeks* — and read "3 minggu" as three months, ten weeks early.
+ * A bare `\b` rejects `2y3m`, and rejects any abbreviation that continues with letters, so `2 mth`,
+ * `3 mnth` and `5 yo` are only read because they are spelled out beside the bare forms. `old` may
+ * be joined on (`2 yrsold`).
  *
- * `mnths?` is here and is deliberately *not* in the backfill SQL's list: the app has always read
- * `3 mnth` via the bare `m`, and dropping it to match the migration would trade a wrong date for
- * a silent fall-through.
+ * The number after a unit needs a unit of its own. `2m3f` is a litter's sex count, so letting any
+ * digit follow read "2m3f 8 weeks" as two months.
+ *
+ * ceiling: a closed list of spellings. `6-month-old`, `8wo` and `3 mnt` are not read, and a
+ * decimal or range is misread; `tasks/open/approximate-birth-date-misreads-several-age-shapes.md`.
  */
-const AGE_YEARS_PATTERN = /(\d+)\s*(?:years?|yrs?|yo|tahun|thn|y)\b/;
-const AGE_MONTHS_PATTERN = /(\d+)\s*(?:months?|mths?|mnths?|mos?|bulan|bln|m)\b/;
-const AGE_WEEKS_PATTERN = /(\d+)\s*(?:weeks?|wks?|minggu|mggu)\b/;
+const YEAR_UNITS = "years?|yrs?|yo|tahun|thn|y";
+const MONTH_UNITS = "months?|mons?|mths?|mnths?|mts?|mos?|bulan|bln|m";
+const WEEK_UNITS = "weeks?|wks?|minggu|mggu|mgg";
+
+function agePattern(units: string): RegExp {
+  // A bare `w` counts only as what follows another unit, in `1y2w`. On its own it is not read.
+  const next = `\\d+\\s*(?:${YEAR_UNITS}|${MONTH_UNITS}|${WEEK_UNITS}|w)(?:old)?(?![a-z])`;
+  return new RegExp(`(\\d+)\\s*(?:${units})(?:old)?(?=\\b|${next})`);
+}
+
+const AGE_YEARS_PATTERN = agePattern(YEAR_UNITS);
+const AGE_MONTHS_PATTERN = agePattern(MONTH_UNITS);
+const AGE_WEEKS_PATTERN = agePattern(WEEK_UNITS);
 
 /**
  * UTC calendar arithmetic on parsed date parts, as a `YYYY-MM-DD` string — or `null` when the
@@ -237,17 +247,19 @@ const EARLIEST_DATE = new Date(-8.64e15).toISOString().split("T")[0];
  * did not, and stored six months where this function reads one year.) The decision and what it
  * does and does not verify: `tasks/decisions/2026-10-14-the-backfill-refuses-any-age-with-a-unit-it-does-not-read.md`.
  *
+ * `mons`, `mts`, `mgg`, a joined `old` and compact compounds were added after the backfill ran, so
+ * none of the above covers them.
+ *
  * They also disagree outside ASCII, because this function's patterns are JS regexes and the SQL's
  * are Postgres ones: `\s`, `\b` and `[[:space:]]`, `\M` treat a no-break space, U+0085 and accented
  * letters differently. So the backfill refuses any `age` containing a non-ASCII character, before
  * any of its pattern results is used — widening this function to read Unicode (`\p{Zs}`, normalisation)
  * changes nothing there. `tasks/decisions/2026-10-15-the-backfill-refuses-any-non-ascii-age.md`.
  *
- * It is not a licence to treat the arithmetic as independent. Adding a unit HERE widens the gap, so
- * the backfill must refuse it — `20260922_pets_birth_date_contract/rehearse.mjs` imports this
- * function and compares it against the backfill's SQL. But only when someone runs it with
- * `npx tsx`: it is not part of `npm test` or CI, so changing this function does not, on its own,
- * run that comparison. Run it.
+ * The backfill ran in production on 2026-10-16 and the `age` column it read is gone, so a new unit
+ * here needs no change to that SQL. `20260922_pets_birth_date_contract/rehearse.mjs` still imports
+ * this function and pins some of its readings. It is not part of `npm test` or CI, so run it with
+ * `npx tsx` after changing this function.
  *
  * **The day of month rolls forward, deliberately.** `Date.UTC(2023, 1, 29)` is 1 March, so one
  * year before 2024-02-29 is 2023-03-01, not 2023-02-28; one month before 2026-03-31 is
