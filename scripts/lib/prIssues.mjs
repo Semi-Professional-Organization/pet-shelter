@@ -11,7 +11,8 @@
  * within one line only, and indented code and deeply indented fences are read as prose, so a
  * declaration written inside them counts. `Closes` passes on a pull request into a branch other
  * than the default, where GitHub closes nothing. If a misread matters, parse with a CommonMark
- * library or ask GitHub for `closingIssuesReferences`.
+ * library or ask GitHub for `closingIssuesReferences`. Accuracy is measured by the cases in
+ * `tests/unit/prIssues.test.ts` and by running the script on merged pull requests.
  */
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -27,7 +28,8 @@ const NOT_PROSE = new RegExp(
   [
     // A backtick fence's info string holds no backtick, so ``` x ``` on one line is a span.
     String.raw`^ {0,3}(?:(\x60{3,})(?![^\n]*\x60)|(~{3,}))[^\n]*(?:\n|$)[\s\S]*?(?:^ {0,3}(?=[\x60~])\1\2[\x60~]*[ \t]*$|(?![\s\S]))`,
-    String.raw`(\x60+)(?:(?!\3)[^\n])+\3`,
+    // As in CommonMark, only a run of the same length closes a span.
+    String.raw`(?<!\x60)(\x60+)(?!\x60)(?:(?!(?<!\x60)\3(?!\x60))[^\n])+(?<!\x60)\3(?!\x60)`,
     String.raw`<!--[\s\S]*?-->`,
     // Unclosed, it hides the rest only when it opens a line; mid-sentence GitHub shows it as text.
     String.raw`^ {0,3}<!--[\s\S]*`,
@@ -60,7 +62,7 @@ export function readPullRequest({ title, body }, repo) {
   const partOf = after("part of", many);
   const refs = after("refs?", many);
   // Punctuation ends the phrase only before a space: a wrapped "no issue-tracking link" is prose.
-  const noIssue = /^[ \t]*(?:[-*][ \t]+(?:\[x\][ \t]+)?)?no issue(?:[ \t]*$|[ \t]*[.:—-](?=\s|$)|[ \t]*\()/im.test(description);
+  const noIssue = /^[ \t]*(?:[-*][ \t]+(?:\[x\][ \t]+)?)?no issue(?:[ \t]*$|[ \t]*[.,;:–—-](?=\s|$)|[ \t]*\()/im.test(description);
 
   const covered = new Set([...closes, ...partOf, ...refs]);
   return {

@@ -24,7 +24,7 @@ describe("readPullRequest", () => {
     expect(read(body)).toEqual({ declared: true, uncovered: [] });
   });
 
-  it.each(["No issue", "no issue.", "- [x] No issue", "- No issue: a typo", "No issue (a typo)", "No issue - a typo", "Some text.\n\nNo issue\n"])("takes %j as naming none", (body) => {
+  it.each(["No issue", "no issue.", "- [x] No issue", "- No issue: a typo", "No issue (a typo)", "No issue - a typo", "No issue, only a typo", "No issue; a typo", "Some text.\n\nNo issue\n"])("takes %j as naming none", (body) => {
     expect(read(body).declared).toBe(true);
   });
 
@@ -57,6 +57,8 @@ describe("readPullRequest", () => {
     ["Strips `<!--` markers. Also #273.", [273]],
     ["```\n<!--\n```\n#273", [273]],
     ["Strips <!-- markers. Also #273.", [273]],
+    ["Write ``` to fence; leaves #273 and `x``", [273]],
+    ["A stray ` then #273 then ``x``", [273]],
     ["``` x ``` is literal.\n\nLeaves #273.", [273]],
     ["````md\n```\n#1\n````\n#273", [273]],
   ])("reads every number in %j", (body, numbers) => {
@@ -71,6 +73,7 @@ describe("readPullRequest", () => {
     "`Closes #12`",
     "```\nCloses #12\n```",
     "~~~sh\n#12\n~~~",
+    "``a ` #12``",
     "<!-- Closes #12 -->",
     "<!--\nCloses #12",
     "other/repo#12",
