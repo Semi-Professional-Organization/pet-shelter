@@ -194,5 +194,5 @@ describe("4-Language i18n Key Parity Suite", () => {
 npm test -- --run
 
 # 2. Strict Type Check
-npx tsc --noEmit
+npm run typecheck
 ```

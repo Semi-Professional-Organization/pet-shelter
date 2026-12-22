@@ -80,7 +80,7 @@ throw instead.
 ## Checks before you commit
 
 ```bash
-npx tsc --noEmit    # must be clean
+npm run typecheck    # must be clean
 npm test            # 41 files / 524 tests
 npm run lint        # 0 errors (4 known warnings in PetFormDialog)
 ```

@@ -27,3 +27,11 @@ audit. It was not tried: it overrides an exact pin, and the Prisma CLI would the
 **Settles when:** `npm view @prisma/config@latest dependencies.effect` prints a version above
 3.22.0 and `prisma` is upgraded to that release, leaving `npm audit` with no high findings. Or an
 owner decision to accept the advisory, or to override it, recorded in `tasks/decisions/`.
+
+## `mysql2` is pinned the same way (2026-12-23)
+
+`prisma` 7.10.1 also pins `mysql2@3.24.4`, which carries GHSA-f763-mv98-7rv9 (SQL injection when a
+MySQL server runs with `NO_BACKSLASH_ESCAPES`). The patch is 3.25.0. Dependabot's security update
+for it failed on 2026-12-22 for that reason, and will keep failing while the pin stands. This
+application connects to Postgres only, so the MySQL driver should never be used (ASSERTED, not
+checked in the built bundles). Settles with the same Prisma upgrade, or an `overrides` entry.

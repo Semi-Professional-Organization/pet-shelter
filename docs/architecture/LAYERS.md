@@ -328,7 +328,7 @@ What is still hardcoded is **the donate page**: `src/app/donate/page.tsx:107` ho
 Deliberately not recorded here — it changes daily. Run:
 
 ```bash
-npx tsc --noEmit | grep -v '^scratch/'   # scratch/ is type-checked but is not real code
+npm run typecheck | grep -v '^scratch/'   # scratch/ is type-checked but is not real code
 npm test                                  # Vitest, node env
 node docs/architecture/layer-graph.mjs    # the structural guard (§8)
 ```

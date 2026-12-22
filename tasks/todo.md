@@ -1,3 +1,22 @@
+# Dependency upgrades, every major (2026-12-23)
+
+- [x] Same-major updates, `parse5` advisory fix
+- [x] Majors: Vitest 5, jsdom 31, jest-dom 8, TanStack Table 9, resolvers 7, `@neon/env` 2,
+      dotenv 18, ESLint 10, TypeScript 7 (beside 6)
+- [x] Name the tools in the `gh pr merge` allow rule
+
+## Review
+
+Gates on the merged tree: typecheck, lint (0 errors, 12 warnings), unit, components, integration,
+`docs:check`, `api:check`, `build`. `test:db` and Playwright run in CI only.
+
+Not done, on purpose:
+- Prisma 8 (release candidate) and `@types/node` past the Node major in `.nvmrc`.
+- The `effect` and `mysql2` advisories: Prisma pins both (see `tasks/open/`).
+- The auth library. Better Auth was compared and recommended; nothing is migrated.
+- The admin tables' sorting is wired but nothing triggers it. It was kept as it was.
+- No browser pass over the admin tables; the paging test and component suite cover them.
+
 <!--
   This file still has the collision defect that `tasks/lessons.md` was split to remove on
   2026-09-09: one file, one append point, written by every concurrent session. A conflict here
