@@ -4,8 +4,9 @@
  *     node prisma/migrations/manual/20261223_better_auth/rehearse.mjs
  *
  * pglite is PostgreSQL 17 compiled to WASM: no server, no port, no .env, no way to reach
- * production. CI builds its database from schema.prisma and never runs these files, so this is
- * the only automatic proof that they match it. "Before" and "after" are both Prisma's own DDL
+ * production. CI builds its database from schema.prisma and never runs these files, and nothing
+ * runs this one by itself: run it by hand after any edit to them or to the four models they
+ * serve. "Before" and "after" are both Prisma's own DDL
  * (`prisma migrate diff`), and index and constraint NAMES are compared as well as columns: a
  * wrongly named index blocks `npm run db:push`, and a comparison of columns alone passes it.
  *
@@ -34,9 +35,7 @@ const [MIGRATION, ROLLBACK, BACKFILL, VERIFY] = [
 // A shallow clone without the commit can fetch it: `git fetch --depth=1 origin <BASE>`,
 // with all 40 characters.
 const BASE = "cd513ed879a80b384d06f61891621f0c42661528";
-const scratch = mkdtempSync(join(tmpdir(), "rehearse-better-auth-"));
-const oldSchema = join(scratch, "schema.prisma");
-writeFileSync(oldSchema, execFileSync("git", ["show", `${BASE}:prisma/schema.prisma`], { cwd: REPO }));
+const baseSchema = execFileSync("git", ["show", `${BASE}:prisma/schema.prisma`], { cwd: REPO });
 
 const ddl = (schema) =>
   execFileSync(process.execPath, [prismaCli, "migrate", "diff", "--from-empty", "--to-schema", schema, "--script"], {
@@ -49,9 +48,15 @@ const ddl = (schema) =>
     .split("\n")
     .filter((line) => !line.startsWith("◇") && !line.startsWith("Loaded Prisma config"))
     .join("\n");
-const OLD_DDL = ddl(oldSchema);
 const NEW_DDL = ddl(join(REPO, "prisma", "schema.prisma"));
-rmSync(scratch, { recursive: true, force: true });
+const scratch = mkdtempSync(join(tmpdir(), "rehearse-better-auth-"));
+let OLD_DDL;
+try {
+  writeFileSync(join(scratch, "schema.prisma"), baseSchema);
+  OLD_DDL = ddl(join(scratch, "schema.prisma"));
+} finally {
+  rmSync(scratch, { recursive: true, force: true });
+}
 
 let pass = 0;
 let fail = 0;

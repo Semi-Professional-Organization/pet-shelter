@@ -11,9 +11,10 @@ verdicts `tasks/open/CLAIM-better-auth-migration.md`
 
 ## Review
 
-- **Verified:** typecheck, lint (0 errors, 12 warnings as before), docs, api and arch checks; unit,
-  integration and components 3399 passed, 7 skipped; `next build`; `npm run test:db` 75 passed on
-  PostgreSQL 17.12 with the file applied; the rehearsal 36 of 36.
+- **Verified,** all again after merging #382, #383 and #385: typecheck, lint (0 errors, 12 warnings as
+  before), docs, api and arch checks; unit, integration and components 3425 passed, 7 skipped;
+  `next build`; `npm run test:db` 76 passed on PostgreSQL 17.12 with the file applied; the rehearsal
+  36 of 36.
 - **Not run locally:** `npm run test:e2e`. CI runs it, and builds its database from `schema.prisma`, so
   a green CI run says nothing about the SQL file. The rehearsal is what does.
 - **Not verified:** production's schema, and how the Neon editor sends a pasted file. The second no

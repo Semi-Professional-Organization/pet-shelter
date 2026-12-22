@@ -256,6 +256,9 @@ None of E1 to E8 fired. All on throwaway databases. "The rehearsal" is `rehearse
 - E7: the rollback matched the old schema exactly, twice, and the file applied again after it.
 - E8: no test changed. 3399 passed and 7 skipped, as before this step.
 
+Again after merging #382, #383 and #385, on a database whose new tables came from `migration.sql`:
+"No drift", `verify.sql` OK, the seed ran, 76 database tests passed; 3425 other tests passed.
+
 ### Left open by step 2
 
 - [ ] **Owner:** apply `migration.sql` to the Preview branch and to production, then merge.

@@ -1,7 +1,7 @@
 # Staff account flows that leave someone with no way forward
 
-**Status:** ASSERTED · opened 2026-10-19 · read from the code during the role dead-end sweep, not
-reproduced
+**Status:** open · opened 2026-10-19 · section 3 was reproduced on 2026-12-23; every other section is
+ASSERTED, read from the code during the role dead-end sweep and not reproduced
 
 Found alongside the role dead ends and left out of that change because none is about what a role
 may do.
