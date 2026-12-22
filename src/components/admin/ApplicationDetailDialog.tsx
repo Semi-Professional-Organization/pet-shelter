@@ -148,20 +148,22 @@ export function ApplicationDetailDialog({
     }
   }
 
-  // A request outlives the dialog it was sent from: its answer is reported, and closes the
-  // dialog, only while the same application is open.
-  const openId = useRef<string | null>(null);
-  useEffect(() => {
-    openId.current = currentKey;
-  }, [currentKey]);
+  // Closing is by hand, or by this timer after a success. It dies with the dialog it was set in,
+  // so it cannot close one opened since.
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(closeTimer.current), [currentKey]);
 
   if (!application) return null;
 
-  const isStillOpen = () => openId.current === application.id;
-  const closeAfter = (ms: number) =>
-    setTimeout(() => {
-      if (isStillOpen()) onOpenChange(false);
-    }, ms);
+  // The dialog stays open while a request is in flight: closed, it could report the answer
+  // nowhere, and a refused decision would look saved.
+  const busy = saving || scheduling || recordingHomeVisit;
+  const handleOpenChange = (next: boolean) => {
+    if (next || !busy) onOpenChange(next);
+  };
+  const closeAfter = (ms: number) => {
+    closeTimer.current = setTimeout(() => onOpenChange(false), ms);
+  };
 
   const status = enteredStatus ?? application.status;
   const notes = enteredNotes ?? application.adminReviewNotes ?? "";
@@ -199,7 +201,6 @@ export function ApplicationDetailDialog({
         notifyApplicant,
         notifyApplicant ? applicantMessage : undefined
       );
-      if (!isStillOpen()) return;
       if (!result.success) {
         setErrorMessage(result.error || "Failed to update status.");
         return;
@@ -233,7 +234,6 @@ export function ApplicationDetailDialog({
         notifyApplicant,
       });
 
-      if (!isStillOpen()) return;
       if (!res.success) {
         setErrorMessage(res.error || "Failed to schedule interview.");
       } else {
@@ -248,7 +248,7 @@ export function ApplicationDetailDialog({
         closeAfter(800);
       }
     } catch (err) {
-      if (isStillOpen()) setErrorMessage(err instanceof Error ? err.message : "Error scheduling interview");
+      setErrorMessage(err instanceof Error ? err.message : "Error scheduling interview");
     } finally {
       setScheduling(false);
     }
@@ -276,15 +276,15 @@ export function ApplicationDetailDialog({
         homeVisitTime,
       });
 
-      if (!isStillOpen()) return;
       if (!res.success) {
         setErrorMessage(res.error || "Failed to record the home visit.");
       } else {
         setSuccessMessage("Home visit recorded. The applicant's tracking page now shows it.");
-        closeAfter(800);
+        // A visit saves nothing from the review tab, so what is unsaved there keeps the dialog open.
+        if (enteredStatus === null && enteredNotes === null && !applicantMessage) closeAfter(800);
       }
     } catch (err) {
-      if (isStillOpen()) setErrorMessage(err instanceof Error ? err.message : "Error recording the home visit");
+      setErrorMessage(err instanceof Error ? err.message : "Error recording the home visit");
     } finally {
       setRecordingHomeVisit(false);
     }
@@ -293,7 +293,7 @@ export function ApplicationDetailDialog({
   const recordedHomeVisit = application.homeVisitAt ? splitInterviewDateTime(application.homeVisitAt) : null;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-2xl max-h-[92vh] overflow-y-auto p-6 sm:p-8 bg-card border-border">
         <DialogHeader className="mb-4 pb-3 border-b border-border">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -552,6 +552,7 @@ export function ApplicationDetailDialog({
                   type="button"
                   variant="outline"
                   size="sm"
+                  disabled={busy}
                   onClick={() => onOpenChange(false)}
                   className="text-xs"
                 >
@@ -561,7 +562,7 @@ export function ApplicationDetailDialog({
                   type="button"
                   size="sm"
                   onClick={handleSave}
-                  disabled={saving}
+                  disabled={busy}
                   className="text-xs font-semibold uppercase tracking-wider px-6"
                 >
                   {saving ? "Saving..." : "Save Decision"}
@@ -631,7 +632,7 @@ export function ApplicationDetailDialog({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="interviewNotes" className="text-xs font-semibold">Coordinator Instructions (Visible to Applicant)</Label>
+                <Label htmlFor="interviewNotes" className="text-xs font-semibold">Coordinator Instructions (Sent Only in the Invitation Email)</Label>
                 <Textarea
                   id="interviewNotes"
                   rows={2}
@@ -661,6 +662,7 @@ export function ApplicationDetailDialog({
                   type="button"
                   variant="outline"
                   size="sm"
+                  disabled={busy}
                   onClick={() => onOpenChange(false)}
                   className="text-xs"
                 >
@@ -668,7 +670,7 @@ export function ApplicationDetailDialog({
                 </Button>
                 <Button
                   type="submit"
-                  disabled={scheduling}
+                  disabled={busy}
                   size="sm"
                   className="text-xs font-semibold uppercase tracking-wider px-6 gap-1.5"
                 >
@@ -733,6 +735,7 @@ export function ApplicationDetailDialog({
                   type="button"
                   variant="outline"
                   size="sm"
+                  disabled={busy}
                   onClick={() => onOpenChange(false)}
                   className="text-xs"
                 >
@@ -740,7 +743,7 @@ export function ApplicationDetailDialog({
                 </Button>
                 <Button
                   type="submit"
-                  disabled={recordingHomeVisit}
+                  disabled={busy}
                   size="sm"
                   className="text-xs font-semibold uppercase tracking-wider px-6 gap-1.5"
                 >

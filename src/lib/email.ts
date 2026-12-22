@@ -591,7 +591,7 @@ ${SHELTER_NAME}
     ${details.coordinatorNotes ? `
       <div style="background:${EMAIL_BRAND.muted};border:1px solid ${EMAIL_BRAND.border};padding:12px;border-radius:6px;margin:16px 0;font-size:13px;">
         <strong>Coordinator Instructions:</strong><br/>
-        <em>${escapeHtml(details.coordinatorNotes)}</em>
+        <em style="white-space: pre-wrap;">${escapeHtml(details.coordinatorNotes)}</em>
       </div>
     ` : ""}
 

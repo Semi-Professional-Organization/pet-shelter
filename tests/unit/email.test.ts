@@ -10,7 +10,7 @@ import { APP_BASE_URL } from "@/lib/appUrl";
 import { AdoptionApplicationRecord } from "@/types/application";
 import { DonationReceipt } from "@/types/sponsorship";
 import { ApplicationStatus } from "@/types/application";
-import { sendApplicationStatusUpdateEmail } from "@/lib/email";
+import { sendApplicationStatusUpdateEmail, sendInterviewInvitationEmail } from "@/lib/email";
 import {
   DESIGN_TONES,
   EMAIL_BRAND,
@@ -585,4 +585,20 @@ describe("the applicant message in the status email", () => {
       expect(html).toMatch(/white-space: ?pre-wrap[^>]*>Please bring:\n- your IC\n- &lt;the lease&gt;</);
     }
   );
+
+  it("keeps the line breaks of a meeting's instructions in the HTML invitation", async () => {
+    const fetchSpy = stubResendAccepts();
+    const app = { id: "app-message", petName: "Kopi", applicantName: "Tan", email: "tan@example.com", phone: "012" };
+
+    await sendInterviewInvitationEmail(app as AdoptionApplicationRecord, {
+      interviewDate: "2026-11-02",
+      interviewTime: "14:00",
+      meetingType: "in_person",
+      location: "Shelter",
+      coordinatorNotes: "Please bring:\n- your IC",
+    });
+
+    const { html } = JSON.parse(String(fetchSpy.mock.calls[0][1]?.body)) as { html: string };
+    expect(html).toMatch(/white-space: ?pre-wrap[^>]*>Please bring:\n- your IC</);
+  });
 });

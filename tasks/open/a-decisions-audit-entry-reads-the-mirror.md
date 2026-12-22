@@ -1,4 +1,4 @@
-# A decision's audit entry takes its previous status and applicant from the mirror
+# After a decision commits, its audit entry is built from the mirror
 
 **Status:** ASSERTED · opened 2026-12-22 · raised by review round 10 of PR #334, read in the code
 
@@ -9,7 +9,10 @@ that did not happen. The mirror row is also taken by an index found before the t
 awaited, so an application submitted meanwhile shifts it, and the adoption entry can name another
 applicant.
 
-Only the audit text is affected: the writes to the mirror match by id. `main` has the same code.
+The writes to the mirror match by id, so they are right. But if an application is deleted meanwhile
+and the index now points past the end, reading the mirror row throws after the commit: the reviewer
+is told the decision failed, and no audit entry or email is made (review round 12). `main` has the
+same code.
 PR #334 made the entries for the applications an approval closes follow the transaction (#215), not
 this one.
 

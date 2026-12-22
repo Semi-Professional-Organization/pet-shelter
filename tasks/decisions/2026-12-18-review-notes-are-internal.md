@@ -23,8 +23,8 @@ closed:
 - **With a decision:** the status email as before, and under its existing heading the message a
   reviewer typed into the dialog's new "Message to the Applicant" box, if they typed one. The box
   is empty each time the dialog opens and disabled while the email box is unticked.
-- **With a meet and greet:** unchanged. The invitation and its "Coordinator Instructions (Visible
-  to Applicant)" are written for the applicant. For an application whose meeting is recorded only
+- **With a meet and greet:** the invitation, with its coordinator instructions, as before. The
+  dialog now labels them "Sent Only in the Invitation Email", which they are. For an application whose meeting is recorded only
   in the notes (one from before the interview columns), the lookup still reads the latest meeting's
   date, time, format and place back (`readInterviewDetails`), and nothing else from the notes. It
   read the instructions back too until 2026-12-22; see below.

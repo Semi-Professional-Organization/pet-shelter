@@ -376,27 +376,57 @@ describe("the board after a change", () => {
     expect(screen.getByLabelText(/Coordinator Instructions/i)).toHaveValue("");
   });
 
-  it("does not report one application's saved answer in the dialog of another opened since", async () => {
-    let answer: (value: { success: true }) => void = () => undefined;
-    actions.recordApplicationHomeVisit
-      .mockReset()
-      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+  /**
+   * Review rounds 11 and 12 of #334: closed mid-request, the dialog's answer landed in whichever
+   * application was opened next, or nowhere, so a refused decision looked saved.
+   */
+  it("stays open until the server answers, and shows a refusal", async () => {
+    let answer: (value: { success: false; error: string }) => void = () => undefined;
+    actions.updateApplicationStatus.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    render(boardOf([APPLICATION]));
+    const user = setupUser();
+    const dialog = await openDetail();
+    await user.click(within(dialog).getByRole("button", { name: /Save Decision/i }));
+
+    expect(within(dialog).getByRole("button", { name: /^Cancel$/i })).toBeDisabled();
+    await user.keyboard("{Escape}");
+    await act(async () => answer({ success: false, error: "Refused by the server." }));
+
+    expect(within(screen.getByRole("dialog")).getByText("Refused by the server.")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("does not close a dialog opened after the one that was saved", async () => {
     render(boardOf([APPLICATION, SIBLING]));
     const user = setupUser();
     const viewButtons = () => screen.getAllByRole("button", { name: /View/i });
     await user.click(viewButtons()[0]);
-    await user.click(screen.getByRole("button", { name: /^Home Visit$/i }));
-    await user.click(screen.getByRole("button", { name: /Record Home Visit/i }));
+    await user.click(screen.getByRole("button", { name: /Save Decision/i }));
+    await screen.findByText(/saved successfully/i);
+    // Closed by hand before the timer that would close it, and the same one opened again.
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await user.click(viewButtons()[1]);
+    await user.click(viewButtons()[0]);
 
-    await act(async () => answer({ success: true }));
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 700)));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
 
-    expect(within(screen.getByRole("dialog")).queryByText(/Home visit recorded/)).toBeNull();
-    // Past the 800 ms after which a recorded visit closes its own dialog.
+  it("keeps unsaved review notes when a home visit is recorded", async () => {
+    actions.recordApplicationHomeVisit.mockReset().mockResolvedValue({ success: true });
+    render(boardOf([APPLICATION]));
+    const user = setupUser();
+    const dialog = await openDetail();
+    await user.type(within(dialog).getByLabelText(/Internal Review Notes/i), "Yard is fenced.");
+    await user.click(within(dialog).getByRole("button", { name: /^Home Visit$/i }));
+    await user.click(within(dialog).getByRole("button", { name: /Record Home Visit/i }));
+    await within(dialog).findByText(/Home visit recorded/);
+
+    // Past the 800 ms after which a recorded visit closes the dialog when nothing is unsaved.
     await act(async () => new Promise((resolve) => setTimeout(resolve, 900)));
-    expect(screen.getByRole("dialog")).toHaveTextContent("Ahmad Razak");
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: /^Review/i }));
+    expect(screen.getByLabelText(/Internal Review Notes/i)).toHaveValue("Yard is fenced.");
   });
 
   it("keeps the status and notes the reviewer entered when the server's copy changes", async () => {
