@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { Pet } from "@/types/pet";
 import { getPetStatusPresentation } from "@/lib/presentation/petStatusPresentation";
-import { genderLabelArgs } from "@/lib/presentation/petLabels";
+import { genderLabelArgs, visiblePetTags } from "@/lib/presentation/petLabels";
 import { PetStatusIcon } from "./PetStatusIcon";
 import { PetTraining } from "./PetTraining";
 import { tagsWithoutTraining } from "@/lib/domain/petTraining";
@@ -32,6 +32,8 @@ interface PetDetailDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onStartAdoption: (pet: Pet) => void;
+  /** `isSponsorshipEnabled()`, from the page. Off drops the sponsor tag. Defaults to off. */
+  sponsorshipEnabled?: boolean;
 }
 
 const FALLBACK_PET_IMAGE = "https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=800&q=80";
@@ -41,11 +43,12 @@ export function PetDetailDialog({
   open,
   onOpenChange,
   onStartAdoption,
+  sponsorshipEnabled = false,
 }: PetDetailDialogProps) {
   const { t, isMs } = useLanguage();
   const [imgSrc, setImgSrc] = useState(pet?.image || FALLBACK_PET_IMAGE);
   if (!pet) return null;
-  const chipTags = tagsWithoutTraining(pet.tags);
+  const chipTags = tagsWithoutTraining(visiblePetTags(pet.tags, sponsorshipEnabled));
 
   const status = getPetStatusPresentation(pet.status);
   const isAvailable = status.isAdoptable;

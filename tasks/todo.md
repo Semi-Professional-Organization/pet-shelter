@@ -11,6 +11,41 @@
 
 # Active Work Streams
 
+# Sponsorship off behind `SPONSORSHIP_ENABLED` — part of #338
+
+**Branch:** `feat/sponsorship-off-flag` · opened 2026-12-22
+
+- [x] `isSponsorshipEnabled()` (`src/lib/sponsorshipFlag.ts`), off unless exactly `"true"`; `.env.example`.
+- [x] `/sponsors`, `/sponsor/*` call `notFound()` first (and are `force-dynamic`); media route 404s.
+- [x] Public and sponsor actions refuse; staff reconcile actions left callable.
+- [x] UI hidden: navbar, footer, home card, gallery, card, dialog, profile, media panel,
+      email preferences, admin pet form, reconciliation queue, donate copy, FAQ.
+- [x] Photo-update mail skipped; `DonationWidget` ignores `sponsorPetId`/`tier`.
+- [x] Decision entry; tests on and off; e2e spec skips while off.
+- [x] `/code-review`, 5 rounds. Fixed: e2e skip too wide, unsubscribe from photo mail, FAQ
+      heading, logout left open. Rounds 4 and 5 found no correctness bug in scope.
+- [ ] Owner answers `tasks/open/sponsorship-off-leaves-three-owner-questions.md`.
+
+## Review
+
+- **Shipped:** the flag reaches client components only as a `sponsorshipEnabled` prop that
+  defaults to `false`, so a caller that forgets it hides sponsorship. Boundaries (pages, route,
+  actions, dispatcher) re-read the flag on every request.
+- **Evidence:** typecheck, lint (0 errors), docs:check, api:check, unit/components/integration
+  all green; `next build` passes with the flag off and on. A production server from the flag-off
+  build was curled: every `/sponsor*` route 404s, the media route answers a 404 problem document,
+  and no page shows sponsorship text beyond the out-of-scope wording below. The same build
+  started with the flag on serves the dynamic sponsor pages. Not run: the e2e suite, a signed-in
+  admin pass in a browser (the admin surfaces are pinned by component tests only).
+- **Not done, on purpose (owner, 2026-12-22):** "sponsor" in other senses stays (corporate CSR
+  card, "fully sponsored" bulletins, privacy/terms, the "Spay / Neuter Surgery Sponsorship" gift
+  tier whose name a gift records, FAQ answers outside the sponsorship category). Listed in
+  `tasks/decisions/2026-12-22-sponsorship-is-off-behind-a-server-flag.md`.
+- **Known limit:** `/`, `/donate` and `/pets/[id]` keep the flag value they were rendered with
+  until a redeploy or revalidation; the decision entry says to redeploy after changing it.
+- **Noticed, not touched:** `next build`/`next dev` print a Next.js security-upgrade notice
+  (16.4.2) and stop once; `next dev` also rewrites `AGENTS.md`, which was restored each time.
+
 # Staff sign-up becomes a request a Super Admin approves — issue #322
 
 **Branch:** `claude/staff-access-requests` · opened 2026-12-16

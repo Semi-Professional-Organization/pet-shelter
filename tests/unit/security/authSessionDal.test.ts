@@ -1,6 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { Client } from "pg";
 import { mockRequestHeaders } from "../../setup/nextMocks";
+import { enableSponsorship } from "../../support/sponsorshipFlag";
+
+// Sponsorship is off unless SPONSORSHIP_ENABLED is "true", and these tests exercise it on.
+// The flag-off refusals are pinned in tests/unit/sponsorshipFlag.test.ts.
+beforeEach(enableSponsorship);
 
 /**
  * The security fixes on this branch, pinned together.

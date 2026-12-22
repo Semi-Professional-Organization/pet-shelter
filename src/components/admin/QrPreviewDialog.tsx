@@ -48,7 +48,7 @@ interface QrPreviewDialogProps {
 }
 
 const SOURCE_EXPLANATION: Record<string, string> = {
-  "pet-image": "This animal's dedicated fund-drive QR. It overrides the shelter default wherever this animal's sponsorship modal appears.",
+  "pet-image": "This animal's dedicated fund-drive QR. It overrides the shelter default in any donation panel shown for this animal.",
   "shelter-image": "The shelter's uploaded QR image, shown on every public donation surface.",
   generated: "Generated from the payment payload. No image was uploaded, so the code is rendered from the DuitNow string.",
   placeholder: "No QR image and no payment payload are configured, so donors see the decorative sample with a warning.",

@@ -132,3 +132,50 @@ export function planFaqRenumber(
     .map((entry, position) => ({ id: entry.id, displayOrder: position }))
     .filter((row, position) => ordered[position].displayOrder !== row.displayOrder);
 }
+
+/**
+ * Text that marks an entry as being about pet sponsorship: English, plus the Malay stems
+ * "taja" (tajaan, ditaja) and "penaja".
+ * ceiling: a keyword match. An entry that describes sponsorship without these words still
+ * shows; one that says "taja" about something else is hidden.
+ */
+const SPONSORSHIP_TEXT = /sponsor|penaja|taja/i;
+
+/** The public category label of `sponsorship` while sponsorship is off. */
+const DONATIONS_ONLY_LABEL = { labelEn: "Donations", labelMs: "Sumbangan" } as const;
+
+/**
+ * The public FAQ as it reads while sponsorship is on or off (src/lib/sponsorshipFlag.ts).
+ *
+ * On, everything passes through unchanged. Off, inside the `sponsorship` category only:
+ * - entries whose question or answer is about sponsorship are dropped
+ * - the category is relabelled "Donations" / "Sumbangan", so the donation entries staff filed
+ *   under it stay visible
+ * - the category tab goes if nothing is left in it
+ *
+ * Entries in other categories are never dropped. An entry such as the visiting-hours answer
+ * mentions sponsorship in passing, and hiding it would hide the rest of what it says. Nothing is
+ * written back: staff still see every row at /admin/faqs.
+ */
+export function faqsForSponsorship<C extends { category: string; labelEn: string; labelMs: string }>(
+  items: readonly FaqItem[],
+  categories: readonly C[],
+  sponsorshipEnabled: boolean
+): { items: FaqItem[]; categories: C[] } {
+  if (sponsorshipEnabled) return { items: [...items], categories: [...categories] };
+
+  const kept = items.filter(
+    (item) =>
+      item.category !== "sponsorship" ||
+      ![item.question, item.answer, item.questionMs, item.answerMs].some(
+        (text) => typeof text === "string" && SPONSORSHIP_TEXT.test(text)
+      )
+  );
+  const present = new Set(kept.map((item) => item.category));
+  return {
+    items: kept,
+    categories: categories
+      .filter((c) => present.has(c.category as FaqItem["category"]))
+      .map((c) => (c.category === "sponsorship" ? { ...c, ...DONATIONS_ONLY_LABEL } : c)),
+  };
+}

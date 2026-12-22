@@ -26,7 +26,15 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 
-export function Navbar() {
+interface NavbarProps {
+  /**
+   * `isSponsorshipEnabled()`, read by the root layout. Defaults to off, so a caller that
+   * forgets it hides sponsorship rather than showing it.
+   */
+  sponsorshipEnabled?: boolean;
+}
+
+export function Navbar({ sponsorshipEnabled = false }: NavbarProps = {}) {
   const pathname = usePathname();
   const { isMs, t } = useTypedTranslation();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
@@ -52,10 +60,7 @@ export function Navbar() {
   ];
 
   const getInvolvedLinks = [
-    {
-      href: "/sponsors",
-      label: t("nav.sponsorWall"),
-    },
+    ...(sponsorshipEnabled ? [{ href: "/sponsors", label: t("nav.sponsorWall") }] : []),
     {
       href: "/get-involved#volunteer",
       label: isMs ? "Sukarelawan" : "Volunteer",
@@ -69,6 +74,13 @@ export function Navbar() {
       label: isMs ? "Kerjasama" : "Partnerships",
     },
   ];
+
+  // "Donate & Sponsor" while sponsorship is on; plain "Donate" while it is off.
+  const donateLabel = sponsorshipEnabled
+    ? isMs
+      ? "Taja & Sumbang"
+      : "Donate & Sponsor"
+    : t("nav.donateOnly");
 
   return (
     <>
@@ -116,7 +128,7 @@ export function Navbar() {
               onOpenChange={(next) => setOpenDropdown(next ? "get-involved" : null)}
             />
 
-            {/* Top Level: Donate & Sponsor */}
+            {/* Top Level: Donate (& Sponsor, while sponsorship is on) */}
             <Link
               href="/donate"
               className={`text-sm font-semibold focus-visible:outline-primary-foreground ${
@@ -125,7 +137,7 @@ export function Navbar() {
                   : "text-primary-foreground"
               }`}
             >
-              {isMs ? "Taja & Sumbang" : "Donate & Sponsor"}
+              {donateLabel}
             </Link>
 
             {/* Top Level: FAQ */}
@@ -189,7 +201,7 @@ export function Navbar() {
                 </SheetHeader>
                 <div className="flex flex-col gap-3 px-6 py-4">
                   {/* Quick Action Buttons */}
-                  <div className="grid grid-cols-2 gap-2 pb-2">
+                  <div className={`grid gap-2 pb-2 ${sponsorshipEnabled ? "grid-cols-2" : "grid-cols-1"}`}>
                     <Button
                       variant="outline"
                       size="sm"
@@ -202,18 +214,20 @@ export function Navbar() {
                       <Compass className="size-3" />
                       {isMs ? "Kuiz" : "Quiz"}
                     </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        setIsMobileOpen(false);
-                        setIsSponsorshipOpen(true);
-                      }}
-                      className="w-full text-xs font-bold gap-1 rounded-xl cursor-pointer"
-                    >
-                      <HeartHandshake className="size-3" />
-                      {isMs ? "Taja" : "Sponsor"}
-                    </Button>
+                    {sponsorshipEnabled && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setIsMobileOpen(false);
+                          setIsSponsorshipOpen(true);
+                        }}
+                        className="w-full text-xs font-bold gap-1 rounded-xl cursor-pointer"
+                      >
+                        <HeartHandshake className="size-3" />
+                        {isMs ? "Taja" : "Sponsor"}
+                      </Button>
+                    )}
                   </div>
 
                   {/*
@@ -245,7 +259,7 @@ export function Navbar() {
                       onClick={() => setIsMobileOpen(false)}
                       className="block text-sm font-bold py-2 hover:text-primary-ink transition-colors"
                     >
-                      💖 {isMs ? "Taja & Sumbang" : "Donate & Sponsor"}
+                      💖 {donateLabel}
                     </Link>
 
                     <Link
@@ -308,10 +322,12 @@ export function Navbar() {
         onOpenChange={setIsQuizOpen}
       />
 
-      <SponsorshipModal
-        open={isSponsorshipOpen}
-        onOpenChange={setIsSponsorshipOpen}
-      />
+      {sponsorshipEnabled && (
+        <SponsorshipModal
+          open={isSponsorshipOpen}
+          onOpenChange={setIsSponsorshipOpen}
+        />
+      )}
     </>
   );
 }

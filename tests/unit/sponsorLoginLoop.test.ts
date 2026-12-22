@@ -1,6 +1,11 @@
-import { describe, it, expect, vi } from "vitest";
+import { beforeEach, describe, it, expect, vi } from "vitest";
 import { getLastRedirect, MockNavigationError } from "../setup/nextMocks";
 import { setSponsorSessionCookie } from "@/lib/security/sponsorSession";
+import { enableSponsorship } from "../support/sponsorshipFlag";
+
+// Sponsorship is off unless SPONSORSHIP_ENABLED is "true", and these tests exercise it on.
+// The flag-off refusals are pinned in tests/unit/sponsorshipFlag.test.ts.
+beforeEach(enableSponsorship);
 
 vi.mock("@/lib/server/sponsorRepository", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/server/sponsorRepository")>();

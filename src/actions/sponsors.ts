@@ -37,6 +37,7 @@ import { assertAuthorized, ROLES } from "@/lib/security/rbac";
 import { sendCaretakerQuestionEmail } from "@/lib/email";
 import { tierLabel } from "@/lib/domain/supporterTier";
 import { SponsorDashboardDTO } from "@/types/supporter";
+import { isSponsorshipEnabled, SPONSORSHIP_DISABLED_ERROR } from "@/lib/sponsorshipFlag";
 
 export interface SponsorAuthResponse {
   success: boolean;
@@ -59,6 +60,7 @@ export interface SponsorAuthResponse {
 export async function registerSponsorAction(
   input: SponsorRegistrationInput
 ): Promise<SponsorAuthResponse> {
+  if (!isSponsorshipEnabled()) return { success: false, error: SPONSORSHIP_DISABLED_ERROR };
   let parsed;
   try {
     parsed = sponsorRegistrationSchema.parse(input);
@@ -174,6 +176,7 @@ export async function registerSponsorAction(
 export async function sponsorLoginAction(
   input: SponsorLoginInput
 ): Promise<SponsorAuthResponse> {
+  if (!isSponsorshipEnabled()) return { success: false, error: SPONSORSHIP_DISABLED_ERROR };
   let parsed;
   try {
     parsed = sponsorLoginSchema.parse(input);
@@ -239,6 +242,8 @@ export async function sponsorLoginAction(
 }
 
 export async function sponsorLogoutAction(): Promise<{ success: boolean }> {
+  // Not behind SPONSORSHIP_ENABLED: signing out only removes a credential. Refusing it would
+  // leave a sponsor's session cookie live until the flag is turned back on.
   const session = await getCurrentSponsorSession();
   await clearSponsorSessionCookie();
 
@@ -261,6 +266,7 @@ export async function sponsorLogoutAction(): Promise<{ success: boolean }> {
 export async function updateWallPreferenceAction(
   displayOnWall: boolean
 ): Promise<{ success: boolean; error?: string }> {
+  if (!isSponsorshipEnabled()) return { success: false, error: SPONSORSHIP_DISABLED_ERROR };
   const session = await getCurrentSponsorSession();
   if (!session) {
     return { success: false, error: "Please sign in to change your Sponsor Wall setting." };
@@ -300,6 +306,7 @@ export async function updateWallPreferenceAction(
 
 /** Server-side read of the signed-in sponsor's dashboard projection. */
 export async function getSponsorDashboardAction(): Promise<SponsorDashboardDTO | null> {
+  if (!isSponsorshipEnabled()) return null;
   return getSponsorDashboard();
 }
 
@@ -313,6 +320,7 @@ export async function getSponsorDashboardAction(): Promise<SponsorDashboardDTO |
 export async function cancelRecurringPledgeAction(
   pledgeRef: string
 ): Promise<{ success: boolean; error?: string }> {
+  if (!isSponsorshipEnabled()) return { success: false, error: SPONSORSHIP_DISABLED_ERROR };
   const session = await getCurrentSponsorSession();
   if (!session) {
     return { success: false, error: "Please sign in to manage your pledges." };
@@ -354,6 +362,7 @@ export async function cancelRecurringPledgeAction(
 export async function submitCaretakerQuestionAction(
   message: string
 ): Promise<{ success: boolean; error?: string }> {
+  if (!isSponsorshipEnabled()) return { success: false, error: SPONSORSHIP_DISABLED_ERROR };
   const session = await getCurrentSponsorSession();
   if (!session) {
     return { success: false, error: "Please sign in to message the caretakers." };

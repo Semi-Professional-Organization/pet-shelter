@@ -38,6 +38,7 @@ import { sendSponsorshipWelcomeEmail, sendDonationReceiptEmail } from "@/lib/ema
 import type { SessionUser } from "@/lib/security/session";
 import { requirePermission } from "@/lib/security/dal";
 import { PERMISSIONS, isAuthorizationError } from "@/lib/security/rbac";
+import { isSponsorshipEnabled, SPONSORSHIP_DISABLED_ERROR } from "@/lib/sponsorshipFlag";
 import { getCurrentSponsorSession } from "@/lib/security/sponsorSession";
 import { findSponsorById } from "@/lib/server/sponsorRepository";
 import { PetStoreUnavailableError, findPetForWriteAsync } from "@/lib/server/petRepository";
@@ -98,6 +99,7 @@ async function resolveCheckoutSponsorId(sponsorEmail: string): Promise<string | 
 export async function createPetSponsorshipAction(
   input: PetSponsorshipInput
 ): Promise<CreateSponsorshipResult> {
+  if (!isSponsorshipEnabled()) return { success: false, error: SPONSORSHIP_DISABLED_ERROR };
   let validated;
   try {
     validated = petSponsorshipSchema.parse(input);
@@ -287,6 +289,8 @@ const NO_SUCH_PLEDGE = "No sponsorship found for that pledge reference";
  * message and the page can say who may not do this.
  */
 export async function listPendingSponsorshipsAction(): Promise<PendingSponsorshipsResult> {
+  // Not behind SPONSORSHIP_ENABLED: pledges already in the system must still be settled
+  // while sponsorship is off. Only the queue's UI is hidden (src/lib/sponsorshipFlag.ts).
   try {
     await requirePermission(PERMISSIONS.RECONCILE_SPONSORSHIPS);
 
@@ -349,6 +353,8 @@ export type ReconcileSponsorshipResult =
 export async function reconcilePetSponsorshipAction(
   pledgeRef: string
 ): Promise<ReconcileSponsorshipResult> {
+  // Not behind SPONSORSHIP_ENABLED: pledges already in the system must still be settled
+  // while sponsorship is off. Only the queue's UI is hidden (src/lib/sponsorshipFlag.ts).
   let session: SessionUser;
   try {
     session = await requirePermission(PERMISSIONS.RECONCILE_SPONSORSHIPS);
@@ -466,6 +472,8 @@ export async function rejectPetSponsorshipAction(
   pledgeRef: string,
   reason?: string | null
 ): Promise<RejectSponsorshipResult> {
+  // Not behind SPONSORSHIP_ENABLED: pledges already in the system must still be settled
+  // while sponsorship is off. Only the queue's UI is hidden (src/lib/sponsorshipFlag.ts).
   let session: SessionUser;
   try {
     session = await requirePermission(PERMISSIONS.RECONCILE_SPONSORSHIPS);
@@ -533,7 +541,7 @@ export async function rejectPetSponsorshipAction(
 export async function getPetSponsorshipSummaryAction(
   petId: string
 ): Promise<PetSponsorshipSummary> {
-  if (!petId) return emptySponsorshipSummary(petId);
+  if (!isSponsorshipEnabled() || !petId) return emptySponsorshipSummary(petId);
 
   try {
     return await summarizeSponsorshipsForPet(petId);

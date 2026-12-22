@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { isSponsorshipEnabled } from "@/lib/sponsorshipFlag";
 import { Hero } from "@/components/layout/Hero";
 import { PetGallery } from "@/components/features/pets/PetGallery";
 import { BulletinFeed } from "@/components/features/bulletins/BulletinFeed";
@@ -44,6 +45,8 @@ export default async function HomePage() {
   // Staff-curated figures overlaid on the FE-02 baseline. See src/lib/domain/metrics.ts
   // for why these are not counted from the pet table.
   const metrics = selectHomeMetrics(impactStats);
+  // Baked into this ISR page when it renders; see src/lib/sponsorshipFlag.ts.
+  const sponsorshipEnabled = isSponsorshipEnabled();
 
   return (
     <div className="flex flex-col bg-work-ground">
@@ -53,7 +56,7 @@ export default async function HomePage() {
       {/* 2. FE-03: Our Work — The 3 Core Pillars (TNRM, Education, Rehab) */}
       <HomeOurWorkSection />
 
-      <HomeQuickActionsSection />
+      <HomeQuickActionsSection sponsorshipEnabled={sponsorshipEnabled} />
 
       {/* 3. Latest bulletins */}
       <section className="bg-work-ground py-16 sm:py-20">
@@ -74,6 +77,7 @@ export default async function HomePage() {
             featuredOnly
             showFilters={false}
             syncUrl={false}
+            sponsorshipEnabled={sponsorshipEnabled}
           />
         </Suspense>
       </Section>

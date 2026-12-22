@@ -74,9 +74,15 @@ describe("PetCard", () => {
 
 // The card's primary action follows getPlacementOptions: adopt for an available animal, foster
 // for one tagged "Needs Socialising", sponsorship for one in rehabilitation.
-function renderCardWithActions(overrides: Partial<Pet>) {
+function renderCardWithActions(overrides: Partial<Pet>, sponsorshipEnabled = true) {
   renderWithLanguage(
-    <PetCard pet={makePet(overrides)} onSelectPet={vi.fn()} onAdoptPet={vi.fn()} onSponsorPet={vi.fn()} />
+    <PetCard
+      pet={makePet(overrides)}
+      onSelectPet={vi.fn()}
+      onAdoptPet={vi.fn()}
+      onSponsorPet={vi.fn()}
+      sponsorshipEnabled={sponsorshipEnabled}
+    />
   );
 }
 
@@ -98,5 +104,26 @@ describe("PetCard primary action", () => {
     renderCardWithActions({ name: "Bolt", status: "In Rehabilitation", tags: ["Needs Socialising"] });
     expect(screen.getByRole("button", { name: /sponsor me/i })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /apply to foster/i })).not.toBeInTheDocument();
+  });
+
+  // Sponsorship off (src/lib/sponsorshipFlag.ts): Details is the only action, as for alumni.
+  it("offers nothing but Details for an animal in rehabilitation while sponsorship is off", () => {
+    renderCardWithActions(
+      { name: "Bolt", status: "In Rehabilitation", tags: ["Needs Socialising"] },
+      false
+    );
+    expect(screen.queryByRole("button", { name: /sponsor/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /apply to foster/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /details/i })).toBeInTheDocument();
+  });
+
+  it("drops the sponsor-needed tag only while sponsorship is off", () => {
+    renderCardWithActions({ name: "Bolt", status: "In Rehabilitation", tags: ["Sponsor Needed"] }, false);
+    expect(screen.queryByText(/sponsor needed/i)).not.toBeInTheDocument();
+  });
+
+  it("keeps the sponsor-needed tag while sponsorship is on", () => {
+    renderCardWithActions({ name: "Bolt", status: "In Rehabilitation", tags: ["Sponsor Needed"] });
+    expect(screen.getAllByText("Sponsor Needed").length).toBeGreaterThan(0);
   });
 });

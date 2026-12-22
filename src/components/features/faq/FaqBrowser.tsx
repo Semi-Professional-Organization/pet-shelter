@@ -16,7 +16,6 @@ import {
   ALL_CATEGORY_VALUE,
   CategoryTab,
   DerivedCategory,
-  getFaqCategoryLabel,
   withAllTab,
 } from "@/lib/presentation/categoryTabs";
 // Entries arrive already ordered by `displayOrder` from the repository;
@@ -229,7 +228,9 @@ export function FaqBrowser({
           {groups.map((group) => (
             <section key={group.tab.value}>
               <h2 className="font-heading text-sm font-bold uppercase tracking-wider text-muted-foreground mb-1">
-                {getFaqCategoryLabel(group.tab.value, isMs)}
+                {/* The tab's own label, so a heading always agrees with its tab: the page may
+                    relabel a category (`faqsForSponsorship` while sponsorship is off). */}
+                {isMs ? group.tab.labelMs : group.tab.labelEn}
               </h2>
               <Accordion multiple hiddenUntilFound className="border-t border-border">
                 {group.items.map(renderEntry)}

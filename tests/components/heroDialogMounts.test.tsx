@@ -43,7 +43,8 @@ describe("Hero dialog mounts", () => {
     // all — the mocks would simply never run. `Navbar` mounts both dialogs,
     // so if the wiring is live it must record them. Without this case, the
     // Hero assertions are assumed rather than discriminating.
-    renderWithLanguage(<Navbar />);
+    // `Navbar` mounts the sponsorship dialog only while sponsorship is on.
+    renderWithLanguage(<Navbar sponsorshipEnabled />);
 
     expect(vi.mocked(PetMatchQuiz)).toHaveBeenCalled();
     expect(vi.mocked(SponsorshipModal)).toHaveBeenCalled();

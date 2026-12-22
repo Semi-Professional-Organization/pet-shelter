@@ -12,6 +12,8 @@ export interface TranslationDictionary {
   nav: {
     adoptablePets: string;
     donate: string;
+    /** The donate label while sponsorship is off (src/lib/sponsorshipFlag.ts). */
+    donateOnly: string;
     trackApplication: string;
     bulletins: string;
     adoptOrFoster: string;
@@ -170,6 +172,8 @@ export interface TranslationDictionary {
     applyToFoster: string;
     adoptionPending: string;
     underCareNotice: string;
+    /** `underCareNotice` without its sponsorship sentence, for while sponsorship is off. */
+    underCareNoticePlain: string;
     updatesTitle: string;
     noUpdates: string;
     whatsAppUs: string;
@@ -182,6 +186,8 @@ export interface TranslationDictionary {
     fundingProgressLabel: string;
     careProgram: string;
     sponsorSupported: string;
+    /** Replaces `sponsorSupported` while sponsorship is off. */
+    underCare: string;
     tabAbout: string;
     tabStatus: string;
     tabUpdates: string;
@@ -335,6 +341,9 @@ export interface TranslationDictionary {
     meetAnimalsCTA: string;
     choosePetTitle: string;
     choosePetSubtitle: string;
+    /** `choosePetTitle`/`choosePetSubtitle` without sponsorship, for while it is off. */
+    choosePetTitleGift: string;
+    choosePetSubtitleGift: string;
     generalSanctuaryFund: string;
     generalSanctuaryFundDesc: string;
     companionTierTitle: string;
@@ -386,6 +395,7 @@ export const translations: Record<Language, TranslationDictionary> = {
     nav: {
       adoptablePets: "Adoptable Pets",
       donate: "Donate & Sponsor",
+      donateOnly: "Donate",
       trackApplication: "Track Application Status",
       bulletins: "Shelter Bulletins",
       adoptOrFoster: "Adopt or Foster",
@@ -546,6 +556,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       adoptionPending: "Adoption Pending",
       underCareNotice:
         "Under veterinary care — not yet available for adoption. Sponsorship funds this animal's treatment.",
+      underCareNoticePlain: "Under veterinary care — not yet available for adoption.",
       updatesTitle: "Progress Updates",
       noUpdates: "No progress updates have been recorded yet.",
       whatsAppUs: "WhatsApp Us",
@@ -558,6 +569,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       fundingProgressLabel: "{percent}% of care costs funded",
       careProgram: "Care Program",
       sponsorSupported: "Sponsor Supported",
+      underCare: "Under Care",
       tabAbout: "About Me",
       tabStatus: "Status & Health",
       tabUpdates: "Updates Feed",
@@ -713,6 +725,8 @@ export const translations: Record<Language, TranslationDictionary> = {
       meetAnimalsCTA: "Meet Our Adoptable Animals",
       choosePetTitle: "Dedicate Sponsorship to a Specific Animal",
       choosePetSubtitle: "Select an animal under sanctuary care or sponsor our general rescue fund",
+      choosePetTitleGift: "Dedicate Your Gift to a Specific Animal",
+      choosePetSubtitleGift: "Select an animal under sanctuary care or give to our general rescue fund",
       generalSanctuaryFund: "General Sanctuary Fund",
       generalSanctuaryFundDesc: "Allocates funds flexibly where urgently needed most across all animals",
       companionTierTitle: "Rescue Companion & Updates",
@@ -762,6 +776,7 @@ export const translations: Record<Language, TranslationDictionary> = {
     nav: {
       adoptablePets: "Haiwan Angkat",
       donate: "Derma & Penajaan",
+      donateOnly: "Derma",
       trackApplication: "Semak Status Permohonan",
       bulletins: "Buletin Pusat Perlindungan",
       adoptOrFoster: "Adopsi atau Asuh",
@@ -921,6 +936,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       adoptionPending: "Adopsi Sedang Diproses",
       underCareNotice:
         "Dalam rawatan veterinar — belum tersedia untuk adopsi. Tajaan membiayai rawatan haiwan ini.",
+      underCareNoticePlain: "Dalam rawatan veterinar — belum tersedia untuk adopsi.",
       updatesTitle: "Kemas Kini Kemajuan",
       noUpdates: "Tiada kemas kini kemajuan direkodkan setakat ini.",
       whatsAppUs: "Hubungi WhatsApp",
@@ -933,6 +949,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       fundingProgressLabel: "{percent}% kos rawatan telah terkumpul",
       careProgram: "Program Rawatan",
       sponsorSupported: "Perlu Penajaan",
+      underCare: "Dalam Rawatan",
       tabAbout: "Tentang Saya",
       tabStatus: "Status & Kesihatan",
       tabUpdates: "Kemas Kini Kemajuan",
@@ -1086,6 +1103,8 @@ export const translations: Record<Language, TranslationDictionary> = {
       meetAnimalsCTA: "Kenali Haiwan Sedia Diadopsi",
       choosePetTitle: "Dedikasikan Penajaan Kepada Haiwan Tertentu",
       choosePetSubtitle: "Pilih haiwan di pusat perlindungan atau taja dana reskue am",
+      choosePetTitleGift: "Dedikasikan Sumbangan Anda Kepada Haiwan Tertentu",
+      choosePetSubtitleGift: "Pilih haiwan di pusat perlindungan atau sumbang kepada dana reskue am",
       generalSanctuaryFund: "Dana Am Pusat Perlindungan",
       generalSanctuaryFundDesc: "Menyalurkan dana ke bahagian paling mendesak untuk semua haiwan",
       companionTierTitle: "Rakan Penaja Reskue & Kemas Kini",

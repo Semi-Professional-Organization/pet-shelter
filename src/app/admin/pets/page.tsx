@@ -1,6 +1,7 @@
 import { PetDataTable } from "@/components/admin/PetDataTable";
 import { getAdminPets } from "@/actions/pets";
 import { requireAdminSection } from "@/lib/security/adminSectionGate";
+import { isSponsorshipEnabled } from "@/lib/sponsorshipFlag";
 
 /**
  * Saving a pet can schedule a supporter photo-update fan-out via `after()`,
@@ -32,7 +33,7 @@ export default async function AdminPetsPage() {
         </p>
       </div>
 
-      <PetDataTable initialPets={pets} />
+      <PetDataTable initialPets={pets} sponsorshipEnabled={isSponsorshipEnabled()} />
     </div>
   );
 }

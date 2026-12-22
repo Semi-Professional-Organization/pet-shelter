@@ -45,8 +45,11 @@ import { useLanguage } from "@/components/providers/LanguageProvider";
 
 export function PetDataTable({
   initialPets,
+  sponsorshipEnabled = false,
 }: {
   initialPets?: (Pet & { applicationCount?: number })[];
+  /** `isSponsorshipEnabled()`, from the admin page; handed to the pet form. */
+  sponsorshipEnabled?: boolean;
 } = {}) {
   const { t } = useLanguage();
   const { state, handlers } = usePetTableController(initialPets);
@@ -466,6 +469,7 @@ export function PetDataTable({
         onOpenChange={setIsFormOpen}
         editingPet={editingPet}
         onSave={handleFormSubmit}
+        sponsorshipEnabled={sponsorshipEnabled}
       />
 
       {/* Soft Delete / Archive Confirmation Modal */}

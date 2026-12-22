@@ -42,7 +42,7 @@ import {
   getRehabStageLabel,
   getRehabProgressPercent,
 } from "@/lib/presentation/petStatusPresentation";
-import { genderLabelArgs } from "@/lib/presentation/petLabels";
+import { genderLabelArgs, visiblePetTags } from "@/lib/presentation/petLabels";
 import { ICON_BY_TRAINING } from "@/components/icons/pet-icons";
 import { trainingKindFor } from "@/lib/domain/petTraining";
 import { PetStatusIcon } from "./PetStatusIcon";
@@ -52,6 +52,8 @@ interface PetCardProps {
   onSelectPet: (pet: Pet) => void;
   onAdoptPet?: (pet: Pet) => void;
   onSponsorPet?: (pet: Pet) => void;
+  /** `isSponsorshipEnabled()`, read by the page. Off hides "Sponsor Me" and the sponsor tag. */
+  sponsorshipEnabled?: boolean;
 }
 
 const FALLBACK_PET_IMAGE = "https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=800&q=80";
@@ -158,7 +160,13 @@ function TagIcon({ tag, Icon }: { tag: string; Icon: LucideIcon }) {
   );
 }
 
-export function PetCard({ pet, onSelectPet, onAdoptPet, onSponsorPet }: PetCardProps) {
+export function PetCard({
+  pet,
+  onSelectPet,
+  onAdoptPet,
+  onSponsorPet,
+  sponsorshipEnabled = false,
+}: PetCardProps) {
   const { t, isMs } = useLanguage();
   const [imgSrc, setImgSrc] = useState(pet.image || FALLBACK_PET_IMAGE);
   const status = getPetStatusPresentation(pet.status);
@@ -265,7 +273,7 @@ export function PetCard({ pet, onSelectPet, onAdoptPet, onSponsorPet }: PetCardP
               screens have no hover, so there the name shows beside the icon. Screen readers always get
               the name. See `TagIcon` for the hover label. */}
           <ul className="flex flex-wrap items-center gap-1.5 pt-1">
-            {pet.tags.map((tag, idx) => {
+            {visiblePetTags(pet.tags, sponsorshipEnabled).map((tag, idx) => {
               const training = trainingKindFor(tag);
               // Object.hasOwn: a tag such as "constructor" would otherwise find Object.prototype's.
               const key = tag.trim().toLowerCase();
@@ -313,16 +321,20 @@ export function PetCard({ pet, onSelectPet, onAdoptPet, onSponsorPet }: PetCardP
               the status. That *is* a dead button, deliberately: it reports where the animal is
               in the queue, and removing it would make Pending indistinguishable from Available
               at a glance. Change it here if that call is ever revisited.
+            - In rehabilitation with sponsorship off: like Alumni, no second button. The animal
+              still cannot be adopted, and Details is the one action left.
             - Needs socialising: offered for foster (getPlacementOptions). Interim, a WhatsApp
               message, because applications cannot record "foster" until the type field exists. */}
         {isAlumni ? null : status.isInRehabilitation ? (
-          <Button
-            size="sm"
-            onClick={() => (onSponsorPet ? onSponsorPet(pet) : onSelectPet(pet))}
-            className="w-full text-xs font-semibold uppercase tracking-wider px-5 py-2.5 focus-visible:ring-2 cursor-pointer rounded-xl"
-          >
-            {t("common.sponsorMe", "Sponsor Me")}
-          </Button>
+          sponsorshipEnabled ? (
+            <Button
+              size="sm"
+              onClick={() => (onSponsorPet ? onSponsorPet(pet) : onSelectPet(pet))}
+              className="w-full text-xs font-semibold uppercase tracking-wider px-5 py-2.5 focus-visible:ring-2 cursor-pointer rounded-xl"
+            >
+              {t("common.sponsorMe", "Sponsor Me")}
+            </Button>
+          ) : null
         ) : placement.foster ? (
           <a
             href={`${SHELTER_WHATSAPP_URL}?text=${encodeURIComponent(

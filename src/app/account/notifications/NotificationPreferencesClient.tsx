@@ -73,7 +73,16 @@ function ToggleRow({
   );
 }
 
-export function NotificationPreferencesClient() {
+export function NotificationPreferencesClient({
+  sponsorshipEnabled = false,
+}: {
+  /**
+   * `isSponsorshipEnabled()`, from the page. Off hides the sponsor photo-update option, except
+   * from an opted-in visitor who followed a photo email's unsubscribe link, who can switch it
+   * off but not on.
+   */
+  sponsorshipEnabled?: boolean;
+} = {}) {
   const searchParams = useSearchParams();
   const token = searchParams.get("token") || "";
   // When arriving from a one-click link, the requested list is pre-highlighted
@@ -197,16 +206,26 @@ export function NotificationPreferencesClient() {
           </p>
         )}
 
-        <ToggleRow
-          id="pref-photo-updates"
-          icon={<Camera className="size-5" />}
-          title="Photo updates for pets I sponsor"
-          description="Occasional pictures of the animals your sponsorship supports, sent by their caregivers."
-          checked={preferences.photoUpdates}
-          disabled={saving}
-          canEnable={canEnable}
-          onChange={(next) => persist({ photoUpdates: next })}
-        />
+        {/*
+          Sponsor photo updates. While sponsorship is off none are sent, so the option is hidden,
+          with one exception: a visitor who followed the unsubscribe link in a photo email
+          (`unsubscribe=photo`, src/lib/email.ts) and is still opted in. They keep a switch that
+          can only turn it off, or the mail would resume when sponsorship is turned back on.
+          Not shown on `photoUpdates` alone: it defaults to true for every address, sponsor or not.
+        */}
+        {(sponsorshipEnabled ||
+          (requestedUnsubscribe === "photo" && preferences.photoUpdates)) && (
+          <ToggleRow
+            id="pref-photo-updates"
+            icon={<Camera className="size-5" />}
+            title="Photo updates for pets I sponsor"
+            description="Occasional pictures of the animals your sponsorship supports, sent by their caregivers."
+            checked={preferences.photoUpdates}
+            disabled={saving}
+            canEnable={sponsorshipEnabled && canEnable}
+            onChange={(next) => persist({ photoUpdates: next })}
+          />
+        )}
 
         <ToggleRow
           id="pref-newsletter"

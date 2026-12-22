@@ -48,6 +48,8 @@ interface PetGalleryProps {
   subtitle?: string;
   showFilters?: boolean;
   syncUrl?: boolean;
+  /** `isSponsorshipEnabled()`, read by the page. Off hides every sponsor action. Defaults to off. */
+  sponsorshipEnabled?: boolean;
 }
 
 export function PetGallery({
@@ -57,6 +59,7 @@ export function PetGallery({
   subtitle,
   showFilters = true,
   syncUrl = true,
+  sponsorshipEnabled = false,
 }: PetGalleryProps) {
   const { t, isMs } = useLanguage();
   const { state, handlers } = usePetGalleryController({ initialPets, featuredOnly, syncUrl });
@@ -152,15 +155,17 @@ export function PetGallery({
             {t("nav.matchQuiz", "Compatibility Quiz")}
           </Button>
 
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => handleOpenSponsor()}
-            className="text-xs font-bold gap-1.5 cursor-pointer"
-          >
-            <HeartHandshake className="size-3.5" />
-            {t("common.sponsor", "Sponsor")}
-          </Button>
+          {sponsorshipEnabled && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => handleOpenSponsor()}
+              className="text-xs font-bold gap-1.5 cursor-pointer"
+            >
+              <HeartHandshake className="size-3.5" />
+              {t("common.sponsor", "Sponsor")}
+            </Button>
+          )}
 
         </div>
         )}
@@ -474,6 +479,7 @@ export function PetGallery({
               onSelectPet={handleOpenDetail}
               onAdoptPet={handleOpenAdoption}
               onSponsorPet={handleOpenSponsor}
+              sponsorshipEnabled={sponsorshipEnabled}
             />
           ))}
         </div>
@@ -501,6 +507,7 @@ export function PetGallery({
         open={isDetailOpen}
         onOpenChange={setIsDetailOpen}
         onStartAdoption={handleOpenAdoption}
+        sponsorshipEnabled={sponsorshipEnabled}
       />
 
       {/* Adoption Application Form Modal */}
@@ -520,11 +527,13 @@ export function PetGallery({
       />
 
       {/* Rescue Sponsorship Modal */}
-      <SponsorshipModal
-        open={isSponsorshipOpen}
-        onOpenChange={setIsSponsorshipOpen}
-        targetPet={activePetForSponsorship}
-      />
+      {sponsorshipEnabled && (
+        <SponsorshipModal
+          open={isSponsorshipOpen}
+          onOpenChange={setIsSponsorshipOpen}
+          targetPet={activePetForSponsorship}
+        />
+      )}
     </section>
   );
 }

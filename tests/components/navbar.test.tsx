@@ -28,7 +28,7 @@ describe("the navbar's sponsor-wall link", () => {
 
     it(`reads nav.sponsorWall in ${language}`, async () => {
       const user = setupUser();
-      renderWithLanguage(<Navbar />, { language });
+      renderWithLanguage(<Navbar sponsorshipEnabled />, { language });
 
       // Hover opens the menu; the click path is pinned separately below.
       await user.hover(screen.getAllByRole("button", { name: getInvolved[language] })[0]);
@@ -39,6 +39,32 @@ describe("the navbar's sponsor-wall link", () => {
       const links = screen.getAllByRole("link", { name: (name) => name.includes(label) });
       for (const link of links) expect(link).toHaveAttribute("href", "/sponsors");
       expect(screen.queryByText(translations[other].nav.sponsorWall)).not.toBeInTheDocument();
+    });
+  }
+});
+
+/**
+ * Sponsorship off (`src/lib/sponsorshipFlag.ts`, and the prop's default): the Sponsor Wall
+ * link, the mobile Sponsor button and the "& Sponsor" in the donate label all go.
+ */
+describe("the navbar with sponsorship off", () => {
+  for (const language of ["en", "ms"] as const) {
+    it(`shows no sponsor link or label in ${language}`, async () => {
+      const user = setupUser();
+      renderWithLanguage(<Navbar />, { language });
+
+      await user.hover(screen.getAllByRole("button", { name: getInvolved[language] })[0]);
+      await user.click(screen.getByRole("button", { name: translations[language].nav.openMenu }));
+
+      expect(document.querySelector('a[href="/sponsors"]')).toBeNull();
+      expect(screen.queryByText(translations[language].nav.sponsorWall)).not.toBeInTheDocument();
+      // Desktop and mobile donate links both read the plain label.
+      const donateLinks = Array.from(document.querySelectorAll('a[href="/donate"]'));
+      expect(donateLinks.length).toBeGreaterThan(0);
+      for (const link of donateLinks) {
+        expect(link.textContent).toContain(translations[language].nav.donateOnly);
+      }
+      expect(document.body.textContent ?? "").not.toMatch(/sponsor|taja|penaja/i);
     });
   }
 });

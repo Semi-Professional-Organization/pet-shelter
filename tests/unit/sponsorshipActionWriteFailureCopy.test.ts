@@ -4,6 +4,11 @@ import {
   SPONSOR_SESSION_COOKIE_NAME,
 } from "@/lib/security/sponsorSession";
 import { mockCookieStore } from "../setup/nextMocks";
+import { enableSponsorship } from "../support/sponsorshipFlag";
+
+// Sponsorship is off unless SPONSORSHIP_ENABLED is "true", and these tests exercise it on.
+// The flag-off refusals are pinned in tests/unit/sponsorshipFlag.test.ts.
+beforeEach(enableSponsorship);
 
 const ledgerMocks = vi.hoisted(() => ({
   recordSponsorshipPledge: vi.fn(),

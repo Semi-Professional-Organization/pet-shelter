@@ -21,9 +21,11 @@ const tiger = makePet({ id: "pet-002", name: "Tiger" });
  * set *before* render: every value below seeds a `useState` initialiser, so a
  * location changed afterwards would be ignored, exactly as it is in the browser.
  */
-function renderAt(query: string, pets = [bella, tiger]) {
+function renderAt(query: string, pets = [bella, tiger], sponsorshipEnabled = true) {
   setMockLocation("/donate", query);
-  return renderWithLanguage(<DonationWidget initialPets={pets} />);
+  return renderWithLanguage(
+    <DonationWidget initialPets={pets} sponsorshipEnabled={sponsorshipEnabled} />
+  );
 }
 
 /** The "Selected: RM 50.00" summary the widget keeps beside the tier grid. */
@@ -179,6 +181,50 @@ describe("DonationWidget deep linking", () => {
       expect(selectedAmount()).toMatch(/^RM 10\.00/);
       expect(selectedAmount()).toMatch(/\/ mo/);
     });
+  });
+});
+
+/**
+ * Sponsorship off (src/lib/sponsorshipFlag.ts): a sponsor deep link opens the plain donation
+ * form. `sponsorPetId` and `tier` are ignored; `?pet=` still dedicates the gift.
+ */
+describe("DonationWidget deep linking with sponsorship off", () => {
+  const renderOff = (query: string) => renderAt(query, [bella, tiger], false);
+
+  it("ignores sponsorPetId, leaving the general fund selected", () => {
+    renderOff("sponsorPetId=pet-002");
+    expect(within(carousel()).getByRole("button", { name: /general sanctuary fund/i })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(within(carousel()).getByRole("button", { name: /tiger/i })).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    );
+  });
+
+  it("ignores tier, staying on the default amount", () => {
+    renderOff("tier=kibble");
+    expect(selectedAmount()).toMatch(/^RM 50\.00/);
+  });
+
+  it("still dedicates the gift to the animal ?pet= names", () => {
+    renderOff("pet=bella");
+    expect(within(carousel()).getByRole("button", { name: /bella/i })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+  });
+
+  it("shows no sponsor copy or perks, even for the full link a profile used to emit", () => {
+    renderOff("pet=Bella&sponsorPetId=pet-001&tier=kibble&freq=monthly");
+    expect(screen.queryByText(/rescue companion & updates/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/sponsorship certificate/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/dedicate sponsorship/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/sponsorship tier/i)).not.toBeInTheDocument();
+    // Not a whole-page match: the gift catalogue's "Spay / Neuter Surgery Sponsorship" tier
+    // means funding a surgery, and its name is what a gift records, so it stays
+    // (tasks/decisions/2026-12-22-sponsorship-is-off-behind-a-server-flag.md).
   });
 });
 

@@ -11,6 +11,7 @@ import {
   SPONSORSHIP_ANIMAL_UNAVAILABLE_MESSAGE,
   SPONSORSHIP_RECORDING_FAILURE_MESSAGE,
 } from "@/lib/domain/contributionFailure";
+import { enableSponsorship } from "../support/sponsorshipFlag";
 
 /**
  * Tier 3a — during a database outage, `src/data/pets.json` may be shown but never written
@@ -73,6 +74,9 @@ beforeAll(async () => {
 beforeEach(() => {
   resetPrismaDouble(double);
   vi.unstubAllEnvs();
+  // After the unstub: these tests exercise sponsorship on, which is off unless
+  // SPONSORSHIP_ENABLED is "true". The flag-off refusals are tests/unit/sponsorshipFlag.test.ts.
+  enableSponsorship();
   vi.clearAllMocks();
 });
 

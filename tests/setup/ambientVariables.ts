@@ -28,6 +28,9 @@ export const AMBIENT_VARIABLES = [
   "E2E_ALLOW_REMOTE_DATABASE",
   "SESSION_SECRET",
   "ADMIN_SECRET_KEY",
+  // Off by default in every test; a suite that needs sponsorship on stubs it through
+  // `tests/support/sponsorshipFlag.ts`.
+  "SPONSORSHIP_ENABLED",
   // Read by `pg` itself as connection defaults (node-postgres follows libpq), so a
   // shell exporting one would change how a pool connects, though `src/` never names it.
   "PGHOST",

@@ -36,6 +36,11 @@ import { PetChooserCarousel } from "./PetChooserCarousel";
 
 interface DonationWidgetProps {
   initialPets?: Pet[];
+  /**
+   * `isSponsorshipEnabled()`, from the donate page. Off ignores the `sponsorPetId` and `tier`
+   * deep-link parameters and hides the sponsor perks. Defaults to off.
+   */
+  sponsorshipEnabled?: boolean;
 }
 
 /** The animal the URL names, by id or by name, both names normalised the same way. */
@@ -49,15 +54,17 @@ function findUrlPet(catalogue: Pet[], urlPetName: string, urlSponsorPetId: strin
   );
 }
 
-export function DonationWidget({ initialPets = [] }: DonationWidgetProps) {
+export function DonationWidget({ initialPets = [], sponsorshipEnabled = false }: DonationWidgetProps) {
   const { t, isMs } = useLanguage();
   const searchParams = useSearchParams();
 
   // Normalised once, here, and used for both the catalogue match and the note, so
   // `?pet=Bella%20` matches Bella and what is shown is what the schema will store.
   const urlPetName = normaliseDedication(searchParams.get("pet") ?? "");
-  const urlSponsorPetId = searchParams.get("sponsorPetId");
-  const urlTier = searchParams.get("tier");
+  // Sponsor deep links (a profile's "Sponsor … Today") carry these two. While sponsorship is off
+  // they are ignored, so an old link opens the plain donation form. `?pet=` still dedicates.
+  const urlSponsorPetId = sponsorshipEnabled ? searchParams.get("sponsorPetId") : null;
+  const urlTier = sponsorshipEnabled ? searchParams.get("tier") : null;
   const urlFreq = searchParams.get("freq");
 
   // No `src/data/pets.json` fallback here: it offered the bundled demo animals on every visit,
@@ -421,7 +428,7 @@ export function DonationWidget({ initialPets = [] }: DonationWidgetProps) {
             </h3>
             <p className="text-xs text-muted-foreground">
               {isMs
-                ? "Pilih sumbangan sekali sahaja atau sertai keluarga penaja bulanan kami."
+                ? "Pilih sumbangan sekali sahaja atau sertai kalangan penyelamat bulanan kami."
                 : "Select one-time support or join our monthly recurring rescue circle."}
             </p>
           </div>
@@ -460,6 +467,7 @@ export function DonationWidget({ initialPets = [] }: DonationWidgetProps) {
           pets={pets}
           selectedPetId={selectedPet ? selectedPet.id : "general"}
           onSelectPet={handleSelectPet}
+          sponsorshipEnabled={sponsorshipEnabled}
         />
         {/*
           A `?pet=` name that matches no animal in the catalogue still travels with the
@@ -596,7 +604,8 @@ export function DonationWidget({ initialPets = [] }: DonationWidgetProps) {
         </div>
 
         {/* RM30/mo Rescue Companion Tier Highlights (FE-06) */}
-        {(frequency === "monthly" || selectedTier.id === "kibble") && (
+        {/* Sponsor perks (certificate, care reports, visits): hidden while sponsorship is off. */}
+        {sponsorshipEnabled && (frequency === "monthly" || selectedTier.id === "kibble") && (
           <div className="border border-primary/30 bg-primary/5 p-4 sm:p-5 rounded-2xl space-y-3">
             <div className="flex items-center gap-2">
               <Sparkles className="size-4 text-primary-ink" />

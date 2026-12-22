@@ -8,7 +8,12 @@ import { PawPrint, MapPin, Phone, Mail, Clock, MessageCircle } from "lucide-reac
 import { LanguageToggle } from "@/components/providers/LanguageToggle";
 import { useLanguage, useTypedTranslation } from "@/components/providers/LanguageProvider";
 
-export function Footer() {
+interface FooterProps {
+  /** `isSponsorshipEnabled()`, read by the root layout. Defaults to off. */
+  sponsorshipEnabled?: boolean;
+}
+
+export function Footer({ sponsorshipEnabled = false }: FooterProps = {}) {
   const { t, isMs } = useTypedTranslation();
   // Untyped, for the one link whose key exists in no dictionary. Its English
   // fallback is the only text it has, so it cannot use the typed `t` until the
@@ -69,7 +74,7 @@ export function Footer() {
               </li>
               <li>
                 <Link href="/donate" className="text-muted-foreground hover:text-foreground hover:underline transition-colors font-medium">
-                  {t("nav.donate")}
+                  {t(sponsorshipEnabled ? "nav.donate" : "nav.donateOnly")}
                 </Link>
               </li>
               <li>
@@ -77,16 +82,20 @@ export function Footer() {
                   {t("nav.transparency")}
                 </Link>
               </li>
-              <li>
-                <Link href="/sponsors" className="text-muted-foreground hover:text-foreground hover:underline transition-colors font-medium">
-                  {t("nav.sponsorWall")}
-                </Link>
-              </li>
-              <li>
-                <Link href="/sponsor/dashboard" className="text-muted-foreground hover:text-foreground hover:underline transition-colors font-medium">
-                  {untypedT("nav.sponsorPortal", "Sponsor Portal")}
-                </Link>
-              </li>
+              {sponsorshipEnabled && (
+                <>
+                  <li>
+                    <Link href="/sponsors" className="text-muted-foreground hover:text-foreground hover:underline transition-colors font-medium">
+                      {t("nav.sponsorWall")}
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/sponsor/dashboard" className="text-muted-foreground hover:text-foreground hover:underline transition-colors font-medium">
+                      {untypedT("nav.sponsorPortal", "Sponsor Portal")}
+                    </Link>
+                  </li>
+                </>
+              )}
             </ul>
           </div>
 

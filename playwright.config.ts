@@ -87,6 +87,8 @@ export default defineConfig({
       DATABASE_URL,
       ALLOW_REMOTE_DB: process.env.E2E_ALLOW_REMOTE_DATABASE === "true" ? "true" : "",
       RESEND_API_KEY: "",
+      // The value the sponsorship spec skips on, so the server and the spec agree.
+      SPONSORSHIP_ENABLED: process.env.SPONSORSHIP_ENABLED === "true" ? "true" : "false",
     },
     // Never attach to a server already listening. Its environment is whatever it was
     // started with — a `next dev` on `.env.local` would take every write below

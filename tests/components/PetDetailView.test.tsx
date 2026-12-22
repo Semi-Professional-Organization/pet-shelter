@@ -176,7 +176,7 @@ describe("PetDetailView", () => {
 
   describe("sponsorship handoff", () => {
     it("deep-links to the donation page carrying the animal's identity and tier", async () => {
-      const { user } = renderView();
+      const { user } = renderView({ sponsorshipEnabled: true });
 
       await user.click(tabs()[3]);
 
@@ -193,7 +193,7 @@ describe("PetDetailView", () => {
     });
 
     it("lists the three sponsorship perks alongside the link", async () => {
-      const { user } = renderView();
+      const { user } = renderView({ sponsorshipEnabled: true });
 
       await user.click(tabs()[3]);
 
@@ -201,6 +201,33 @@ describe("PetDetailView", () => {
       expect(within(panel).getByText(/monthly photo & video progress report/i)).toBeInTheDocument();
       expect(within(panel).getByText(/digital sponsorship certificate/i)).toBeInTheDocument();
       expect(within(panel).getByText(/invitation to arrange occasional sanctuary visits/i)).toBeInTheDocument();
+    });
+  });
+
+  // Sponsorship off (src/lib/sponsorshipFlag.ts, and the prop's default).
+  describe("with sponsorship off", () => {
+    it("shows no sponsor action, link or copy on any tab", async () => {
+      const { user } = renderView();
+
+      for (const index of [0, 1, 2, 3]) {
+        await user.click(tabs()[index]);
+        expect(screen.queryByRole("link", { name: /sponsor/i })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /sponsor/i })).not.toBeInTheDocument();
+        expect(document.body.textContent ?? "").not.toMatch(/sponsor|penaja|taja/i);
+      }
+      expect(document.querySelector('a[href*="sponsorPetId"]')).toBeNull();
+    });
+
+    it("labels an animal in rehabilitation as under care, without asking for sponsors", async () => {
+      const { user } = renderView({
+        initialPet: makePet({ id: "pet-rehab-off-under-test", name: "Milo", status: "In Rehabilitation" }),
+      });
+
+      expect(screen.getByText("Under Care")).toBeInTheDocument();
+      for (const index of [0, 1, 2, 3]) {
+        await user.click(tabs()[index]);
+        expect(document.body.textContent ?? "").not.toMatch(/sponsor|penaja|taja/i);
+      }
     });
   });
 

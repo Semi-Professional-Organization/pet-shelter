@@ -24,3 +24,20 @@
 export function genderLabelArgs(gender: string): [key: string, fallback: string] {
   return gender === "Male" ? ["common.male", "Male"] : ["common.female", "Female"];
 }
+
+/**
+ * The staff tag that asks visitors to sponsor an animal, matched as `PetCard`'s icon table
+ * matches it: trimmed and case-insensitive.
+ * ceiling: the one spelling staff use today; another wording of the same ask still shows.
+ */
+const SPONSORSHIP_TAG = "sponsor needed";
+
+/**
+ * A pet's tags as a public surface shows them. While sponsorship is off the "sponsor needed" tag
+ * is dropped, because it asks for something the site no longer offers. The stored tags are not
+ * touched, so turning sponsorship back on shows it again.
+ */
+export function visiblePetTags(tags: readonly string[], sponsorshipEnabled: boolean): string[] {
+  if (sponsorshipEnabled) return [...tags];
+  return tags.filter((tag) => tag.trim().toLowerCase() !== SPONSORSHIP_TAG);
+}

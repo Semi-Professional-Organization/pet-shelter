@@ -13,8 +13,19 @@ import { AdoptionPage } from "../pages/AdoptionPage";
  * chain up to that boundary — the deep link a pet profile emits, the tier
  * choice, the pledge, and an acknowledgement that is plainly not a receipt.
  */
+/**
+ * Sponsorship is off unless SPONSORSHIP_ENABLED is "true" (src/lib/sponsorshipFlag.ts);
+ * playwright.config.ts hands the same value to the dev server. Only the two tests that need a
+ * sponsor surface skip while it is off: the profile's sponsor link and the companion card. The
+ * tier, frequency and pledge tests are the plain donation flow and run in both states. See
+ * tasks/decisions/2026-12-22-sponsorship-is-off-behind-a-server-flag.md.
+ */
+const sponsorshipOff = process.env.SPONSORSHIP_ENABLED !== "true";
+const SPONSORSHIP_OFF_REASON = "sponsorship is off; set SPONSORSHIP_ENABLED=true to run this test";
+
 test.describe("rescue sponsorship", () => {
   test("carries an animal from its profile into the donation form", async ({ page }) => {
+    test.skip(sponsorshipOff, SPONSORSHIP_OFF_REASON);
     const adoption = new AdoptionPage(page);
     await adoption.gotoPet("pet-001");
     await adoption.tab(/support/i).click();
@@ -46,6 +57,8 @@ test.describe("rescue sponsorship", () => {
   });
 
   test("dedicates a pledge to a specific animal", async ({ page }) => {
+    // The companion card this asserts on is a sponsor perk, hidden while sponsorship is off.
+    test.skip(sponsorshipOff, SPONSORSHIP_OFF_REASON);
     const donate = new DonatePage(page);
     await donate.goto();
 
@@ -60,6 +73,8 @@ test.describe("rescue sponsorship", () => {
 
   test("records a pledge and issues no receipt before the transfer is confirmed", async ({ page }) => {
     const donate = new DonatePage(page);
+    // A sponsor deep link. With sponsorship off the widget ignores both parameters and records a
+    // plain gift on the default tier, which is still a pledge and still no receipt.
     await donate.goto("sponsorPetId=pet-001&tier=kibble");
 
     await donate.fillDonor({

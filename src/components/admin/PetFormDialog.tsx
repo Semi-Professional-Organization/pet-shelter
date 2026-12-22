@@ -51,6 +51,8 @@ interface PetFormDialogProps {
    * (`tasks/decisions/2026-10-20-the-pet-form-locks-save-until-it-opens-again.md`)
    */
   onSave: (data: PetFormInput, notification?: PhotoNotificationOptions) => void | Promise<void>;
+  /** `isSponsorshipEnabled()`, from the admin page. Off hides "Notify active sponsors". */
+  sponsorshipEnabled?: boolean;
 }
 
 export function PetFormDialog({
@@ -58,6 +60,7 @@ export function PetFormDialog({
   onOpenChange,
   editingPet,
   onSave,
+  sponsorshipEnabled = false,
 }: PetFormDialogProps) {
   const [tagInput, setTagInput] = useState("");
   const [tags, setTags] = useState<string[]>(["Vaccinated", "House-Trained"]);
@@ -322,7 +325,9 @@ export function PetFormDialog({
   const newlyAddedPhotos = galleryImages
     .map((img) => img.url)
     .filter((url) => url && !existingGallery.includes(url));
-  const canNotifySponsors = Boolean(editingPet) && newlyAddedPhotos.length > 0;
+  // Sponsorship off: no option and no notification payload. The dispatcher refuses as well.
+  const canNotifySponsors =
+    sponsorshipEnabled && Boolean(editingPet) && newlyAddedPhotos.length > 0;
 
   const onSubmit = async (data: PetFormInput) => {
     if (submittedRef.current) return;

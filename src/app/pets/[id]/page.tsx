@@ -5,6 +5,7 @@ import { getPets, getPetById } from "@/actions/pets";
 import { PetDetailView } from "@/components/features/pets/PetDetailView";
 import { PetExclusiveMediaPanel } from "@/components/features/sponsors";
 import { serializeJsonLd } from "@/lib/presentation/jsonLd";
+import { isSponsorshipEnabled } from "@/lib/sponsorshipFlag";
 
 /**
  * One profile read per request, shared by `generateMetadata` and the page.
@@ -108,6 +109,10 @@ export default async function PetProfilePage({ params }: PetPageProps) {
     },
   };
 
+  // Read while the profile is prerendered, so it is fixed until the next build or revalidation
+  // (src/lib/sponsorshipFlag.ts). The media route and the actions read it on every request.
+  const sponsorshipEnabled = isSponsorshipEnabled();
+
   return (
     <>
       <script
@@ -115,17 +120,19 @@ export default async function PetProfilePage({ params }: PetPageProps) {
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
       <Suspense fallback={<div className="min-h-screen bg-card" />}>
-        <PetDetailView initialPet={pet} />
+        <PetDetailView initialPet={pet} sponsorshipEnabled={sponsorshipEnabled} />
       </Suspense>
 
       {/* Sponsor-exclusive media. Fetched client-side from a Route Handler so this
           page keeps its generateStaticParams prerendering and locked media never
           enters the response at all. */}
-      <div className="w-full px-6 pb-16 sm:px-8 lg:px-12">
-        <div className="mx-auto max-w-6xl">
-          <PetExclusiveMediaPanel petId={pet.id} petName={pet.name} />
+      {sponsorshipEnabled && (
+        <div className="w-full px-6 pb-16 sm:px-8 lg:px-12">
+          <div className="mx-auto max-w-6xl">
+            <PetExclusiveMediaPanel petId={pet.id} petName={pet.name} />
+          </div>
         </div>
-      </div>
+      )}
     </>
   );
 }
