@@ -1,7 +1,7 @@
 # Better Auth migration (staff), claim and kill conditions
 
-**Status:** building, step 1 of 5 · opened 2026-12-23 · planned by session
-f8e3529a-1a55-43aa-8ec8-22696c3ff8e8, built by the session named under "Building it"
+**Status:** building, step 2 of 5 (step 1 is PR #377) · opened 2026-12-23 · planned by session
+f8e3529a-1a55-43aa-8ec8-22696c3ff8e8, built by the sessions named under "Building it"
 
 Problem: staff authentication is hand-rolled and lacks password reset, revocable sessions and a
 path to MFA.
@@ -29,8 +29,10 @@ and two of the statuses. Plan: `docs/tasks/TARGET_BETTER_AUTH_MIGRATION.md`.
 
 # Building it, from 2026-12-23
 
-session: 2eccf618-2eb1-47ee-8d91-e58cdaaa3a63 · phase: build, step 1 · paths: the plan's step 1 list
-(`src/lib/security/{adminSession,secrets}.ts`, their tests, the docs that name the cookie or its key)
+session: b5fc3b75-dfbd-48e8-9013-5898f006919c · phase: build, step 2 · paths: `prisma/schema.prisma`,
+`prisma/migrations/manual/20261223_better_auth/`
+
+Step 1 was built by session 2eccf618-2eb1-47ee-8d91-e58cdaaa3a63 (PR #377).
 
 The owner approved the plan and its three decisions on 2026-12-23 ("yes to all three, continue in a
 fresh thread"). Not covered: merging a pull request, or writing to the production database.
@@ -143,5 +145,29 @@ Next 16.5.3, which the spike did not run.
   cookie works again until it expires.
 
 What the spike and the code maps add to the plan is in its section "What steps 2 to 4 must also do".
+
+# Step 2, expand the schema
+
+The owner approved starting it on 2026-12-23 ("Sure please do so thoroughly"). Not covered: merging a
+pull request, or running anything against the production or Preview databases.
+
+## Kill conditions, step 2 (registered before any check ran; do not edit)
+
+- E1: on a real PostgreSQL, `migration.sql` applied to the schema before step 2 leaves
+  `prisma migrate diff` (what `db:check-drift` reads) any statement to run, or leaves a column, type,
+  default, index name or constraint name that differs from Prisma's own DDL for the new schema.
+- E2: it changes an existing `users` value, or an existing object other than by adding the two columns;
+  or a second run raises, or changes anything.
+- E3: the code from before step 2 cannot do something on the migrated database that it can do on the
+  old one, so applying the file before the merge would itself break production.
+- E4: deployed before the migration is applied, the step 2 build breaks sign-in, an existing session,
+  or anything else beyond inviting a member and filing an access request.
+- E5: `better-auth@1.7.31` with email and password, database sessions and password reset needs a
+  column, type or uniqueness these models lack, so step 3 would need a second production migration.
+- E6: the backfill, run before the switch and again after it, leaves an `ACTIVE` or `SUSPENDED` member
+  without an account row, replaces a newer account password, or gives an `INVITED`, `PENDING` or
+  `REJECTED` person a row.
+- E7: `rollback.sql` does not bring back the old schema exactly, names included.
+- E8: an existing test passes only by being weakened.
 
 **Settles when:** step 5 of the plan has merged, or a kill condition fires and the plan is dropped.
