@@ -12,7 +12,7 @@ Two things remain:
    from a bank statement or the bank's confirmation. The holder name decides whether
    "Pertubuhan Kebajikan" can return; the society-name guard in `tests/unit/shelterIdentity.test.ts`
    will fail on it, which is intended, since the shelter is not a registered society (#239).
-   Then add the DuitNow/transfer FAQ that #238 waits on.
+   Then add the DuitNow/transfer FAQ (item 2).
 2. **Production FAQs.** `faq-024` is not on production `/faq`
    (`tasks/open/production-faqs-need-the-edits-the-fixture-made.md`), so nothing there is wrong
    today. Once the account is filled in, add the reworded question at `/admin/faqs`: this entry
