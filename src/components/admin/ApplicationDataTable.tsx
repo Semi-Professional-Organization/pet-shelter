@@ -55,6 +55,7 @@ export function ApplicationDataTable({
     sorting,
     activeAppForDetail,
     isActiveAppChanging,
+    isActiveAppEmailOwed,
     isDetailOpen,
     deleteCandidate,
     statusError,
@@ -383,6 +384,7 @@ export function ApplicationDataTable({
       <ApplicationDetailDialog
         application={activeAppForDetail}
         changing={isActiveAppChanging}
+        emailOwed={isActiveAppEmailOwed}
         open={isDetailOpen}
         onOpenChange={setIsDetailOpen}
         onUpdateStatus={handleUpdateStatusWithNotes}

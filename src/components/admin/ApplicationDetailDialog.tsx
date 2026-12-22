@@ -62,6 +62,8 @@ interface ApplicationDetailDialogProps {
   application: AdoptionApplicationRecord | null;
   /** A change to this application is still in flight, so the form waits for the row it leaves. */
   changing: boolean;
+  /** Its last decision was saved but not emailed, so the next save with the box ticked sends it. */
+  emailOwed: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /**
@@ -87,6 +89,7 @@ interface ApplicationDetailDialogProps {
 export function ApplicationDetailDialog({
   application,
   changing,
+  emailOwed,
   open,
   onOpenChange,
   onUpdateStatus,
@@ -269,6 +272,7 @@ export function ApplicationDetailDialog({
         // The server has already written the status and the meeting's notes, and the board
         // shows them from its refreshed list. A status save here would be a second write.
         setEnteredStatus(null);
+        setEnteredNotes(null);
         closeAfter(800);
       }
     } catch (err) {
@@ -559,7 +563,9 @@ export function ApplicationDetailDialog({
                 </Label>
               </div>
               <p id="notify-applicant-hint" className="text-xs text-muted-foreground">
-                Sent only when the status changes or you write a message below.
+                {emailOwed
+                  ? "The last decision was not emailed, so saving will send it."
+                  : "Sent only when the status changes or you write a message below."}
               </p>
 
               <div className="space-y-1.5">

@@ -11,13 +11,16 @@ sent "Application Approved!" again.
   come from a stale in-memory copy. `atomicUpdateApplicationStatus` answers `statusUnchanged`.
 - **A skipped email is still owed.** When the application could not be read, the decision is saved,
   nobody is emailed and the reviewer is told to save again (#376). That second save changes nothing,
-  so the board, which holds the warning, sends `emailOwed` with it. A save that emails nobody leaves
-  the warning standing.
+  so the board remembers the skip and sends `emailOwed` with it. Dismissing the warning hides it and
+  does not forget the skip; only a save that emails the applicant does.
 - **The reviewer is told.** The box carries a hint with the rule, and a save that sent nothing says so
   and stays on screen for five seconds.
 
-ceiling: `emailOwed` lives in the open page, like the warning it comes from. After a reload the same
-save emails nobody, and says so; writing a message sends the email.
+ceiling: `emailOwed` lives in the open page. After a reload the same save emails nobody, and says so;
+writing a message sends the email. The same holds when the database commits a decision but the
+connection drops before it answers: the reviewer is told the save failed, and the retry finds the
+status stored. It is not marked owed, because a refused save can also mean another reviewer made the
+same decision and emailed the applicant.
 
 Choosing the status a reviewer already told nobody about (box unticked) and ticking the box later
 sends nothing either, for the same reason and with the same way out: write a message.
