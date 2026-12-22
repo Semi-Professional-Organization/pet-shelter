@@ -20,6 +20,7 @@ vi.mock("@/lib/email", () => ({
 
 import { lookupApplicationStatusAction, updateApplicationStatus } from "@/actions/applications";
 import { sendApplicationStatusUpdateEmail } from "@/lib/email";
+import { getAuditLogs } from "@/lib/domain/auditLog";
 
 /**
  * Tier 3a: a reviewer's notes on an application stay with the reviewers.
@@ -28,7 +29,7 @@ import { sendApplicationStatusUpdateEmail } from "@/lib/email";
  * applicant: the decision email, which sent the review dialog's notes box (pre-filled from the
  * stored notes) whenever "notify" was ticked, and the public tracking lookup, whose `publicNotes`
  * held the notes until a meet and greet was written into them. The email now carries only a
- * message written for the applicant, which is not stored; the lookup carries no notes at all.
+ * message written for the applicant, which is not stored on the application; the lookup carries no notes at all.
  *
  * The email cases and the first lookup case fail against `src/actions/applications.ts` as it
  * stood on 2026-12-18 (`2657de5a`). The meeting cases hold the lookup to the date, time, format
@@ -112,6 +113,52 @@ describe("the decision email", () => {
     const sent = await decide(extra);
 
     expect(sent).toBeUndefined();
+  });
+});
+
+/**
+ * The owner's decision of 2026-12-23: a copy of the message is kept, in the decision's audit entry,
+ * so staff can see what an applicant was told and resend it if the email failed.
+ */
+describe("the kept copy of the message to the applicant", () => {
+  const decisionEntry = () => getAuditLogs(50).find((log) => log.action === "APPLICATION_STATUS_UNDER_REVIEW");
+
+  it("is in the decision's audit entry, beside the review notes and apart from them", async () => {
+    await decide({ applicantMessage: "See you on Saturday" });
+
+    expect(decisionEntry()?.details).toMatchObject({
+      notes: REVIEW_NOTES,
+      applicantMessage: "See you on Saturday",
+    });
+  });
+
+  it("is kept when the email fails", async () => {
+    vi.mocked(sendApplicationStatusUpdateEmail).mockResolvedValueOnce({ success: false, error: "429" });
+
+    await decide({ applicantMessage: "See you on Saturday" });
+
+    expect(decisionEntry()?.details?.applicantMessage).toBe("See you on Saturday");
+  });
+
+  it("is not kept when no email was to be sent, since the applicant was told nothing", async () => {
+    databaseHolds(ROW);
+    await signInAs("COORDINATOR");
+
+    await updateApplicationStatus({
+      id: ROW.id,
+      status: "UNDER_REVIEW",
+      notifyApplicant: false,
+      applicantMessage: "See you on Saturday",
+    });
+
+    expect(decisionEntry()).toBeDefined();
+    expect(decisionEntry()?.details?.applicantMessage).toBeUndefined();
+  });
+
+  it("never reaches the application, so the tracking lookup cannot show it", async () => {
+    await decide({ applicantMessage: "See you on Saturday" });
+
+    expect(JSON.stringify(double.adoptionApplication.updateMany.mock.calls)).not.toContain("See you on Saturday");
   });
 });
 
