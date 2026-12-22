@@ -24,11 +24,21 @@ append loses no more than the replacement did. The review tab adds a slower wind
 kind: it is pre-filled from the notes when the dialog opens and sends the whole box back on save,
 so a save replaces anything written since the dialog opened.
 
+The status has the same shape (review round 11 of PR #334, read in the code; `main` does the same).
+A save guards on the status its transaction reads, not on the one the reviewer saw, and both
+APPROVED and REJECTED may legally return to UNDER_REVIEW. So a decision made in another session is
+undone, without a refusal, by:
+
+- a reviewer whose board still says Under Review, saving only a note: the dialog always sends a
+  status, and the board refreshes only after its own browser's actions;
+- a meet and greet scheduled while the decision commits: `scheduleApplicationInterview` picks the
+  status from a read made before the transaction.
+
 The same shape for animals is `tasks/open/two-admins-editing-one-pet-is-last-write-wins.md`.
 
 **Settles when:** a write to an application's notes is refused, or merged, when the notes changed
 since the copy it was built from. For example, the guard also compares the notes the transaction
 read, an append is done in SQL, or the dialog sends the notes it was opened with and the server
-refuses a mismatch. The refusal is shown to the reviewer, and a test runs two writes against one
+refuses a mismatch; and the same holds for a status that is not the one the reviewer saw. The refusal is shown to the reviewer, and a test runs two writes against one
 row and finds neither lost nor silently replaced. Or a decision in `tasks/decisions/` accepts
 last-write-wins for application notes, with the reason.

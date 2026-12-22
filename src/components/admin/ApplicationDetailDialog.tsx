@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AdoptionApplicationRecord, ApplicationStatus } from "@/types/application";
 import {
   Dialog,
@@ -50,6 +50,8 @@ function localDayString(now = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
+
+const DEFAULT_MEETING_LOCATION = "Hope for Strays Shelter, No. 18 Jalan SS 2/72, Petaling Jaya";
 
 interface ApplicationDetailDialogProps {
   /**
@@ -102,9 +104,7 @@ export function ApplicationDetailDialog({
   const [interviewDate, setInterviewDate] = useState("");
   const [interviewTime, setInterviewTime] = useState("14:00");
   const [meetingType, setMeetingType] = useState<"in_person" | "video_call">("in_person");
-  const [location, setLocation] = useState(
-    "Hope for Strays Shelter, No. 18 Jalan SS 2/72, Petaling Jaya"
-  );
+  const [location, setLocation] = useState(DEFAULT_MEETING_LOCATION);
   const [interviewNotes, setInterviewNotes] = useState("");
   const [scheduling, setScheduling] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -127,6 +127,11 @@ export function ApplicationDetailDialog({
       setEnteredStatus(null);
       setEnteredNotes(null);
       setApplicantMessage("");
+      setNotifyApplicant(true);
+      setInterviewTime("14:00");
+      setMeetingType("in_person");
+      setLocation(DEFAULT_MEETING_LOCATION);
+      setInterviewNotes("");
       setErrorMessage(null);
       setSuccessMessage(null);
       setActiveTab("review");
@@ -143,7 +148,20 @@ export function ApplicationDetailDialog({
     }
   }
 
+  // A request outlives the dialog it was sent from: its answer is reported, and closes the
+  // dialog, only while the same application is open.
+  const openId = useRef<string | null>(null);
+  useEffect(() => {
+    openId.current = currentKey;
+  }, [currentKey]);
+
   if (!application) return null;
+
+  const isStillOpen = () => openId.current === application.id;
+  const closeAfter = (ms: number) =>
+    setTimeout(() => {
+      if (isStillOpen()) onOpenChange(false);
+    }, ms);
 
   const status = enteredStatus ?? application.status;
   const notes = enteredNotes ?? application.adminReviewNotes ?? "";
@@ -181,6 +199,7 @@ export function ApplicationDetailDialog({
         notifyApplicant,
         notifyApplicant ? applicantMessage : undefined
       );
+      if (!isStillOpen()) return;
       if (!result.success) {
         setErrorMessage(result.error || "Failed to update status.");
         return;
@@ -189,9 +208,7 @@ export function ApplicationDetailDialog({
       setSaving(false);
     }
     setSuccessMessage("Application review saved successfully!");
-    setTimeout(() => {
-      onOpenChange(false);
-    }, 600);
+    closeAfter(600);
   };
 
   const handleScheduleInterview = async (e: React.FormEvent) => {
@@ -216,6 +233,7 @@ export function ApplicationDetailDialog({
         notifyApplicant,
       });
 
+      if (!isStillOpen()) return;
       if (!res.success) {
         setErrorMessage(res.error || "Failed to schedule interview.");
       } else {
@@ -227,12 +245,10 @@ export function ApplicationDetailDialog({
         // The server has already written the status and the meeting's notes, and the board
         // shows them from its refreshed list. A status save here would be a second write.
         setEnteredStatus(null);
-        setTimeout(() => {
-          onOpenChange(false);
-        }, 800);
+        closeAfter(800);
       }
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : "Error scheduling interview");
+      if (isStillOpen()) setErrorMessage(err instanceof Error ? err.message : "Error scheduling interview");
     } finally {
       setScheduling(false);
     }
@@ -260,16 +276,15 @@ export function ApplicationDetailDialog({
         homeVisitTime,
       });
 
+      if (!isStillOpen()) return;
       if (!res.success) {
         setErrorMessage(res.error || "Failed to record the home visit.");
       } else {
         setSuccessMessage("Home visit recorded. The applicant's tracking page now shows it.");
-        setTimeout(() => {
-          onOpenChange(false);
-        }, 800);
+        closeAfter(800);
       }
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : "Error recording the home visit");
+      if (isStillOpen()) setErrorMessage(err instanceof Error ? err.message : "Error recording the home visit");
     } finally {
       setRecordingHomeVisit(false);
     }

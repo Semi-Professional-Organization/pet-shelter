@@ -292,9 +292,9 @@ export async function submitApplication(
         // `insertServerApplication`.)
         //
         // `petName` — it was taken from the request while the resolved animal sat in scope, and
-        // two places downstream treat that name as identifying. `atomicUpdateApplicationStatus`
-        // auto-rejects other open applications matching on `petName` as well as `petId`, and
-        // `markCachedPetAdopted` marks the first pet matching *either* id or name. A submission
+        // two places downstream treated that name as identifying. `atomicUpdateApplicationStatus`
+        // auto-rejected other open applications matching on `petName` as well as `petId` (until
+        // #215; it matches a non-empty `petId` only now), and `markCachedPetAdopted` marks the first pet matching *either* id or name. A submission
         // naming a popular animal it was not for could therefore close that animal's real
         // applications on approval, and flip the wrong pet to Adopted when it sorted earlier in
         // the mirror.

@@ -23,7 +23,7 @@ from `tasks/open/HANDOFF-urgent-applications-and-tracking-batch.md` (deleted at 
 - [x] Approval closes, in the mirror and the audit log, exactly what Postgres closed
   (`updateManyAndReturn`, #215).
 - [x] Lookup errors are public-safe (#299); a meet and greet is appended to the review notes, and
-  the lookup hands the applicant what it did before (`includes`, not `startsWith`).
+  the lookup reads back only the latest meeting's date, time, format and place.
 - [x] Client application store deleted; its localStorage key purged when the form opens.
 - [x] `tests/integration/db/applications.postgres.test.ts` on a throwaway `postgres:17`.
 - [x] Ledger, decision, two lessons, this stream.
@@ -43,9 +43,8 @@ from `tasks/open/HANDOFF-urgent-applications-and-tracking-batch.md` (deleted at 
   pages, then stopped with Next's `SecurityFatalError` advisory for 16.4.2. The one retry exited 0.
   origin/main's own CI built 16.4.2 green (run 49845410863), and main has since moved to 16.4.6
   (#332), which this branch picks up when it merges.
-- **Not done, on purpose:** whether review notes should reach the applicant at all, by the lookup
-  or the decision email (`tasks/open/review-notes-reach-the-applicant-as-public-notes.md`; the
-  lookup hands over what it did before, the email now keeps notes a meeting used to wipe). The
+- **Not done, on purpose:** keeping a copy of the message to the applicant (the owner's open
+  question), and what review rounds 10 and 11 recorded in `tasks/open/`. The
   interview date's UTC default, `petRepository`,
   `PetFormDialog`, settings, FAQs, bulletins and #322 are other streams' scope. The lower-case id
   leg is a ceiling, commented in the repository: an id minted with a capital letter would not be
@@ -88,7 +87,7 @@ from `tasks/open/HANDOFF-urgent-applications-and-tracking-batch.md` (deleted at 
   component), then passed; `test:all` 198 files, 3318 pass, 7 skipped. The e2e spec matched the
   old box label by a lower-case regex the hand-off's grep missed, so it was updated and is
   unobserved until CI's Playwright run; the Postgres tier's edit is checked only by CI's "Strict
-  persistence against Postgres". Not done, on purpose: storing the message, `email.ts`, scrubbing
+  persistence against Postgres". Not done, on purpose: storing the message, scrubbing
   old notes. `tasks/decisions/2026-12-18-review-notes-are-internal.md`.
 
 # Staff sign-up becomes a request a Super Admin approves — issue #322

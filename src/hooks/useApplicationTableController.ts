@@ -53,8 +53,11 @@ function applyBoardChange(
  * action here calls `revalidatePath("/admin/applications")`, which in a Server Function sends
  * the page's fresh render with the answer, so `initialApplications` is the server's list again
  * once a request settles. A change shows at once as an optimistic overlay on that list, for its
- * own row and only while its request is in flight (`useOptimistic`); then the overlay falls away
- * and the server's rows show.
+ * own row (`useOptimistic`); then the overlay falls away and the server's rows show.
+ *
+ * ceiling: React ends all pending async transitions together, so a refused change stays on
+ * screen, under its error, until every other change in flight has settled. If that wait is ever
+ * long enough to mislead, drop the refused overlay by hand.
  *
  * It used to keep a copy of its own after the first change and ignore every list the server
  * sent afterwards, so what the server did as a consequence of a decision never appeared:

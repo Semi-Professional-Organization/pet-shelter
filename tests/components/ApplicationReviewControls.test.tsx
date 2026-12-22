@@ -353,6 +353,52 @@ describe("the board after a change", () => {
     );
   });
 
+  /** Review round 11 of #334: one applicant's private link and instructions went to the next. */
+  it("opens the next application with nothing entered for the last one", async () => {
+    render(boardOf([APPLICATION, SIBLING]));
+    const user = setupUser();
+    const viewButtons = () => screen.getAllByRole("button", { name: /View/i });
+    await user.click(viewButtons()[0]);
+    await user.click(screen.getByRole("checkbox", { name: /status update email/i }));
+    await user.click(screen.getByRole("button", { name: /Schedule Meet & Greet/i }));
+    const link = screen.getByLabelText(/Sanctuary Address or Video Link/i);
+    const shelter = (link as HTMLInputElement).value;
+    await user.clear(link);
+    await user.type(link, "https://meet.example.test/sarah");
+    await user.type(screen.getByLabelText(/Coordinator Instructions/i), "About the complaint.");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    await user.click(viewButtons()[1]);
+    expect(screen.getByRole("checkbox", { name: /status update email/i })).toBeChecked();
+    await user.click(screen.getByRole("button", { name: /Schedule Meet & Greet/i }));
+    expect(screen.getByLabelText(/Sanctuary Address or Video Link/i)).toHaveValue(shelter);
+    expect(screen.getByLabelText(/Coordinator Instructions/i)).toHaveValue("");
+  });
+
+  it("does not report one application's saved answer in the dialog of another opened since", async () => {
+    let answer: (value: { success: true }) => void = () => undefined;
+    actions.recordApplicationHomeVisit
+      .mockReset()
+      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    render(boardOf([APPLICATION, SIBLING]));
+    const user = setupUser();
+    const viewButtons = () => screen.getAllByRole("button", { name: /View/i });
+    await user.click(viewButtons()[0]);
+    await user.click(screen.getByRole("button", { name: /^Home Visit$/i }));
+    await user.click(screen.getByRole("button", { name: /Record Home Visit/i }));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(viewButtons()[1]);
+
+    await act(async () => answer({ success: true }));
+
+    expect(within(screen.getByRole("dialog")).queryByText(/Home visit recorded/)).toBeNull();
+    // Past the 800 ms after which a recorded visit closes its own dialog.
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 900)));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Ahmad Razak");
+  });
+
   it("keeps the status and notes the reviewer entered when the server's copy changes", async () => {
     const view = render(boardOf([APPLICATION]));
     const user = setupUser();
