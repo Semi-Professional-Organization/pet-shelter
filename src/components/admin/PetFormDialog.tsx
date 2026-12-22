@@ -642,16 +642,15 @@ export function PetFormDialog({
                   label=""
                   description="Add 3 more photos to showcase the pet from different angles"
                 />
+                {/* Always mounted, so a screen reader announces the text when a photo is added. */}
+                <p role="status" className="text-xs text-muted-foreground leading-relaxed not-empty:mt-3">
+                  {hasNewsForSponsors &&
+                    !canNotifySponsors &&
+                    (isArchived
+                      ? "Sponsors will not be emailed about photos added while this animal is archived."
+                      : `Sponsors will not be emailed about photos you add. That needs the ${SPONSOR_EMAIL_ROLES} role, and only the save that adds a photo can send it.`)}
+                </p>
               </div>
-
-              {/* Always mounted, so a screen reader announces the text when a photo is added. */}
-              <p role="status" className="text-xs text-muted-foreground leading-relaxed">
-                {hasNewsForSponsors &&
-                  !canNotifySponsors &&
-                  (isArchived
-                    ? "Sponsors will not be emailed about photos added while this animal is archived."
-                    : `Sponsors will not be emailed about photos you add. That needs the ${SPONSOR_EMAIL_ROLES} role, and only the save that adds a photo can send it.`)}
-              </p>
 
               {canNotifySponsors && (
                 <div className="border border-border bg-muted/40 p-4 space-y-3">
