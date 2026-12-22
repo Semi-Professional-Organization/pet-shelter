@@ -6,7 +6,8 @@
  * issue. `Closes #1, #2` closes #1 alone, and a number in a table closes nothing. #273 stayed open
  * that way after #330 fixed it.
  *
- * ceiling: this checks that each issue is declared, not that the work is finished. It reads a
+ * ceiling: this checks that each issue is declared, not that the work is finished. A keyword in bold
+ * or a number written as a link is not read, so it asks again. It reads a
  * simplified Markdown: comments, fenced blocks and inline code are dropped, while indented code
  * blocks and reference-style links are read as prose, which can only ask for one declaration more.
  */
@@ -16,15 +17,26 @@ const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** `#12`, `owner/name#12` or the issue's URL, for this repository only. Captures the number. */
 function reference(repo) {
   const name = escape(repo);
-  return `(?:https://github\\.com/${name}/issues/|(?<![\\w/&#-])(?:${name})?#)(\\d+)(?![\\w-])`;
+  return `(?:https://github\\.com/${name}/issues/|(?:(?<![\\w&#])|(?<![\\w/])${name})#)(\\d+)(?!\\w)`;
 }
 
-/** The text GitHub would link from: a number inside code or a comment is not a reference. */
+/** A fenced block (to its close, or the end), an inline code span, or a comment. */
+const NOT_PROSE = new RegExp(
+  [
+    // A backtick fence's info string holds no backtick, so ``` x ``` on one line is a span.
+    String.raw`^ {0,3}(?:(\x60{3,})(?![^\n]*\x60)|(~{3,}))[^\n]*(?:\n|$)[\s\S]*?(?:^ {0,3}(?=[\x60~])\1\2[\x60~]*[ \t]*$|(?![\s\S]))`,
+    String.raw`(\x60+)(?:(?!\3)[^\n])+\3`,
+    String.raw`<!--[\s\S]*?(?:-->|(?![\s\S]))`,
+  ].join("|"),
+  "gm",
+);
+
+/**
+ * The text GitHub would link from: a number inside code or a comment is not a reference. One pass,
+ * so whichever opens first wins: a `<!--` quoted in code hides nothing.
+ */
 export function prose(text) {
-  return (text ?? "")
-    .replace(/<!--[\s\S]*?(?:-->|$)/g, " ")
-    .replace(/^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[^\n]*$|(?![\s\S]))/gm, " ")
-    .replace(/(`+)(?:(?!\1)[^\n])+\1/g, " ");
+  return (text ?? "").replace(/\r\n?/g, "\n").replace(NOT_PROSE, " ");
 }
 
 /**
@@ -33,7 +45,7 @@ export function prose(text) {
  */
 export function readPullRequest({ title, body }, repo) {
   const ref = reference(repo);
-  const description = prose((body ?? "").replace(/\r\n?/g, "\n"));
+  const description = prose(body);
   const numbers = (text) => [...text.matchAll(new RegExp(ref, "gi"))].map((match) => Number(match[1]));
   const after = (keyword, list) =>
     [...description.matchAll(new RegExp(`\\b(?:${keyword})\\b[ \\t]*:?[ \\t]+${list}`, "gi"))].flatMap((match) => numbers(match[0]));
@@ -43,11 +55,13 @@ export function readPullRequest({ title, body }, repo) {
   const many = `${ref}(?:(?:[ \\t]*,[ \\t]*(?:and[ \\t]+)?|[ \\t]+and[ \\t]+)${ref})*`;
   const partOf = after("part of", many);
   const refs = after("refs?", many);
-  const noIssue = /^[ \t]*(?:[-*][ \t]+)?no issue[ \t]*(?:$|[.:(—-])/im.test(description);
+  const noIssue = /^[ \t]*(?:[-*][ \t]+(?:\[x\][ \t]+)?)?no issue[ \t]*(?:$|[.:(—-])/im.test(description);
 
   const covered = new Set([...closes, ...partOf, ...refs]);
   return {
-    declared: closes.length > 0 || partOf.length > 0 || noIssue,
+    noIssue,
+    // What the description says it closes or is part of; `check` asks whether any is an issue.
+    declaring: [...new Set([...closes, ...partOf])],
     uncovered: [...new Set([...numbers(prose(title)), ...numbers(description)])]
       .filter((number) => !covered.has(number))
       .sort((a, b) => a - b),
@@ -55,9 +69,9 @@ export function readPullRequest({ title, body }, repo) {
 }
 
 /** What to tell the author; empty when the pull request passes. `open` holds the open issues. */
-export function problems({ declared, uncovered }, open) {
+export function problems({ uncovered }, { declared, open }) {
   const found = [];
-  if (!declared) found.push("The description does not say which issue this is for. Add `Closes #N`, `Part of #N`, or a line reading `No issue`.");
+  if (!declared) found.push("The description does not say which issue this is for. Add `Closes #N`, `Part of #N`, or a line reading `No issue`, in plain text with the number as `#N`.");
   const loose = uncovered.filter((number) => open.has(number));
   if (loose.length > 0) {
     found.push(

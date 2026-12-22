@@ -16,16 +16,18 @@ const NAME = "check-pr-issues";
 export function check(number, repo, get) {
   const pull = get(`repos/${repo}/pulls/${number}`);
   if (!pull) throw new Error(`no pull request #${number} in ${repo}`);
-  // A bot's description is release notes, full of other repositories' numbers.
-  if (pull.user?.type === "Bot") return [];
+  // Dependabot's description is release notes, full of other repositories' numbers. Other apps,
+  // coding agents among them, write their own and are held to the rule.
+  if (pull.user?.login === "dependabot[bot]") return [];
   const read = readPullRequest(pull, repo);
-  const open = new Set(
-    read.uncovered.filter((n) => {
-      const issue = get(`repos/${repo}/issues/${n}`);
-      return issue !== null && !issue.pull_request && issue.state === "open";
-    }),
-  );
-  return problems(read, open);
+  const issue = (n) => {
+    const found = get(`repos/${repo}/issues/${n}`);
+    return found && !found.pull_request ? found : null;
+  };
+  // "This fixes #376's regression", where #376 is a pull request, declares nothing.
+  const declared = read.noIssue || read.declaring.some((n) => issue(n) !== null);
+  const open = new Set(read.uncovered.filter((n) => issue(n)?.state === "open"));
+  return problems(read, { declared, open });
 }
 
 function main(argv) {
