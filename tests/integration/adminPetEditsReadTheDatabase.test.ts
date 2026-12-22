@@ -6,7 +6,8 @@ import {
   resetPrismaDouble,
   type PrismaDouble,
 } from "./support/prismaDouble";
-import { signInAsAdmin, TEST_ADMIN_ACTOR } from "../setup/authSession";
+import { signInAs, signInAsAdmin, TEST_ADMIN_ACTOR } from "../setup/authSession";
+import { ROLES } from "@/lib/security/permissions";
 import { getPetById, updatePet, updatePetStatus } from "@/actions/pets";
 import { findServerPetById, findServerPetByIdAsync, updateServerPet } from "@/lib/server/petRepository";
 import { dispatchPetPhotoUpdate } from "@/lib/domain/photoUpdateDispatch";
@@ -437,6 +438,39 @@ describe("photo notifications", () => {
     expect(result.success).toBe(true);
     expect(dispatchPetPhotoUpdate).toHaveBeenCalledTimes(1);
     expect(vi.mocked(dispatchPetPhotoUpdate).mock.calls[0][0].newImageUrls).toEqual([added]);
+  });
+
+  // MANAGE_PETS saves the pet; emailing sponsors needs SEND_SHELTER_EMAIL as well (#274). The
+  // form does not offer an Animal Manager the option, so this is a direct call to the action.
+  // An overlong note is one the action refuses from a member who can send.
+  it.each([
+    ["a valid note", "Barnaby finally mastered the stairs!"],
+    ["a note too long to send", "x".repeat(281)],
+  ])("saves an Animal Manager's new photos and emails nobody, given %s", async (_, caption) => {
+    await signInAs(ROLES.ANIMAL_MANAGER);
+    const galleryImages = ["https://example.test/newer-gallery.jpg", "https://example.test/added.jpg"];
+
+    const result = await updatePet(
+      PET_ID,
+      { ...editForm(), galleryImages },
+      { notifySponsors: true, caption }
+    );
+
+    expect(result).toMatchObject({ success: true, data: { galleryImages } });
+    expect(petUpdateCall().data.galleryImages).toEqual(galleryImages);
+    expect(dispatchPetPhotoUpdate).not.toHaveBeenCalled();
+  });
+
+  it("still refuses a note too long to send from a member who can send it", async () => {
+    const result = await updatePet(
+      PET_ID,
+      { ...editForm(), galleryImages: ["https://example.test/added.jpg"] },
+      { notifySponsors: true, caption: "x".repeat(281) }
+    );
+
+    expect(result.success).toBe(false);
+    expect(double.pet.update).not.toHaveBeenCalled();
+    expect(dispatchPetPhotoUpdate).not.toHaveBeenCalled();
   });
 });
 

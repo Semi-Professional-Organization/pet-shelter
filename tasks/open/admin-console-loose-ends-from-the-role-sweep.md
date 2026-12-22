@@ -29,8 +29,6 @@ with nothing to say they are not the shelter's. Same family as
 
 ## 8. Smaller ones
 
-- An Animal Manager can trigger supporter photo-update emails (pet saves need only `MANAGE_PETS`)
-  without holding `SEND_SHELTER_EMAIL`.
 - There is no `error.tsx` anywhere under `src/app`, so any uncaught error shows the framework's
   page. The FAQ editor, which has no outage fallback by design, does this without a database.
 

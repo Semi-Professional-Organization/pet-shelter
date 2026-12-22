@@ -1,6 +1,7 @@
 import { PetDataTable } from "@/components/admin/PetDataTable";
 import { getAdminPets } from "@/actions/pets";
 import { requireAdminSection } from "@/lib/security/adminSectionGate";
+import { hasPermission, PERMISSIONS } from "@/lib/security/rbac";
 
 /**
  * Saving a pet can schedule a supporter photo-update fan-out via `after()`,
@@ -14,7 +15,7 @@ export default async function AdminPetsPage() {
   // Refuses a role without MANAGE_PETS here, with the 403 page. The data load
   // below used to be the only check, and its refusal was swallowed, so such a role
   // got the bundled demo animals as an editable inventory.
-  await requireAdminSection("/admin/pets");
+  const session = await requireAdminSection("/admin/pets");
 
   // getAdminPets re-checks the same capability. Not caught: a failure that fell
   // through to the client table's fallback would show the browser's demo animals as
@@ -32,7 +33,10 @@ export default async function AdminPetsPage() {
         </p>
       </div>
 
-      <PetDataTable initialPets={pets} />
+      <PetDataTable
+        initialPets={pets}
+        canEmailSponsors={hasPermission(session, PERMISSIONS.SEND_SHELTER_EMAIL)}
+      />
     </div>
   );
 }
