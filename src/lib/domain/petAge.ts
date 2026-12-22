@@ -179,7 +179,7 @@ const WEEK_UNITS = "weeks?|wks?|minggu|mggu|mgg";
 
 function agePattern(units: string): RegExp {
   // A bare `w` counts only as what follows another unit, in `1y2w`. On its own it is not read.
-  const next = `\\d+\\s*(?:${YEAR_UNITS}|${MONTH_UNITS}|${WEEK_UNITS}|w)(?![a-z])`;
+  const next = `\\d+\\s*(?:${YEAR_UNITS}|${MONTH_UNITS}|${WEEK_UNITS}|w)(?:old)?(?![a-z])`;
   return new RegExp(`(\\d+)\\s*(?:${units})(?:old)?(?=\\b|${next})`);
 }
 
@@ -239,9 +239,10 @@ const EARLIEST_DATE = new Date(-8.64e15).toISOString().split("T")[0];
  *
  * They agree on the arithmetic and **not** on the vocabulary, deliberately. The SQL reads English
  * years and months only; this function also reads Malay (`tahun`, `thn`, `bulan`, `bln`,
- * `minggu`, `mggu`) and weeks in either language. So "2 tahun" or "3 minggu" yields a birthday
- * here and is *refused and named* there, which fails closed: the backfill stops on the row rather
- * than storing a different date from the one the app would compute — and that holds for a string
+ * `minggu`, `mggu`, `mgg`) and weeks in either language. `mons`, `mts`, `mgg`, a joined `old` and
+ * compact compounds were added after the backfill ran, so it has no say over them. So "2 tahun" or
+ * "3 minggu" yields a birthday here and is *refused and named* there, which fails closed: the
+ * backfill stops on the row rather than storing a different date from the one the app would compute — and that holds for a string
  * MIXING such a unit with an English one, too: "1 tahun 6 months" is refused, because the backfill
  * treats any unit it does not read, anywhere in the string, as underivable. (Before 2026-10-14 it
  * did not, and stored six months where this function reads one year.) The decision and what it

@@ -265,6 +265,9 @@ describe("Pet Age & Lifecycle Domain Math (petAge.ts)", () => {
       ["3 mgg", "2026-05-22"],
       ["2 yrsold", "2024-06-12"],
       ["3 weeksold", "2026-05-22"],
+      ["2y3mold", "2024-06-12"],
+      ["1y6mthsold", "2025-06-12"],
+      ["1y2wkold", "2025-06-12"],
     ])("reads %j", (age, expected) => {
       expect(read(age)).toBe(expected);
     });

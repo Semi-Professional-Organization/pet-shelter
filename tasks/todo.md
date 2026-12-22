@@ -7,16 +7,16 @@ unit of its own (`2y3m`). Allow an `old` suffix (`2 yrsold`), and list `mons?`, 
 Revised after critique: the first draft, `(?![a-z])`, let any digit follow, so the litter note
 `2m3f 8 weeks` would have read as 2 months instead of 8 weeks.
 
-- [ ] Tests first, red on `main`: every shape in the #126 regression table, `3 mgg`, and
+- [x] Tests first, red on `main`: every shape in the #126 regression table, `3 mgg`, and
       combinations (compact pairs, a new unit beside an old one in both orders)
-- [ ] Pin what must not change: `3 minggu`, `2m3f 8 weeks`, a word starting with a unit letter
+- [x] Pin what must not change: `3 minggu`, `2m3f 8 weeks`, a word starting with a unit letter
       (`3 young`, `2 weekends`), the rollover cases
-- [ ] Change the three patterns and the comments that describe them
-- [ ] Old against new over a generated corpus: every difference falls in a named class
-- [ ] `npx tsx prisma/migrations/manual/20260922_pets_birth_date_contract/rehearse.mjs`
-- [ ] Ledger: trim the #126 entry to what is left; decision entry for pinning the years and weeks
+- [x] Change the three patterns and the comments that describe them
+- [x] Old against new over a generated corpus: every difference falls in a named class
+- [x] `npx tsx prisma/migrations/manual/20260922_pets_birth_date_contract/rehearse.mjs`
+- [x] Ledger: trim the #126 entry to what is left; decision entry for pinning the years and weeks
       boundaries (the 2026-10-14 decision names this as its reversal condition)
-- [ ] Cherry-pick the six review notes (`f5712106`) as their own commit
+- [x] Cherry-pick the six review notes (`f5712106`) as their own commit
 - [ ] Gates, `/code-review`, PR (`Part of #126`)
 
 ## Review
