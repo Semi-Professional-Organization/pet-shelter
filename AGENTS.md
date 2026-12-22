@@ -79,6 +79,9 @@ drifts. What the descriptions cannot say:
 - Check a message with `node scripts/commit-msg.mjs --stdin` (or `npm run commit:check -- <file>`).
 - Write the message to a file and use `git commit -F`, never `-m`. Five commits in this history
   have a bare `@` as their subject because a PowerShell here-string handed its delimiter to `-m`.
+- A pull request description says `Closes #N`, `Part of #N` or `No issue`, and marks any other open
+  issue it names `Refs #N`. The keyword goes before every number: `Closes #1, #2` closes only #1.
+  CI checks this; locally, `node scripts/check-pr-issues.mjs <number> --repo <owner/name>`.
 
 ## Agent scripts
 

@@ -1,3 +1,18 @@
+# A pull request declares the issues it names (2026-12-23)
+
+- [x] `scripts/check-pr-issues.mjs`, run by the required `Commit messages` job
+- [x] Unit tests; dry run on eight real pull requests
+- [x] One line in `AGENTS.md`, "Commits"
+
+## Review
+
+#330 and #377, which left #273 and #270 open, now fail. #376, #378 and #383 pass.
+
+Not done, on purpose:
+- Nothing closes an issue itself. GitHub does that from the keyword.
+- No PR template, and no audit of open issues against the code.
+- A wrong `No issue` passes; the check reads declarations, not the diff.
+
 # #126: read the age spellings `approximateBirthDate` misses (2026-12-23)
 
 Problem: compact and unlisted spellings read as a smaller unit, or as the intake date (newborn).
