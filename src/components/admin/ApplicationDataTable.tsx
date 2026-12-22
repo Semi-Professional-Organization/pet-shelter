@@ -229,7 +229,13 @@ export function ApplicationDataTable({
             className="tone-soft tone-warning border p-3.5 text-xs flex items-center justify-between gap-2"
           >
             <span>{`${app.applicantName}: ${emailWarnings[app.id]}`}</span>
-            <Button variant="ghost" size="xs" onClick={() => setEmailWarning(app.id)} className="text-xs">
+            <Button
+              variant="ghost"
+              size="xs"
+              aria-label={`Dismiss the warning for ${app.applicantName}`}
+              onClick={() => setEmailWarning(app.id)}
+              className="text-xs"
+            >
               Dismiss
             </Button>
           </div>

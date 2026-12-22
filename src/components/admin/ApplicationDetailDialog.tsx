@@ -353,7 +353,7 @@ export function ApplicationDetailDialog({
         </DialogHeader>
 
         {errorMessage && (
-          <div className="bg-destructive/10 border border-destructive/30 p-3 text-xs text-destructive flex items-center gap-2 rounded-md">
+          <div role="alert" className="bg-destructive/10 border border-destructive/30 p-3 text-xs text-destructive flex items-center gap-2 rounded-md">
             <XCircle className="size-4 shrink-0" />
             <span>{errorMessage}</span>
           </div>

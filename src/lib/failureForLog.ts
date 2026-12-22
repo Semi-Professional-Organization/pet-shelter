@@ -10,6 +10,11 @@ const CONNECTION_FAILURES = new Set<unknown>([
   "Connection terminated unexpectedly",
 ]);
 
+interface AdapterCause {
+  originalCode?: unknown;
+  constraint?: { fields?: unknown; index?: unknown };
+}
+
 /**
  * What identifies a failure, with nothing the failing query was given: no message (but
  * for the fixed ones above), detail or stack.
@@ -22,7 +27,7 @@ const CONNECTION_FAILURES = new Set<unknown>([
  */
 export function describeFailureWithoutValues(err: unknown): Record<string, unknown> {
   if (typeof err !== "object" || err === null) return { name: typeof err };
-  const { name, message, code, errorCode, meta } = err as {
+  const { name, message, code, errorCode, meta, cause: ownCause } = err as {
     name?: unknown;
     message?: unknown;
     code?: unknown;
@@ -30,12 +35,12 @@ export function describeFailureWithoutValues(err: unknown): Record<string, unkno
     meta?: {
       modelName?: unknown;
       target?: unknown;
-      driverAdapterError?: {
-        cause?: { originalCode?: unknown; constraint?: { fields?: unknown; index?: unknown } };
-      };
+      driverAdapterError?: { cause?: AdapterCause };
     };
+    cause?: AdapterCause;
   };
-  const cause = meta?.driverAdapterError?.cause;
+  // The driver's own account, or an adapter error's that reached here unwrapped.
+  const cause = meta?.driverAdapterError?.cause ?? ownCause;
   return {
     name,
     reason: CONNECTION_FAILURES.has(message) ? message : undefined,

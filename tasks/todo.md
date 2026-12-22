@@ -45,8 +45,9 @@ Not done, on purpose:
 - **Not done, on purpose:** a resend button and the audit viewer (out of scope). The skipped email is
   not sent by itself: saving the decision again sends it, and the warning says so. The log line leaves
   out the entry's id and actor, since either can be an email address. Found and filed, not fixed:
-  `tasks/open/a-caretaker-question-can-be-cut-off-with-the-request.md` and
-  `tasks/open/an-email-send-has-no-time-limit.md`.
+  `tasks/open/a-caretaker-question-can-be-cut-off-with-the-request.md`,
+  `tasks/open/an-email-send-has-no-time-limit.md` and
+  `tasks/open/a-skipped-decision-email-could-be-sent-from-the-row-just-written.md`.
 
 # The audit log keeps the message to the applicant (follows #334)
 

@@ -176,7 +176,7 @@ describe("applications review dialog", () => {
     await user.type(within(dialog).getByLabelText(/Message to the applicant/i), "See you on Saturday");
     await user.click(within(dialog).getByRole("button", { name: /Save Decision/i }));
 
-    expect(await within(dialog).findByText(NOT_EMAILED)).toBeInTheDocument();
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(NOT_EMAILED);
     expect(within(dialog).queryByText(/saved successfully/i)).toBeNull();
     // Past the 600 ms after which a saved decision closes the dialog.
     await act(async () => new Promise((resolve) => setTimeout(resolve, 700)));
@@ -228,7 +228,7 @@ describe("applications review dialog", () => {
     actions.updateApplicationStatus.mockResolvedValue({ success: true });
     await change("Sarah Tan");
     await waitFor(() => expect(screen.queryByText(`Sarah Tan: ${NOT_EMAILED}`)).toBeNull());
-    await user.click(screen.getByRole("button", { name: /Dismiss/i }));
+    await user.click(screen.getByRole("button", { name: "Dismiss the warning for Ahmad Razak" }));
     expect(screen.queryByText(`Ahmad Razak: ${NOT_EMAILED}`)).toBeNull();
   });
 

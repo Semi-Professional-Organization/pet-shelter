@@ -220,12 +220,18 @@ describe("audit log write flushing", () => {
           driverAdapterError: { cause: { originalCode: "22P05", originalMessage: PERSONAL } },
         },
       });
+    const unwrappedAdapterError = () =>
+      Object.assign(new Error(PERSONAL), {
+        name: "DriverAdapterError",
+        cause: { originalCode: "53300", originalMessage: PERSONAL },
+      });
     const rawDriverError = () =>
       Object.assign(new Error(`Token "${PERSONAL}" is invalid.`), { code: "22P02", detail: PERSONAL });
 
     it.each([
       ["a Prisma validation error", prismaValidation, { name: "PrismaClientValidationError" }],
       ["a row Postgres refused", refusedRow, { code: "P2039", sqlState: "22P05" }],
+      ["an adapter error that arrived unwrapped", unwrappedAdapterError, { sqlState: "53300" }],
       ["an error of any other shape", rawDriverError, { code: "22P02" }],
       [
         "a connection that could not be had in time",
