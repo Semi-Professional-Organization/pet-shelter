@@ -29,7 +29,6 @@ vi.mock("@/lib/security/adminSession", async (importOriginal) => {
       name: "Probe Admin",
       role: "ADMIN",
       expiresAt: Date.now() + 3_600_000,
-      authMethod: "session",
     }),
   };
 });

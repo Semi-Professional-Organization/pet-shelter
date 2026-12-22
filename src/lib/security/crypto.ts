@@ -72,13 +72,13 @@ export function verifySignature(payload: string, signature: string): boolean {
 }
 
 /**
- * Constant-time comparison of two secret strings (signatures, shared keys).
+ * Constant-time comparison of two secret strings.
  *
  * Both sides are hashed first so the comparison always runs over equal-length
  * buffers: `crypto.timingSafeEqual` throws on a length mismatch, and bailing
  * out early on length would leak the secret's size.
  */
-export function timingSafeCompare(actual: string, expected: string): boolean {
+function timingSafeCompare(actual: string, expected: string): boolean {
   const actualDigest = crypto.createHash("sha256").update(actual, "utf8").digest();
   const expectedDigest = crypto.createHash("sha256").update(expected, "utf8").digest();
   return crypto.timingSafeEqual(actualDigest, expectedDigest);

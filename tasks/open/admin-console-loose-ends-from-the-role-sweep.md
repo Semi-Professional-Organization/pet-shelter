@@ -18,13 +18,6 @@ complete". The notice needs a tone.
 The bulletin editor's outage text names a migration directory, and the transparency editor's
 sample-data notice says to run `npm run db:push`.
 
-## 5. The legacy admin cookie authorises pet writes but not the pet list
-
-`verifyAdminSession` accepts the shared-secret `admin_session` cookie for pet writes and uploads;
-`getAdminPets` does not. A session that carries it is shown the browser's demo animals while its
-writes land on real rows. Removing that branch is already proposed in
-`.claude/commands/remove-legacy-admin-token.md`.
-
 ## 6. In a database outage the boards still show demo records
 
 The pets and applications pages no longer catch their read's failure, but in a deployment without

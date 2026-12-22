@@ -52,7 +52,7 @@
 3. **Missing Production Storage Provider Configuration:**
    - When `STORAGE_PROVIDER` is missing or undefined in production environment variables, `getStorageProvider()` defaults to `LocalStorageProvider`.
 4. **Admin Authentication & Cookies on Production Domains:**
-   - [`src/app/api/upload/route.ts`](file:///c:/Users/User/pet-shelter/src/app/api/upload/route.ts#L32) enforces `verifyAdminSession()`. If session secrets (`SESSION_SECRET` / `ADMIN_SECRET_KEY`) are missing, or browser cookies are blocked due to cross-domain HTTPS settings, the upload route rejects requests with `403`.
+   - [`src/app/api/upload/route.ts`](file:///c:/Users/User/pet-shelter/src/app/api/upload/route.ts#L32) enforces `verifyAdminSession()`. If `SESSION_SECRET` has changed since the member signed in, or browser cookies are blocked due to cross-domain HTTPS settings, the upload route rejects requests with `403`.
 5. **Serverless Payload Size Limitations:**
    - Serverless functions impose a maximum request body limit (e.g., 4.5 MB on Vercel). Files exceeding this limit are blocked before reaching the route handler.
 
@@ -142,9 +142,6 @@ Ensure the upload route can authenticate admin requests in production:
 ```env
 # Session HMAC secret (at least 32 characters)
 SESSION_SECRET="dev-only-insecure-session-secret-change-me-before-deploy"
-
-# Admin fallback key for direct authorization
-ADMIN_SECRET_KEY="dev-only-insecure-admin-secret-key-change-me"
 ```
 
 ---
@@ -172,9 +169,14 @@ To avoid hitting serverless payload limits (4.5 MB), [`src/components/admin/Imag
 5. Save the pet record and verify the image displays on the public pet directory (`/pets`).
 
 ### Direct API Endpoint Smoke Test
+
+The endpoint accepts a signed-in member's session and nothing else. Sign in at `/admin/login` as a
+member who manages pet photos, then copy the value of the `hope_shelter_session` cookie from the
+browser's developer tools. Treat it like a password: it is that member's session for 24 hours.
+
 ```bash
 curl -X POST https://your-production-domain.com/api/upload \
-  -H "Cookie: admin_session=your-admin-secret-key" \
+  -H "Cookie: hope_shelter_session=PASTE_THE_COOKIE_VALUE" \
   -F "file=@test-image.jpg"
 ```
 

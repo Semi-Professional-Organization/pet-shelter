@@ -24,7 +24,8 @@ This runbook documents the secrets management workflow for the `pet-shelter` rep
 
 ### Core Security Invariants
 1. **Zero Plaintext Secrets in Git**: Plaintext `.env` and `.env.local` files are gitignored.
-2. **Strict Boot Validation**: Secrets loaded into production must satisfy the entropy and policy checks in `src/lib/security/secrets.ts`, which `assertSecretsConfigured()` runs at boot. A bad `SESSION_SECRET` stops the boot; a bad `ADMIN_SECRET_KEY` is logged and disables only the legacy `admin_session` cookie. `.env.production.enc` still carries a `STAFF_INVITE_SECRET` line: nothing reads it since #322 removed sign-up by invite code, and it can be dropped the next time the file is re-encrypted.
+2. **Strict Boot Validation**: Secrets loaded into production must satisfy the entropy and policy checks in `src/lib/security/secrets.ts`, which `assertSecretsConfigured()` runs at boot. A bad `SESSION_SECRET` stops the boot.
+   `.env.production.enc` still carries a `STAFF_INVITE_SECRET` line and an `ADMIN_SECRET_KEY` line: nothing reads the first since #322 removed sign-up by invite code, or the second since the legacy `admin_session` cookie was removed (2026-12-23). Both can be dropped the next time the file is re-encrypted.
 3. **Decentralized Access**: Multiple team members and CI/CD runners can have distinct `age` keys listed in `.sops.yaml`.
 
 ---

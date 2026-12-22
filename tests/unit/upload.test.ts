@@ -10,9 +10,8 @@ vi.mock("fs/promises", () => ({
 }));
 
 // Mock auth to allow authorized upload tests. `verifyAdminSession` resolves to
-// an AdminPrincipal now rather than `true`, and the route reads `.authMethod`
-// off it for the audit entry -- a bare `true` would type-check as `never` here
-// and blow up at that property read.
+// the signed-in member rather than `true`, and the route names them in its audit
+// entry.
 vi.mock("@/lib/security/adminSession", () => ({
   verifyAdminSession: vi.fn().mockResolvedValue({
     id: "admin-1",
@@ -20,7 +19,6 @@ vi.mock("@/lib/security/adminSession", () => ({
     name: "Admin User",
     role: "ADMIN",
     expiresAt: Date.now() + 86400000,
-    authMethod: "session",
   }),
 }));
 

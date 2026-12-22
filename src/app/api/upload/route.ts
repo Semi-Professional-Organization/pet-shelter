@@ -166,8 +166,7 @@ export async function POST(request: NextRequest) {
     // Writing a file to shelter storage is a privileged mutation, and
     // LAYERS.md §9 rule 5 wants one of these on every such mutation. It could
     // not be written before: this handler was gated by a boolean and had no
-    // actor to name. `authMethod` is carried explicitly so a reader can tell an
-    // upload made by a signed-in admin from one made with the shared secret.
+    // actor to name.
     recordAuditLog({
       actorId: principal.id,
       actorEmail: principal.email,
@@ -176,7 +175,6 @@ export async function POST(request: NextRequest) {
       entity: "File",
       entityId: result.filename,
       details: {
-        authMethod: principal.authMethod,
         originalName: file.name,
         contentType: file.type,
         size: result.size,
@@ -249,7 +247,7 @@ export async function DELETE(request: NextRequest) {
       action: "FILE_DELETED",
       entity: "File",
       entityId: filename,
-      details: { authMethod: principal.authMethod, deleted: ok },
+      details: { deleted: ok },
     });
 
     return NextResponse.json({ success: ok });

@@ -13,7 +13,8 @@ import { buildNewPet, mergePetEdit, withStatus } from "@/lib/domain/petEdit";
 import { normalizePetStatus } from "@/lib/domain/stateMachine";
 import { matchesPetSearch } from "@/lib/domain/petSearch";
 import { getVerifiedSession } from "@/lib/security/dal";
-import { AdminPrincipal, verifyAdminSession } from "@/lib/security/adminSession";
+import { verifyAdminSession } from "@/lib/security/adminSession";
+import type { SessionUser } from "@/lib/security/session";
 import { assertHasPermission, PERMISSIONS, UnauthorizedError } from "@/lib/security/rbac";
 import {
   getServerPetsAsync,
@@ -156,15 +157,13 @@ export async function getPetById(id: string): Promise<Pet | null> {
 /**
  * The actor to attribute a privileged pet mutation to.
  *
- * `verifyAdminSession()` names the principal it authorized, so the second
- * session read this used to do is gone -- and with it the case where the legacy
- * token authorized the request but a lower-privileged session cookie was
- * present, and *that* user got written into the audit row.
+ * `verifyAdminSession()` returns the member it authorized, so the audit row
+ * names the same person the permission check passed.
  *
  * Asks for MANAGE_PETS specifically rather than "is an operator", so a
  * CONTENT_EDITOR cannot reach the pet mutations.
  */
-async function getAdminActorOrThrow(): Promise<AdminPrincipal> {
+async function getAdminActorOrThrow(): Promise<SessionUser> {
   const principal = await verifyAdminSession(PERMISSIONS.MANAGE_PETS);
   if (principal) return principal;
 
