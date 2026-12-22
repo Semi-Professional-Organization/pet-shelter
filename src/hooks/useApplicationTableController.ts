@@ -78,10 +78,11 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [sorting, setSorting] = useState<SortingState>([]);
 
-  // Modals & Selection. The open application is held by id and read from the current list, so
-  // the dialog shows what the server last said about it rather than a copy from when it opened.
+  // Modals & Selection. The open application is held by id and read from the server's list, not
+  // the overlay: the dialog saves an untouched status as it shows it, and the overlay may still
+  // hold one the server refused.
   const [activeAppId, setActiveAppId] = useState<string | null>(null);
-  const activeAppForDetail = activeAppId ? (applications.find((app) => app.id === activeAppId) ?? null) : null;
+  const activeAppForDetail = activeAppId ? (initialApplications.find((app) => app.id === activeAppId) ?? null) : null;
   const setActiveAppForDetail = (app: AdoptionApplicationRecord | null) => setActiveAppId(app?.id ?? null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [deleteCandidate, setDeleteCandidate] = useState<AdoptionApplicationRecord | null>(null);

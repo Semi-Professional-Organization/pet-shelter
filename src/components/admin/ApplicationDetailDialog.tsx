@@ -108,6 +108,8 @@ export function ApplicationDetailDialog({
   const [interviewNotes, setInterviewNotes] = useState("");
   const [scheduling, setScheduling] = useState(false);
   const [saving, setSaving] = useState(false);
+  // Saved, and about to close by itself.
+  const [closing, setClosing] = useState(false);
 
   // Home Visit State
   const [homeVisitDate, setHomeVisitDate] = useState("");
@@ -124,6 +126,7 @@ export function ApplicationDetailDialog({
   if (currentKey !== prevKey) {
     setPrevKey(currentKey);
     if (application) {
+      setClosing(false);
       setEnteredStatus(null);
       setEnteredNotes(null);
       setApplicantMessage("");
@@ -162,6 +165,7 @@ export function ApplicationDetailDialog({
     if (next || !busy) onOpenChange(next);
   };
   const closeAfter = (ms: number) => {
+    setClosing(true);
     closeTimer.current = setTimeout(() => onOpenChange(false), ms);
   };
 
@@ -280,8 +284,7 @@ export function ApplicationDetailDialog({
         setErrorMessage(res.error || "Failed to record the home visit.");
       } else {
         setSuccessMessage("Home visit recorded. The applicant's tracking page now shows it.");
-        // A visit saves nothing from the review tab, so what is unsaved there keeps the dialog open.
-        if (enteredStatus === null && enteredNotes === null && !applicantMessage) closeAfter(800);
+        // Left open: a visit saves nothing from the other tabs, which may hold unsaved work.
       }
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : "Error recording the home visit");
@@ -434,8 +437,11 @@ export function ApplicationDetailDialog({
             </div>
           )}
 
-          {/* Tab Navigation */}
+          {/* One switch for every control, from a submit until the answer, or the close after it: what
+              is typed or sent in between would be lost with the dialog. */}
           {canReview && (
+          <fieldset disabled={busy || closing} className="min-w-0 space-y-6">
+          {/* Tab Navigation */}
           <div className="border-b border-border flex gap-4 pt-2">
             <button
               type="button"
@@ -473,10 +479,9 @@ export function ApplicationDetailDialog({
               Home Visit
             </button>
           </div>
-          )}
 
           {/* Tab 1: Review & Decision */}
-          {canReview && activeTab === "review" && (
+          {activeTab === "review" && (
             <div className="space-y-4">
               
               {/* Quick 1-Click Status Selection Pills */}
@@ -552,7 +557,6 @@ export function ApplicationDetailDialog({
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={busy}
                   onClick={() => onOpenChange(false)}
                   className="text-xs"
                 >
@@ -562,7 +566,6 @@ export function ApplicationDetailDialog({
                   type="button"
                   size="sm"
                   onClick={handleSave}
-                  disabled={busy}
                   className="text-xs font-semibold uppercase tracking-wider px-6"
                 >
                   {saving ? "Saving..." : "Save Decision"}
@@ -572,7 +575,7 @@ export function ApplicationDetailDialog({
           )}
 
           {/* Tab 2: Schedule Meet & Greet */}
-          {canReview && activeTab === "interview" && (
+          {activeTab === "interview" && (
             <form onSubmit={handleScheduleInterview} className="space-y-4">
               <div className="p-3 tone-soft tone-info border rounded-lg text-xs">
                 Scheduling a Meet & Greet moves a submitted application to <strong>Under Review</strong> (any other status stays as it is) and adds the session to the applicant&apos;s live tracking dashboard. The invitation email goes out only if the box below is ticked.
@@ -662,7 +665,6 @@ export function ApplicationDetailDialog({
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={busy}
                   onClick={() => onOpenChange(false)}
                   className="text-xs"
                 >
@@ -670,7 +672,6 @@ export function ApplicationDetailDialog({
                 </Button>
                 <Button
                   type="submit"
-                  disabled={busy}
                   size="sm"
                   className="text-xs font-semibold uppercase tracking-wider px-6 gap-1.5"
                 >
@@ -689,7 +690,7 @@ export function ApplicationDetailDialog({
           )}
 
           {/* Tab 3: Record Home Visit */}
-          {canReview && activeTab === "homeVisit" && (
+          {activeTab === "homeVisit" && (
             <form onSubmit={handleRecordHomeVisit} className="space-y-4">
               <div className="p-3 tone-soft tone-info border rounded-lg text-xs">
                 Record the pre-adoption home visit once it has taken place. It lights the
@@ -735,7 +736,6 @@ export function ApplicationDetailDialog({
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={busy}
                   onClick={() => onOpenChange(false)}
                   className="text-xs"
                 >
@@ -743,7 +743,6 @@ export function ApplicationDetailDialog({
                 </Button>
                 <Button
                   type="submit"
-                  disabled={busy}
                   size="sm"
                   className="text-xs font-semibold uppercase tracking-wider px-6 gap-1.5"
                 >
@@ -759,6 +758,8 @@ export function ApplicationDetailDialog({
                 </Button>
               </div>
             </form>
+          )}
+          </fieldset>
           )}
         </div>
       </DialogContent>

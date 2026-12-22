@@ -413,20 +413,59 @@ describe("the board after a change", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
-  it("keeps unsaved review notes when a home visit is recorded", async () => {
+  it("stays open after a home visit, keeping what is unsaved on the other tabs", async () => {
     actions.recordApplicationHomeVisit.mockReset().mockResolvedValue({ success: true });
     render(boardOf([APPLICATION]));
     const user = setupUser();
     const dialog = await openDetail();
-    await user.type(within(dialog).getByLabelText(/Internal Review Notes/i), "Yard is fenced.");
-    await user.click(within(dialog).getByRole("button", { name: /^Home Visit$/i }));
-    await user.click(within(dialog).getByRole("button", { name: /Record Home Visit/i }));
+    const tab = (name: RegExp) => user.click(within(dialog).getByRole("button", { name }));
+    await tab(/Schedule Meet & Greet/i);
+    await user.type(within(dialog).getByLabelText(/Coordinator Instructions/i), "Bring the dog.");
+    await tab(/^Home Visit$/i);
+    await tab(/Record Home Visit/i);
     await within(dialog).findByText(/Home visit recorded/);
 
-    // Past the 800 ms after which a recorded visit closes the dialog when nothing is unsaved.
+    // Past the 800 ms after which a scheduled meeting closes the dialog.
     await act(async () => new Promise((resolve) => setTimeout(resolve, 900)));
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: /^Review/i }));
-    expect(screen.getByLabelText(/Internal Review Notes/i)).toHaveValue("Yard is fenced.");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await tab(/Schedule Meet & Greet/i);
+    expect(within(dialog).getByLabelText(/Coordinator Instructions/i)).toHaveValue("Bring the dog.");
+  });
+
+  it("takes no input or second request from a save until the dialog closes", async () => {
+    let answer: (value: { success: true }) => void = () => undefined;
+    actions.updateApplicationStatus.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    render(boardOf([APPLICATION]));
+    const user = setupUser();
+    const dialog = await openDetail();
+    await user.click(within(dialog).getByRole("button", { name: /Save Decision/i }));
+
+    const controls = () => [
+      within(dialog).getByLabelText(/Internal Review Notes/i),
+      within(dialog).getByRole("button", { name: /^Home Visit$/i }),
+    ];
+    for (const control of controls()) expect(control).toBeDisabled();
+    await act(async () => answer({ success: true }));
+    expect(within(dialog).getByText(/saved successfully/i)).toBeInTheDocument();
+    for (const control of controls()) expect(control).toBeDisabled();
+  });
+
+  it("does not offer a refused status as the open application's own", async () => {
+    let refuseFirst: (value: { success: false; error: string }) => void = () => undefined;
+    actions.updateApplicationStatus
+      .mockReturnValueOnce(new Promise((resolve) => (refuseFirst = resolve)))
+      .mockReturnValueOnce(new Promise(() => undefined));
+    render(boardOf([APPLICATION, SIBLING]));
+    const user = setupUser();
+    await user.selectOptions(rowStatusFor("Sarah Tan"), "REJECTED");
+    // Still pending, which keeps the refused change on the board (React ends both together).
+    await user.selectOptions(rowStatusFor("Ahmad Razak"), "UNDER_REVIEW");
+    await act(async () => refuseFirst({ success: false, error: "Refused by the server." }));
+
+    await user.click(screen.getAllByRole("button", { name: /View/i })[0]);
+
+    const pill = within(screen.getByRole("dialog")).getByRole("button", { name: /^Submitted$/i });
+    expect(pill).toHaveAttribute("aria-pressed", "true");
   });
 
   it("keeps the status and notes the reviewer entered when the server's copy changes", async () => {
