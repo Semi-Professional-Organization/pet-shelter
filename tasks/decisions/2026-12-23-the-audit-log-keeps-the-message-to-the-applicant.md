@@ -9,15 +9,18 @@ existed nowhere.
 
 `updateApplicationStatus` hands the message to `atomicUpdateApplicationStatus`, which writes it as
 `applicantMessage` in the details of the decision's `APPLICATION_STATUS_*` entry, beside `notes`. It is
-kept only when an email is to be sent: with the email box unticked the applicant was told nothing.
+kept only when the email box is ticked: unticked, the applicant was to be told nothing.
 
 - **Not on the application.** A message kept beside the review notes is one more column a later reader
   could show on the public tracker. The audit log has no public reader.
 - **Who can read it:** members with VIEW_AUDIT_LOG, in the audit viewer and its CSV export. The same
   entry already held the review notes.
-- **The entry says what was to be sent, not that it arrived.** A refused send has its own EMAIL_FAILED
-  entry for the same application. The dialog still reports only that the review was saved, and
-  resending is by hand from the kept text.
+- **The entry says what was to be sent, not that it arrived.** A send the provider refused has its
+  own EMAIL_FAILED entry for the same application; one cut off with the request has neither that nor
+  EMAIL_SENT (`tasks/open/application-emails-can-be-cut-off-with-the-request.md`). The dialog still
+  reports only that the review was saved, and resending is by hand from the kept text.
+- **Reading it back has limits**, recorded in
+  `tasks/open/a-kept-applicant-message-is-hard-to-read-back.md`.
 - **No backfill.** Messages sent before this are only in the email provider's log.
 
 Pinned by `tests/integration/reviewNotesStayWithTheReviewers.test.ts`.

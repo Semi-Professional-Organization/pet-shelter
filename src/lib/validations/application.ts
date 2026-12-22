@@ -79,7 +79,10 @@ export const updateApplicationStatusSchema = z.object({
   /** The reviewers' own notes, stored on the application and never sent to the applicant. */
   adminReviewNotes: z.string().optional(),
   notifyApplicant: z.boolean().optional(),
-  /** Written for the applicant: emailed with the decision when `notifyApplicant`, never stored. */
+  /**
+   * Written for the applicant: emailed with the decision when `notifyApplicant`, and then kept in
+   * the decision's audit entry, never on the application.
+   */
   applicantMessage: z.string().trim().max(2000).optional(),
 });
 

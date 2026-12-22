@@ -140,6 +140,28 @@ describe("the kept copy of the message to the applicant", () => {
     expect(decisionEntry()?.details?.applicantMessage).toBe("See you on Saturday");
   });
 
+  it("is kept when the application could not be read, and so no email could go", async () => {
+    // Outside strict persistence, which refuses the save, the action's failed read serves the
+    // mirror, here without the row; the status transaction then reads it and commits (review
+    // round 1 of #365).
+    vi.stubEnv("STRICT_PERSISTENCE", "false");
+    vi.stubEnv("DATABASE_URL", "postgresql://double.invalid/never-dialled");
+    databaseHolds(ROW);
+    double.adoptionApplication.findUnique.mockRejectedValueOnce(new Error("connection reset"));
+    await signInAs("COORDINATOR");
+
+    const result = await updateApplicationStatus({
+      id: ROW.id,
+      status: "UNDER_REVIEW",
+      notifyApplicant: true,
+      applicantMessage: "See you on Saturday",
+    });
+
+    expect(result).toEqual({ success: true });
+    expect(sendApplicationStatusUpdateEmail).not.toHaveBeenCalled();
+    expect(decisionEntry()?.details?.applicantMessage).toBe("See you on Saturday");
+  });
+
   it("is not kept when no email was to be sent, since the applicant was told nothing", async () => {
     databaseHolds(ROW);
     await signInAs("COORDINATOR");

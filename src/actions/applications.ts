@@ -382,7 +382,7 @@ export async function updateApplicationStatus(
     // database or it is down, and after an empty read the mirror holds only fixtures (#206).
     const existingApp = await findServerApplicationByIdAsync(validated.id);
 
-    const willEmail = existingApp && validated.notifyApplicant !== false;
+    const notifyApplicant = validated.notifyApplicant !== false;
     const applicantMessage = validated.applicantMessage || undefined;
 
     const result = await atomicUpdateApplicationStatus(
@@ -390,7 +390,7 @@ export async function updateApplicationStatus(
       validated.status,
       validated.adminReviewNotes,
       session,
-      willEmail ? applicantMessage : undefined
+      notifyApplicant ? applicantMessage : undefined
     );
 
     if (!result.success) {
@@ -401,7 +401,7 @@ export async function updateApplicationStatus(
     // the message written for them, never the review notes saved above: those are the
     // reviewers' own (owner's decision on PR #334, 2026-12-18). The audit entry written above keeps
     // a copy of the message, since a failed send is not reported here.
-    if (willEmail) {
+    if (existingApp && notifyApplicant) {
       const updatedApp: AdoptionApplicationRecord = {
         ...existingApp,
         status: validated.status,
