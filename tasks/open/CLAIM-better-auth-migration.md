@@ -121,3 +121,5 @@ assertions, less the `authMethod` field that no longer exists. A4 is now MEASURE
 `[security/secrets]`. With `ADMIN_SECRET_KEY` still set and a cookie equal to it, `POST /api/upload`
 answers 403. The four cases that present the cookie failed against the old code, which archived the
 pet and stored the file.
+
+**Settles when:** step 5 of the plan has merged, or a kill condition fires and the plan is dropped.

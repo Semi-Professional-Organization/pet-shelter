@@ -46,7 +46,9 @@ of the `users` table changed only as in the appendix (two roles and two statuses
 - **`proxy.ts`** asks for the session instead of unsealing the cookie.
 - **No database** (tests, offline development): the memory adapter, seeded from
   `INITIAL_STAFF_USERS`. Production never takes this path.
-- **Secrets:** a new `BETTER_AUTH_SECRET`, checked by `assertSecretsConfigured` like the others.
+- **Secrets:** a new `BETTER_AUTH_SECRET`, checked by `assertSecretsConfigured` as a feature's
+  secret, with a `disables`: a bad one closes staff sign-in and is logged, and the public site keeps
+  serving (`tasks/decisions/2026-10-27-only-the-session-secret-can-stop-the-boot.md`).
 
 ## Existing protections that must survive
 
@@ -72,8 +74,9 @@ Each needs a test that fails if it is lost.
    appendix), `rollback.sql` and a rehearsal, plus the Prisma models. No behaviour changes. The
    owner applies it to production **before** merging, because `main` deploys on merge.
 3. **Switch sign-in.** The design above. Until step 5, every password write (invitation accepted)
-   writes **both** `users.passwordHash` and the account row. Run the backfill again just before
-   merging. The Playwright fixture, which signs its own cookie today, signs in for real.
+   writes **both** `users.passwordHash` and the account row, and so does the seed. Run the backfill
+   again just before merging and once more when the new build is live, for a password set on the old
+   build in between. The Playwright fixture, which signs its own cookie today, signs in for real.
    Everyone signs in once more after the deploy.
 4. **Password reset and "sign out everywhere"**, sent through Resend, with the reset also writing
    `users.passwordHash`. This also closes the invited-then-suspended dead end in
@@ -85,6 +88,7 @@ Each needs a test that fails if it is lost.
 
 Through step 4, promote the previous build. Old code reads `users.passwordHash`, which is still
 current because every write goes to both places. The new tables sit unused. People sign in again.
+The old build writes only `users.passwordHash`, so run the backfill again after going forward.
 Step 5 is the one-way door: it drops the column, and needs its own go.
 
 ## What would stop the work

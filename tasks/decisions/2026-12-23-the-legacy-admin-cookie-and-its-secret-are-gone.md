@@ -21,8 +21,8 @@ actor `legacy-admin-token`, or `authMethod` in an upload's details.
 
 Three options were on the table since 2026-08-28:
 
-- **Drop it (chosen).** Nothing reads it, and its production value sits in `.env.production.enc` with
-  a rotation outstanding. A secret that unlocks nothing needs no rotation.
+- **Drop it (chosen).** Nothing in the code reads it, and its production value sits in
+  `.env.production.enc` with a rotation outstanding. Retiring it is cheaper than rotating it.
 - **Keep it required at boot.** A deployment would report a missing secret that nothing uses.
 - **Keep the accessor, unchecked.** The same as dropping it, with a function left to explain.
 
@@ -41,5 +41,9 @@ can expire and be revoked. Restoring this cookie would bring back all three faul
 
 ## Left for the operator
 
-Delete `ADMIN_SECRET_KEY` from the hosting dashboard once this is deployed, and drop its line from
-`.env.production.enc` the next time that file is re-encrypted. Neither is urgent.
+- **Check the older production deployments.** Each keeps the code and the variables it was built
+  with, so one from before this change still accepts the cookie at its own address, and changing the
+  dashboard does not reach it. Confirm that Vercel's Deployment Protection covers those addresses, or
+  delete the deployments once they are no longer wanted for a rollback.
+- Delete `ADMIN_SECRET_KEY` from the hosting dashboard once this is deployed, and drop its line from
+  `.env.production.enc` the next time that file is re-encrypted. Neither is urgent.

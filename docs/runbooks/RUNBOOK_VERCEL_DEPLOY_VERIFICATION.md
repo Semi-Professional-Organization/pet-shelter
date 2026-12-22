@@ -31,9 +31,9 @@ each function's cold start, so load a page first, then search.
 > with an access request that a Super Admin approves on `/admin/members`, so nothing reads the
 > variable. Once #322 is deployed, delete it from every Vercel environment (Settings → Environment
 > Variables). Leaving it set is harmless: the boot neither checks nor logs it. A build from
-> before #322 still reads it, so if production is rolled back to one, set it again (16+ random
-> characters) or that build refuses staff sign-up and logs why at boot. That rollback also needs
-> the migration's `rollback.sql`
+> before #322 still reads it: an Instant Rollback keeps the value that deployment was built with,
+> and a redeploy of the old code needs it set again (16+ random characters), or that build refuses
+> staff sign-up and logs why at boot. Either way back also needs the migration's `rollback.sql`
 > ([RUNBOOK_RELEASE_AND_ROLLBACK.md §4](RUNBOOK_RELEASE_AND_ROLLBACK.md#4-rolling-back-the-database)).
 
 > **`ADMIN_SECRET_KEY` is retired.** The `admin_session` cookie it unlocked was removed on
@@ -43,7 +43,8 @@ each function's cold start, so load a page first, then search.
 > **An older deployment still accepts the cookie, with the key it was built with.** Vercel fixes a
 > deployment's variables when it is created, so deleting the variable does not reach one that
 > already exists, and an Instant Rollback to one brings the cookie back. After such a rollback, go
-> forward again as soon as the reason for it is fixed.
+> forward again as soon as the reason for it is fixed. The same deployments also answer at their own
+> addresses, so confirm Deployment Protection covers those, or delete the ones no longer wanted.
 
 ---
 
