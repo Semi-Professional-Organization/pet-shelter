@@ -12,8 +12,9 @@
 --   3. The same way when going forward again after a rollback of step 3. First, before that build is
 --      live, run DELETE FROM "public"."auth_sessions"; or somebody who signed out on the old build is
 --      signed in again.
--- Run it no earlier than that: nothing reads the copy before step 3, so an early one can only go
--- stale.
+-- Run it on production no earlier than that: nothing reads the copy before step 3, so an early one can
+-- only go stale. The branch Vercel previews use needs it before anybody can sign in to the step 3
+-- preview.
 --
 -- It adds missing rows and never changes an existing one. That covers every password the old build
 -- can set, because it sets one only when an invitation is accepted. A password changed by hand in

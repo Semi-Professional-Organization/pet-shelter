@@ -41,6 +41,8 @@ const ddl = (schema) =>
   execFileSync(process.execPath, [prismaCli, "migrate", "diff", "--from-empty", "--to-schema", schema, "--script"], {
     cwd: REPO,
     stdio: ["ignore", "pipe", "pipe"],
+    // Without this, prisma.config.ts takes the URL in .env.local: production, in the main checkout.
+    env: { ...process.env, DATABASE_URL: "postgresql://nobody@127.0.0.1:1/nothing" },
   })
     .toString()
     // prisma.config.ts loads dotenv, which prints its banner to stdout. No database is

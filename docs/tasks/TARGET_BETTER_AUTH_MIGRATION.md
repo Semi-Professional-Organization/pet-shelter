@@ -90,7 +90,7 @@ Each needs a test that fails if it is lost.
 ## What steps 2 to 5 must also do
 
 Found on 2026-12-23 by the step 3 spike and by reading the code. Each was run on a throwaway database
-or read in the source; none is built.
+or read in the source. Only step 2 is built.
 
 **Step 2, the schema**
 
@@ -102,6 +102,8 @@ or read in the source; none is built.
 
 - **Owner, before it merges:** set `BETTER_AUTH_SECRET` in Vercel, for production and preview.
   Without it the site serves and no member can sign in.
+- **Owner, to try the pull request's preview:** run `backfill.sql` and `verify-backfill.sql` on the
+  branch Vercel previews use. Without the copied rows nobody can sign in there.
 - Better Auth returns the raw session token with the session. Copy out only id, email, name, role and
   expiry, because the browser keeps what sign-in returns in `localStorage`.
 - Set `expiresIn` to 24 hours, `disableSessionRefresh`, and the cookie's name and `secure` flag.
@@ -177,8 +179,8 @@ or read in the source; none is built.
 
 Through step 4, promote the previous build. Old code reads `users.passwordHash`, which is still
 current because every write goes to both places. The new tables sit unused. People sign in again.
-The old build writes only `users.passwordHash`, so run the backfill again after going forward. Empty
-`auth_sessions` before going forward: the old build ends none of those sessions, so somebody who signed
+The old build writes only `users.passwordHash`, so run the backfill just before going forward and again
+after. Empty `auth_sessions` before going forward: the old build ends none of those sessions, so somebody who signed
 out there would be signed in again.
 Step 5 is the one-way door, and needs its own go. It closes when the build that stops writing
 `users.passwordHash` goes live, not when the column is dropped: from then on an older build finds no
