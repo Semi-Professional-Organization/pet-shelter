@@ -60,6 +60,8 @@ interface ApplicationDetailDialogProps {
    * included, so the dialog reports and writes nothing to the board itself.
    */
   application: AdoptionApplicationRecord | null;
+  /** A change to this application is still in flight, so the form waits for the row it leaves. */
+  changing: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /**
@@ -83,6 +85,7 @@ interface ApplicationDetailDialogProps {
 
 export function ApplicationDetailDialog({
   application,
+  changing,
   open,
   onOpenChange,
   onUpdateStatus,
@@ -440,7 +443,7 @@ export function ApplicationDetailDialog({
           {/* One switch for every control, from a submit until the answer, or the close after it: what
               is typed or sent in between would be lost with the dialog. */}
           {canReview && (
-          <fieldset disabled={busy || closing} className="min-w-0 space-y-6">
+          <fieldset disabled={busy || closing || changing} className="min-w-0 space-y-6">
           {/* Tab Navigation */}
           <div className="border-b border-border flex gap-4 pt-2">
             <button

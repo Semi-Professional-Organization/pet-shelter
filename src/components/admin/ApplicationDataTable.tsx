@@ -61,6 +61,7 @@ export function ApplicationDataTable({
     statusFilter,
     sorting,
     activeAppForDetail,
+    isActiveAppChanging,
     isDetailOpen,
     deleteCandidate,
     statusError,
@@ -368,6 +369,7 @@ export function ApplicationDataTable({
       {/* Review Dialog */}
       <ApplicationDetailDialog
         application={activeAppForDetail}
+        changing={isActiveAppChanging}
         open={isDetailOpen}
         onOpenChange={setIsDetailOpen}
         onUpdateStatus={handleUpdateStatusWithNotes}

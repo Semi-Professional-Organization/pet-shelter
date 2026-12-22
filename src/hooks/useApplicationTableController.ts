@@ -52,7 +52,7 @@ function applyBoardChange(
  * **The server's list is the board's state, after every change as before the first.** Each
  * action here calls `revalidatePath("/admin/applications")`, which in a Server Function sends
  * the page's fresh render with the answer, so `initialApplications` is the server's list again
- * once a request settles. A change shows at once as an optimistic overlay on that list, for its
+ * once a request it accepted settles; a refusal sends no list, and leaves the one before it. A change shows at once as an optimistic overlay on that list, for its
  * own row (`useOptimistic`); then the overlay falls away and the server's rows show.
  *
  * ceiling: React ends all pending async transitions together, so a refused change stays on
@@ -83,6 +83,10 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
   // hold one the server refused.
   const [activeAppId, setActiveAppId] = useState<string | null>(null);
   const activeAppForDetail = activeAppId ? (initialApplications.find((app) => app.id === activeAppId) ?? null) : null;
+  // A change to that row has not settled: the overlay's row is not the server's own. Until it does,
+  // the server's status may be one the reviewer has already changed, so nothing may be saved over it.
+  const isActiveAppChanging =
+    activeAppForDetail !== null && applications.find((app) => app.id === activeAppId) !== activeAppForDetail;
   const setActiveAppForDetail = (app: AdoptionApplicationRecord | null) => setActiveAppId(app?.id ?? null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [deleteCandidate, setDeleteCandidate] = useState<AdoptionApplicationRecord | null>(null);
@@ -195,6 +199,7 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
       statusFilter,
       sorting,
       activeAppForDetail,
+      isActiveAppChanging,
       isDetailOpen,
       deleteCandidate,
       statusError,

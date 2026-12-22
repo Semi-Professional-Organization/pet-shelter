@@ -450,6 +450,25 @@ describe("the board after a change", () => {
     for (const control of controls()) expect(control).toBeDisabled();
   });
 
+  /** Review round 15 of #334: a save made meanwhile sent the row's old status, undoing the change. */
+  it("takes no decision on an application while its own quick change is in flight", async () => {
+    let answer: (value: { success: true }) => void = () => undefined;
+    actions.updateApplicationStatus.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const view = render(boardOf([APPLICATION, SIBLING]));
+    const user = setupUser();
+    await user.selectOptions(rowStatusFor("Sarah Tan"), "UNDER_REVIEW");
+    await user.click(screen.getAllByRole("button", { name: /View/i })[0]);
+    const save = () => within(screen.getByRole("dialog")).getByRole("button", { name: /Save Decision/i });
+    expect(save()).toBeDisabled();
+
+    view.rerender(boardOf([{ ...APPLICATION, status: "UNDER_REVIEW" }, SIBLING]));
+    await act(async () => answer({ success: true }));
+
+    await waitFor(() => expect(save()).toBeEnabled());
+    const pill = within(screen.getByRole("dialog")).getByRole("button", { name: /^Under Review$/i });
+    expect(pill).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("does not offer a refused status as the open application's own", async () => {
     let refuseFirst: (value: { success: false; error: string }) => void = () => undefined;
     actions.updateApplicationStatus
