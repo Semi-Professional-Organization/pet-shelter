@@ -13,29 +13,28 @@ export const isForeign = (label) => FOREIGN.has(label.toLowerCase());
 
 /** The organization's issue fields this script sets, by the name the file uses for each. */
 export const FIELDS = { priority: "Priority", effort: "Effort" };
-const KEYS = ["type", ...Object.keys(FIELDS), "labels"];
+const VALUES = ["type", ...Object.keys(FIELDS)];
+const KEYS = [...VALUES, "labels"];
 
 const byName = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const sorted = (labels) => [...labels].sort(byName);
-const sameLabels = (a, b) => a.length === b.length && sorted(a).every((label, index) => label === sorted(b)[index]);
 
 /** What an issue holds, as the file states it: foreign labels left out, unset values left out. */
 export function entryOf(issue) {
   const entry = {};
-  for (const key of ["type", ...Object.keys(FIELDS)]) if (issue[key]) entry[key] = issue[key];
+  for (const key of VALUES) if (issue[key]) entry[key] = issue[key];
   entry.labels = sorted(issue.labels.filter((label) => !isForeign(label)));
   return entry;
 }
 
-/**
- * Refuses a file that cannot be applied as written, naming every problem at once. `catalog` is what
- * GitHub offers: `{ types, priority, effort, labels }`, each a list of names, matched exactly.
- */
-export function validateConfig(config, catalog) {
+const refuse = (errors) => {
+  if (errors.length > 0) throw new Error(`${CONFIG_PATH} is invalid:\n  ${errors.join("\n  ")}`);
+};
+
+function shapeErrors(config) {
   const issues = config?.issues;
-  if (!issues || typeof issues !== "object" || Array.isArray(issues)) throw new Error(`${CONFIG_PATH} needs an "issues" object`);
+  if (!issues || typeof issues !== "object" || Array.isArray(issues)) return ['needs an "issues" object'];
   const errors = Object.keys(config).filter((key) => !["$comment", "issues"].includes(key)).map((key) => `unknown field "${key}"`);
-  const offered = { type: catalog.types, priority: catalog.priority, effort: catalog.effort };
   for (const [number, entry] of Object.entries(issues)) {
     const where = `#${number}`;
     if (!/^[1-9]\d*$/.test(number)) errors.push(`${where} is not an issue number`);
@@ -44,21 +43,43 @@ export function validateConfig(config, catalog) {
       continue;
     }
     for (const key of Object.keys(entry)) if (!KEYS.includes(key)) errors.push(`${where}: unknown field "${key}"`);
+    if (!Array.isArray(entry.labels)) errors.push(`${where}: needs a "labels" list`);
+    else for (const label of entry.labels) if (typeof label !== "string") errors.push(`${where}: label ${JSON.stringify(label)} is not text`);
+  }
+  return errors;
+}
+
+/**
+ * Refuses a file `--pull` could not rewrite without losing something: a mistyped field would be
+ * dropped from it silently. Values are not checked, so a pull still works after a label is renamed.
+ */
+export function validateShape(config) {
+  refuse(shapeErrors(config));
+  return config;
+}
+
+/**
+ * Refuses a file that cannot be applied as written, naming every problem at once. `catalog` is what
+ * GitHub offers: `{ types, priority, effort, labels }`, each a list of names, matched exactly.
+ */
+export function validateConfig(config, catalog) {
+  const errors = shapeErrors(config);
+  const offered = { type: catalog.types, priority: catalog.priority, effort: catalog.effort };
+  for (const [number, entry] of Object.entries(config?.issues ?? {})) {
+    const where = `#${number}`;
     for (const [key, values] of Object.entries(offered)) {
-      if (entry[key] !== undefined && !values.includes(entry[key])) errors.push(`${where}: ${key} ${JSON.stringify(entry[key])} is not one of ${values.join(", ")}`);
+      const value = entry?.[key] ?? null;
+      if (value !== null && !values.includes(value)) errors.push(`${where}: ${key} ${JSON.stringify(value)} is not one of ${values.join(", ")}`);
     }
-    if (!Array.isArray(entry.labels)) {
-      errors.push(`${where}: needs a "labels" list`);
-      continue;
-    }
-    for (const label of entry.labels) {
-      if (typeof label !== "string") errors.push(`${where}: label ${JSON.stringify(label)} is not text`);
-      else if (isForeign(label)) errors.push(`${where}: label "${label}" belongs to another script`);
+    if (!Array.isArray(entry?.labels)) continue;
+    const labels = entry.labels.filter((label) => typeof label === "string");
+    for (const label of labels) {
+      if (isForeign(label)) errors.push(`${where}: label "${label}" belongs to another script`);
       else if (!catalog.labels.includes(label)) errors.push(`${where}: label "${label}" does not exist`);
     }
-    if (new Set(entry.labels).size !== entry.labels.length) errors.push(`${where}: a label is listed twice`);
+    if (new Set(labels).size !== labels.length) errors.push(`${where}: a label is listed twice`);
   }
-  if (errors.length > 0) throw new Error(`${CONFIG_PATH} is invalid:\n  ${errors.join("\n  ")}`);
+  refuse(errors);
   return config;
 }
 
@@ -78,7 +99,13 @@ export function gaps(entry, { hasChildren }) {
   return missing;
 }
 
-/** Compares the file with GitHub's open issues. Group parents are the grouping script's, and skipped. */
+/**
+ * Compares the file with GitHub's open issues. Group parents are the grouping script's, and skipped.
+ *
+ * Nothing is taken away by omission: a value the file leaves out is left as GitHub has it, `null`
+ * clears it, and an entry with a gap removes no labels. Otherwise the bare entry a pull writes for a
+ * new issue would wipe whatever a person set on it before the next apply.
+ */
 export function planFields(config, issues) {
   const managed = issues.filter((issue) => !hasGroupLabel(issue.labels));
   const byNumber = new Map(managed.map((issue) => [issue.number, issue]));
@@ -92,18 +119,21 @@ export function planFields(config, issues) {
     }
     const missing = gaps(want, issue);
     if (missing.length > 0) notes.push(`#${key} lacks ${missing.join(", ")}.`);
+    if (issue.hasChildren && (want.effort || want.labels.some((label) => label.startsWith("model/")))) {
+      notes.push(`#${key} has sub-issues, so its effort and model/ label belong on them.`);
+    }
     const have = entryOf(issue);
     const changes = [];
-    for (const field of ["type", ...Object.keys(FIELDS)]) {
-      if (want[field] !== have[field]) changes.push({ field, from: have[field] ?? null, to: want[field] ?? null });
+    for (const field of VALUES) {
+      const to = want[field];
+      const from = have[field] ?? null;
+      if (to === undefined) {
+        if (from !== null) notes.push(`#${key} has ${field} "${from}" on GitHub, which the file does not state; --pull ${key} takes it, null clears it.`);
+      } else if (to !== from) changes.push({ field, from, to });
     }
-    if (!sameLabels(want.labels, have.labels)) {
-      changes.push({
-        field: "labels",
-        add: sorted(want.labels.filter((label) => !have.labels.includes(label))),
-        remove: have.labels.filter((label) => !want.labels.includes(label)),
-      });
-    }
+    const add = sorted(want.labels.filter((label) => !have.labels.includes(label)));
+    const remove = missing.length > 0 ? [] : have.labels.filter((label) => !want.labels.includes(label));
+    if (add.length + remove.length > 0) changes.push({ field: "labels", add, remove });
     if (changes.length > 0) actions.push({ number: issue.number, id: issue.id, changes });
   }
   actions.sort((a, b) => a.number - b.number);

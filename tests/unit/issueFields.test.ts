@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { readFileSync } from "fs";
 import { resolve } from "path";
 import { fileURLToPath } from "url";
-import { CONFIG_PATH, formatConfig, gaps, planFields, pull, validateConfig } from "../../scripts/lib/issueFields.mjs";
+import { CONFIG_PATH, formatConfig, gaps, planFields, pull, validateConfig, validateShape } from "../../scripts/lib/issueFields.mjs";
 import { applyAction, readCatalog, readIssues } from "../../scripts/issue-fields.mjs";
 
 /** Tests for `scripts/issue-fields.mjs`. Nothing here reaches GitHub. */
@@ -43,9 +43,22 @@ describe("planFields", () => {
     ]);
   });
 
-  it("clears a value the file leaves out", () => {
-    const rest = { ...entry, effort: undefined };
-    expect(planFields({ issues: { 1: rest } }, [issue()]).actions[0].changes).toEqual([{ field: "effort", from: "S", to: null }]);
+  it("clears a value only where the file says null, and notes one it leaves out", () => {
+    expect(planFields({ issues: { 1: { ...entry, effort: null } } }, [issue()]).actions[0].changes).toEqual([{ field: "effort", from: "S", to: null }]);
+    const left = planFields({ issues: { 1: { ...entry, effort: undefined } } }, [issue()]);
+    expect(left.actions).toEqual([]);
+    expect(left.notes).toEqual([expect.stringContaining("#1 lacks an effort"), expect.stringContaining('has effort "S" on GitHub')]);
+  });
+
+  it("takes nothing away for an entry that is not finished", () => {
+    const pulled = { labels: [] };
+    expect(planFields({ issues: { 1: pulled } }, [issue()]).actions).toEqual([]);
+    const partial = planFields({ issues: { 1: { labels: ["area/ui"] } } }, [issue()]);
+    expect(partial.actions[0].changes).toEqual([{ field: "labels", add: ["area/ui"], remove: [] }]);
+  });
+
+  it("notes an issue with sub-issues that still carries an effort or a model", () => {
+    expect(planFields({ issues: { 1: entry } }, [issue({ hasChildren: true })]).notes).toEqual([expect.stringContaining("#1 has sub-issues")]);
   });
 
   it("skips group parents, reports open issues the file lacks, and notes closed ones it lists", () => {
@@ -72,8 +85,15 @@ describe("validateConfig", () => {
   it("names every problem at once", () => {
     const bad = { issues: { 1: { type: "bug", labels: ["nope", "ledger", "area/db", "area/db"] }, x: { labels: [], colour: "red" } } };
     expect(() => validateConfig(bad, catalog)).toThrow(
-      /type "bug"[\s\S]*"nope" does not exist[\s\S]*"ledger" belongs to another script[\s\S]*listed twice[\s\S]*#x is not an issue number[\s\S]*unknown field "colour"/,
+      /#x is not an issue number[\s\S]*unknown field "colour"[\s\S]*type "bug"[\s\S]*"nope" does not exist[\s\S]*"ledger" belongs to another script[\s\S]*listed twice/,
     );
+  });
+});
+
+describe("validateShape", () => {
+  it("refuses what a pull would drop or trip over, without needing GitHub's lists", () => {
+    expect(() => validateShape({ issues: { 57: { Priority: "High", labels: [] }, 58: { type: "Bug" } } })).toThrow(/#57: unknown field "Priority"[\s\S]*#58: needs a "labels" list/);
+    expect(() => validateShape({ issues: { 57: { effort: null, labels: ["anything"] } } })).not.toThrow();
   });
 });
 
@@ -90,25 +110,31 @@ describe("pull", () => {
 });
 
 describe("applyAction", () => {
-  it("sends the whole label list back with other scripts' labels in it, and field values as option ids", () => {
+  it("adds and removes only the planned labels, and sends field values as option ids", () => {
     const send = vi.fn().mockReturnValue({ data: {} });
-    const from = issue({ type: "Task", priority: "Low", labels: ["ledger", "area/ui", "model/opus"] });
-    const [action] = planFields({ issues: { 1: { ...entry, effort: undefined } } }, [from]).actions;
-    applyAction(send, "o/r", action, from, catalog);
-    expect(send.mock.calls[0]).toEqual(["PATCH", "repos/o/r/issues/1", { type: "Bug", labels: ["ledger", "model/opus", "area/db"] }]);
-    expect(send.mock.calls[1]).toEqual([
-      "POST",
-      "graphql",
-      expect.objectContaining({
-        variables: { issueId: "I_1", issueFields: [{ fieldId: "F_priority", singleSelectOptionId: "O_high" }, { fieldId: "F_effort", delete: true }] },
-      }),
+    const from = issue({ type: "Task", priority: "Low", labels: ["ledger", "good first issue", "model/opus"] });
+    const [action] = planFields({ issues: { 1: { ...entry, effort: null } } }, [from]).actions;
+    // An entry with a gap removes nothing, so plan the removal by hand.
+    Object.assign(action.changes.find((change: { field: string }) => change.field === "labels") ?? {}, { remove: ["good first issue"] });
+    applyAction(send, "o/r", action, catalog);
+    expect(send.mock.calls).toEqual([
+      ["PATCH", "repos/o/r/issues/1", { type: "Bug" }],
+      ["POST", "repos/o/r/issues/1/labels", { labels: ["area/db"] }],
+      ["DELETE", "repos/o/r/issues/1/labels/good%20first%20issue"],
+      [
+        "POST",
+        "graphql",
+        expect.objectContaining({
+          variables: { issueId: "I_1", issueFields: [{ fieldId: "F_priority", singleSelectOptionId: "O_high" }, { fieldId: "F_effort", delete: true }] },
+        }),
+      ],
     ]);
   });
 
   it("stops when GitHub answers a field write with an error", () => {
     const from = issue({ priority: "Low" });
     const [action] = planFields({ issues: { 1: entry } }, [from]).actions;
-    expect(() => applyAction(() => ({ errors: [{ message: "no" }] }), "o/r", action, from, catalog)).toThrow("GitHub: no");
+    expect(() => applyAction(() => ({ errors: [{ message: "no" }] }), "o/r", action, catalog)).toThrow("GitHub: no");
   });
 });
 

@@ -3,7 +3,8 @@
  * Set each open issue's type, Priority, Effort and labels from a file.
  *
  * `.github/issue-fields.json` is the source of truth: a run makes GitHub match it, so a value changed
- * on GitHub is put back unless it is pulled into the file first. Parents and sub-issue links are
+ * on GitHub is put back unless it is pulled into the file first. A value the file leaves out is left
+ * alone; `null` clears it. Parents and sub-issue links are
  * `issue-groups.mjs`'s; the `ledger` and `group` labels belong to the scripts that add them.
  * Rationale: `tasks/decisions/2026-12-23-issue-fields-are-set-from-a-file.md`.
  *
@@ -21,7 +22,8 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { canApply, ghClient } from "./lib/gh.mjs";
 import { invokedAs } from "./lib/invokedAs.mjs";
-import { CONFIG_PATH, FIELDS, formatAction, formatConfig, isForeign, planFields, pull, validateConfig } from "./lib/issueFields.mjs";
+import { CONFIG_PATH, FIELDS, formatAction, formatConfig, planFields, pull, validateConfig, validateShape } from "./lib/issueFields.mjs";
+import { hasGroupLabel } from "./lib/issueGroups/plan.mjs";
 
 const { run, graphql, rest } = ghClient("issue-fields");
 const write = (line = "") => process.stdout.write(`${line}\n`);
@@ -109,23 +111,21 @@ export function readCatalog(ask, { owner, name }) {
   };
 }
 
-/** Writes one issue's changes: type and labels in one call, the organization's fields in another. */
-export function applyAction(send, repo, action, issue, catalog) {
-  const patch = {};
+/** Writes one issue's changes. Labels go one way each, so one added meanwhile by anyone else stays. */
+export function applyAction(send, repo, action, catalog) {
+  const path = `repos/${repo}/issues/${action.number}`;
   const values = [];
   for (const change of action.changes) {
-    if (change.field === "type") patch.type = change.to;
+    if (change.field === "type") send("PATCH", path, { type: change.to });
     else if (change.field === "labels") {
-      // The whole list replaces the old one, so the labels other scripts own are sent back with it.
-      const kept = issue.labels.filter((label) => isForeign(label) || !change.remove.includes(label));
-      patch.labels = [...kept, ...change.add];
+      if (change.add.length > 0) send("POST", `${path}/labels`, { labels: change.add });
+      for (const label of change.remove) send("DELETE", `${path}/labels/${encodeURIComponent(label)}`);
     } else {
       const field = catalog.fields[change.field];
       const option = field.options.find(({ name }) => name === change.to);
       values.push(option ? { fieldId: field.id, singleSelectOptionId: option.id } : { fieldId: field.id, delete: true });
     }
   }
-  if (Object.keys(patch).length > 0) send("PATCH", `repos/${repo}/issues/${action.number}`, patch);
   // Through REST's body, because `gh api graphql -f` cannot carry a list of objects.
   if (values.length > 0) strict(send("POST", "graphql", { query: SET_FIELDS, variables: { issueId: action.id, issueFields: values } }));
 }
@@ -164,7 +164,9 @@ function main(argv) {
   if (mode === "--pull") {
     const missing = take.filter((number) => !issues.some((issue) => issue.number === number));
     if (missing.length > 0) throw new Error(`${missing.map((number) => `#${number}`).join(", ")} not open here; nothing was written`);
-    const current = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : { issues: {} };
+    const parents = issues.filter((issue) => take.includes(issue.number) && hasGroupLabel(issue.labels));
+    if (parents.length > 0) throw new Error(`${parents.map((issue) => `#${issue.number}`).join(", ")} is a group parent, managed by issue-groups.mjs; nothing was written`);
+    const current = existsSync(path) ? validateShape(JSON.parse(readFileSync(path, "utf8"))) : { issues: {} };
     const next = pull(current, issues, take);
     writeFileSync(path, formatConfig(next));
     write(`issue-fields: wrote ${Object.keys(next.issues).length} open issues to ${CONFIG_PATH}`);
@@ -188,10 +190,9 @@ function main(argv) {
   if (plan.actions.length === 0) return;
   if (!canApply(permission)) throw new Error(`--apply needs write access to ${repo}, and this account has ${permission}; nothing was changed`);
 
-  const byNumber = new Map(issues.map((issue) => [issue.number, issue]));
   write();
   for (const action of plan.actions) {
-    applyAction(rest, repo, action, byNumber.get(action.number), catalog);
+    applyAction(rest, repo, action, catalog);
     write(`  set #${action.number}`);
   }
   const after = planFields(config, readIssues(graphql, { owner, name }).issues);

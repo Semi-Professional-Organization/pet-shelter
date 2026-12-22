@@ -9,7 +9,9 @@ Priority, Effort and labels match `.github/issue-fields.json`, the way
 `--apply` from the default branch, then a fresh read that must match.
 
 **The file wins.** A value changed on GitHub is put back on the next `--apply`, unless
-`--pull <number>` takes it into the file first. The dry run shows every such change. *Rejected:*
+`--pull <number>` takes it into the file first. The dry run shows every such change. The file has to
+say so, though: a value it leaves out is left alone and noted, `null` clears one, and an unfinished
+entry removes no labels, so a bare entry for a new issue cannot wipe what a person set on it. *Rejected:*
 filling only empty values, which would leave two places to look for the truth.
 
 **A second script and file.** The grouping planner orders links against GitHub's tree rules; setting
