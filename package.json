@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "format": "eslint --fix",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "node node_modules/@typescript/native/bin/tsc --noEmit",
     "check": "npm run typecheck && npm run lint && npm run docs:check && npm run api:check",
     "arch:check": "node docs/architecture/layer-graph.mjs",
     "docs:check": "node scripts/check-doc-invariants.mjs",
@@ -93,6 +93,7 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@typescript/native": "npm:typescript@^7.1.2",
     "cross-env": "^10.1.0",
     "dotenv": "^18.0.10",
     "eslint": "^10.17.0",
@@ -101,7 +102,7 @@
     "prisma": "^7.10.1",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",
-    "typescript": "^5",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vitest": "^5.1.2"
   },
   "prisma": {

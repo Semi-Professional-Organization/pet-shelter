@@ -105,7 +105,7 @@ Use descriptive branch names:
 
 4. **Type safety**:
    ```bash
-   npx tsc --noEmit
+   npm run typecheck
    ```
    All TypeScript must compile without errors.
 
@@ -164,7 +164,7 @@ npm run commit:hook                           # install the commit-msg hook (opt
 npm run lint -- --fix
 
 # Type-check
-npx tsc --noEmit
+npm run typecheck
 
 # Run tests
 npm test
@@ -243,7 +243,7 @@ Closes #18 — "Add media upload feature"
 Before hitting "Create Pull Request", verify:
 
 - [ ] All tests pass: `npm test`
-- [ ] No TypeScript errors: `npx tsc --noEmit`
+- [ ] No TypeScript errors: `npm run typecheck`
 - [ ] Code is linted: `npm run lint`
 - [ ] Build succeeds: `npm run build`
 - [ ] Commits are atomic and descriptive
