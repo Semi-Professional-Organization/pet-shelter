@@ -338,10 +338,10 @@ export function PetFormDialog({
   const newlyAddedPhotos = galleryImages
     .map((img) => img.url)
     .filter((url) => url && !existingGallery.includes(url));
-  // Never for an archived animal: the dispatcher emails nobody about one, whoever saves.
-  const hasNewsForSponsors =
-    Boolean(editingPet) && !editingPet?.isArchived && newlyAddedPhotos.length > 0;
-  const canNotifySponsors = canEmailSponsors && hasNewsForSponsors;
+  const hasNewsForSponsors = Boolean(editingPet) && newlyAddedPhotos.length > 0;
+  // The dispatcher emails nobody about an archived animal, whoever saves.
+  const isArchived = Boolean(editingPet?.isArchived);
+  const canNotifySponsors = hasNewsForSponsors && canEmailSponsors && !isArchived;
 
   const onSubmit = async (data: PetFormInput) => {
     if (submittedRef.current) return;
@@ -644,12 +644,14 @@ export function PetFormDialog({
                 />
               </div>
 
-              {hasNewsForSponsors && !canEmailSponsors && (
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  Sponsors will not be emailed about photos you add. That needs the{" "}
-                  {SPONSOR_EMAIL_ROLES} role, and only the save that adds a photo can send it.
-                </p>
-              )}
+              {/* Always mounted, so a screen reader announces the text when a photo is added. */}
+              <p role="status" className="text-xs text-muted-foreground leading-relaxed">
+                {hasNewsForSponsors &&
+                  !canNotifySponsors &&
+                  (isArchived
+                    ? "Sponsors will not be emailed about photos added while this animal is archived."
+                    : `Sponsors will not be emailed about photos you add. That needs the ${SPONSOR_EMAIL_ROLES} role, and only the save that adds a photo can send it.`)}
+              </p>
 
               {canNotifySponsors && (
                 <div className="border border-border bg-muted/40 p-4 space-y-3">

@@ -44,7 +44,9 @@ function renderEdit(canEmailSponsors: boolean, pet: Partial<Pet> = {}) {
 }
 
 const notifyCheckbox = () => screen.queryByRole("checkbox", { name: /notify active sponsors/i });
-const notEmailedNote = () => screen.queryByText(/sponsors will not be emailed/i);
+/** In a live region, since it appears while focus is still on the uploader. */
+const notEmailedNote = () =>
+  screen.queryAllByRole("status").find((el) => /sponsors will not be emailed/i.test(el.textContent ?? "")) ?? null;
 
 describe("PetFormDialog and sponsor emails", () => {
   it("offers the email to a member who can send it, and submits the choice", async () => {
@@ -76,13 +78,14 @@ describe("PetFormDialog and sponsor emails", () => {
   });
 
   it.each([true, false])(
-    "says nothing about email for an archived animal, whose sponsors never get one (can email: %s)",
+    "says an archived animal's sponsors are not emailed, whoever saves (can email: %s)",
     async (canEmailSponsors) => {
       const { onSave, user } = renderEdit(canEmailSponsors, { isArchived: true });
 
       await user.click(screen.getByRole("button", { name: /3 more photos/i }));
       expect(notifyCheckbox()).not.toBeInTheDocument();
-      expect(notEmailedNote()).not.toBeInTheDocument();
+      expect(notEmailedNote()).toHaveTextContent(/archived/i);
+      expect(notEmailedNote()).not.toHaveTextContent(/super admin/i);
 
       await user.click(screen.getByRole("button", { name: /update pet profile/i }));
       await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
