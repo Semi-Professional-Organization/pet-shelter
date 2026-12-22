@@ -170,4 +170,67 @@ pull request, or running anything against the production or Preview databases.
 - E7: `rollback.sql` does not bring back the old schema exactly, names included.
 - E8: an existing test passes only by being weakened.
 
+## Build Gate — step 2, expand the schema  ·  lane: GRAVE  ·  branch: feat/better-auth-schema
+
+Written after five testers attacked a draft of the SQL on throwaway databases and before any file of
+this step existed in the repository.
+
+### Phase 0 — frame
+- [x] `Problem:` Better Auth keeps sessions, password hashes and reset tokens in tables this database
+      does not have, and `main` deploys on merge, so step 3 cannot ship before they exist.
+- [x] `Claim:` add three tables and two `users` columns by hand-written SQL that matches Prisma's own
+      DDL, because adding only is what keeps a code rollback safe.
+- [x] `frame-confidence:` high — plan step 2, approved by the owner on 2026-12-23.
+
+### Phase 1 — stack + fences
+- [x] Stack, ordered by which I would rather not be wrong about:
+      A1 [UNKNOWN] how the Neon SQL editor sends a pasted file: as one transaction, or statement by
+      statement — invalidates the design if the file is only safe one way.
+      A2 [ASSERTED] production's `users` table is the one in `main`'s schema — cheap check: the owner's
+      `db:check-drift`, before applying.
+      A3 [MEASURED] `better-auth@1.7.31` needs nothing these models lack (E5, below).
+      A4 [MEASURED] today's code works on the migrated database (E3, below).
+      A5 [MEASURED] deployed first, the new build breaks only the two known actions (E4, below).
+- [x] Memory searched: `20261216_staff_access_requests` and `20261105_drop_receipt_tax_columns`,
+      `lessons/2026-09-03-a-backfill-is-a-deploy-ordered-step-not-a-migration-detail.md`,
+      `lessons/2026-09-11-a-rehearsal-that-resolves-its-target-from-config-rehearses-nothing.md`,
+      `lessons/2026-12-23-sql-that-worked-in-a-spike-is-not-yet-a-migration.md`.
+- [x] Fence sweep: n/a, nothing removed. Two conventions are departed from on purpose: no
+      `BEGIN`/`COMMIT` around the file (A1), and the rollback order is the reverse of #322's.
+
+### Phase 2 — falsification
+- [x] RAW EVIDENCE for A1. It cannot be observed from here, so the design must not depend on it. One
+      `DO` block, with the lock timeout and the advisory lock inside it, sent four ways to PostgreSQL
+      17.12: whole; one session; a new session per statement; inside an outer transaction.
+      Output:
+      ```
+      top-level statements: 1
+      [whole] apply/again/rollback/again errors [0,0,0,0], differences after apply 0, after rollback 0
+      [stmtSession] apply/again/rollback/again errors [0,0,0,0], differences after apply 0, after rollback 0
+      [stmtStateless] apply/again/rollback/again errors [0,0,0,0], differences after apply 0, after rollback 0
+      [wrapped] apply/again/rollback/again errors [0,0,0,0], differences after apply 0, after rollback 0
+      another session keeps the advisory lock for 8 s: 5167 ms ["55P03 canceling statement due to lock timeout"]
+      whole file, lock timeout, then pasted again in the same session: 1st ["55P03 ..."], 2nd [], session usable
+      migration and rollback at once, a new session per statement, 15 pairs: {"old schema":11,"new schema":4}
+      ```
+      **Would have shown instead, if false:** what the usual `BEGIN … COMMIT` form printed in the same
+      run: `still waiting, no error`, `25P02 current transaction is aborted` on the retry, and 8 of 15
+      pairs left `MIXED`, the tables without the columns.
+- [x] Every other invalidating assumption: A3, the library's own migration planner has nothing left to
+      run after the draft, and 40 members (every role and status) signed in or were refused as they
+      should be. A4, `npm run test:db` with the old client on the migrated database: 75 passed. A5, the
+      real modules ran against an unmigrated database: only inviting a new address and filing a new
+      access request failed (P2022).
+- [x] Kill conditions E1 to E8 registered in `23472679`, before any check. None fired on the draft.
+      Judged again on the finished files, below.
+- [x] **Failure Truth** — merged before it is applied: invitations fail, and the public request form
+      answers differently for an address that already has a row.
+- [x] **Reversibility** — roll the code back and leave the tables; `rollback.sql` drops them.
+
+### Hygiene
+- [ ] No ride-alongs — judged on the finished diff.
+- [ ] Ledger — written at close.
+
+**Not verified:** A1 and A2. Agents do not read production.
+
 **Settles when:** step 5 of the plan has merged, or a kill condition fires and the plan is dropped.
