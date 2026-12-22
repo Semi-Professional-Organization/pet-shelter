@@ -119,7 +119,14 @@ export function applyAction(send, repo, action, catalog) {
     if (change.field === "type") send("PATCH", path, { type: change.to });
     else if (change.field === "labels") {
       if (change.add.length > 0) send("POST", `${path}/labels`, { labels: change.add });
-      for (const label of change.remove) send("DELETE", `${path}/labels/${encodeURIComponent(label)}`);
+      for (const label of change.remove) {
+        try {
+          send("DELETE", `${path}/labels/${encodeURIComponent(label)}`);
+        } catch (error) {
+          // Someone else took it off since the plan was read, which is what the plan wanted.
+          if (!/HTTP 404/.test(error.message)) throw error;
+        }
+      }
     } else {
       const field = catalog.fields[change.field];
       const option = field.options.find(({ name }) => name === change.to);
@@ -174,11 +181,18 @@ function main(argv) {
     return;
   }
 
-  let text;
-  if (apply) {
-    run("git", ["fetch", "--quiet", "origin", `+refs/heads/${branch}:refs/remotes/origin/${branch}`]);
-    text = run("git", ["show", `origin/${branch}:${CONFIG_PATH}`]);
-  } else text = readFileSync(path, "utf8");
+  run("git", ["fetch", "--quiet", "origin", `+refs/heads/${branch}:refs/remotes/origin/${branch}`]);
+  let published = null;
+  try {
+    published = run("git", ["show", `origin/${branch}:${CONFIG_PATH}`]);
+  } catch {
+    // not merged yet
+  }
+  if (apply && published === null) throw new Error(`${CONFIG_PATH} is not on origin/${branch} yet; merge it before --apply`);
+  const text = apply ? published : readFileSync(path, "utf8");
+  // Line endings differ by checkout (core.autocrlf), not by content.
+  const same = (a, b) => a.replace(/\r\n/g, "\n").trim() === (b ?? "").replace(/\r\n/g, "\n").trim();
+  if (!same(text, published)) write(`issue-fields: planning your working copy, which differs from origin/${branch}; --apply uses origin/${branch}.`);
   const config = validateConfig(JSON.parse(text), catalog);
   const plan = planFields(config, issues);
   write(`issue-fields: ${Object.keys(config.issues).length} issues in ${apply ? `origin/${branch}` : "your working copy"}, ${issues.length} open in ${repo}`);
@@ -201,7 +215,7 @@ function main(argv) {
     process.exitCode = 1;
     return;
   }
-  write("\nVerified: a fresh read of GitHub matches the file.");
+  write(`\nVerified: a fresh read of GitHub matches the file${after.notes.length > 0 ? `, apart from the ${after.notes.length} notes above` : ""}.`);
 }
 
 if (invokedAs("scripts/issue-fields.mjs")) {

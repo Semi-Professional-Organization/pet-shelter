@@ -131,8 +131,13 @@ export function planFields(config, issues) {
         if (from !== null) notes.push(`#${key} has ${field} "${from}" on GitHub, which the file does not state; --pull ${key} takes it, null clears it.`);
       } else if (to !== from) changes.push({ field, from, to });
     }
-    const add = sorted(want.labels.filter((label) => !have.labels.includes(label)));
-    const remove = missing.length > 0 ? [] : have.labels.filter((label) => !want.labels.includes(label));
+    const extra = have.labels.filter((label) => !want.labels.includes(label));
+    const remove = missing.length > 0 ? [] : extra;
+    if (extra.length > remove.length) notes.push(`#${key} keeps ${extra.join(", ")}, which the file does not list, until its entry is complete.`);
+    // One model/ label an issue: with the old one kept, a second is not added beside it.
+    const isModel = (label) => label.startsWith("model/");
+    const modelKept = extra.some(isModel) && remove.length === 0;
+    const add = sorted(want.labels.filter((label) => !have.labels.includes(label) && !(modelKept && isModel(label))));
     if (add.length + remove.length > 0) changes.push({ field: "labels", add, remove });
     if (changes.length > 0) actions.push({ number: issue.number, id: issue.id, changes });
   }

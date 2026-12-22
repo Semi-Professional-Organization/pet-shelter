@@ -55,6 +55,13 @@ describe("planFields", () => {
     expect(planFields({ issues: { 1: pulled } }, [issue()]).actions).toEqual([]);
     const partial = planFields({ issues: { 1: { labels: ["area/ui"] } } }, [issue()]);
     expect(partial.actions[0].changes).toEqual([{ field: "labels", add: ["area/ui"], remove: [] }]);
+    expect(partial.notes).toContainEqual(expect.stringContaining("#1 keeps area/db, model/opus"));
+  });
+
+  it("does not add a second model beside one an unfinished entry has to keep", () => {
+    const plan = planFields({ issues: { 1: { ...entry, effort: null, labels: ["area/db", "model/fable"] } } }, [issue({ effort: undefined })]);
+    expect(plan.actions).toEqual([]);
+    expect(plan.notes).toContainEqual(expect.stringContaining("#1 keeps model/opus"));
   });
 
   it("notes an issue with sub-issues that still carries an effort or a model", () => {
@@ -129,6 +136,15 @@ describe("applyAction", () => {
         }),
       ],
     ]);
+  });
+
+  it("takes a label someone else already removed as done, and stops on any other refusal", () => {
+    const [action] = planFields({ issues: { 1: entry } }, [issue({ labels: ["area/db", "area/ui", "model/opus"] })]).actions;
+    const refuse = (message: string) => () => {
+      throw new Error(message);
+    };
+    expect(() => applyAction(refuse("gh api failed\ngh: Label does not exist (HTTP 404)"), "o/r", action, catalog)).not.toThrow();
+    expect(() => applyAction(refuse("gh: Forbidden (HTTP 403)"), "o/r", action, catalog)).toThrow("403");
   });
 
   it("stops when GitHub answers a field write with an error", () => {
