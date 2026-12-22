@@ -48,13 +48,10 @@ plausible animal age", over sixty years (line 583). `1y2w`, `6 mons`
 and the rest have no unit it reads and stop at "cannot be derived". `2y3m`, `5yrs8mths` and
 `1y6m` *do* get a unit — the trailing `3m`, `8mths`, `6m` — and are stopped only at "fractional".
 
-**That last point makes this conditional on another open entry.**
-`tasks/open/expand-refuses-compound-ages-written-in-short-units.md` reports that the fractional check
-wrongly catches ordinary compound ages and plans to narrow it to punctuated fractions. If that lands,
-`2y3m` is no longer fractional, passes both checks, and is stored by its trailing unit — three
-months. Once that and an app-side fix have both landed, in either order, the backfill stores three
-months where the app reads two years. Landing them together does not help. The narrowed check must
-itself either read a compact compound by its *largest* unit or go on refusing it.
+**The backfill no longer constrains this fix.** It ran in production on 2026-10-16, and the contract
+half dropped the `age` column on 2026-10-19 (recorded in `ade1869`), so no stored row can come to
+disagree with the app. The two entries that retired are in
+`tasks/decisions/2026-12-23-the-applied-birth-date-migration-is-not-repaired.md`.
 
 The fix is not a single token. Replacing each trailing `\b` with `(?![a-z])` restores the compact
 compounds, but not `6 mons`, where the unit is followed by a letter; those need `mons?`, `mts?` and
