@@ -77,6 +77,7 @@ export function validateConfig(config, catalog) {
       if (isForeign(label)) errors.push(`${where}: label "${label}" belongs to another script`);
       else if (!catalog.labels.includes(label)) errors.push(`${where}: label "${label}" does not exist`);
     }
+    if (labels.filter((label) => label.startsWith("model/")).length > 1) errors.push(`${where}: lists more than one model/ label`);
     if (new Set(labels).size !== labels.length) errors.push(`${where}: a label is listed twice`);
   }
   refuse(errors);
@@ -137,7 +138,9 @@ export function planFields(config, issues) {
     // One model/ label an issue: with the old one kept, a second is not added beside it.
     const isModel = (label) => label.startsWith("model/");
     const modelKept = extra.some(isModel) && remove.length === 0;
-    const add = sorted(want.labels.filter((label) => !have.labels.includes(label) && !(modelKept && isModel(label))));
+    const absent = sorted(want.labels.filter((label) => !have.labels.includes(label)));
+    const add = absent.filter((label) => !(modelKept && isModel(label)));
+    if (add.length < absent.length) notes.push(`#${key} does not get ${absent.filter((label) => !add.includes(label)).join(", ")} until its entry is complete.`);
     if (add.length + remove.length > 0) changes.push({ field: "labels", add, remove });
     if (changes.length > 0) actions.push({ number: issue.number, id: issue.id, changes });
   }

@@ -62,6 +62,7 @@ describe("planFields", () => {
     const plan = planFields({ issues: { 1: { ...entry, effort: null, labels: ["area/db", "model/fable"] } } }, [issue({ effort: undefined })]);
     expect(plan.actions).toEqual([]);
     expect(plan.notes).toContainEqual(expect.stringContaining("#1 keeps model/opus"));
+    expect(plan.notes).toContainEqual(expect.stringContaining("#1 does not get model/fable"));
   });
 
   it("notes an issue with sub-issues that still carries an effort or a model", () => {
@@ -94,6 +95,12 @@ describe("validateConfig", () => {
     expect(() => validateConfig(bad, catalog)).toThrow(
       /#x is not an issue number[\s\S]*unknown field "colour"[\s\S]*type "bug"[\s\S]*"nope" does not exist[\s\S]*"ledger" belongs to another script[\s\S]*listed twice/,
     );
+  });
+});
+
+describe("validateConfig on models", () => {
+  it("refuses two model labels on one issue", () => {
+    expect(() => validateConfig({ issues: { 1: { ...entry, labels: ["model/opus", "model/fable"] } } }, catalog)).toThrow("more than one model/ label");
   });
 });
 

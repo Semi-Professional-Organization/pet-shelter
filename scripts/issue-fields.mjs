@@ -205,8 +205,12 @@ function main(argv) {
   if (!canApply(permission)) throw new Error(`--apply needs write access to ${repo}, and this account has ${permission}; nothing was changed`);
 
   write();
-  for (const action of plan.actions) {
-    applyAction(rest, repo, action, catalog);
+  for (const [done, action] of plan.actions.entries()) {
+    try {
+      applyAction(rest, repo, action, catalog);
+    } catch (error) {
+      throw new Error(`#${action.number} may be half set; ${done} of ${plan.actions.length} issues were finished before it. Run again to continue.\n${error.message}`);
+    }
     write(`  set #${action.number}`);
   }
   const after = planFields(config, readIssues(graphql, { owner, name }).issues);
@@ -215,6 +219,7 @@ function main(argv) {
     process.exitCode = 1;
     return;
   }
+  for (const note of after.notes.filter((text) => !plan.notes.includes(text))) write(`  note: ${note}`);
   write(`\nVerified: a fresh read of GitHub matches the file${after.notes.length > 0 ? `, apart from the ${after.notes.length} notes above` : ""}.`);
 }
 
