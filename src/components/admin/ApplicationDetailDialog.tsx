@@ -87,8 +87,11 @@ export function ApplicationDetailDialog({
   canReview,
 }: ApplicationDetailDialogProps) {
   const [activeTab, setActiveTab] = useState<"review" | "interview" | "homeVisit">("review");
-  const [status, setStatus] = useState<ApplicationStatus>("SUBMITTED");
-  const [notes, setNotes] = useState("");
+  // What the reviewer has entered, or null until they do. An untouched field shows, and saves,
+  // the application as the board's list has it now: held from when the dialog opened, a save
+  // after the server closed the application would have reopened it.
+  const [enteredStatus, setEnteredStatus] = useState<ApplicationStatus | null>(null);
+  const [enteredNotes, setEnteredNotes] = useState<string | null>(null);
   const [applicantMessage, setApplicantMessage] = useState("");
   const [notifyApplicant, setNotifyApplicant] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -121,8 +124,8 @@ export function ApplicationDetailDialog({
   if (currentKey !== prevKey) {
     setPrevKey(currentKey);
     if (application) {
-      setStatus(application.status);
-      setNotes(application.adminReviewNotes || "");
+      setEnteredStatus(null);
+      setEnteredNotes(null);
       setApplicantMessage("");
       setErrorMessage(null);
       setSuccessMessage(null);
@@ -141,6 +144,9 @@ export function ApplicationDetailDialog({
   }
 
   if (!application) return null;
+
+  const status = enteredStatus ?? application.status;
+  const notes = enteredNotes ?? application.adminReviewNotes ?? "";
 
   const trackingUrl =
     typeof window !== "undefined"
@@ -220,7 +226,7 @@ export function ApplicationDetailDialog({
         );
         // The server has already written the status and the meeting's notes, and the board
         // shows them from its refreshed list. A status save here would be a second write.
-        setStatus(res.status);
+        setEnteredStatus(null);
         setTimeout(() => {
           onOpenChange(false);
         }, 800);
@@ -468,7 +474,7 @@ export function ApplicationDetailDialog({
                       <button
                         key={option}
                         type="button"
-                        onClick={() => setStatus(option)}
+                        onClick={() => setEnteredStatus(option)}
                         aria-pressed={status === option}
                         className={`py-2 px-3 rounded-lg text-xs font-semibold border transition ${
                           status === option
@@ -492,7 +498,7 @@ export function ApplicationDetailDialog({
                   rows={3}
                   placeholder="Housing verification, reference calls, concerns for the review team..."
                   value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
+                  onChange={(e) => setEnteredNotes(e.target.value)}
                   className="text-xs leading-relaxed"
                 />
               </div>

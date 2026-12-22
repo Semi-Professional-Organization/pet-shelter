@@ -619,9 +619,9 @@ export async function deleteApplication(id: string): Promise<{ success: boolean;
  *
  * ceiling: the second branch recovers interviews by regex from the free-text
  * `adminReviewNotes` field, which is how every interview scheduled before the
- * milestone columns existed was recorded, and still serves a reschedule whose
- * columns were not written. It should be deleted once no application predating
- * those columns is still open.
+ * milestone columns existed was recorded, and still serves a meeting whose columns
+ * were not written on an application that had none. It should be deleted once no
+ * application predating those columns is still open.
  *
  * Only the latest meeting line is read. Scheduling appends one per meeting (#169), oldest
  * first, so an earlier line is a meeting that was moved; when the latest cannot be read, no

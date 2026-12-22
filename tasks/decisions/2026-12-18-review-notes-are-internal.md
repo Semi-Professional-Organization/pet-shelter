@@ -11,7 +11,8 @@ closed:
   review dialog's notes box, which is pre-filled from the stored notes, whenever "notify
   applicant" was ticked. It now hands it only `applicantMessage`, a new optional field of
   `updateApplicationStatusSchema` (trimmed, at most 2000 characters), and nothing when that is
-  empty. `src/lib/email.ts` is unchanged.
+  empty. `src/lib/email.ts` shows it in every status's email, line breaks kept (review round 10:
+  the Submitted email's HTML had left it out).
 - **The tracking lookup.** `lookupApplicationStatusAction` answered with the notes as
   `publicNotes` until a meet and greet was written into them. That field is gone from the answer
   and from `PublicApplicationTrackingDTO`, and `publicNotesOf`, which chose it, is deleted. The

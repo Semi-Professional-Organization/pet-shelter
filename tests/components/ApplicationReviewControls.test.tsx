@@ -335,6 +335,38 @@ describe("the board after a change", () => {
       "Home visit on record: 2026-12-10 at 10:00"
     );
   });
+
+  /**
+   * The open dialog kept the status and notes it opened with, so a save after the server closed
+   * the application sent it back to Under Review over the closing note (review round 10 of #334).
+   */
+  it("saves the open application as the server last had it where the reviewer changed nothing", async () => {
+    const view = render(boardOf([{ ...APPLICATION, status: "UNDER_REVIEW" }]));
+    const user = setupUser();
+    await openDetail();
+
+    view.rerender(boardOf([{ ...APPLICATION, status: "REJECTED", adminReviewNotes: "Automatically closed." }]));
+    await user.click(screen.getByRole("button", { name: /Save Decision/i }));
+
+    expect(actions.updateApplicationStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "REJECTED", adminReviewNotes: "Automatically closed." })
+    );
+  });
+
+  it("keeps the status and notes the reviewer entered when the server's copy changes", async () => {
+    const view = render(boardOf([APPLICATION]));
+    const user = setupUser();
+    const dialog = await openDetail();
+    await user.click(within(dialog).getByRole("button", { name: /^Approve/i }));
+    await user.type(within(dialog).getByLabelText(/Internal Review Notes/i), "Home check passed.");
+
+    view.rerender(boardOf([{ ...APPLICATION, status: "UNDER_REVIEW", adminReviewNotes: "Called." }]));
+    await user.click(screen.getByRole("button", { name: /Save Decision/i }));
+
+    expect(actions.updateApplicationStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "APPROVED", adminReviewNotes: "Home check passed." })
+    );
+  });
 });
 
 /**
@@ -345,6 +377,7 @@ describe("the board after a change", () => {
 describe("recording a home visit", () => {
   beforeEach(() => {
     actions.recordApplicationHomeVisit.mockReset();
+    actions.updateApplicationStatus.mockReset();
   });
 
   async function recordVisit() {

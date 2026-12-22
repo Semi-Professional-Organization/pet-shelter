@@ -562,3 +562,27 @@ describe("access request alert: a count and a link, nothing the requester typed"
     }
   });
 });
+
+/**
+ * The review dialog promises that a message to the applicant is added to the status email
+ * (PR #334). A save that leaves an application Submitted is allowed, and its HTML left the message
+ * out; every status ran a message's lines together. Review round 10 of #334.
+ */
+describe("the applicant message in the status email", () => {
+  it.each<ApplicationStatus>(["SUBMITTED", "UNDER_REVIEW", "APPROVED", "REJECTED"])(
+    "reaches the HTML of a %s email with its line breaks kept",
+    async (status) => {
+      const fetchSpy = stubResendAccepts();
+      const app = { id: "app-message", petName: "Kopi", applicantName: "Tan", email: "tan@example.com", phone: "012" };
+
+      await sendApplicationStatusUpdateEmail(
+        app as AdoptionApplicationRecord,
+        status,
+        "Please bring:\n- your IC\n- <the lease>"
+      );
+
+      const { html } = JSON.parse(String(fetchSpy.mock.calls[0][1]?.body)) as { html: string };
+      expect(html).toMatch(/white-space: ?pre-wrap[^>]*>Please bring:\n- your IC\n- &lt;the lease&gt;</);
+    }
+  );
+});
