@@ -170,6 +170,10 @@ console.log("migration.sql");
   check("a second run changes nothing", same(await catalogue(db), OLD));
   await db.exec(MIGRATION);
   check("migration.sql applies again afterwards", same(await catalogue(db), once));
+  await db.exec(`ALTER TABLE "users" DROP COLUMN "passwordHash"`);
+  const contracted = await catalogue(db);
+  check("refuses once users.passwordHash is gone (step 5), and drops nothing",
+    /holds the only copy/.test((await errorOf(() => db.exec(ROLLBACK))) ?? "") && same(await catalogue(db), contracted));
   await db.close();
 }
 {

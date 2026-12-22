@@ -84,9 +84,10 @@ Each needs a test that fails if it is lost.
    `users.passwordHash`. This also closes the invited-then-suspended dead end in
    `tasks/open/staff-account-flows-with-no-way-forward.md`, if the owner wants it to.
 5. **Contract**, after step 4 has run in production for a while: drop `users.passwordHash` and the
-   old session code. MFA (`twoFactor` plugin) can follow at any point after step 3.
+   old session code. The order differs from step 2; see below. MFA (`twoFactor` plugin) can follow
+   at any point after step 3.
 
-## What steps 2 to 4 must also do
+## What steps 2 to 5 must also do
 
 Found on 2026-12-23 by the step 3 spike and by reading the code. Each was run on a throwaway database
 or read in the source; none is built.
@@ -130,12 +131,46 @@ or read in the source; none is built.
   it to the function that sends the reset email.
 - Keep one test that signs in through `auth.api` with the generated client on Postgres. The library
   checks the client, not the database, so nothing else notices a missing column.
+- Declare `role` and `status` with `input: false`. Without it, the library's own `updateUser` lets a
+  member change their role.
+- Better Auth reads every `users` column that `schema.prisma` lists, at sign-in and on every session
+  read. From this step on, a new `users` column must be in production before the code that adds it.
+- Pass the secret as `secrets: [{ version: 1, value }]`. A `BETTER_AUTH_SECRETS` variable in the
+  environment beats the `secret` option. A weak secret only logs a warning, so our own check must
+  refuse it. Build the auth object on first use, or a missing secret can stop the whole site.
+- Pass `transaction: true` to the Prisma adapter. The default is off.
+- The `nextCookies` plugin swallows a failed cookie write, and sign-in still reports success. Our test
+  mock of `next/headers` does not reach it. Calling with `returnHeaders: true` and setting the cookie
+  ourselves should avoid both. That was not tried in a real Server Action.
+- Suspending deletes the member's sessions in the same Prisma transaction as the status, and
+  reactivating deletes them again. The library's `deleteUserSessions` ignores a surrounding transaction.
+- When the database is down, sign-in throws something that is not an `APIError`. Say that sign-in is
+  unavailable, not that the password is wrong.
+- An invitation can now be accepted and the session still fail to start. Say "activated, please sign in".
+- Nothing deletes an expired session unless its own cookie comes back, so `auth_sessions` only grows.
+  Delete a member's expired rows when they sign in.
+- `verifiedSessionOnly.test.ts` must also look for `getSession`, the new way to read an unchecked session.
 
 **Step 4, password reset**
 
 - Better Auth sends a reset to a pending or rejected address, leaves old sessions alive, and never
   writes `users.passwordHash`. Send only to `ACTIVE` members, and write the hash, the account row and
   the session deletion together in our own function.
+- Set `verification: { storeIdentifier: "hashed" }`. The default keeps the reset token readable in
+  `auth_verifications`.
+- Send the email after the response. Otherwise a known address answers later than an unknown one (305 ms
+  against 2 ms, with a mailer that takes 300), which shows who has an account.
+- Delete the member's other reset links after a reset; they stay valid. Refuse a published password
+  here too. Build the link ourselves, because the library's points at a route we do not mount.
+
+**Step 5, the contract**
+
+- Three moves, in this order: make the column nullable in production, deploy the code without it, then
+  drop it. A build that no longer writes a `NOT NULL` column cannot insert a user (23502). Dropping it
+  while the old build serves breaks sign-in and every session read.
+- Today `passwordHash` being required is what stops the library from creating a user. Replace it with
+  a `databaseHooks.user.create.before` that returns `false`. A new row defaults to STAFF and ACTIVE.
+- `20261223_better_auth/rollback.sql` refuses to run once the column is gone.
 
 ## Rolling back
 

@@ -144,7 +144,7 @@ Next 16.5.3, which the spike did not run.
   out while the database is down clears the browser's cookie but leaves the row, so a copy of that
   cookie works again until it expires.
 
-What the spike and the code maps add to the plan is in its section "What steps 2 to 4 must also do".
+What the spike and the code maps add to the plan is in its section "What steps 2 to 5 must also do".
 
 # Step 2, expand the schema
 
@@ -237,7 +237,7 @@ this step existed in the repository.
 
 ### Verdict, step 2 (2026-12-23, on the finished files)
 
-None of E1 to E8 fired. All on throwaway databases. "The rehearsal" is `rehearse.mjs`, 36 of 36.
+None of E1 to E8 fired. All on throwaway databases. "The rehearsal" is `rehearse.mjs`, 37 of 37.
 
 - E1: on PostgreSQL 17.12, `npm run db:check-drift` listed 11 additive statements before the file and
   "No drift" after it had run twice. The rehearsal compares 62 facts with Prisma's own DDL, names
@@ -253,7 +253,8 @@ None of E1 to E8 fired. All on throwaway databases. "The rehearsal" is `rehearse
   password change all worked. So did 1.8.0-beta.13, whose core tables are the same.
 - E6: in the rehearsal, and on 14 to 18. A person suspended before ever accepting gets a row holding
   their placeholder, which opens nothing.
-- E7: the rollback matched the old schema exactly, twice, and the file applied again after it.
+- E7: the rollback matched the old schema exactly, twice, and the file applied again after it. It refuses
+  to run once `users.passwordHash` is gone, because `auth_accounts` then holds the only passwords.
 - E8: no test changed. 3399 passed and 7 skipped, as before this step.
 
 Again after merging #382, #383 and #385, on a database whose new tables came from `migration.sql`:

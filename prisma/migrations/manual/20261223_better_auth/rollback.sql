@@ -15,6 +15,9 @@
 -- brought back. Run the check at the bottom of backfill.sql first: everyone it lists with "a
 -- different password hash" would go back to the password held in "users".
 --
+-- NOT AFTER STEP 5. Once "users"."passwordHash" is dropped, "auth_accounts" holds the only copy of
+-- every password, so this file then stops with an error and changes nothing.
+--
 -- If it stops with "canceling statement due to lock timeout" or "deadlock detected", nothing has
 -- changed: run it again. The 5 seconds are per lock, so it can take longer in total.
 --
@@ -24,6 +27,13 @@
 DO $$ BEGIN
   PERFORM set_config('lock_timeout', '5s', true);
   PERFORM pg_advisory_xact_lock(4210771001);
+
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+     WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'passwordHash'
+  ) THEN
+    RAISE EXCEPTION 'users.passwordHash is gone, so auth_accounts holds the only copy of every password. Nothing was changed.';
+  END IF;
 
   DROP TABLE IF EXISTS "public"."auth_verifications";
   DROP TABLE IF EXISTS "public"."auth_accounts";
