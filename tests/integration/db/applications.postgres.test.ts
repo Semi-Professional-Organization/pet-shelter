@@ -388,10 +388,10 @@ describe("the notes of the applications an approval closes, on Postgres", () => 
     trackedPetIds.add(petId);
     await createProbePet(petId);
     const meeting = "[Meet & Greet Scheduled: 2999-03-01 at 11:00 (In-Person Visit) - Location: Shelter]";
-    const open = (adminReviewNotes?: string) =>
-      createRowInPostgres({ petId, petName: TWIN, status: "UNDER_REVIEW", adminReviewNotes });
+    const open = (adminReviewNotes?: string, status: "SUBMITTED" | "UNDER_REVIEW" = "UNDER_REVIEW") =>
+      createRowInPostgres({ petId, petName: TWIN, status, adminReviewNotes });
     const approved = await open("The one approved.");
-    const noted = await open("Landlord agreed.\n");
+    const noted = await open("Landlord agreed.\n", "SUBMITTED");
     const sameNote = await open("Landlord agreed.\n");
     const withMeeting = await open(`Called twice.\n\n${meeting}`);
     const unnoted = await open();

@@ -68,7 +68,7 @@ interface ApplicationDetailDialogProps {
    * Resolves with the server's answer, which the dialog waits for before it reports. `notes`
    * are the reviewers' own and never reach the applicant; `applicantMessage` is what the
    * decision email says to them, kept only in the audit log. A `warning` comes with a decision
-   * that was saved but not emailed.
+   * that was saved but not emailed, `nothingToEmail` with one that had nothing to tell them.
    */
   onUpdateStatus: (
     id: string,
@@ -76,7 +76,7 @@ interface ApplicationDetailDialogProps {
     notes: string,
     notifyApplicant?: boolean,
     applicantMessage?: string
-  ) => Promise<{ success: boolean; error?: string; warning?: string }>;
+  ) => Promise<{ success: boolean; error?: string; warning?: string; nothingToEmail?: true }>;
   /**
    * REVIEW_APPLICATIONS. Without it the decision, scheduling and home visit tabs are not
    * offered: all three actions refuse a member who may only read applications.
@@ -175,6 +175,7 @@ export function ApplicationDetailDialog({
 
   const status = enteredStatus ?? application.status;
   const notes = enteredNotes ?? application.adminReviewNotes ?? "";
+  const hasUnsavedNotes = notes !== (application.adminReviewNotes ?? "");
 
   const trackingUrl =
     typeof window !== "undefined"
@@ -201,6 +202,7 @@ export function ApplicationDetailDialog({
     setErrorMessage(null);
     setSuccessMessage(null);
     setSaving(true);
+    let nothingToEmail = false;
     try {
       const result = await onUpdateStatus(
         application.id,
@@ -218,8 +220,17 @@ export function ApplicationDetailDialog({
         setErrorMessage(result.warning);
         return;
       }
+      nothingToEmail = !!result.nothingToEmail;
     } finally {
       setSaving(false);
+    }
+    if (nothingToEmail) {
+      // The box was ticked, so the reviewer may expect an email: open long enough to read this.
+      setSuccessMessage(
+        "Application review saved. No email was sent, because the status did not change and you wrote no message to the applicant."
+      );
+      closeAfter(5000);
+      return;
     }
     setSuccessMessage("Application review saved successfully!");
     closeAfter(600);
@@ -360,7 +371,7 @@ export function ApplicationDetailDialog({
         )}
 
         {successMessage && (
-          <div className="tone-soft tone-success border p-3 text-xs flex items-center gap-2 rounded-md">
+          <div role="status" className="tone-soft tone-success border p-3 text-xs flex items-center gap-2 rounded-md">
             <CheckCircle2 className="size-4 shrink-0" />
             <span>{successMessage}</span>
           </div>
@@ -539,6 +550,7 @@ export function ApplicationDetailDialog({
                   type="checkbox"
                   checked={notifyApplicant}
                   onChange={(e) => setNotifyApplicant(e.target.checked)}
+                  aria-describedby="notify-applicant-hint"
                   className="size-4 rounded border-input text-primary-ink focus:ring-primary"
                 />
                 <Label htmlFor="notify-applicant" className="text-xs font-medium cursor-pointer flex items-center gap-1.5">
@@ -546,6 +558,9 @@ export function ApplicationDetailDialog({
                   Dispatch automated status update email with live tracking link to <strong>{application.email}</strong>
                 </Label>
               </div>
+              <p id="notify-applicant-hint" className="text-xs text-muted-foreground">
+                Sent only when the status changes or you write a message below.
+              </p>
 
               <div className="space-y-1.5">
                 <Label htmlFor="applicant-message" className="text-xs font-semibold">Message to the Applicant (Emailed, Kept in the Audit Log)</Label>
@@ -668,6 +683,15 @@ export function ApplicationDetailDialog({
                   Dispatch calendar invitation email with location details to <strong>{application.email}</strong>
                 </Label>
               </div>
+
+              {/* Scheduling adds the meeting to the stored notes and closes the dialog. Kept open, the
+                  next save would write the text typed before the meeting over it (#362). */}
+              {hasUnsavedNotes && (
+                <p role="status" className="p-3 tone-soft tone-warning border rounded-lg text-xs">
+                  The review notes you typed are not saved, and scheduling will discard them. To keep them, save them
+                  on the Review &amp; Decision tab first.
+                </p>
+              )}
 
               <div className="flex justify-end gap-3 pt-2">
                 <Button

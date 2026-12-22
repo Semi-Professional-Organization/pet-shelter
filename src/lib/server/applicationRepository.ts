@@ -402,6 +402,9 @@ function autoRejectionNote(petName: string, day: string): string {
  *
  * `applicantMessage` is what the decision email is about to tell the applicant. It is kept in the
  * audit entry only, never on the application, where a reader could hand it back to the public.
+ *
+ * `statusUnchanged` is set when the application already had `targetStatus`, by the same pre-state
+ * the transition was checked against: the caller's own earlier read may be older.
  */
 export async function atomicUpdateApplicationStatus(
   applicationId: string,
@@ -409,7 +412,7 @@ export async function atomicUpdateApplicationStatus(
   notes: ReviewNotesChange,
   actor: SessionUser,
   applicantMessage?: string
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{ success: boolean; error?: string; statusUnchanged?: true }> {
   let appIndex = serverApplications.findIndex((a) => a.id === applicationId);
   if (appIndex === -1 && isDatabasePersistent()) {
     const fetched = await findServerApplicationByIdAsync(applicationId);
@@ -438,6 +441,7 @@ export async function atomicUpdateApplicationStatus(
 
   const today = toDayString(new Date());
   let currentDbApp: DbApplicationRecord | null = null;
+  let statusUnchanged = inMemoryApp?.status === targetStatus;
   // Whether this write is the one that approves the application. An approval's
   // consequences, the animal marked adopted and every other open application for it
   // closed, belong to that transition alone: they used to run on any write naming
@@ -453,12 +457,11 @@ export async function atomicUpdateApplicationStatus(
   // The review notes the transaction wrote. Typed by assertion so the closure's assignment is
   // not narrowed away at the read below.
   let writtenNotes = null as string | null;
-  // The other open applications this approval closed, and the note they were closed with: from
+  // The other open applications this approval closed, each with the notes it now holds: from
   // the transaction's own `RETURNING` when there is a database, so the mirror and the audit log
   // name exactly the rows Postgres changed (#215), never a row matched by pet name or by a shared
   // empty `petId`, and every row it changed, including ones this instance's mirror never held.
-  let closedSiblingIds: string[] = [];
-  let closedSiblingNote = "";
+  let closedSiblings: Array<{ id: string; adminReviewNotes: string | null }> = [];
   let closedForPetId: string | null = null;
 
   if (isDatabasePersistent()) {
@@ -473,6 +476,7 @@ export async function atomicUpdateApplicationStatus(
 
         const oldStatus = current.status as ApplicationStatus;
         validateApplicationTransition(oldStatus, targetStatus);
+        statusUnchanged = oldStatus === targetStatus;
 
         writtenNotes = applyReviewNotesChange(current.adminReviewNotes, notes);
         const updated = await tx.adoptionApplication.updateMany({
@@ -499,18 +503,30 @@ export async function atomicUpdateApplicationStatus(
           });
           if (adopted.count > 0) adoptedPetId = current.petId;
 
-          const note = autoRejectionNote(current.petName, today);
           const closed = await tx.adoptionApplication.updateManyAndReturn({
             where: {
               petId: current.petId,
               id: { not: applicationId },
               status: { in: ["SUBMITTED", "UNDER_REVIEW"] },
             },
-            data: { status: "REJECTED", adminReviewNotes: note },
-            select: { id: true },
+            data: { status: "REJECTED" },
+            select: { id: true, adminReviewNotes: true },
           });
-          closedSiblingIds = closed.map((row) => row.id);
-          closedSiblingNote = note;
+          // Each row keeps its own notes, with the closing note after them (#360). The statement
+          // above locked the rows and returned the notes they hold, so nothing can change them
+          // before the writes below. One write per distinct text, not per row: most applications
+          // have no notes yet, and a round trip each could outlast the transaction's time limit.
+          const append = autoRejectionNote(current.petName, today);
+          closedSiblings = closed.map((row) => ({
+            id: row.id,
+            adminReviewNotes: applyReviewNotesChange(row.adminReviewNotes, { append }),
+          }));
+          for (const text of new Set(closedSiblings.map((row) => row.adminReviewNotes))) {
+            await tx.adoptionApplication.updateMany({
+              where: { id: { in: closedSiblings.filter((row) => row.adminReviewNotes === text).map((row) => row.id) } },
+              data: { adminReviewNotes: text },
+            });
+          }
           closedForPetId = current.petId;
         }
       });
@@ -565,30 +581,33 @@ export async function atomicUpdateApplicationStatus(
     if (!isDatabasePersistent() && currentApp.petId) {
       // No database: the mirror is the store, so it applies the transaction's own rule, a
       // non-empty `petId` and nothing else.
-      closedSiblingIds = serverApplications
+      const append = autoRejectionNote(currentApp.petName, today);
+      closedSiblings = serverApplications
         .filter(
           (otherApp) =>
             otherApp.id !== applicationId &&
             otherApp.petId === currentApp.petId &&
             (otherApp.status === "SUBMITTED" || otherApp.status === "UNDER_REVIEW")
         )
-        .map((otherApp) => otherApp.id);
-      closedSiblingNote = autoRejectionNote(currentApp.petName, today);
+        .map((otherApp) => ({
+          id: otherApp.id,
+          adminReviewNotes: applyReviewNotesChange(otherApp.adminReviewNotes, { append }),
+        }));
       closedForPetId = currentApp.petId;
     }
 
-    const closed = new Set(closedSiblingIds);
+    const closed = new Map(closedSiblings.map((row) => [row.id, row.adminReviewNotes]));
     serverApplications = serverApplications.map((otherApp) =>
       closed.has(otherApp.id)
         ? {
             ...otherApp,
             status: "REJECTED" as ApplicationStatus,
-            adminReviewNotes: closedSiblingNote,
+            adminReviewNotes: closed.get(otherApp.id) ?? undefined,
             updatedAt: today,
           }
         : otherApp
     );
-    for (const closedId of closedSiblingIds) {
+    for (const { id: closedId } of closedSiblings) {
       recordAuditLog({
         actorId: actor.id,
         actorEmail: actor.email,
@@ -631,7 +650,7 @@ export async function atomicUpdateApplicationStatus(
     },
   });
 
-  return { success: true };
+  return { success: true, statusUnchanged: statusUnchanged || undefined };
 }
 
 export async function deleteServerApplication(id: string, actor: SessionUser): Promise<boolean> {

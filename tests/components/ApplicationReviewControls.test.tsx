@@ -213,6 +213,8 @@ describe("applications review dialog", () => {
     await within(dialog).findByText(NOT_EMAILED);
     expect(actions.updateApplicationStatus.mock.calls[0][0].emailOwed).toBeFalsy();
 
+    // Disabled until the first save's change has settled.
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: /Save Decision/i })).toBeEnabled());
     await save();
     expect(actions.updateApplicationStatus.mock.calls[1][0]).toMatchObject({ emailOwed: true });
     await waitFor(() => expect(screen.queryByText(`Sarah Tan: ${NOT_EMAILED}`)).toBeNull());
