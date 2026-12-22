@@ -41,6 +41,9 @@ Vercel → Project → production deployment tile → **Instant Rollback** → c
   Rolling back twice in a row is not possible.
 - **Environment variables are not rolled back.** If the break came from a variable change, fix the
   variable and redeploy instead.
+- **Going back past 2026-12-23 brings back a way in.** Those builds accept the retired
+  `admin_session` cookie, with the key they were built with. Go forward again as soon as you can
+  ([RUNBOOK_VERCEL_DEPLOY_VERIFICATION.md §1](RUNBOOK_VERCEL_DEPLOY_VERIFICATION.md#1-which-failures-are-loud-and-which-are-silent)).
 - **Auto-deploy pauses after a rollback.** New merges to `main` build but do not go live until
   someone clicks **Undo Rollback** on the same tile (or runs `vercel promote <url>`). Undo it as
   soon as the fix is merged, or the next several merges silently never reach users.

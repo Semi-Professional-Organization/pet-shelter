@@ -122,4 +122,26 @@ assertions, less the `authMethod` field that no longer exists. A4 is now MEASURE
 answers 403. The four cases that present the cookie failed against the old code, which archived the
 pet and stored the file.
 
+### Left open by step 1
+
+- [ ] **Owner:** confirm that Vercel's Deployment Protection covers the older production deployments,
+      or delete them. Each still accepts the retired cookie at its own address.
+- [ ] **Owner:** delete `ADMIN_SECRET_KEY` from the Vercel environments. Not urgent.
+
+## Spike verdict, step 3 assumptions (2026-12-23, Context-isolated: yes)
+
+SURVIVED, K5 to K7. Next 16.4.6 built and started in production mode, `better-auth@1.7.31`, Prisma
+7.10.1, embedded Postgres, driven over HTTP and in a real Chromium. The main branch has since moved to
+Next 16.5.3, which the spike did not run.
+
+- K5: the Server Action's response carried the session cookie (HttpOnly, SameSite=lax, 24 hours), and
+  the next request read the member from it. With no cookie, or one character changed, it read nobody.
+- K6: `proxy.ts` read the session from Postgres and answered a real 403 for a STAFF member, 200 after
+  a promotion in the database with the same cookie, and 403 again after the demotion.
+- K7: after sign-out, or after the rows were deleted, the old cookie read nobody. One limit: signing
+  out while the database is down clears the browser's cookie but leaves the row, so a copy of that
+  cookie works again until it expires.
+
+What the spike and the code maps add to the plan is in its section "What steps 2 to 4 must also do".
+
 **Settles when:** step 5 of the plan has merged, or a kill condition fires and the plan is dropped.

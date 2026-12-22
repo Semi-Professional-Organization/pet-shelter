@@ -27,8 +27,8 @@ of the `users` table changed only as in the appendix (two roles and two statuses
 | A suspended member gets no new session, and a deleted session stops working | MEASURED |
 | With no database, a seeded account can sign in (memory adapter) | MEASURED |
 | `auth.api` works with no HTTP route mounted | MEASURED (sign-in and session read only) |
-| Better Auth hashes a password for an unknown address too (no timing leak) | ASSERTED |
-| `nextCookies()` sets the cookie from our Server Actions | ASSERTED, first thing to test in step 3 |
+| Better Auth hashes a password for an unknown address too (no timing leak) | MEASURED: 114 ms against 116 ms for a known one |
+| A Server Action's sign-in sets the cookie, and `proxy.ts` can answer 403 from the session | MEASURED on Next 16.4.6 (K5 to K7 in the claim) |
 
 ## Design
 
@@ -70,8 +70,8 @@ Each needs a test that fails if it is lost.
 1. **Remove the legacy `admin_session` shared secret.** A second way in that no new system would
    see. Done:
    `tasks/decisions/2026-12-23-the-legacy-admin-cookie-and-its-secret-are-gone.md`.
-2. **Expand the schema.** `prisma/migrations/manual/…_better_auth/` with `migration.sql` (the
-   appendix), `rollback.sql` and a rehearsal, plus the Prisma models. No behaviour changes. The
+2. **Expand the schema.** `prisma/migrations/manual/…_better_auth/` with `migration.sql`,
+   `backfill.sql`, `rollback.sql` and a rehearsal, plus the Prisma models. No behaviour changes. The
    owner applies it to production **before** merging, because `main` deploys on merge.
 3. **Switch sign-in.** The design above. Until step 5, every password write (invitation accepted)
    writes **both** `users.passwordHash` and the account row, and so does the seed. Run the backfill
@@ -83,6 +83,54 @@ Each needs a test that fails if it is lost.
    `tasks/open/staff-account-flows-with-no-way-forward.md`, if the owner wants it to.
 5. **Contract**, after step 4 has run in production for a while: drop `users.passwordHash` and the
    old session code. MFA (`twoFactor` plugin) can follow at any point after step 3.
+
+## What steps 2 to 4 must also do
+
+Found on 2026-12-23 by the step 3 spike and by reading the code. Each was run on a throwaway database
+or read in the source; none is built.
+
+**Step 2, the schema**
+
+- Do not paste the appendix. Its unnamed unique index gets a name Prisma does not expect, so
+  `db:check-drift` fails and `db:push` is blocked. Name every index and constraint as Prisma does
+  (`auth_accounts_providerId_accountId_key`), make the file safe to run twice, and give it the
+  header, checks and rollback of `20261216_staff_access_requests`.
+- Ship the backfill as its own file, for `ACTIVE` and `SUSPENDED` members only, with
+  `ON CONFLICT DO NOTHING`. The appendix's `DO UPDATE` overwrote a newer password.
+- The Preview database needs the file as well. Until step 2 merges, every other checkout reports the
+  new tables as drift, and `db:push` from one of those would drop them.
+
+**Step 3, the switch**
+
+- **Owner, before it merges:** set `BETTER_AUTH_SECRET` in Vercel, for production and preview.
+  Without it the site serves and no member can sign in.
+- Better Auth returns the raw session token with the session. Copy out only id, email, name, role and
+  expiry, because the browser keeps what sign-in returns in `localStorage`.
+- Set `expiresIn` to 24 hours, `disableSessionRefresh`, and the cookie's name and `secure` flag.
+  Left alone, they are 7 days, sliding, and decided by the base URL.
+- Better Auth signs in a suspended member, so our own status check stays, at sign-in and on every
+  read. It also tells no difference between "wrong password" and "blocked" except by error code.
+- `acceptInvitation` starts a session too. It must create the account row in the same write as the
+  password, only while the member is still `INVITED`.
+- The seed and the emergency Super Admin SQL in `RUNBOOK_PRODUCTION_STAFF_ACCOUNT_LOCKDOWN.md` create
+  a member with no account row, who could not sign in. Both need one.
+- Better Auth refuses a password over 128 characters, even a correct one, and the invitation form has
+  no maximum. Raise the limit or cap the form.
+- Pass it only the cookie header: given all headers, it stores the member's IP address and browser.
+- A suspended member keeps the "signed out" page they see today only if the check for a cookie stays
+  a check for a cookie. `proxy.ts` needs its own answer when the database is down.
+- The memory adapter must refuse production, as the seed fallback does now, and `proxy.ts` may not
+  share its memory with the Server Actions.
+- Clear the old `hope_shelter_session` cookie at sign-in and sign-out, or a rollback revives it.
+- Seven unit suites pass only through the outage fallback that decision 1 removes
+  (`tasks/open/seven-unit-suites-are-authorized-by-the-dal-fallback.md`). Fix them first.
+- Playwright signs in once and reuses the session: the limit is five sign-ins a minute per address.
+
+**Step 4, password reset**
+
+- Better Auth sends a reset to a pending or rejected address, leaves old sessions alive, and never
+  writes `users.passwordHash`. Send only to `ACTIVE` members, and write the hash, the account row and
+  the session deletion together in our own function.
 
 ## Rolling back
 
@@ -106,7 +154,9 @@ Step 5 is the one-way door: it drops the column, and needs its own go.
 3. **Delete the legacy admin token** (step 1). Anything still using that cookie stops working.
    *Recommended: yes.*
 
-## Appendix: the tested migration
+## Appendix: the migration the first spike ran
+
+**Not to be applied.** Step 2 replaces it, for the reasons under "What steps 2 to 4 must also do".
 
 ```sql
 ALTER TABLE users
@@ -160,5 +210,5 @@ ON CONFLICT ("providerId", "accountId")
 DO UPDATE SET password = EXCLUDED.password, "updatedAt" = now();
 ```
 
-The test ran the insert with `ON CONFLICT DO NOTHING`. The `DO UPDATE` form above is **not yet
-run**; step 2's rehearsal must cover it.
+The first spike ran the insert with `ON CONFLICT DO NOTHING`. The `DO UPDATE` form above was run
+later and is wrong: it overwrites a password newer than `users.passwordHash`.
