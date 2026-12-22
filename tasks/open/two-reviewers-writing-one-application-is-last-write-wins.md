@@ -34,6 +34,11 @@ undone, without a refusal, by:
 - a meet and greet scheduled while the decision commits: `scheduleApplicationInterview` picks the
   status from a read made before the transaction.
 
+Within one board the dialog follows the server: a status the reviewer has not touched moves with the
+list, and the save sends what is shown. It moves without a notice, so a message typed for the old
+status can go out with the new one if the reviewer does not look again (review round 16). A notice
+belongs with the refusal below.
+
 The same shape for animals is `tasks/open/two-admins-editing-one-pet-is-last-write-wins.md`.
 
 **Settles when:** a write to an application's notes is refused, or merged, when the notes changed
