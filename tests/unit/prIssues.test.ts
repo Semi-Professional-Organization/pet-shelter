@@ -24,11 +24,11 @@ describe("readPullRequest", () => {
     expect(read(body)).toEqual({ declared: true, uncovered: [] });
   });
 
-  it.each(["No issue", "no issue.", "- [x] No issue", "- No issue: a typo", "Some text.\n\nNo issue\n"])("takes %j as naming none", (body) => {
+  it.each(["No issue", "no issue.", "- [x] No issue", "- No issue: a typo", "No issue (a typo)", "No issue - a typo", "Some text.\n\nNo issue\n"])("takes %j as naming none", (body) => {
     expect(read(body).declared).toBe(true);
   });
 
-  it.each(["", "See #12", "Refs #12", "No issue was found with the form.", "There is no issue", "- [ ] No issue"])(
+  it.each(["", "See #12", "Refs #12", "No issue was found with the form.", "There is no issue", "- [ ] No issue", "The form had\nno issue-tracking link."])(
     "does not take %j as a declaration",
     (body) => {
       expect(read(body).declared).toBe(false);
@@ -56,6 +56,7 @@ describe("readPullRequest", () => {
     ["Range #204-#210, and pre-#330.", [204, 210, 330]],
     ["Strips `<!--` markers. Also #273.", [273]],
     ["```\n<!--\n```\n#273", [273]],
+    ["Strips <!-- markers. Also #273.", [273]],
     ["``` x ``` is literal.\n\nLeaves #273.", [273]],
     ["````md\n```\n#1\n````\n#273", [273]],
   ])("reads every number in %j", (body, numbers) => {
@@ -71,6 +72,7 @@ describe("readPullRequest", () => {
     "```\nCloses #12\n```",
     "~~~sh\n#12\n~~~",
     "<!-- Closes #12 -->",
+    "<!--\nCloses #12",
     "other/repo#12",
     "https://github.com/other/repo/issues/12",
     "https://github.com/acme/shelter/pull/12#issuecomment-99",

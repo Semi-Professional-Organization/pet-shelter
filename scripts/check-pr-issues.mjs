@@ -39,15 +39,22 @@ function main(argv) {
     return 2;
   }
   const { rest } = ghClient(NAME);
-  const found = check(number, repo, (path) => {
-    try {
-      return rest("GET", path);
-    } catch (error) {
-      // A number that is nothing here, such as a colour. Any other failure must not pass the check.
-      if (/HTTP 404|HTTP 410/.test(error.message)) return null;
-      throw error;
-    }
-  });
+  let found;
+  try {
+    found = check(number, repo, (path) => {
+      try {
+        return rest("GET", path);
+      } catch (error) {
+        // A number that is nothing here, such as a colour. Any other failure must not pass the check.
+        if (/HTTP 404|HTTP 410/.test(error.message)) return null;
+        throw error;
+      }
+    });
+  } catch (error) {
+    // 2, not 1: the description was not judged.
+    process.stderr.write(`${NAME}: ${error.message}\n`);
+    return 2;
+  }
   for (const line of found) process.stdout.write(`${process.env.GITHUB_ACTIONS ? "::error::" : ""}${line}\n`);
   if (found.length === 0) process.stdout.write("Every open issue this pull request names is declared.\n");
   return found.length === 0 ? 0 : 1;
