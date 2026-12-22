@@ -102,7 +102,7 @@
 -- each is refused under the verdict the pre-check gives it. It is not wired into `npm test` or CI -- it runs
 -- when someone runs it. This file's own `rehearse.mjs` compares against `appRule`, a hand copy
 -- that has drifted from the function on both timezone and vocabulary since #42 -- see
--- `tasks/open/the-backfill-rehearsal-is-only-correct-at-positive-utc-offsets.md`.
+-- `tasks/decisions/2026-12-23-the-applied-birth-date-migration-is-not-repaired.md`.
 --
 -- THE INVARIANT THIS FILE KEEPS
 --

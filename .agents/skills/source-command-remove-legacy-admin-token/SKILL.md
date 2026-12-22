@@ -74,7 +74,7 @@ implement.** The reasoning is the deliverable; the deletion is mechanical.
 ## Verify
 
 ```bash
-npx tsc --noEmit
+npm run typecheck
 npm run lint
 npx vitest run --project unit tests/unit/softDeleteAndAuth.test.ts tests/unit/secrets.test.ts tests/unit/upload.test.ts tests/unit/rbac.test.ts
 npm run test:all

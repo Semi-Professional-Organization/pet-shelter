@@ -107,7 +107,7 @@ pet-shelter/
 npm test -- --run
 
 # 2. Strict Mode TypeScript check
-npx tsc --noEmit
+npm run typecheck
 
 # 3. ESLint code quality check
 npm run lint

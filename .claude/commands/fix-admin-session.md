@@ -49,7 +49,7 @@ Propose the shape, state how a reader tells the two apart, then implement it.
 ## Verify
 
 ```bash
-npx tsc --noEmit
+npm run typecheck
 npx vitest run --project unit tests/unit/softDeleteAndAuth.test.ts tests/unit/upload.test.ts tests/unit/rbac.test.ts
 ```
 

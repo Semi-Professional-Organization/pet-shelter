@@ -32,7 +32,7 @@ checked is marked UNVERIFIED.
 - **Logic defects the overhaul must not paint over** — tracked, independent of the visual work:
   #97 (an application can report success with no row written), #107 (saving the admin pet form
   wipes the medical timeline), #91 and #90 (sponsorship billing against archived or demo animals),
-  the registration and tax-deductibility claims (`tasks/open/shelter-not-registered-tax-receipts.md`,
+  the registration and tax-deductibility claims (`tasks/open/production-faqs-need-the-edits-the-fixture-made.md`,
   on `feature/frontend` only), #124 ("100% Free Adoption" in 12 places while fees are free text).
 
 ## 2. Scores
