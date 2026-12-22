@@ -69,4 +69,35 @@ describe("atomicUpdateApplicationStatus with a database", () => {
       })
     );
   });
+
+  it("appends to the review notes the database holds, not to this mirror's copy", async () => {
+    // A scheduled meet and greet appends to the notes (#169). Appended to the mirror's copy, an
+    // edit another instance made since would be overwritten; the transaction's own read is
+    // the authority, as it is for the status.
+    const { insertServerApplication, atomicUpdateApplicationStatus, findServerApplicationById } = await import(
+      "@/lib/server/applicationRepository"
+    );
+    await insertServerApplication({ ...APPLICATION, adminReviewNotes: "Stale note in this mirror." });
+    (double.adoptionApplication as Record<string, unknown>).findUnique = vi.fn().mockResolvedValue({
+      ...APPLICATION,
+      petId: null,
+      status: "UNDER_REVIEW",
+      adminReviewNotes: "Landlord letter received.",
+    });
+    double.adoptionApplication.updateMany.mockResolvedValue({ count: 1 });
+
+    const result = await atomicUpdateApplicationStatus(
+      APPLICATION.id,
+      "UNDER_REVIEW",
+      { append: "[Meet & Greet Scheduled: 2026-11-02 at 14:00]" },
+      TEST_ADMIN_ACTOR
+    );
+
+    expect(result).toEqual({ success: true });
+    const written = "Landlord letter received.\n\n[Meet & Greet Scheduled: 2026-11-02 at 14:00]";
+    expect(double.adoptionApplication.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ adminReviewNotes: written }) })
+    );
+    expect(findServerApplicationById(APPLICATION.id)?.adminReviewNotes).toBe(written);
+  });
 });

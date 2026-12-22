@@ -54,6 +54,7 @@ export function ApplicationDataTable({
     statusFilter,
     sorting,
     activeAppForDetail,
+    isActiveAppChanging,
     isDetailOpen,
     deleteCandidate,
     statusError,
@@ -68,7 +69,6 @@ export function ApplicationDataTable({
     setStatusError,
     handleQuickStatus,
     handleUpdateStatusWithNotes,
-    handleInterviewScheduled,
     confirmDelete,
     handleExportCsv,
   } = handlers;
@@ -359,10 +359,10 @@ export function ApplicationDataTable({
       {/* Review Dialog */}
       <ApplicationDetailDialog
         application={activeAppForDetail}
+        changing={isActiveAppChanging}
         open={isDetailOpen}
         onOpenChange={setIsDetailOpen}
         onUpdateStatus={handleUpdateStatusWithNotes}
-        onInterviewScheduled={handleInterviewScheduled}
         canReview={canReview}
       />
 

@@ -5,7 +5,6 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Pet } from "@/types/pet";
 import { isPetAdoptable as isAdoptable } from "@/lib/presentation/petStatusPresentation";
-import { useApplicationStore } from "@/lib/client/applicationStore";
 import { submitApplication } from "@/actions/applications";
 import {
   adoptionFormSchema,
@@ -51,6 +50,9 @@ export const ADOPTION_STEPS = [
 }[];
 
 export type AdoptionStepId = (typeof ADOPTION_STEPS)[number]["id"];
+
+/** Where the removed browser application store kept its copy of every submission. */
+export const LEGACY_APPLICATION_STORAGE_KEY = "hope_for_strays_applications_v1";
 
 export const ADOPTION_STEP_COUNT = ADOPTION_STEPS.length;
 
@@ -98,7 +100,19 @@ export function useAdoptionFormController({
   open,
   onOpenChange,
 }: UseAdoptionFormControllerProps) {
-  const { addApplication } = useApplicationStore();
+  // Clears the copy the removed browser application store kept. It wrote every applicant's
+  // email, phone, address and notes to localStorage, on what may be a shared device, and nothing
+  // ever read it (#298).
+  // ceiling: clears a browser only when someone opens the adoption form in it again; a shared
+  // device whose later users never do keeps the copy. A purge from a component every public page
+  // mounts would reach those too.
+  useEffect(() => {
+    try {
+      window.localStorage.removeItem(LEGACY_APPLICATION_STORAGE_KEY);
+    } catch {
+      // Storage unavailable (private mode, blocked): there is nothing this page could clear.
+    }
+  }, []);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [submittedData, setSubmittedData] = useState<AdoptionFormValues | null>(null);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
@@ -235,7 +249,6 @@ export function useAdoptionFormController({
       petId: written?.petId ?? input.petId,
       petName: written?.petName ?? input.petName,
     };
-    addApplication({ ...input, ...recordedPet });
     setSubmittedData({ ...data, ...recordedPet });
     setIsSubmitted(true);
   };

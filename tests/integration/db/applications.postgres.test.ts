@@ -1,0 +1,421 @@
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
+import { prisma, disconnectPrisma } from "@/lib/server/prisma";
+import { signInAs, TEST_ADMIN_ACTOR } from "../../setup/authSession";
+import { ROLES } from "@/lib/security/permissions";
+import type { AdoptionApplicationRecord } from "@/types/application";
+import { requireDatabaseUrl, assertDatabaseReachable, isDatabaseReady } from "./support/database";
+
+// The signed-in coordinator is vouched for here rather than by a seeded `users` row, so this
+// file does not depend on which accounts the seed creates or suspends.
+vi.mock("@/lib/server/memberStore", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/server/memberStore")>()),
+  findMemberAuthStateById: vi.fn(),
+}));
+// No mail leaves a test; the four senders these actions reach answer at once.
+vi.mock("@/lib/email", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/email")>()),
+  sendApplicationConfirmationEmail: vi.fn(async () => undefined),
+  sendStaffApplicationAlert: vi.fn(async () => undefined),
+  sendApplicationStatusUpdateEmail: vi.fn(async () => undefined),
+  sendInterviewInvitationEmail: vi.fn(async () => undefined),
+}));
+
+import {
+  submitApplication,
+  lookupApplicationStatusAction,
+  scheduleApplicationInterview,
+  recordApplicationHomeVisit,
+} from "@/actions/applications";
+import {
+  atomicUpdateApplicationStatus,
+  findServerApplicationByIdAsync,
+  findServerApplicationByReferenceAsync,
+  getServerApplications,
+  insertServerApplication,
+} from "@/lib/server/applicationRepository";
+import { generateReferenceCode } from "@/lib/domain/applicationWorkflow";
+import { flushAuditLogWrites } from "@/lib/domain/auditLog";
+
+/**
+ * Tier 3b: an adoption application's life against a real PostgreSQL server.
+ *
+ * The Tier-3a suites beside the code (`trackingLookupReadsTheDatabase`,
+ * `approvalClosesWhatTheDatabaseClosed`) answer Prisma with a double, so they prove what the
+ * repository asks for, not what Postgres does with it: that `id` is compared case and all, that
+ * `updateManyAndReturn` exists on this client and adapter and returns the rows it changed, and
+ * that a `petId` of NULL matches nothing. This file asks the server.
+ *
+ * **The mirror is cold at the start of every test.** The harness resets the in-memory store
+ * before each one, as a request landing on another serverless instance would find it, so each
+ * step reads what Postgres holds and not what an earlier step left in this process. The steps
+ * of the first `describe` run in order and share one application.
+ *
+ * Fails against `src/lib/server/applicationRepository.ts` and `src/actions/applications.ts` as
+ * they stood on origin/main at 2026-12-16 (#169, #206, #215, #300).
+ */
+
+const RUN = crypto.randomUUID();
+/** Every pet and application this file creates, and therefore all it may delete. */
+const PET_A = `probe-2999-pet-${crypto.randomUUID()}`;
+const PET_B = `probe-2999-pet-${crypto.randomUUID()}`;
+/** Two animals share this name. Not "Milo": the seed already holds an open application for its Milo. */
+const TWIN = `Probe Twin ${RUN}`;
+const EMAIL = `probe.${RUN}@example.test`;
+
+const trackedApplicationIds = new Set<string>();
+const trackedPetIds = new Set<string>([PET_A, PET_B]);
+
+const MEETING = {
+  interviewDate: "2999-02-01",
+  interviewTime: "14:00",
+  meetingType: "in_person" as const,
+  location: "Hope for Strays Shelter, Petaling Jaya",
+  coordinatorNotes: "Bring the resident dog.",
+  notifyApplicant: true,
+};
+
+function probeApplicationId(): string {
+  const id = `probe-2999-app-${crypto.randomUUID()}`;
+  trackedApplicationIds.add(id);
+  return id;
+}
+
+async function createProbePet(id: string): Promise<void> {
+  await prisma.pet.create({
+    data: {
+      id,
+      name: TWIN,
+      species: "dog",
+      breed: "Mixed",
+      gender: "Male",
+      size: "Medium",
+      weight: "12kg",
+      status: "Available",
+      adoptionFee: "RM 200",
+      description: "A probe animal for the applications suite.",
+      rescueStory: "Created by tests/integration/db/applications.postgres.test.ts.",
+      image: "/images/pets/placeholder.jpg",
+      galleryImages: [],
+      tags: [],
+      intakeDate: "2999-01-01",
+    },
+  });
+}
+
+/** An application row written straight into Postgres, bypassing the repository and its mirror. */
+async function createRowInPostgres(overrides: {
+  petId: string | null;
+  petName: string;
+  status: "SUBMITTED" | "UNDER_REVIEW";
+}): Promise<string> {
+  const id = probeApplicationId();
+  await prisma.adoptionApplication.create({
+    data: {
+      id,
+      applicantName: `Applicant ${id}`,
+      email: `${id}@example.test`,
+      phone: "012-3456789",
+      address: "Petaling Jaya, Selangor",
+      housingType: "landed_terrace",
+      ...overrides,
+    },
+  });
+  return id;
+}
+
+/** A record for `insertServerApplication`, which writes Postgres and then the mirror. */
+function record(petId: string, status: "SUBMITTED" | "UNDER_REVIEW"): AdoptionApplicationRecord {
+  const id = probeApplicationId();
+  return {
+    id,
+    petId,
+    petName: TWIN,
+    applicantName: `Applicant ${id}`,
+    email: `${id}@example.test`,
+    phone: "012-3456789",
+    address: "Petaling Jaya, Selangor",
+    housingType: "landed_terrace",
+    hasFencedYard: "yes",
+    currentPets: "none",
+    householdExperience: "experienced",
+    status,
+    adminReviewNotes: "",
+    createdAt: "2999-01-15",
+    updatedAt: "2999-01-15",
+  } as AdoptionApplicationRecord;
+}
+
+/**
+ * Puts a row written straight into Postgres into this instance's mirror, the way production
+ * does: a reviewer moving it on here. It cannot go through `insertServerApplication`, which
+ * would write a NULL `petId` as `""` and fail its foreign key.
+ */
+async function warmMirrorWith(id: string): Promise<void> {
+  const moved = await atomicUpdateApplicationStatus(id, "UNDER_REVIEW", undefined, TEST_ADMIN_ACTOR);
+  expect(moved).toEqual({ success: true });
+}
+
+async function statusesInPostgres(ids: string[]): Promise<Record<string, string>> {
+  const rows = await prisma.adoptionApplication.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, status: true },
+  });
+  return Object.fromEntries(rows.map((row) => [row.id, row.status]));
+}
+
+function statusInMirror(id: string): string | undefined {
+  return getServerApplications().find((app) => app.id === id)?.status;
+}
+
+async function autoRejectionAuditRows(): Promise<Array<{ targetId: string | null; metadata: unknown }>> {
+  await flushAuditLogWrites();
+  return prisma.auditLog.findMany({
+    where: {
+      action: "APPLICATION_AUTO_REJECTED_DUE_TO_ADOPTION",
+      targetId: { in: [...trackedApplicationIds] },
+    },
+    select: { targetId: true, metadata: true },
+  });
+}
+
+beforeAll(async () => {
+  requireDatabaseUrl();
+  await assertDatabaseReachable();
+  await createProbePet(PET_A);
+  await createProbePet(PET_B);
+});
+
+beforeEach(async () => {
+  await signInAs(ROLES.VOLUNTEER_COORDINATOR);
+  const { findMemberAuthStateById } = await import("@/lib/server/memberStore");
+  vi.mocked(findMemberAuthStateById).mockResolvedValue({
+    role: ROLES.VOLUNTEER_COORDINATOR,
+    status: "ACTIVE",
+    name: "Probe Coordinator",
+    email: "coordinator@example.test",
+  });
+});
+
+// The harness clears the set of pending audit writes before each test, so one still in flight
+// would land after `afterAll` had deleted its rows. Draining here leaves none behind.
+afterEach(async () => {
+  await flushAuditLogWrites();
+});
+
+afterAll(async () => {
+  if (isDatabaseReady()) {
+    await flushAuditLogWrites();
+    const targetIds = [...trackedApplicationIds, ...trackedPetIds];
+    await prisma.auditLog.deleteMany({ where: { targetId: { in: targetIds } } });
+    await prisma.adoptionApplication.deleteMany({ where: { id: { in: [...trackedApplicationIds] } } });
+    await prisma.pet.deleteMany({ where: { id: { in: [...trackedPetIds] } } });
+  }
+  await disconnectPrisma();
+});
+
+describe("an application from submission to approval, on Postgres", () => {
+  let submitted: AdoptionApplicationRecord | undefined;
+
+  function theApplication(): AdoptionApplicationRecord {
+    if (!submitted) throw new Error("The submission step did not complete; every later step needs its application.");
+    return submitted;
+  }
+
+  it("submits an application for the animal and stores it in Postgres", async () => {
+    const result = await submitApplication({
+      petId: PET_A,
+      petName: TWIN,
+      applicantName: "Probe Applicant",
+      email: EMAIL,
+      phone: "012-3456789",
+      identification: "990101-14-5555",
+      address: "No. 1, Jalan Probe, Petaling Jaya",
+      housingType: "landed_terrace",
+      hasFencedYard: "yes",
+      landlordApproval: "owner_occupied",
+      currentPets: "none",
+      householdExperience: "experienced",
+      vetClinic: "Probe Veterinary Clinic",
+      dailyAloneHours: "under_4",
+    });
+
+    expect(result.success).toBe(true);
+    submitted = result.data;
+    const app = theApplication();
+    trackedApplicationIds.add(app.id);
+
+    const row = await prisma.adoptionApplication.findUnique({ where: { id: app.id } });
+    expect(row).toMatchObject({
+      petId: PET_A,
+      petName: TWIN,
+      status: "SUBMITTED",
+      referenceCode: app.referenceCode,
+    });
+  });
+
+  it("finds it by its reference code and by the lower-case id an emailed tracking link carries", async () => {
+    const app = theApplication();
+    // The guard: the id is lower case, so the second lookup is the emailed link's case (#300).
+    expect(app.id).toBe(app.id.toLowerCase());
+
+    for (const referenceId of [app.referenceCode!, app.id, app.id.toUpperCase()]) {
+      const lookup = await lookupApplicationStatusAction({ referenceId, email: EMAIL });
+      expect({ referenceId, success: lookup.success, id: lookup.data?.id }).toEqual({
+        referenceId,
+        success: true,
+        id: app.id,
+      });
+    }
+  });
+
+  it("appends the meet and greet after the review notes Postgres holds, which it used to replace", async () => {
+    const app = theApplication();
+    const reviewed = await atomicUpdateApplicationStatus(
+      app.id,
+      "UNDER_REVIEW",
+      "Reference call done.",
+      TEST_ADMIN_ACTOR
+    );
+    expect(reviewed).toEqual({ success: true });
+
+    const scheduled = await scheduleApplicationInterview({ applicationId: app.id, ...MEETING });
+
+    const row = await prisma.adoptionApplication.findUnique({ where: { id: app.id } });
+    expect(row?.adminReviewNotes).toBe(
+      "Reference call done.\n\n" +
+        "[Meet & Greet Scheduled: 2999-02-01 at 14:00 (In-Person Visit) - Location: Hope for Strays Shelter, Petaling Jaya] Bring the resident dog."
+    );
+    expect(scheduled).toMatchObject({ success: true, status: "UNDER_REVIEW" });
+    expect(row?.interviewAt?.toISOString()).toBe("2999-02-01T14:00:00.000Z");
+
+    // The applicant receives none of the review notes (owner's decision on PR #334, 2026-12-18).
+    const lookup = await lookupApplicationStatusAction({ referenceId: app.referenceCode!, email: EMAIL });
+    expect(JSON.stringify(lookup)).not.toContain("Reference call done.");
+    expect(lookup.data?.interviewDetails).toMatchObject({ interviewDate: "2999-02-01", interviewTime: "14:00" });
+    expect(lookup.data?.milestone).toBe("INTERVIEW");
+  });
+
+  it("records the home visit, and the tracking lookup then reports that step", async () => {
+    const app = theApplication();
+
+    const recorded = await recordApplicationHomeVisit({
+      applicationId: app.id,
+      homeVisitDate: "2999-02-08",
+      homeVisitTime: "10:30",
+    });
+
+    expect(recorded).toEqual({ success: true });
+    const row = await prisma.adoptionApplication.findUnique({ where: { id: app.id } });
+    expect(row?.homeVisitAt?.toISOString()).toBe("2999-02-08T10:30:00.000Z");
+
+    const lookup = await lookupApplicationStatusAction({ referenceId: app.referenceCode!, email: EMAIL });
+    expect(lookup.data).toMatchObject({
+      milestone: "HOME_VISIT",
+      homeVisitAt: "2999-02-08T10:30:00.000Z",
+    });
+  });
+
+  it("closes, in Postgres, the mirror and the audit log, exactly the animal's other open applications", async () => {
+    const app = theApplication();
+
+    // Open for the same animal: one this instance's mirror holds, one only Postgres holds.
+    const sameAnimalWarm = record(PET_A, "UNDER_REVIEW");
+    await insertServerApplication(sameAnimalWarm);
+    const sameAnimalCold = await createRowInPostgres({ petId: PET_A, petName: TWIN, status: "SUBMITTED" });
+    // Open, and must stay open: the other animal with the same name, and two legacy rows with
+    // no animal at all, one of them carrying the name.
+    const twinAnimal = record(PET_B, "UNDER_REVIEW");
+    await insertServerApplication(twinAnimal);
+    const legacyTwinName = await createRowInPostgres({ petId: null, petName: TWIN, status: "SUBMITTED" });
+    const legacyOtherName = await createRowInPostgres({ petId: null, petName: `Probe Other ${RUN}`, status: "SUBMITTED" });
+    await warmMirrorWith(legacyTwinName);
+    await warmMirrorWith(legacyOtherName);
+
+    const approved = await atomicUpdateApplicationStatus(app.id, "APPROVED", "Approved after the home visit.", TEST_ADMIN_ACTOR);
+    expect(approved).toEqual({ success: true });
+
+    // Three places, checked softly so a failure reports every one that disagrees. Postgres:
+    expect.soft(
+      await statusesInPostgres([app.id, sameAnimalWarm.id, sameAnimalCold, twinAnimal.id, legacyTwinName, legacyOtherName])
+    ).toEqual({
+      [app.id]: "APPROVED",
+      [sameAnimalWarm.id]: "REJECTED",
+      [sameAnimalCold]: "REJECTED",
+      [twinAnimal.id]: "UNDER_REVIEW",
+      [legacyTwinName]: "UNDER_REVIEW",
+      [legacyOtherName]: "UNDER_REVIEW",
+    });
+    const closedRow = await prisma.adoptionApplication.findUnique({ where: { id: sameAnimalCold } });
+    expect.soft(closedRow?.adminReviewNotes).toMatch(
+      new RegExp(`^Automatically closed: ${TWIN} was adopted by an approved applicant on \\d{4}-\\d{2}-\\d{2}\\.$`)
+    );
+    const pets = await prisma.pet.findMany({ where: { id: { in: [PET_A, PET_B] } }, select: { id: true, status: true } });
+    expect.soft(Object.fromEntries(pets.map((pet) => [pet.id, pet.status]))).toEqual({
+      [PET_A]: "Adopted",
+      [PET_B]: "Available",
+    });
+
+    // The mirror: the rows it held follow Postgres, the twin and the legacy rows included.
+    expect.soft({
+      sameAnimalWarm: statusInMirror(sameAnimalWarm.id),
+      twinAnimal: statusInMirror(twinAnimal.id),
+      legacyTwinName: statusInMirror(legacyTwinName),
+      legacyOtherName: statusInMirror(legacyOtherName),
+    }).toEqual({
+      sameAnimalWarm: "REJECTED",
+      twinAnimal: "UNDER_REVIEW",
+      legacyTwinName: "UNDER_REVIEW",
+      legacyOtherName: "UNDER_REVIEW",
+    });
+
+    // The audit log: one row per application Postgres closed, the cold one included, and no other.
+    const audited = await autoRejectionAuditRows();
+    expect.soft(audited.map((row) => row.targetId).sort()).toEqual([sameAnimalWarm.id, sameAnimalCold].sort());
+    for (const row of audited) {
+      expect.soft(row.metadata).toEqual({ approvedApplicationId: app.id, petId: PET_A });
+    }
+  });
+});
+
+describe("approving a legacy application with no animal, on Postgres", () => {
+  it("closes no other application, though they share its empty petId", async () => {
+    const legacy = await createRowInPostgres({ petId: null, petName: `Probe Legacy ${RUN}`, status: "SUBMITTED" });
+    const otherLegacy = await createRowInPostgres({ petId: null, petName: `Probe Other Legacy ${RUN}`, status: "SUBMITTED" });
+    await warmMirrorWith(legacy);
+    await warmMirrorWith(otherLegacy);
+
+    const approved = await atomicUpdateApplicationStatus(legacy, "APPROVED", "Approved.", TEST_ADMIN_ACTOR);
+
+    expect(approved).toEqual({ success: true });
+    expect.soft(await statusesInPostgres([legacy, otherLegacy])).toEqual({
+      [legacy]: "APPROVED",
+      [otherLegacy]: "UNDER_REVIEW",
+    });
+    expect.soft(statusInMirror(otherLegacy)).toBe("UNDER_REVIEW");
+    const audited = await autoRejectionAuditRows();
+    const closedByThisApproval = audited.filter(
+      (row) => (row.metadata as { approvedApplicationId?: string } | null)?.approvedApplicationId === legacy
+    );
+    expect.soft(closedByThisApproval).toEqual([]);
+  });
+});
+
+describe("a single-application read Postgres answers with no row, on Postgres", () => {
+  it("is an answer: the readers return null and the tracker finds nothing, whatever the mirror holds", async () => {
+    // Inserted through the repository, so both Postgres and the mirror hold it; then deleted from
+    // Postgres alone. A fixture id would not do: the seed upserts app-001 to app-003.
+    const orphan = { ...record(PET_B, "SUBMITTED"), referenceCode: generateReferenceCode(new Date("2999-01-15T00:00:00Z")) };
+    await insertServerApplication(orphan);
+    await prisma.adoptionApplication.delete({ where: { id: orphan.id } });
+    // The guard: only the mirror holds it now.
+    expect(statusInMirror(orphan.id)).toBe("SUBMITTED");
+
+    expect(await findServerApplicationByIdAsync(orphan.id)).toBeNull();
+    expect(await findServerApplicationByReferenceAsync(orphan.referenceCode)).toBeNull();
+    expect(await findServerApplicationByReferenceAsync(orphan.id)).toBeNull();
+
+    const lookup = await lookupApplicationStatusAction({ referenceId: orphan.referenceCode, email: orphan.email });
+    expect(lookup.success).toBe(false);
+    expect(lookup.data).toBeUndefined();
+  });
+});
