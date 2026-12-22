@@ -27,7 +27,6 @@ export const AMBIENT_VARIABLES = [
   "ALLOW_REMOTE_DB_TESTS",
   "E2E_ALLOW_REMOTE_DATABASE",
   "SESSION_SECRET",
-  "ADMIN_SECRET_KEY",
   // Read by `pg` itself as connection defaults (node-postgres follows libpq), so a
   // shell exporting one would change how a pool connects, though `src/` never names it.
   "PGHOST",

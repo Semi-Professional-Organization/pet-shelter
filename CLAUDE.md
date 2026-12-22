@@ -55,8 +55,8 @@ what each returned — announcing "done" without them is not a close.
    "Verification"; what this adds is that the check happens *at close*, and that a gate deferred
    earlier in the session gets one more attempt before it is reported as a gap. **In a worktree,
    `npm run build` needs `npm ci` first** (vitest resolves by walking up to the parent checkout;
-   Turbopack will not compile outside its workspace root) **and throwaway
-   `SESSION_SECRET`/`ADMIN_SECRET_KEY` passed inline** — `next build` sets `NODE_ENV=production`,
+   Turbopack will not compile outside its workspace root) **and a throwaway
+   `SESSION_SECRET` passed inline** — `next build` sets `NODE_ENV=production`,
    which turns the missing-secret warning into a throw. Never copy `.env.local` across to satisfy
    it: that file points `DATABASE_URL` at the production branch.
 2. **Read the drift log, filtered to your own session**, and account for every path in it — the

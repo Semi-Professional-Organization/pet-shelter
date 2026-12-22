@@ -1,0 +1,147 @@
+# Better Auth migration (staff), claim and kill conditions
+
+**Status:** building, step 1 of 5 · opened 2026-12-23 · planned by session
+f8e3529a-1a55-43aa-8ec8-22696c3ff8e8, built by the session named under "Building it"
+
+Problem: staff authentication is hand-rolled and lacks password reset, revocable sessions and a
+path to MFA.
+Claim: self-hosted Better Auth over the existing `users` table, because it can keep existing
+password hashes, roles and the approval flow.
+frame-confidence: high — the owner chose it on 2026-12-23 ("go with self-hosted better auth").
+
+## Kill conditions (registered before the spike; do not edit)
+
+- K1: Better Auth cannot sign a user in against a password hash made by the current
+  `hashPassword` through a custom `password.verify`.
+- K2: Its Prisma adapter, on Prisma 7, cannot use the existing `users` table (Postgres enum
+  `role` and `status`, cuid ids) after only additive changes to that table.
+- K3: A suspended member cannot be refused a new session, or cannot lose a live one on the next
+  request.
+- K4: With no database, seeded demo staff cannot sign in (the offline mode the test suites and
+  local development rely on).
+
+## Spike verdict (2026-12-23, Context-isolated: no)
+
+SURVIVED, K1 to K4: none fired. `better-auth@1.7.31`, Prisma 7.10.1, embedded Postgres and the
+memory adapter; each printed sign-in 200, wrong password 401, suspended sign-in 401 with no
+cookie, and a null session after deleting the user's sessions. The throwaway used two of the roles
+and two of the statuses. Plan: `docs/tasks/TARGET_BETTER_AUTH_MIGRATION.md`.
+
+# Building it, from 2026-12-23
+
+session: 2eccf618-2eb1-47ee-8d91-e58cdaaa3a63 · phase: build, step 1 · paths: the plan's step 1 list
+(`src/lib/security/{adminSession,secrets}.ts`, their tests, the docs that name the cookie or its key)
+
+The owner approved the plan and its three decisions on 2026-12-23 ("yes to all three, continue in a
+fresh thread"). Not covered: merging a pull request, or writing to the production database.
+
+## Kill conditions, step 1 (registered before the checks ran; do not edit)
+
+- S1: something in `src/`, `scripts/`, `e2e/` or CI issues or sends the `admin_session` cookie, so
+  removing its reader breaks a live path.
+- S2: something besides the `admin_session` branch reads `ADMIN_SECRET_KEY`, so dropping it stops a
+  boot, a build or a script.
+- S3: an existing test of the signed-session branch passes only by being weakened.
+
+## Kill conditions, step 3 (registered before the spike ran; do not edit)
+
+Tested before step 2 asks the owner for a production migration, because the migration is only worth
+applying if step 3 can be built.
+
+- K5: a Next.js Server Action that calls `auth.api.signInEmail` with the `nextCookies()` plugin does
+  not return the Better Auth session cookie to the browser, or the next request does not read a
+  session from it.
+- K6: `proxy.ts` on this repo's Next.js version cannot read that session (from the database, by
+  `auth.api.getSession`) and so cannot answer 403 for a member without the permission.
+- K7: signing out, or deleting the user's session rows, leaves a request with the old cookie signed in.
+
+## Build Gate — step 1, remove the legacy `admin_session` secret  ·  lane: GRAVE  ·  branch: refactor/remove-legacy-admin-session
+
+### Phase 0 — frame
+- [x] `Problem:` a static cookie equal to `ADMIN_SECRET_KEY` signs anyone in as ADMIN for pet writes
+      and uploads, with no expiry, no person and no way to revoke it; a new sign-in system would not
+      see it.
+- [x] `Claim:` delete the branch and retire the secret, because the signed session already covers
+      every path the application itself uses.
+- [x] `frame-confidence:` high — plan step 1 and decision 3, approved by the owner on 2026-12-23.
+
+### Phase 1 — stack + fences
+- [x] Stack, ordered by which I would rather not be wrong about:
+      A1 [ASSERTED] nobody outside this repository depends on the cookie — invalidates nothing in the
+      code: the owner accepted that "anything still using that cookie stops working".
+      A2 [MEASURED] nothing in the repository issues or sends it (S1, below).
+      A3 [MEASURED] nothing else reads `ADMIN_SECRET_KEY` (S2, below), so no boot, build or script
+      needs it.
+      A4 [ASSERTED] a production build and boot without the variable serve and log nothing — cheap
+      check: `next build` then `next start` with `SESSION_SECRET` alone, at verification.
+- [x] Memory searched: `docs/archives/tasks/TARGET_LEGACY_ADMIN_TOKEN_REMOVAL.md` (§2 reached A2 on
+      2026-08-28; re-checked, not inherited), `decisions/2026-10-27-only-the-session-secret-can-stop-the-boot.md`,
+      `decisions/2026-12-16-staff-sign-up-is-a-request-not-an-invite-code.md` (how the last secret
+      was retired), `open/admin-console-loose-ends-from-the-role-sweep.md` §5.
+- [x] Fence sweep. `LEGACY_ADMIN_TOKEN_PRINCIPAL` kept a token's audit rows apart from a person's:
+      with no token there is nothing to keep apart. The published default of `ADMIN_SECRET_KEY` is
+      still in git, so it stays refused for `SESSION_SECRET`. The 2026-10-27 rule (a feature's secret
+      is logged, only the session secret stops the boot) loses its last example but not its reason:
+      step 3 adds `BETTER_AUTH_SECRET` under it, so the rule and its tests stay.
+
+### Phase 2 — falsification
+- [x] RAW EVIDENCE for A1's checkable half, that this repository gives nobody the cookie.
+      Command: `git grep -nE '"admin_session"|admin_session=' -- src scripts e2e .github next.config.* prisma`
+      Output:
+      ```
+      src/lib/security/adminSession.ts:129:    const token = cookieStore.get("admin_session")?.value;
+      ```
+      Every cookie writer in `src`, `scripts`, `e2e` and `prisma` sets `hope_shelter_session`, the
+      sponsor cookie, the language or the retired `hope_admin_token`.
+      **Would have shown instead, if false:** a `.set(`, a `Cookie:` header or a second reader. The
+      one instruction to send it is a runbook's curl example
+      (`RUNBOOK_PRODUCTION_MEDIA_STORAGE.md`), rewritten in this change.
+- [x] Every other invalidating assumption: S2's only readers are `getAdminSecretKey` and the branch
+      being deleted; CI passes the variable to `next build`, which does not read it.
+- [x] Kill conditions S1 to S3 registered before the checks. S1 and S2 did not fire. S3 is judged on
+      the finished diff.
+- [x] **Failure Truth** — an operator's script that used the cookie gets a 403 from `/api/upload`.
+- [x] **Reversibility** — revert the commit; the variable is still in the hosting dashboard until the
+      owner deletes it.
+
+### Hygiene
+- [ ] No ride-alongs — the plan and this claim travel with step 1 as the owner asked; checked again
+      on the finished diff.
+- [x] Ledger — a decision entry records what happens to the secret; §5 of the loose-ends entry closes.
+
+**Not verified:** A1 (nobody outside the repository uses the cookie) cannot be checked from here:
+production's audit log would show an actor `legacy-admin-token`, and agents do not read production.
+A4 is checked at verification, not before.
+
+### Verdict, step 1 (2026-12-23, on the finished diff)
+
+S1 and S2 did not fire (greps above). S3 did not fire: the signed-session cases kept their
+assertions, less the `authMethod` field that no longer exists. A4 is now MEASURED: `next build` and
+`next start` with `SESSION_SECRET` alone serve the public page (200) and log nothing under
+`[security/secrets]`. With `ADMIN_SECRET_KEY` still set and a cookie equal to it, `POST /api/upload`
+answers 403. The four cases that present the cookie failed against the old code, which archived the
+pet and stored the file.
+
+### Left open by step 1
+
+- [ ] **Owner:** confirm that Vercel's Deployment Protection covers the older production deployments,
+      or delete them. Each still accepts the retired cookie at its own address.
+- [ ] **Owner:** delete `ADMIN_SECRET_KEY` from the Vercel environments. Not urgent.
+
+## Spike verdict, step 3 assumptions (2026-12-23, Context-isolated: yes)
+
+SURVIVED, K5 to K7. Next 16.4.6 built and started in production mode, `better-auth@1.7.31`, Prisma
+7.10.1, embedded Postgres, driven over HTTP and in a real Chromium. The main branch has since moved to
+Next 16.5.3, which the spike did not run.
+
+- K5: the Server Action's response carried the session cookie (HttpOnly, SameSite=lax, 24 hours), and
+  the next request read the member from it. With no cookie, or one character changed, it read nobody.
+- K6: `proxy.ts` read the session from Postgres and answered a real 403 for a STAFF member, 200 after
+  a promotion in the database with the same cookie, and 403 again after the demotion.
+- K7: after sign-out, or after the rows were deleted, the old cookie read nobody. One limit: signing
+  out while the database is down clears the browser's cookie but leaves the row, so a copy of that
+  cookie works again until it expires.
+
+What the spike and the code maps add to the plan is in its section "What steps 2 to 4 must also do".
+
+**Settles when:** step 5 of the plan has merged, or a kill condition fires and the plan is dropped.

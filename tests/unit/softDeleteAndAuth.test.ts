@@ -1,11 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import {
-  LEGACY_ADMIN_TOKEN_PRINCIPAL,
-  verifyAdminSession,
-} from "@/lib/security/adminSession";
+import { NextRequest } from "next/server";
+import { verifyAdminSession } from "@/lib/security/adminSession";
 import { sealSession, SESSION_COOKIE_NAME } from "@/lib/security/session";
 import { getAuditLogs } from "@/lib/domain/auditLog";
-import { DEV_SECRET_DEFAULTS } from "@/lib/security/secrets";
 import {
   getPublicPets,
   getAdminPets,
@@ -16,6 +13,7 @@ import {
   updatePetStatus,
 } from "@/actions/pets";
 import { submitApplication } from "@/actions/applications";
+import { DELETE as deleteUpload, POST as postUpload } from "@/app/api/upload/route";
 import { insertServerPet } from "@/lib/server/petRepository";
 import { Pet } from "@/types/pet";
 
@@ -38,9 +36,17 @@ vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
 }));
 
-const ADMIN_SECRET = "test_super_secret_admin_key";
+/**
+ * The retired way in: a cookie equal to `ADMIN_SECRET_KEY` used to authorize any
+ * holder as an ADMIN. Sets both halves, the correct value on each side, so a case
+ * that expects a refusal fails if the branch ever comes back.
+ */
+function presentRetiredAdminCookie() {
+  vi.stubEnv("ADMIN_SECRET_KEY", "test_super_secret_admin_key");
+  mockCookieMap.set("admin_session", { value: "test_super_secret_admin_key" });
+}
 
-/** A real, signed-in administrator: the identity the legacy token must not resemble. */
+/** A real, signed-in administrator. */
 const REAL_ADMIN = {
   id: "admin-1",
   email: "admin@hopeforstrays.org",
@@ -103,7 +109,6 @@ describe("Security & Route Protection (verifyAdminSession)", () => {
       id: "admin-1",
       email: "admin@hopeforstrays.org",
       role: "ADMIN",
-      authMethod: "session",
     });
   });
 
@@ -120,72 +125,74 @@ describe("Security & Route Protection (verifyAdminSession)", () => {
     expect(principal).toMatchObject({
       id: "coord-1",
       role: "COORDINATOR",
-      authMethod: "session",
     });
   });
 
-  it("returns null for unauthorized role like VOLUNTEER unless admin secret is provided", async () => {
+  it("returns null for a role with no admin write capability", async () => {
     mockCookieMap.set(SESSION_COOKIE_NAME, { value: sealSession(VOLUNTEER) });
-
-    const principal = await verifyAdminSession();
-    expect(principal).toBeNull();
-  });
-
-  it("names the legacy token when the admin_session secret cookie matches", async () => {
-    vi.stubEnv("ADMIN_SECRET_KEY", ADMIN_SECRET);
-    mockCookieMap.set("admin_session", { value: ADMIN_SECRET });
-
-    const principal = await verifyAdminSession();
-    expect(principal).toEqual(LEGACY_ADMIN_TOKEN_PRINCIPAL);
-    expect(principal?.authMethod).toBe("legacy-shared-secret");
-  });
-
-  it("names the token, not the user, when the secret authorizes a VOLUNTEER request", async () => {
-    // The token is what authorized this, so the token is what gets named. The
-    // previous implementation read the session a second time and attributed the
-    // mutation to the VOLUNTEER, who was never authorized for it.
-    vi.stubEnv("ADMIN_SECRET_KEY", ADMIN_SECRET);
-    mockCookieMap.set(SESSION_COOKIE_NAME, { value: sealSession(VOLUNTEER) });
-    mockCookieMap.set("admin_session", { value: ADMIN_SECRET });
-
-    const principal = await verifyAdminSession();
-    expect(principal?.id).toBe(LEGACY_ADMIN_TOKEN_PRINCIPAL.id);
-    expect(principal?.email).not.toBe(VOLUNTEER.email);
-  });
-
-  // Production now boots with a refused admin key (only SESSION_SECRET stops
-  // the boot), so this is the guard: a cookie carrying the published default
-  // must authorize nothing.
-  it("grants nothing in production when the admin key is the published default", async () => {
-    vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("ADMIN_SECRET_KEY", DEV_SECRET_DEFAULTS.ADMIN_SECRET_KEY);
-    mockCookieMap.set("admin_session", { value: DEV_SECRET_DEFAULTS.ADMIN_SECRET_KEY });
-
-    const principal = await verifyAdminSession();
-    expect(principal).toBeNull();
-  });
-
-  it("returns null when no session and invalid secret cookie", async () => {
-    // A configured secret, so the cookie is wrong against a real key rather than the dev default.
-    vi.stubEnv("ADMIN_SECRET_KEY", ADMIN_SECRET);
-    mockCookieMap.set("admin_session", { value: "wrong_password" });
 
     const principal = await verifyAdminSession();
     expect(principal).toBeNull();
   });
 });
 
-describe("Audit trail distinguishes the legacy token from a real administrator", () => {
+/**
+ * The regression guard for the shared-secret cookie removed on 2026-12-23
+ * (`tasks/decisions/2026-12-23-the-legacy-admin-cookie-and-its-secret-are-gone.md`).
+ * Every case presents the cookie with the value that used to be accepted.
+ */
+describe("The retired admin_session cookie authorizes nothing", () => {
   beforeEach(() => {
     mockCookieMap.clear();
-    vi.stubEnv("ADMIN_SECRET_KEY", ADMIN_SECRET);
+    presentRetiredAdminCookie();
   });
 
-  /**
-   * Archives a fresh pet through the real action and returns the audit row it
-   * produced. Whatever authorized the call is whatever the row must name.
-   */
-  async function archiveAndReadAuditRow() {
+  it("names nobody when it is all the request carries", async () => {
+    await expect(verifyAdminSession()).resolves.toBeNull();
+  });
+
+  it("does not lift a signed-in VOLUNTEER", async () => {
+    mockCookieMap.set(SESSION_COOKIE_NAME, { value: sealSession(VOLUNTEER) });
+
+    await expect(verifyAdminSession()).resolves.toBeNull();
+  });
+
+  it("leaves a signed-in administrator named as themselves", async () => {
+    mockCookieMap.set(SESSION_COOKIE_NAME, { value: sealSession(REAL_ADMIN) });
+
+    await expect(verifyAdminSession()).resolves.toMatchObject({ id: "admin-1" });
+  });
+
+  it("archives no pet, and writes no audit row", async () => {
+    const petId = `retired-cookie-pet-${Math.random().toString(36).substring(7)}`;
+    await insertServerPet(makeTestPet(petId), { ...REAL_ADMIN, expiresAt: Date.now() + 86400000 });
+    const rowsBefore = getAuditLogs(500).length;
+
+    const result = await toggleArchivePet(petId, true);
+
+    expect(result.success).toBe(false);
+    expect(result.error).toMatch(/unauthorized/i);
+    expect((await getPublicPets({ search: petId })).some((p) => p.id === petId)).toBe(true);
+    expect(getAuditLogs(500).length).toBe(rowsBefore);
+  });
+
+  it("is refused by the upload endpoint, for a new file and for a deletion", async () => {
+    const url = "http://localhost:3000/api/upload";
+    const body = new FormData();
+    body.append("file", new File([new Uint8Array([0xff, 0xd8, 0xff])], "pet.jpg", { type: "image/jpeg" }));
+
+    const posted = await postUpload(new NextRequest(url, { method: "POST", body }));
+    const deleted = await deleteUpload(new NextRequest(`${url}?filename=pet.jpg`, { method: "DELETE" }));
+
+    expect(posted.status).toBe(403);
+    expect(deleted.status).toBe(403);
+  });
+});
+
+describe("Audit trail names the signed-in administrator", () => {
+  it("records the person whose session authorized the archive", async () => {
+    mockCookieMap.clear();
+    mockCookieMap.set(SESSION_COOKIE_NAME, { value: sealSession(REAL_ADMIN) });
     const petId = `audit-pet-${Math.random().toString(36).substring(7)}`;
     // Seeded directly, so the fixture write is not the row under test.
     await insertServerPet(makeTestPet(petId), { ...REAL_ADMIN, expiresAt: Date.now() + 86400000 });
@@ -196,51 +203,11 @@ describe("Audit trail distinguishes the legacy token from a real administrator",
     const row = getAuditLogs(200).find(
       (entry) => entry.action === "PET_ARCHIVED" && entry.entityId === petId
     );
-    expect(row).toBeDefined();
-    return row!;
-  }
-
-  function authenticateAsRealAdmin() {
-    mockCookieMap.clear();
-    mockCookieMap.set(SESSION_COOKIE_NAME, { value: sealSession(REAL_ADMIN) });
-  }
-
-  function authenticateWithSharedSecret() {
-    mockCookieMap.clear();
-    mockCookieMap.set("admin_session", { value: ADMIN_SECRET });
-  }
-
-  it("records the signed-in administrator when a sealed session authorized the archive", async () => {
-    authenticateAsRealAdmin();
-
-    const row = await archiveAndReadAuditRow();
-    expect(row.actorId).toBe("admin-1");
-    expect(row.actorEmail).toBe("admin@hopeforstrays.org");
-  });
-
-  it("records an unmistakably non-human identity when only the shared secret authorized it", async () => {
-    authenticateWithSharedSecret();
-
-    const row = await archiveAndReadAuditRow();
-    expect(row.actorId).toBe(LEGACY_ADMIN_TOKEN_PRINCIPAL.id);
-    expect(row.actorEmail).toBe(LEGACY_ADMIN_TOKEN_PRINCIPAL.email);
-    // `.invalid` is reserved by RFC 2606, so this can never be a staff mailbox.
-    expect(row.actorEmail.endsWith(".invalid")).toBe(true);
-  });
-
-  it("writes a different actor for each, though both carry the ADMIN role", async () => {
-    // This is the property the change exists for. Before it, both paths wrote
-    // admin@hopeforstrays.org and an auditor could not tell which had acted.
-    authenticateAsRealAdmin();
-    const sessionRow = await archiveAndReadAuditRow();
-
-    authenticateWithSharedSecret();
-    const tokenRow = await archiveAndReadAuditRow();
-
-    expect(sessionRow.actorRole).toBe("ADMIN");
-    expect(tokenRow.actorRole).toBe("ADMIN");
-    expect(tokenRow.actorId).not.toBe(sessionRow.actorId);
-    expect(tokenRow.actorEmail).not.toBe(sessionRow.actorEmail);
+    expect(row).toMatchObject({
+      actorId: "admin-1",
+      actorEmail: "admin@hopeforstrays.org",
+      actorRole: "ADMIN",
+    });
   });
 });
 
@@ -342,8 +309,8 @@ describe("Unauthenticated pet mutations are refused", () => {
   let existingPetId: string;
 
   beforeEach(async () => {
-    // Nothing authorizes anything in this block: no signed session cookie and no
-    // admin_session token. This is precisely the caller the bypass waved through.
+    // Nothing authorizes anything in this block: no signed session cookie. This is
+    // precisely the caller the bypass waved through.
     mockCookieMap.clear();
 
     existingPetId = `unauth-pet-${Math.random().toString(36).substring(7)}`;

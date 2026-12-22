@@ -18,7 +18,6 @@ vi.mock("@/lib/security/adminSession", () => ({
           name: "Editor",
           role: "CONTENT_EDITOR",
           expiresAt: Date.now() + 86_400_000,
-          authMethod: "session",
         }
       : null
   ),

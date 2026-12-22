@@ -88,13 +88,11 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # `next build` runs as production, where the app refuses to start without its
-      # secrets. Random throwaway values satisfy that, and nothing built here is deployed.
+      # `next build` runs as production, where the app refuses to start without its session
+      # secret. A random throwaway value satisfies that, and nothing built here is deployed.
       # With no DATABASE_URL, pages that read the database render their offline fallback.
       - name: Build
-        run: |
-          SESSION_SECRET="$(openssl rand -hex 32)" ADMIN_SECRET_KEY="$(openssl rand -hex 32)" \
-            npm run build
+        run: SESSION_SECRET="$(openssl rand -hex 32)" npm run build
 
   unit-and-components:
     name: Unit, integration & component tests

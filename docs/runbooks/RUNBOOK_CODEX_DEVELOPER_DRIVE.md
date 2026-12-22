@@ -92,7 +92,7 @@ Re-running `/import` is acceptable when Claude configuration changes, but compar
 
 ## Skills, plugins, hooks, and MCP
 
-- Repository skills remain usable from `.agents/skills`. Imported examples include `midwife`, `test-harness`, and the three `source-command-*` skills.
+- Repository skills remain usable from `.agents/skills`. Imported examples include `midwife` and `test-harness`.
 - Plugins bundle capabilities such as skills, MCP servers, and apps. Install and manage them through Codex CLI or the ChatGPT desktop app; the IDE extension does not directly manage plugins. See [Skills and plugins](https://learn.chatgpt.com/docs/skills-and-plugins) and [Plugins](https://learn.chatgpt.com/docs/plugins).
 - The Codex lifecycle hook under `.codex/hooks` is observational, not an authorization boundary.
   Its command resolves from the Git root, so it remains valid when Codex starts in a subdirectory

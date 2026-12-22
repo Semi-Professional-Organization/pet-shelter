@@ -108,7 +108,8 @@ Rejecting the alternatives, briefly:
 > `STAFF_INVITE_SECRET` is reported at boot with `console.error` and disables only its own feature,
 > because failing the boot for them took every public page down on 2026-10-17. Each accessor still
 > refuses per call. See `tasks/decisions/2026-10-27-only-the-session-secret-can-stop-the-boot.md`.
-> Since 2026-12-16 (#322) there is no `STAFF_INVITE_SECRET`; only `ADMIN_SECRET_KEY` is logged.
+> Since 2026-12-16 (#322) there is no `STAFF_INVITE_SECRET`, and since 2026-12-23 no
+> `ADMIN_SECRET_KEY` (§3.5), so `SESSION_SECRET` is the only secret left to check.
 
 ---
 
@@ -147,6 +148,9 @@ currently enforces it.
 > now resolves two secrets. See
 > `tasks/decisions/2026-12-16-staff-sign-up-is-a-request-not-an-invite-code.md`.
 
+> **Superseded in part, 2026-12-23.** `ADMIN_SECRET_KEY` and `getAdminSecretKey()` are gone with the
+> legacy admin cookie (§3.5), so the module resolves one secret, `SESSION_SECRET`.
+
 ### 3.2 Rewrite the invite guard — `src/actions/auth.ts`
 
 1. **Delete** `&& inviteCode !== "HOPE2026" && inviteCode !== "1234"`. Unconditional literals are the
@@ -171,12 +175,13 @@ currently enforces it.
 `STAFF_INVITE_SECRET` is absent from `.env.example` — an operator cannot set what they don't know
 exists. Add it with all three marked as production-required.
 
-### 3.5 Recommended follow-on, flagged not done
+### 3.5 Recommended follow-on: done 2026-12-23
 
-> **Raised 2026-08-28 as [`TARGET_LEGACY_ADMIN_TOKEN_REMOVAL.md`](TARGET_LEGACY_ADMIN_TOKEN_REMOVAL.md)**,
-> dispatchable as `/remove-legacy-admin-token`. That audit found the branch is reachable only by
-> hand: nothing in `src/` issues the cookie, so the "behavioural change" caveat below is weaker than
-> it reads. The open question it carries is what becomes of `ADMIN_SECRET_KEY`, not the deletion.
+> **Closed.** The branch and `ADMIN_SECRET_KEY` are both gone, with the reasons in
+> `tasks/decisions/2026-12-23-the-legacy-admin-cookie-and-its-secret-are-gone.md`. The audit that
+> scoped it is
+> [`TARGET_LEGACY_ADMIN_TOKEN_REMOVAL.md`](../archives/tasks/TARGET_LEGACY_ADMIN_TOKEN_REMOVAL.md).
+> The rest of this section is the original text.
 
 The `admin_session` shared-secret branch in `verifyAdminSession()` is weak by construction: a static
 bearer token with no expiry, no subject, and no revocation, guarding `/api/upload`. Hardening the

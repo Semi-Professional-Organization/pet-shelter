@@ -3,9 +3,8 @@ import { assertSecretsConfigured } from "@/lib/security/secrets";
 /**
  * Next.js calls `register` once per server instance, and it must complete before
  * the server accepts requests — which makes it the correct place to fail a
- * production boot carrying an unsafe `SESSION_SECRET`. `ADMIN_SECRET_KEY` is
- * checked here too, but only logged: it disables its own feature, not the
- * site (`BOOT_CHECKS` in `secrets.ts`).
+ * production boot carrying an unsafe `SESSION_SECRET` (`BOOT_CHECKS` in
+ * `secrets.ts`).
  *
  * Deliberately not guarded on `NEXT_RUNTIME`: `secrets.ts` imports only
  * `stateResets.ts` (which imports nothing) and only reads `process.env`, so it
