@@ -8,7 +8,7 @@ below are the implementing session's.
 
 ## Each file is one `DO` block, with no `BEGIN` and `COMMIT`
 
-The other manual migrations wrap several statements in a transaction. That protects them only if the
+Nearly all other manual migrations wrap several statements in a transaction. That protects them only if the
 Neon SQL editor sends the file in one piece, which nobody has observed. A single `DO` block is applied
 completely or not at all either way. It also puts the lock timeout ahead of the advisory lock, so the
 file cannot wait for ever, and after an error it can simply be run again. The older form, after a lock

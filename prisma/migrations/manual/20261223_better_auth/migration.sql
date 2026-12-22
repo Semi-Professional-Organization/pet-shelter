@@ -37,8 +37,9 @@
 --   * IF NOT EXISTS also means that an object which already has one of these names is kept as it
 --     is, right or wrong. verify.sql beside this file shows whether everything is right.
 --   * It gives up after 5 seconds on any lock it cannot get ("canceling statement due to lock
---     timeout"). Nothing has changed then: run it again. The advisory lock is the one the other
---     manual migrations take, so two of them never run at once.
+--     timeout"). Nothing has changed then: run it again. The advisory lock is the one most other
+--     manual migrations take, so it never runs at the same time as one of those. The files in
+--     20261105_drop_receipt_tax_columns do not take it: finish one before starting the other.
 --   * ADD COLUMN with a constant default does not rewrite "users". It takes an ACCESS EXCLUSIVE
 --     lock, which every sign-in and session check waits behind: about a quarter of a second in
 --     rehearsal, and never more than the time it takes to give up.
@@ -53,14 +54,16 @@
 --      "donation_pledges" and "pet_sponsorships" are not from this work: they mean
 --      20261105_drop_receipt_tax_columns was never finished there. They do not stop this file.
 --      Anything else: stop and ask.
---   2. In the Neon SQL editor, on the branch Vercel previews use: paste this whole file and run it
---      once. Then paste verify.sql and run it. Expect one row: OK, 45 things expected, 45 match,
---      0 differ. This is also the trial on a copy of real data. If previews have no branch of
---      their own, make a throwaway one from production for it.
---   3. Snapshot production: Neon Console, Backup & Restore, Create snapshot.
---   4. On the production branch, do the same as in step 2.
---   5. Merge, update `main`, and run `npm run db:check-drift` again. Expect what step 1 showed.
--- Between steps 4 and 5, a checkout without step 2 (`main` included) reports six DESTRUCTIVE
+--   2. Try it on real data: in the Neon Console create a branch from production as it is now. In the
+--      SQL editor, on that branch, paste this whole file and run it once. Then paste verify.sql and
+--      run it. Expect one row: OK, 45 things expected, 45 match, 0 differ. Delete the branch.
+--   3. Run the same two files on the branch Vercel previews use, and keep it. It is an older copy of
+--      production, so it does not replace the trial in step 2.
+--   4. Snapshot production: Neon Console, Backup & Restore, Create snapshot. The Free plan keeps one,
+--      so delete the previous one first.
+--   5. On the production branch, run the same two files. Expect the same row.
+--   6. Merge, update `main`, and run `npm run db:check-drift` again. Expect what step 1 showed.
+-- Between steps 5 and 6, a checkout without step 2 (`main` included) reports six DESTRUCTIVE
 -- statements: two DROP CONSTRAINT, one ALTER TABLE "users" and three DROP TABLE. That is expected.
 -- Do not "fix" it: a forced `prisma db push` from such a checkout would try to drop all of this.
 -- Do not run backfill.sql now. It belongs to step 3; its header says when.

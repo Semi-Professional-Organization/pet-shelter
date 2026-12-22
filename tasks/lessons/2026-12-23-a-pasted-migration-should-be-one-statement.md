@@ -2,7 +2,7 @@
 
 **Learned:** 2026-12-23
 
-The manual migrations here open with `BEGIN`, take an advisory lock, and end with `COMMIT`. That is
+Most manual migrations here open with `BEGIN`, take an advisory lock, and end with `COMMIT`. That is
 sound when the file is sent in one piece. The owner pastes it into a web editor, and three headers
 already admitted that nobody knew whether the editor does that. Each carried a paragraph of warnings
 instead of a fix.
