@@ -1,15 +1,8 @@
 "use client";
 
 import React, { useCallback, useMemo, useRef } from "react";
-import {
-  useReactTable,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
-  ColumnDef,
-  flexRender,
-} from "@tanstack/react-table";
+import { flexRender, useTable } from "@tanstack/react-table";
+import { adminTableFeatures, type AdminColumnDef } from "./adminTableFeatures";
 import {
   AlertCircle,
   CheckCircle2,
@@ -163,7 +156,7 @@ export function MemberDataTable({
     handleRejectSubmit,
   } = handlers;
 
-  const columns = useMemo<ColumnDef<MemberRecord>[]>(
+  const columns = useMemo<AdminColumnDef<MemberRecord>[]>(
     () => [
       {
         accessorKey: "name",
@@ -426,16 +419,13 @@ export function MemberDataTable({
   const listsRequests =
     statusFilter === USER_STATUSES.PENDING || statusFilter === USER_STATUSES.REJECTED;
 
-  const table = useReactTable({
+  const table = useTable({
+    features: adminTableFeatures,
     data: filteredMembers,
     columns,
     state: { sorting },
     onSortingChange: setSorting,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    initialState: { pagination: { pageSize: 8 } },
+    initialState: { pagination: { pageIndex: 0, pageSize: 8 } },
   });
 
   return (
@@ -545,7 +535,7 @@ export function MemberDataTable({
                         : ""
                     }`}
                   >
-                    {row.getVisibleCells().map((cell) => (
+                    {row.getAllCells().map((cell) => (
                       <td key={cell.id} className="p-3.5 sm:p-4 align-middle">
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </td>
@@ -586,7 +576,7 @@ export function MemberDataTable({
               <ChevronLeft className="size-3.5 mr-0.5" /> Previous
             </Button>
             <span className="font-mono px-2">
-              Page {table.getState().pagination.pageIndex + 1} of {table.getPageCount() || 1}
+              Page {table.state.pagination.pageIndex + 1} of {table.getPageCount() || 1}
             </span>
             <Button
               variant="outline"
