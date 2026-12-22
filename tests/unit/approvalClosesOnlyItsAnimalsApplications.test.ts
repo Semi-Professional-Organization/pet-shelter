@@ -71,6 +71,19 @@ describe("an approval with no database", () => {
     expect(autoRejected()).toEqual(["unit-sibling", "unit-sibling-submitted"]);
   });
 
+  /** #360: the closing note replaced whatever reviewers had written on each one. */
+  it("adds the closing note after each closed application's own notes", async () => {
+    await insertServerApplication(application("unit-approve", {}));
+    await insertServerApplication(application("unit-noted", { adminReviewNotes: "Landlord agreed." }));
+    await insertServerApplication(application("unit-unnoted", { adminReviewNotes: undefined }));
+
+    await atomicUpdateApplicationStatus("unit-approve", "APPROVED", "Approved.", TEST_ADMIN_ACTOR);
+
+    const closing = "Automatically closed: Milo was adopted by an approved applicant on ";
+    expect(findServerApplicationById("unit-noted")?.adminReviewNotes).toContain(`Landlord agreed.\n\n${closing}`);
+    expect(findServerApplicationById("unit-unnoted")?.adminReviewNotes?.startsWith(closing)).toBe(true);
+  });
+
   it("closes nothing when the approved application has no petId", async () => {
     await insertServerApplication(application("unit-legacy-approve", { petId: "" }));
     await insertServerApplication(application("unit-legacy-other", { petId: "", petName: "Luna" }));

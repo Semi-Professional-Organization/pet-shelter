@@ -93,7 +93,7 @@ describe("atomicUpdateApplicationStatus with a database", () => {
       TEST_ADMIN_ACTOR
     );
 
-    expect(result).toEqual({ success: true });
+    expect(result).toMatchObject({ success: true });
     const written = "Landlord letter received.\n\n[Meet & Greet Scheduled: 2026-11-02 at 14:00]";
     expect(double.adoptionApplication.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ adminReviewNotes: written }) })

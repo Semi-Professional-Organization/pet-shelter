@@ -107,6 +107,7 @@ async function createRowInPostgres(overrides: {
   petId: string | null;
   petName: string;
   status: "SUBMITTED" | "UNDER_REVIEW";
+  adminReviewNotes?: string;
 }): Promise<string> {
   const id = probeApplicationId();
   await prisma.adoptionApplication.create({
@@ -374,6 +375,62 @@ describe("an application from submission to approval, on Postgres", () => {
     for (const row of audited) {
       expect.soft(row.metadata).toEqual({ approvedApplicationId: app.id, petId: PET_A });
     }
+  });
+});
+
+/**
+ * #360: the closing note was written as the whole of each closed application's review notes, one
+ * value for every row, so what reviewers had written on them was lost.
+ */
+describe("the notes of the applications an approval closes, on Postgres", () => {
+  it("keeps each one's own notes, with the closing note after them, in Postgres and the mirror", async () => {
+    const petId = `probe-2999-pet-${crypto.randomUUID()}`;
+    trackedPetIds.add(petId);
+    await createProbePet(petId);
+    const meeting = "[Meet & Greet Scheduled: 2999-03-01 at 11:00 (In-Person Visit) - Location: Shelter]";
+    const open = (adminReviewNotes?: string, status: "SUBMITTED" | "UNDER_REVIEW" = "UNDER_REVIEW") =>
+      createRowInPostgres({ petId, petName: TWIN, status, adminReviewNotes });
+    const approved = await open("The one approved.");
+    const noted = await open("Landlord agreed.\n", "SUBMITTED");
+    const sameNote = await open("Landlord agreed.\n");
+    const withMeeting = await open(`Called twice.\n\n${meeting}`);
+    const unnoted = await open();
+    // In this instance's mirror with an older note than Postgres holds, so a mirror built from its
+    // own copy rather than from the row the transaction changed would show.
+    await warmMirrorWith(noted);
+    await prisma.adoptionApplication.update({ where: { id: noted }, data: { adminReviewNotes: "Landlord refused." } });
+
+    expect(await atomicUpdateApplicationStatus(approved, "APPROVED", undefined, TEST_ADMIN_ACTOR)).toEqual({
+      success: true,
+    });
+
+    const rows = await prisma.adoptionApplication.findMany({
+      where: { petId },
+      select: { id: true, status: true, adminReviewNotes: true },
+    });
+    const closing = `Automatically closed: ${TWIN} was adopted by an approved applicant on ${new Date().toISOString().slice(0, 10)}.`;
+    expect(Object.fromEntries(rows.map((row) => [row.id, [row.status, row.adminReviewNotes]]))).toEqual({
+      [approved]: ["APPROVED", "The one approved."],
+      [noted]: ["REJECTED", `Landlord refused.\n\n${closing}`],
+      [sameNote]: ["REJECTED", `Landlord agreed.\n\n${closing}`],
+      [withMeeting]: ["REJECTED", `Called twice.\n\n${meeting}\n\n${closing}`],
+      [unnoted]: ["REJECTED", closing],
+    });
+    expect(getServerApplications().find((app) => app.id === noted)?.adminReviewNotes).toBe(
+      `Landlord refused.\n\n${closing}`
+    );
+
+    // The applicant is told of the closure and of their own meeting, and none of the notes.
+    const lookup = await lookupApplicationStatusAction({
+      referenceId: withMeeting,
+      email: `${withMeeting}@example.test`,
+    });
+    expect(lookup.data).toMatchObject({
+      status: "REJECTED",
+      milestone: "DECISION",
+      interviewDetails: { interviewDate: "2999-03-01", interviewTime: "11:00", location: "Shelter" },
+    });
+    expect(JSON.stringify(lookup)).not.toMatch(/Called twice|Automatically closed/);
   });
 });
 
