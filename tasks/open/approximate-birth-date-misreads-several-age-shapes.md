@@ -23,6 +23,15 @@ Each falls through to the intake date, which shows a newborn:
 
 Reading a hyphen needs care: `3-4 years` must not become three.
 
+## A smaller unit or a sex count wins
+
+Both read as before 2026-12-23:
+
+- a decimal or range in the second part of a compact age drops the first: `1y6.5m` and `2y1.5m`
+  read as five months, `1y6-8m` as eight;
+- a spaced sex count reads as months: `2m 3f, 8 weeks` is two months. Only the joined `2m3f` is
+  passed over.
+
 ## Decimals, ranges, junk counts and the estimate flag
 
 - **Decimals, fractions and ranges read the digits beside the unit.** `0,5 tahun` — a six-month
