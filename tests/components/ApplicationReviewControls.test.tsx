@@ -202,6 +202,54 @@ describe("applications review dialog", () => {
     expect(screen.getByText(`Sarah Tan: ${NOT_EMAILED}`)).toBeInTheDocument();
   });
 
+  /** #361: the status is already stored by then, so only the board knows the email is still owed. */
+  it("asks for the skipped email when the decision is saved again, and once sent stops asking", async () => {
+    actions.updateApplicationStatus.mockResolvedValueOnce({ success: true, warning: NOT_EMAILED });
+    board(true, false);
+    const user = setupUser();
+    const dialog = await openDetail();
+    const save = () => user.click(within(dialog).getByRole("button", { name: /Save Decision/i }));
+    await save();
+    await within(dialog).findByText(NOT_EMAILED);
+    expect(actions.updateApplicationStatus.mock.calls[0][0].emailOwed).toBeFalsy();
+
+    await save();
+    expect(actions.updateApplicationStatus.mock.calls[1][0]).toMatchObject({ emailOwed: true });
+    await waitFor(() => expect(screen.queryByText(`Sarah Tan: ${NOT_EMAILED}`)).toBeNull());
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const reopened = await openDetail();
+    await user.click(within(reopened).getByRole("button", { name: /Save Decision/i }));
+    expect(actions.updateApplicationStatus.mock.calls[2][0].emailOwed).toBeFalsy();
+  });
+
+  it("says no email went out when the server had nothing to tell the applicant", async () => {
+    actions.updateApplicationStatus.mockResolvedValue({ success: true, nothingToEmail: true });
+    board(true, false);
+    const user = setupUser();
+    const dialog = await openDetail();
+    await user.click(within(dialog).getByRole("button", { name: /Save Decision/i }));
+
+    expect(await within(dialog).findByRole("status")).toHaveTextContent(/saved\. No email was sent/i);
+    // Still there after the 600 ms an ordinary save closes on, which is too short to read it.
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 700)));
+    expect(within(screen.getByRole("dialog")).getByText(/No email was sent/)).toBeInTheDocument();
+  });
+
+  it("keeps the board's warning, and explains itself, when a quick change emails nobody", async () => {
+    actions.updateApplicationStatus
+      .mockResolvedValueOnce({ success: true, warning: NOT_EMAILED })
+      .mockResolvedValueOnce({ success: true, nothingToEmail: true });
+    board(true, false);
+    const user = setupUser();
+    await user.selectOptions(statusSelect()!, "UNDER_REVIEW");
+    await screen.findByText(`Sarah Tan: ${NOT_EMAILED}`);
+    await user.selectOptions(statusSelect()!, "UNDER_REVIEW");
+
+    expect(await screen.findByText(/already had that status, so no email was sent/)).toBeInTheDocument();
+    expect(screen.getByText(`Sarah Tan: ${NOT_EMAILED}`)).toBeInTheDocument();
+  });
+
   /** Review round 1 of #376: one unnamed warning, which the next change on any row erased. */
   it("names each applicant whose quick change was not emailed, until a later save reaches them", async () => {
     actions.updateApplicationStatus.mockResolvedValue({ success: true, warning: NOT_EMAILED });
@@ -349,6 +397,7 @@ describe("the board after a change", () => {
 
   beforeEach(() => {
     actions.updateApplicationStatus.mockReset().mockResolvedValue({ success: true });
+    actions.scheduleApplicationInterview.mockReset();
   });
 
   it("shows what the server did to the other rows: a sibling it closed reads Rejected", async () => {
@@ -498,6 +547,33 @@ describe("the board after a change", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     await tab(/Schedule Meet & Greet/i);
     expect(within(dialog).getByLabelText(/Coordinator Instructions/i)).toHaveValue("Bring the dog.");
+  });
+
+  /** #362: scheduling closes the dialog, and notes typed on the other tab went with it, unsaid. */
+  it("warns before a meeting is scheduled that notes typed and not saved will be lost", async () => {
+    render(boardOf([{ ...APPLICATION, adminReviewNotes: "Called." }]));
+    const user = setupUser();
+    const dialog = await openDetail();
+    const tab = (name: RegExp) => user.click(within(dialog).getByRole("button", { name }));
+    const warning = () => within(dialog).queryByText(/review notes you typed are not saved/i);
+
+    await tab(/Schedule Meet & Greet/i);
+    expect(warning()).toBeNull();
+
+    await tab(/Review & Decision/i);
+    await user.type(within(dialog).getByLabelText(/Internal Review Notes/i), " Landlord agreed.");
+    await tab(/Schedule Meet & Greet/i);
+    expect(warning()).toBeInTheDocument();
+    expect(actions.scheduleApplicationInterview).not.toHaveBeenCalled();
+
+    // Going back to save them, as it says, finds them still there; putting them back clears it.
+    await tab(/Review & Decision/i);
+    const notes = within(dialog).getByLabelText(/Internal Review Notes/i);
+    expect(notes).toHaveValue("Called. Landlord agreed.");
+    await user.clear(notes);
+    await user.type(notes, "Called.");
+    await tab(/Schedule Meet & Greet/i);
+    expect(warning()).toBeNull();
   });
 
   it("takes no input or second request from a save until the dialog closes", async () => {
