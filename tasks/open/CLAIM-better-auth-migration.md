@@ -114,3 +114,12 @@ applying if step 3 can be built.
 **Not verified:** A1 (nobody outside the repository uses the cookie) cannot be checked from here:
 production's audit log would show an actor `legacy-admin-token`, and agents do not read production.
 A4 is checked at verification, not before.
+
+### Verdict, step 1 (2026-12-23, on the finished diff)
+
+S1 and S2 did not fire (greps above). S3 did not fire: the signed-session cases kept their
+assertions, less the `authMethod` field that no longer exists. A4 is now MEASURED: `next build` and
+`next start` with `SESSION_SECRET` alone serve the public page (200) and log nothing under
+`[security/secrets]`. With `ADMIN_SECRET_KEY` still set and a cookie equal to it, `POST /api/upload`
+answers 403. The four cases that present the cookie failed against the old code, which archived the
+pet and stored the file.

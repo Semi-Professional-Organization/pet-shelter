@@ -30,6 +30,25 @@ Not done, on purpose:
 
 # Active Work Streams
 
+# Better Auth, step 1: the legacy admin cookie goes
+
+**Branch:** `refactor/remove-legacy-admin-session` · opened 2026-12-23 · plan
+`docs/tasks/TARGET_BETTER_AUTH_MIGRATION.md`, claim `tasks/open/CLAIM-better-auth-migration.md`
+
+- [x] `verifyAdminSession` has one way in, the signed session; `ADMIN_SECRET_KEY` is retired.
+- [x] Tests that present the old cookie, with the right value, and expect a refusal.
+- [x] Docs, CI, `.env.example`, the finished `/remove-legacy-admin-token` command, decision entry.
+
+## Review
+
+- **Verified** on `26f2ecda`: unit 2684 (7 skipped), components 457, integration 195; typecheck,
+  lint (0 errors), docs, api and arch checks; `next build` and `next start` with `SESSION_SECRET`
+  alone, where the old cookie gets 403 from `/api/upload` even with its secret still set.
+- **Not run:** `test:db` (one mocked field changed there) and Playwright, both left to CI.
+- **Not done, on purpose:** the line in `.env.production.enc` and the hosting dashboard's variable
+  (the owner's, neither urgent); the pre-commit hook still blocks a committed `ADMIN_SECRET_KEY`
+  value, because the old one is still in use on older builds.
+
 # The audit log keeps the message to the applicant (follows #334)
 
 **Branch:** `feat/keep-applicant-message` · opened 2026-12-23
