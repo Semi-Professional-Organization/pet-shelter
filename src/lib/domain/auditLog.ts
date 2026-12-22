@@ -1,8 +1,9 @@
 import { after } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/server/prisma";
-import { handlePersistenceError, isStrictPersistence } from "@/lib/persistenceMode";
+import { handlePersistenceError, isDatabasePersistent, isStrictPersistence } from "@/lib/persistenceMode";
 import { registerStateReset } from "@/lib/stateResets";
+import { describeFailureWithoutValues } from "@/lib/failureForLog";
 
 interface DbAuditLogRecord {
   id: string;
@@ -140,11 +141,16 @@ export function recordAuditLog(entry: AuditEntryInput): AuditEntry {
       () => undefined,
       (err: unknown) => {
         lastAuditWriteError = err;
-        if (!isStrictPersistence() && process.env.NODE_ENV === "development") {
-          console.warn(
-            "[Database Store] Audit log write fallback notice:",
-            err instanceof Error ? err.message : err
-          );
+        // The change this entry records has already happened, so the line is the only trace that its
+        // entry was lost (#369). Not with no database configured, where memory is the store and
+        // `prisma.ts` has said so. It names the kind of entry and the failure, never the entry's
+        // contents, its id or its actor, nor the error's own text, which can quote them.
+        if (isDatabasePersistent()) {
+          console.error("[Audit] An audit entry could not be saved:", {
+            action: entry.action,
+            entity: entry.entity,
+            failure: describeFailureWithoutValues(err),
+          });
         }
       }
     )

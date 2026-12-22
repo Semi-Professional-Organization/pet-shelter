@@ -64,6 +64,28 @@ Not done, on purpose:
 
 # Active Work Streams
 
+# Application emails survive the end of the request — #369
+
+**Branch:** `fix/369-application-emails-after-response` · opened 2026-12-23
+
+- [x] The four application emails go through `scheduleAfterResponse`.
+- [x] A decision saved without its email says so, in the dialog and on the board.
+- [x] A failed audit write is logged wherever a database is configured, without the entry's contents.
+
+## Review
+
+- **Verified:** each new case failed before the code it covers, but for the one control. Typecheck,
+  lint, docs, API and architecture checks clean; unit, integration and components all pass. Four review rounds;
+  the last two found no in-scope correctness bug.
+- **Left as they are:** the dialog shows the warning in its red error box, and a reload loses the
+  board's warnings. The freeze itself was never reproduced.
+- **Not done, on purpose:** a resend button and the audit viewer (out of scope). The skipped email is
+  not sent by itself: saving the decision again sends it, and the warning says so. The log line leaves
+  out the entry's id and actor, since either can be an email address. Found and filed, not fixed:
+  `tasks/open/a-caretaker-question-can-be-cut-off-with-the-request.md`,
+  `tasks/open/an-email-send-has-no-time-limit.md` and
+  `tasks/open/a-skipped-decision-email-could-be-sent-from-the-row-just-written.md`.
+
 # The audit log keeps the message to the applicant (follows #334)
 
 **Branch:** `feat/keep-applicant-message` · opened 2026-12-23

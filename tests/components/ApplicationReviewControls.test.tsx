@@ -164,6 +164,74 @@ describe("applications review dialog", () => {
     expect(within(dialog).getByText(refusal)).toBeInTheDocument();
   });
 
+  /** #369: the decision was saved and the dialog closed on it, though no email could be sent. */
+  const NOT_EMAILED = "The decision was saved, but the applicant was not emailed.";
+
+  it("stays open and says so when a decision was saved but its email was skipped", async () => {
+    actions.updateApplicationStatus.mockResolvedValue({ success: true, warning: NOT_EMAILED });
+    board(true, false);
+
+    const user = setupUser();
+    const dialog = await openDetail();
+    await user.type(within(dialog).getByLabelText(/Message to the applicant/i), "See you on Saturday");
+    await user.click(within(dialog).getByRole("button", { name: /Save Decision/i }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(NOT_EMAILED);
+    expect(within(dialog).queryByText(/saved successfully/i)).toBeNull();
+    // Past the 600 ms after which a saved decision closes the dialog.
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 700)));
+    expect(within(screen.getByRole("dialog")).getByText(NOT_EMAILED)).toBeInTheDocument();
+    // Ready to be saved again, which sends the email, with the message still there to go in it.
+    expect(within(dialog).getByRole("button", { name: /Save Decision/i })).toBeEnabled();
+    expect(within(dialog).getByLabelText(/Message to the applicant/i)).toHaveValue("See you on Saturday");
+  });
+
+  /** Review round 2 of #376: a save that emails nobody took the warning down. */
+  it("keeps the board's warning through a save that asked for no email", async () => {
+    actions.updateApplicationStatus.mockResolvedValueOnce({ success: true, warning: NOT_EMAILED });
+    board(true, false);
+    const user = setupUser();
+    await user.selectOptions(statusSelect()!, "UNDER_REVIEW");
+    expect(await screen.findByRole("alert")).toHaveTextContent(`Sarah Tan: ${NOT_EMAILED}`);
+
+    const dialog = await openDetail();
+    await user.click(within(dialog).getByLabelText(/Dispatch automated status update email/i));
+    await user.click(within(dialog).getByRole("button", { name: /Save Decision/i }));
+
+    expect(await within(dialog).findByText(/saved successfully/i)).toBeInTheDocument();
+    expect(screen.getByText(`Sarah Tan: ${NOT_EMAILED}`)).toBeInTheDocument();
+  });
+
+  /** Review round 1 of #376: one unnamed warning, which the next change on any row erased. */
+  it("names each applicant whose quick change was not emailed, until a later save reaches them", async () => {
+    actions.updateApplicationStatus.mockResolvedValue({ success: true, warning: NOT_EMAILED });
+    render(
+      <ApplicationDataTable
+        initialApplications={[APPLICATION, { ...APPLICATION, id: "app-test-2", applicantName: "Ahmad Razak" }]}
+        canReview={true}
+        canDelete={false}
+      />
+    );
+    const user = setupUser();
+    const change = (applicant: string) =>
+      user.selectOptions(
+        screen.getByRole("combobox", { name: `Change status for application from ${applicant}` }),
+        "UNDER_REVIEW"
+      );
+
+    await change("Sarah Tan");
+    expect(await screen.findByText(`Sarah Tan: ${NOT_EMAILED}`)).toBeInTheDocument();
+    await change("Ahmad Razak");
+    expect(await screen.findByText(`Ahmad Razak: ${NOT_EMAILED}`)).toBeInTheDocument();
+    expect(screen.getByText(`Sarah Tan: ${NOT_EMAILED}`)).toBeInTheDocument();
+
+    actions.updateApplicationStatus.mockResolvedValue({ success: true });
+    await change("Sarah Tan");
+    await waitFor(() => expect(screen.queryByText(`Sarah Tan: ${NOT_EMAILED}`)).toBeNull());
+    await user.click(screen.getByRole("button", { name: "Dismiss the warning for Ahmad Razak" }));
+    expect(screen.queryByText(`Ahmad Razak: ${NOT_EMAILED}`)).toBeNull();
+  });
+
   it("schedules a meet and greet with one write, keeping a decided application's status", async () => {
     actions.scheduleApplicationInterview.mockResolvedValue({
       success: true,
