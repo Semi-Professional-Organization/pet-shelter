@@ -99,6 +99,9 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
   const [emailWarnings, setEmailWarnings] = useState<Record<string, string | undefined>>({});
   // The same decisions, until a save emails the applicant: dismissing the warning hides it but
   // tells nobody. Sent with the next save, whose status is already stored (#361).
+  // ceiling: held in this page, without the message typed for the skipped email (the dialog's hint
+  // asks for it again). A reload forgets it, and an email another reviewer sends meanwhile does not
+  // clear it, so that applicant can be told twice. Record the skip on the server if either bites.
   const [emailsOwed, setEmailsOwed] = useState<Record<string, boolean>>({});
 
   const filteredData = useMemo(() => {
@@ -150,6 +153,7 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
         if (serverRes && !serverRes.success) {
           setStatusError(serverRes.error || "Failed to update application status.");
         } else if (serverRes?.nothingToEmail) {
+          // Someone else made this change first. Shown where a refusal is: this board was out of date.
           setStatusError("The application already had that status, so no email was sent.");
         } else {
           recordEmail(id, serverRes?.warning);

@@ -7,7 +7,7 @@ inside the transaction; warn before scheduling.
 
 - [x] Tests first, red: unit, integration, components here; Postgres in CI on the tests-only commit
 - [x] The three fixes, two decision entries, three open entries deleted
-- [ ] Gates, `/code-review`, PR #385
+- [x] Gates, `/code-review` (four rounds), PR #385 for the owner to merge
 
 ## Review
 

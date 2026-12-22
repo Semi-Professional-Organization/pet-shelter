@@ -16,7 +16,8 @@ sent "Application Approved!" again.
 - **The reviewer is told.** The box carries a hint with the rule, and a save that sent nothing says so
   and stays on screen for five seconds.
 
-ceiling: `emailOwed` lives in the open page. After a reload the same save emails nobody, and says so;
+ceiling: `emailOwed` lives in the open page, without the skipped email's message, and another
+reviewer's email in the meantime does not clear it, so an applicant can then be told twice. After a reload the same save emails nobody, and says so;
 writing a message sends the email. The same holds when the database commits a decision but the
 connection drops before it answers: the reviewer is told the save failed, and the retry finds the
 status stored. It is not marked owed, because a refused save can also mean another reviewer made the
