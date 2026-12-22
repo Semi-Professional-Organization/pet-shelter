@@ -22,10 +22,9 @@ import { renderWithLanguage } from "./support/render";
  *
  * The registration line is the reason this file exists: its call changed
  * shape, with the interpolation params moving from the third argument to the
- * second, and it printed a statutory identifier. That line is withdrawn until
- * the shelter's registration is confirmed
- * (`tasks/open/shelter-not-registered-tax-receipts.md`), so the cases below now
- * pin its absence.
+ * second, and it printed a statutory identifier. That line was withdrawn because
+ * the shelter is not a registered society (#239), so the cases below now pin its
+ * absence.
  */
 describe("Footer", () => {
   it("makes no registration claim in English", () => {

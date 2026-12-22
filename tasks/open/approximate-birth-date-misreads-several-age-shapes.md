@@ -48,13 +48,9 @@ plausible animal age", over sixty years (line 583). `1y2w`, `6 mons`
 and the rest have no unit it reads and stop at "cannot be derived". `2y3m`, `5yrs8mths` and
 `1y6m` *do* get a unit — the trailing `3m`, `8mths`, `6m` — and are stopped only at "fractional".
 
-**That last point makes this conditional on another open entry.**
-`tasks/open/expand-refuses-compound-ages-written-in-short-units.md` reports that the fractional check
-wrongly catches ordinary compound ages and plans to narrow it to punctuated fractions. If that lands,
-`2y3m` is no longer fractional, passes both checks, and is stored by its trailing unit — three
-months. Once that and an app-side fix have both landed, in either order, the backfill stores three
-months where the app reads two years. Landing them together does not help. The narrowed check must
-itself either read a compact compound by its *largest* unit or go on refusing it.
+**The backfill no longer constrains this fix.** It ran in production on 2026-10-16, and the contract
+half dropped the `age` column on 2026-10-19 (recorded in `ade1869`), so no stored row can come to
+disagree with the app. The last section says what that retired.
 
 The fix is not a single token. Replacing each trailing `\b` with `(?![a-z])` restores the compact
 compounds, but not `6 mons`, where the unit is followed by a letter; those need `mons?`, `mts?` and
@@ -129,6 +125,21 @@ pglite against `master` at `d6dd030`: the backfill stores `1 year 6 mons` as one
 unlisted spellings; decimals, ranges and in-range junk counts (an "age unknown" result, or a
 specified reading, first); and the estimate-rule copies. The throw and the return type are
 settled by PR #119 once it is on `master`.
+
+## Folded in on 2026-12-23: two entries about the backfill that has since run
+
+- `expand-refuses-compound-ages-written-in-short-units.md` (#106). The expand migration's
+  "fractional" guard also refuses `2 yrs 6 mos`, `1 yr 6 mo` and `2 y 6 m`, and tells the operator to
+  fix a decimal that is not there. It refused nothing in production, and there is no `age` column
+  left to run it on.
+- `the-backfill-rehearsal-is-only-correct-at-positive-utc-offsets.md` (#112). Checks O1 and O2 in
+  `prisma/migrations/manual/20260922_pets_birth_date/rehearse.mjs` compare the SQL with `appRule`, a
+  hand copy of this function that still uses local-time setters and the old patterns, so they can
+  pass against a rule the app no longer uses. Scenario 0 of the contract rehearsal imports the real
+  function and is the check to trust.
+
+Neither is worth fixing in a migration that will not run again. Both full texts are in `git log` for
+those paths. If the expand SQL is ever reused, read them first.
 
 ## Correction
 

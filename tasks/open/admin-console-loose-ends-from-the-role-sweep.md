@@ -9,7 +9,9 @@ Each was seen and left: none sends a role somewhere it cannot use, which is what
 "Export Receipts CSV (LHDN)" on `/admin/audit` calls `fetchDonationReceiptsAction`, which checks
 `[ROLES.ADMIN, ROLES.COORDINATOR]` rather than a permission. The holders match `VIEW_AUDIT_LOG`
 today and would drift apart if that permission were granted to another role. A failed export is
-shown in the green success banner.
+shown in the green success banner. So is every other export notice: `AuditLogViewer.tsx` gives them
+all success styling and a check icon, including "Nothing was exported" and "Do not treat this as
+complete". The notice needs a tone.
 
 ## 4. Content editors are shown instructions only an operator can follow
 

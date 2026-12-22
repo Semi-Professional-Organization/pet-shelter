@@ -46,7 +46,7 @@ Declined in #281's review, recorded here once:
   `BankTransferDetails` uses the untyped `t()` rather than `useTypedTranslation`, like its callers.
 - `${SHELTER_WHATSAPP_URL}?text=...` is built inline in about eight places; a
   `shelterWhatsAppLink(text)` helper is its own refactor.
-- README's donation section still promises LHDN/ROS tax receipts and exports (#239's scope).
+- README's donation section still promises LHDN/ROS tax receipts and exports (#238's scope).
 - Once confirmed, the account prints before any pledge on `/donate` and the popup's general
   gift, as it did before #281, so a donor can transfer with no reference. Whether to hold it
   back until the reference exists, as the pet path does, is a choice for the fill-in PR. The
