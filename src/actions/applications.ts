@@ -351,18 +351,23 @@ export async function submitApplication(
 
 /**
  * What a reviewer is told when a decision was saved but its email could not be sent. Saving the
- * same decision again is allowed (an unchanged status is a legal transition), and sends it.
+ * same decision again is allowed (an unchanged status is a legal transition), and sends it: the
+ * board remembers the warning and says so with `emailOwed`.
  */
 const DECISION_NOT_EMAILED_WARNING =
   "The decision was saved, but the applicant was not emailed, because we could not read their application at that moment. To send the email, open the application and save the decision again, with any message for them.";
 
 /**
  * Saves a review decision. `warning` comes only with `success: true`: the decision stands, but the
- * email asked for with it was never sent.
+ * email asked for with it was never sent. `nothingToEmail` says none was due.
+ *
+ * An email is due when the box is ticked and there is something to tell the applicant: a changed
+ * status, a message, or a decision whose email was skipped before. Without that rule an internal
+ * note on an application approved last month sent "Application Approved!" again (#361).
  */
 export async function updateApplicationStatus(
   input: UpdateApplicationStatusInput
-): Promise<{ success: boolean; error?: string; warning?: string }> {
+): Promise<{ success: boolean; error?: string; warning?: string; nothingToEmail?: true }> {
   try {
     const session = await getVerifiedSession();
     assertHasPermission(session, PERMISSIONS.REVIEW_APPLICATIONS);
@@ -384,18 +389,21 @@ export async function updateApplicationStatus(
     );
 
     if (!result.success) {
-      return result;
+      return { success: false, error: result.error };
     }
+
+    const emailDue =
+      notifyApplicant && (!result.statusUnchanged || !!applicantMessage || !!validated.emailOwed);
 
     // Outside strict persistence a failed read above answers from the mirror. When that lacks the
     // row, the save can still succeed with nobody to write to (#369).
-    const emailSkipped = notifyApplicant && !existingApp;
+    const emailSkipped = emailDue && !existingApp;
 
     // Non-blocking transactional email notification for status change. The applicant reads only
     // the message written for them, never the review notes saved above: those are the
     // reviewers' own (owner's decision on PR #334, 2026-12-18). The audit entry written above keeps
     // a copy of the message, since a failed send is not reported here.
-    if (existingApp && notifyApplicant) {
+    if (existingApp && emailDue) {
       const updatedApp: AdoptionApplicationRecord = {
         ...existingApp,
         status: validated.status,
@@ -416,7 +424,8 @@ export async function updateApplicationStatus(
       // Safe outside Next.js runtime
     }
 
-    return emailSkipped ? { success: true, warning: DECISION_NOT_EMAILED_WARNING } : { success: true };
+    if (emailSkipped) return { success: true, warning: DECISION_NOT_EMAILED_WARNING };
+    return notifyApplicant && !emailDue ? { success: true, nothingToEmail: true } : { success: true };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Failed to update application status";
     return { success: false, error: msg };

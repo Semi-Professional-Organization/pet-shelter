@@ -97,6 +97,12 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
   // ceiling: held in this page only, so a reload loses them. Write the skip to the audit log if
   // that ever leaves an applicant untold.
   const [emailWarnings, setEmailWarnings] = useState<Record<string, string | undefined>>({});
+  // The same decisions, until a save emails the applicant: dismissing the warning hides it but
+  // tells nobody. Sent with the next save, whose status is already stored (#361).
+  // ceiling: held in this page, without the message typed for the skipped email (the dialog's hint
+  // asks for it again). A reload forgets it, and an email another reviewer sends meanwhile does not
+  // clear it, so that applicant can be told twice. Record the skip on the server if either bites.
+  const [emailsOwed, setEmailsOwed] = useState<Record<string, boolean>>({});
 
   const filteredData = useMemo(() => {
     return applications.filter((app) => {
@@ -133,14 +139,24 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
   const setEmailWarning = (id: string, warning?: string) =>
     setEmailWarnings((current) => ({ ...current, [id]: warning }));
 
+  /** After a save that emailed the applicant, or should have: with a warning it did not. */
+  const recordEmail = (id: string, warning?: string) => {
+    setEmailWarning(id, warning);
+    setEmailsOwed((current) => ({ ...current, [id]: !!warning }));
+  };
+
   const handleQuickStatus = (id: string, nextStatus: ApplicationStatus) => {
     setStatusError(null);
-    runChange({ id, patch: { status: nextStatus } }, () => serverUpdateStatus({ id, status: nextStatus }))
+    const emailOwed = emailsOwed[id] || undefined;
+    runChange({ id, patch: { status: nextStatus } }, () => serverUpdateStatus({ id, status: nextStatus, emailOwed }))
       .then((serverRes) => {
         if (serverRes && !serverRes.success) {
           setStatusError(serverRes.error || "Failed to update application status.");
+        } else if (serverRes?.nothingToEmail) {
+          // Someone else made this change first. Shown where a refusal is: this board was out of date.
+          setStatusError("The application already had that status, so no email was sent.");
         } else {
-          setEmailWarning(id, serverRes?.warning);
+          recordEmail(id, serverRes?.warning);
         }
       })
       .catch((err) => {
@@ -156,7 +172,7 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
    *
    * `notes` are the reviewers' own and are stored; `applicantMessage` is what the decision
    * email tells the applicant, kept only in the audit log. A `warning` comes with a decision
-   * that was saved but not emailed.
+   * that was saved but not emailed, `nothingToEmail` with one that had nothing to tell them.
    */
   const handleUpdateStatusWithNotes = async (
     id: string,
@@ -164,18 +180,19 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
     notes: string,
     notifyApplicant = true,
     applicantMessage?: string
-  ): Promise<{ success: boolean; error?: string; warning?: string }> => {
+  ): Promise<{ success: boolean; error?: string; warning?: string; nothingToEmail?: true }> => {
     setStatusError(null);
+    const emailOwed = emailsOwed[id] || undefined;
     try {
       const serverRes = await runChange({ id, patch: { status, adminReviewNotes: notes } }, () =>
-        serverUpdateStatus({ id, status, adminReviewNotes: notes, notifyApplicant, applicantMessage })
+        serverUpdateStatus({ id, status, adminReviewNotes: notes, notifyApplicant, applicantMessage, emailOwed })
       );
       if (serverRes && !serverRes.success) {
         return { success: false, error: serverRes.error || "Failed to update application status." };
       }
-      // A save that asked for no email leaves an earlier warning standing: still nobody was told.
-      if (notifyApplicant) setEmailWarning(id, serverRes?.warning);
-      return { success: true, warning: serverRes?.warning };
+      // A save that sent no email leaves an earlier warning standing: still nobody was told.
+      if (notifyApplicant && !serverRes?.nothingToEmail) recordEmail(id, serverRes?.warning);
+      return { success: true, warning: serverRes?.warning, nothingToEmail: serverRes?.nothingToEmail };
     } catch (err) {
       console.warn("Background server update sync:", err);
       return {
@@ -214,6 +231,7 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
       sorting,
       activeAppForDetail,
       isActiveAppChanging,
+      isActiveAppEmailOwed: activeAppId !== null && !!emailsOwed[activeAppId],
       isDetailOpen,
       deleteCandidate,
       statusError,

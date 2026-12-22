@@ -22,6 +22,57 @@ verdicts `tasks/open/CLAIM-better-auth-migration.md`
   backfill (step 3); the hidden error in the member dialogs (`tasks/open/`); the schema-auditor agent's
   model count, wrong long before this.
 
+# #360, #361, #362: review notes and repeat emails (2026-12-23)
+
+Problem: a note-only save re-sends the decision, an approval wipes the notes of the applications it
+closes, and scheduling drops unsaved notes unsaid.
+Claim: email only a changed status, a message or an owed retry; append the closing note per row
+inside the transaction; warn before scheduling.
+
+- [x] Tests first, red: unit, integration, components here; Postgres in CI on the tests-only commit
+- [x] The three fixes, two decision entries, three open entries deleted
+- [x] Gates, `/code-review` (four rounds), PR #385 for the owner to merge
+
+## Review
+
+No Postgres ran locally: `.claude/settings.json` denies `prisma db push`, and another thread owns
+port 5432, so the database tier ran in CI only.
+
+An applicant whose application is closed sees the same "Closed" page as before: it shows no meeting
+for a rejected application, though the lookup's answer now carries one kept only in the notes, as it
+always has when the interview columns hold it. Reopened, the page shows the meeting again.
+
+Not done, on purpose: blocking the schedule on unsaved notes, warning about an unsaved status or
+message, remembering an owed email across a reload, and restoring notes already replaced.
+
+# #274: photo-update emails need SEND_SHELTER_EMAIL (2026-12-23)
+
+Problem: an Animal Manager's save could email an animal's sponsors without the permission to email.
+Claim: `updatePet` reads the notify option only for a member who holds it; the form offers it only to them.
+
+- [x] Tests first, red on `main`: the action, the form, and what the page passes the form
+- [x] The gate in the action, the option in the form, and a note where the option used to be
+- [x] #270 checked against #377 (no code change)
+- [x] Gates and `/code-review`
+- [ ] PR (`Closes #274`), for the owner to merge
+
+## Review
+
+The save ignores the option whole for a member who cannot send, so even an invalid note does not stop
+it. Decision: `tasks/decisions/2026-12-23-a-photo-email-needs-the-permission-to-send-email.md`.
+
+The review found the form also offered the email for an archived animal, which the dispatcher never
+emails about. Fixed here. What an out-of-date screen can still drop is in
+`tasks/open/a-photo-email-can-be-dropped-by-an-out-of-date-screen.md`.
+
+Gates: typecheck, lint (0 errors), `docs:check`, `api:check`, `arch:check`, unit, components,
+integration and `build` pass. `test:db` and Playwright run in CI only.
+
+Not done, on purpose:
+- No way to email sponsors later about photos already saved. Only the save that adds a photo can.
+- The Better Auth files, which another session holds.
+- No browser pass. The form is covered by component tests.
+
 # #126: read the age spellings `approximateBirthDate` misses (2026-12-23)
 
 Problem: compact and unlisted spellings read as a smaller unit, or as the intake date (newborn).

@@ -15,7 +15,7 @@ import { matchesPetSearch } from "@/lib/domain/petSearch";
 import { getVerifiedSession } from "@/lib/security/dal";
 import { verifyAdminSession } from "@/lib/security/adminSession";
 import type { SessionUser } from "@/lib/security/session";
-import { assertHasPermission, PERMISSIONS, UnauthorizedError } from "@/lib/security/rbac";
+import { assertHasPermission, hasPermission, PERMISSIONS, UnauthorizedError } from "@/lib/security/rbac";
 import {
   getServerPetsAsync,
   findServerPetByIdAsync,
@@ -255,6 +255,7 @@ export async function createPet(
  *
  * Explicit opt-in at the API level: the admin form defaults the checkbox to
  * checked, but no other caller of `updatePet` can mail supporters by accident.
+ * Honoured only for a member who also holds SEND_SHELTER_EMAIL (#274).
  * Validated with `photoNotificationSchema` — Server Action arguments are
  * untrusted input, and this one reaches both the email body and the audit
  * metadata column.
@@ -284,7 +285,9 @@ export async function updatePet(
     const stale = staleScreenError(existing, expected);
     if (stale) return { success: false, error: stale };
 
-    const parsedNotification = notification
+    // Saving needs only MANAGE_PETS; mailing supporters needs SEND_SHELTER_EMAIL as well (#274).
+    // Without it the option is ignored whole, not refused, so the save still goes through.
+    const parsedNotification = notification && hasPermission(actor, PERMISSIONS.SEND_SHELTER_EMAIL)
       ? photoNotificationSchema.safeParse(notification)
       : null;
 

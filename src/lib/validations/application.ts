@@ -85,6 +85,8 @@ export const updateApplicationStatusSchema = z.object({
   /** The reviewers' own notes, stored on the application and never sent to the applicant. */
   adminReviewNotes: z.string().transform(dropUnstorable).optional(),
   notifyApplicant: z.boolean().optional(),
+  /** An earlier decision was saved but its email skipped: send it, though the status is stored. */
+  emailOwed: z.boolean().optional(),
   /**
    * Written for the applicant: emailed with the decision when `notifyApplicant`, and then kept in
    * the decision's audit entry, never on the application.

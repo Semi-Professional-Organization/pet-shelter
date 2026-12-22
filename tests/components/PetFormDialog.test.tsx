@@ -50,6 +50,7 @@ function renderDialog(editingPet?: Pet) {
       onOpenChange={onOpenChange}
       editingPet={editingPet ?? null}
       onSave={onSave}
+      canEmailSponsors
     />
   );
   return { ...view, onSave, onOpenChange, user: setupUser() };
@@ -246,7 +247,7 @@ describe("PetFormDialog birth date field", () => {
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
 
     const dialog = (open: boolean) => (
-      <PetFormDialog open={open} onOpenChange={onOpenChange} editingPet={null} onSave={onSave} />
+      <PetFormDialog open={open} onOpenChange={onOpenChange} editingPet={null} onSave={onSave} canEmailSponsors />
     );
     rerender(dialog(false));
     rerender(dialog(true));
@@ -284,7 +285,7 @@ describe("PetFormDialog birth date field", () => {
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
 
     const dialog = (open: boolean) => (
-      <PetFormDialog open={open} onOpenChange={onOpenChange} editingPet={null} onSave={onSave} />
+      <PetFormDialog open={open} onOpenChange={onOpenChange} editingPet={null} onSave={onSave} canEmailSponsors />
     );
     rerender(dialog(false));
     rerender(dialog(true));
