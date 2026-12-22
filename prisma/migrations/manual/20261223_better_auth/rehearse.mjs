@@ -27,8 +27,8 @@ const { PGlite } = require("@electric-sql/pglite");
 const prismaCli = require.resolve("prisma/build/index.js");
 
 const read = (f) => readFileSync(join(HERE, f), "utf8").replace(/\r\n/g, "\n");
-const [MIGRATION, ROLLBACK, BACKFILL, VERIFY] = [
-  "migration.sql", "rollback.sql", "backfill.sql", "verify.sql",
+const [MIGRATION, ROLLBACK, BACKFILL, VERIFY, VERIFY_BACKFILL] = [
+  "migration.sql", "rollback.sql", "backfill.sql", "verify.sql", "verify-backfill.sql",
 ].map(read);
 
 // The schema before this change, pinned so the rehearsal still means something after the merge.
@@ -170,10 +170,23 @@ console.log("migration.sql");
   check("a second run changes nothing", same(await catalogue(db), OLD));
   await db.exec(MIGRATION);
   check("migration.sql applies again afterwards", same(await catalogue(db), once));
+
+  await addUser(db, "trailing-newline", "ACTIVE", "salt:key\n");
+  await db.exec(BACKFILL);
+  await db.exec(ROLLBACK);
+  check("runs after a backfill, when users holds every password too", same(await catalogue(db), OLD));
+  const refuses = async () => {
+    const was = await catalogue(db);
+    const error = await errorOf(() => db.exec(ROLLBACK));
+    return /a password that users does not/.test(error ?? "") && same(await catalogue(db), was);
+  };
+  await db.exec(MIGRATION);
+  await db.exec(BACKFILL);
+  await db.exec(`UPDATE "auth_accounts" SET "password" = 'newer' WHERE "userId" = 'ACTIVE-STAFF'`);
+  check("refuses while auth_accounts holds a password users does not, and changes nothing", await refuses());
+  await db.exec(`DELETE FROM "auth_accounts" WHERE "userId" = 'ACTIVE-STAFF'`);
   await db.exec(`ALTER TABLE "users" DROP COLUMN "passwordHash"`);
-  const contracted = await catalogue(db);
-  check("refuses once users.passwordHash is gone (step 5), and drops nothing",
-    /holds the only copy/.test((await errorOf(() => db.exec(ROLLBACK))) ?? "") && same(await catalogue(db), contracted));
+  check("and once users.passwordHash is gone (step 5)", await refuses());
   await db.close();
 }
 {
@@ -188,7 +201,6 @@ console.log("migration.sql");
 
 console.log("backfill.sql");
 {
-  const CHECK = BACKFILL.slice(BACKFILL.indexOf("--     SELECT")).replace(/^--/gm, "");
   const db = await before();
   check("refuses to run before migration.sql", /auth_accounts/.test(await errorOf(() => db.exec(BACKFILL))));
   await db.exec(MIGRATION);
@@ -197,7 +209,7 @@ console.log("backfill.sql");
   await addUser(db, "empty-hash", "ACTIVE", "");
   const people = await users(db);
   const account = async (id) => (await rows(db, `SELECT "password" FROM "auth_accounts" WHERE "userId" = $1`, [id]))[0]?.password;
-  const problems = async () => (await rows(db, CHECK)).map((r) => `${r.email}: ${r.problem}`);
+  const problems = async () => (await rows(db, VERIFY_BACKFILL)).map((r) => `${r.email}: ${r.problem}`);
 
   check("its check lists every member before it runs", (await problems()).length === 2 * ROLES.length + 2);
   await db.exec(BACKFILL);

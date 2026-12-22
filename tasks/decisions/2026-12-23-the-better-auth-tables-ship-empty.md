@@ -42,10 +42,16 @@ before the migration cannot add a user. `@default(dbgenerated("false"))` avoids 
 The reverse of `20261216_staff_access_requests`, whose older builds could not read its new values. Here
 older builds ignore the new objects, and removing them under a step 2 build breaks invitations.
 
-## `verify.sql` is a fifth file the plan did not ask for
+It refuses while `auth_accounts` holds a password that `users` does not, rather than only saying so in
+its header. Late in step 5 that table has the only copy of some passwords, and the release runbook says
+to run the `rollback.sql` beside a migration.
 
-`IF NOT EXISTS` keeps an object that already has the right name and the wrong shape. The query answers
-"OK" in one row, without needing a checkout of the branch.
+## Two check queries the plan did not ask for
+
+`IF NOT EXISTS` keeps an object that already has the right name and the wrong shape. `verify.sql` answers
+"OK" in one row, without needing a checkout of the branch. `verify-backfill.sql` lists anyone whose
+sign-in row is missing or differs. It began as a comment in `backfill.sql`, where pasting the file showed
+no rows, which is also its answer when all is well.
 
 ## Reversible, and why someone might
 

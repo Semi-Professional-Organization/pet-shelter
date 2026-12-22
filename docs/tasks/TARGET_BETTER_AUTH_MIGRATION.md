@@ -170,14 +170,17 @@ or read in the source; none is built.
   while the old build serves breaks sign-in and every session read.
 - Today `passwordHash` being required is what stops the library from creating a user. Replace it with
   a `databaseHooks.user.create.before` that returns `false`. A new row defaults to STAFF and ACTIVE.
-- `20261223_better_auth/rollback.sql` refuses to run once the column is gone.
+- From the second move on, `20261223_better_auth/rollback.sql` refuses to run as soon as `auth_accounts`
+  holds a password that `users` does not.
 
 ## Rolling back
 
 Through step 4, promote the previous build. Old code reads `users.passwordHash`, which is still
 current because every write goes to both places. The new tables sit unused. People sign in again.
 The old build writes only `users.passwordHash`, so run the backfill again after going forward.
-Step 5 is the one-way door: it drops the column, and needs its own go.
+Step 5 is the one-way door, and needs its own go. It closes when the build that stops writing
+`users.passwordHash` goes live, not when the column is dropped: from then on an older build finds no
+password, or an old one, for anyone who has set one since.
 
 ## What would stop the work
 

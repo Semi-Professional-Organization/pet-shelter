@@ -11,12 +11,11 @@
 -- differently for an address that already has a row.
 --
 -- WHAT IT DESTROYS. Before step 3 the tables are empty and nothing is lost. After step 3 it ends
--- every staff session and deletes every password held only in "auth_accounts", and neither can be
--- brought back. Run the check at the bottom of backfill.sql first: everyone it lists with "a
--- different password hash" would go back to the password held in "users".
+-- every staff session, for good.
 --
--- NOT AFTER STEP 5. Once "users"."passwordHash" is dropped, "auth_accounts" holds the only copy of
--- every password, so this file then stops with an error and changes nothing.
+-- IT NEVER DELETES THE ONLY COPY OF A PASSWORD. If "auth_accounts" holds one that "users" does not,
+-- it stops with an error and changes nothing. Expect that from step 5 on. Before step 5,
+-- verify-backfill.sql lists those people. To go ahead, their passwords must be in "users" first.
 --
 -- If it stops with "canceling statement due to lock timeout" or "deadlock detected", nothing has
 -- changed: run it again. The 5 seconds are per lock, so it can take longer in total.
@@ -28,11 +27,17 @@ DO $$ BEGIN
   PERFORM set_config('lock_timeout', '5s', true);
   PERFORM pg_advisory_xact_lock(4210771001);
 
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.columns
-     WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'passwordHash'
-  ) THEN
-    RAISE EXCEPTION 'users.passwordHash is gone, so auth_accounts holds the only copy of every password. Nothing was changed.';
+  IF to_regclass('public.auth_accounts') IS NOT NULL THEN
+    -- Read through to_jsonb, so that this also works once step 5 has dropped "passwordHash".
+    IF EXISTS (
+      SELECT 1
+        FROM "public"."auth_accounts" a
+        JOIN "public"."users" u ON u."id" = a."userId"
+       WHERE a."password" IS NOT NULL
+         AND a."password" IS DISTINCT FROM to_jsonb(u) ->> 'passwordHash'
+    ) THEN
+      RAISE EXCEPTION 'auth_accounts holds a password that users does not. Nothing was changed. See the header.';
+    END IF;
   END IF;
 
   DROP TABLE IF EXISTS "public"."auth_verifications";

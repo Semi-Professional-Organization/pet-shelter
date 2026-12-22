@@ -15,8 +15,10 @@
 --
 -- It adds missing rows and never changes an existing one. That covers every password the old build
 -- can set, because it sets one only when an invitation is accepted. A password changed by hand in
--- SQL after a run is not copied; the check at the bottom lists that person. ON CONFLICT DO UPDATE
--- would copy it, and would also replace a newer password chosen after step 3 with the old one.
+-- SQL after a run is not copied; verify-backfill.sql lists that person. ON CONFLICT DO UPDATE would
+-- copy it, and would also replace a newer password chosen after step 3 with the old one.
+--
+-- AFTER EVERY RUN, paste and run verify-backfill.sql. Expect no rows.
 --
 -- INVITED, PENDING and REJECTED people are left out. The hash they hold is an unusable placeholder,
 -- and with DO NOTHING a copy of it would stay after they choose a password and lock them out.
@@ -39,22 +41,3 @@ DO $$ BEGIN
    WHERE "status" IN ('ACTIVE', 'SUSPENDED')
   ON CONFLICT ("providerId", "accountId") DO NOTHING;
 END $$;
-
--- Check, after every run. Expect no rows: everyone who should have a sign-in row has one, holding
--- the password hash "users" holds, and nobody else has one. It shows no password hash.
---
--- For "a different password hash", running this file again changes nothing. Find out which
--- password is the right one. If it is the one in "users", delete that person's "auth_accounts" row
--- and run this file again.
---
---     SELECT u."email", u."status"::text AS "status",
---            CASE WHEN u."status" NOT IN ('ACTIVE', 'SUSPENDED') THEN 'has a sign-in row but is not a member'
---                 WHEN a."id" IS NULL THEN 'no sign-in row'
---                 ELSE 'sign-in row holds a different password hash' END AS "problem"
---       FROM "public"."users" u
---       LEFT JOIN "public"."auth_accounts" a
---         ON a."providerId" = 'credential' AND a."accountId" = u."id" AND a."userId" = u."id"
---      WHERE CASE WHEN u."status" IN ('ACTIVE', 'SUSPENDED')
---                 THEN a."password" IS DISTINCT FROM u."passwordHash"
---                 ELSE a."id" IS NOT NULL END
---      ORDER BY u."email";

@@ -69,7 +69,7 @@
 -- Do not run backfill.sql now. It belongs to step 3; its header says when.
 --
 -- Rehearsed 2026-12-23, not against production. rehearse.mjs beside this file (in-memory
--- PostgreSQL 17): 37 checks passed. It compares the result with Prisma's own DDL, names included,
+-- PostgreSQL 17): 39 checks passed. It compares the result with Prisma's own DDL, names included,
 -- and six deliberately broken copies of this file are each noticed. The finished files also ran on
 -- real PostgreSQL 14.25, 15.20, 16.16, 17.12 and 18.7 servers, each with the same result.
 
