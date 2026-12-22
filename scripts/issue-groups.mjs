@@ -25,7 +25,7 @@
  */
 
 import { readFileSync, writeFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { canApply, ghClient } from "./lib/gh.mjs";
 import { invokedAs } from "./lib/invokedAs.mjs";
 import {
   CONFIG_PATH,
@@ -41,51 +41,7 @@ import {
 import { githubPort, readSnapshot } from "./lib/issueGroups/github.mjs";
 import { evaluate, suggest } from "./lib/issueGroups/suggest.mjs";
 
-const RETRIES = 3;
-const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-
-/**
- * Runs a command, piping stderr so a failure is reported once, in gh's own words. A rate-limit answer
- * is waited out and retried.
- * ceiling: gh hides the Retry-After header, so the wait is a fixed 60s, 120s, 180s.
- */
-function run(command, args, input) {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      return execFileSync(command, args, { encoding: "utf8", input, maxBuffer: 64 * 1024 * 1024, stdio: ["pipe", "pipe", "pipe"] }).trim();
-    } catch (error) {
-      const said = String(error?.stderr ?? "").trim() || String(error?.message ?? error).split("\n").pop();
-      if (/rate limit|abuse detection/i.test(said) && attempt <= RETRIES) {
-        process.stderr.write(`issue-groups: GitHub asked to slow down; waiting ${60 * attempt}s\n`);
-        sleep(60_000 * attempt);
-        continue;
-      }
-      const failure = new Error(`${command} ${args.slice(0, 2).join(" ")} failed\n${said}`);
-      failure.stdout = error?.stdout;
-      throw failure;
-    }
-  }
-}
-
-/** GraphQL through gh. gh exits non-zero when any error comes back, even beside data; keep both. */
-function graphql(query, variables) {
-  const args = ["api", "graphql", "-f", `query=${query}`];
-  for (const [key, value] of Object.entries(variables)) {
-    if (value === null || value === undefined) continue;
-    if (Array.isArray(value)) for (const item of value) args.push("-f", `${key}[]=${item}`);
-    else args.push(typeof value === "number" ? "-F" : "-f", `${key}=${value}`);
-  }
-  try {
-    return JSON.parse(run("gh", args));
-  } catch (error) {
-    const body = String(error.stdout ?? "").trim();
-    if (body.startsWith("{")) return JSON.parse(body);
-    throw error;
-  }
-}
-
-const rest = (method, path, body) =>
-  JSON.parse(run("gh", ["api", "-X", method, path, ...(body ? ["--input", "-"] : [])], body ? JSON.stringify(body) : undefined) || "null");
+const { run, graphql, rest } = ghClient("issue-groups");
 
 const USAGE =
   "usage: node scripts/issue-groups.mjs [--apply | --suggest [--evaluate]]\n" +
@@ -99,8 +55,7 @@ const write = (line = "") => process.stdout.write(`${line}\n`);
 let workingPath = CONFIG_PATH;
 const parse = (text, where) => validateConfig(JSON.parse(text), where);
 
-/** Who may apply: write or more. Below it GitHub drops a new issue's labels and refuses new labels. */
-export const canApply = (permission) => ["WRITE", "MAINTAIN", "ADMIN"].includes(permission);
+export { canApply };
 
 function report(plan) {
   write(plan.actions.length === 0 ? "  in sync, nothing to do" : plan.actions.map(formatAction).join("\n"));

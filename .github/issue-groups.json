@@ -82,24 +82,28 @@
       "key": "adoption-application-review",
       "title": "Adoption application review",
       "summary": "What happens to an application after it is sent: the review board and dialog, review notes, meetings and home visits, the applicant's emails and tracking page, and the audit entries.",
+      "parent": 371,
       "issues": [58, 301, 355, 357, 358, 359, 360, 361, 362, 363, 364, 367, 368, 369]
     },
     {
       "key": "security-privacy-and-rate-limits",
       "title": "Security, privacy and rate limits",
       "summary": "Signed tokens and field encryption, personal data in logs and stored requests, what the sign-in and access-request forms reveal, and how the shared rate limits count.",
+      "parent": 372,
       "issues": [283, 284, 285, 293, 294, 295, 296, 346, 347, 349]
     },
     {
       "key": "design-and-accessibility",
       "title": "Design and accessibility",
       "summary": "Contrast, phone layout and the palette left over from the blue restyle.",
+      "parent": 373,
       "issues": [234, 235, 236]
     },
     {
       "key": "volunteers",
       "title": "Volunteers",
       "summary": "The in-site volunteer application form that replaces the Google Form, and a backup of the duty schedule.",
+      "parent": 374,
       "issues": [138, 331]
     },
     {
