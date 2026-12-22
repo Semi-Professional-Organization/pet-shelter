@@ -22,9 +22,10 @@ tree and still tested.
     `getPetSponsorshipSummaryAction`, which returns an empty summary
 - **The staff reconcile actions are not guarded.** These are `listPendingSponsorshipsAction`,
   `reconcilePetSponsorshipAction` and `rejectPetSponsorshipAction`. Pledges already recorded
-  must still be settled. Only their queue on `/admin/donations` is hidden, so a pledge waiting
-  in it is settled by turning the flag on, or by calling the action directly.
-- **Every sponsorship surface is hidden**, including on admin pages:
+  must still be settled, so their queue on `/admin/donations` stays visible to staff in both
+  states. It was hidden at first, as #338 asked; the owner chose on 2026-12-22, on #354, to keep
+  it, because a pledge paid before the switch-off had no screen to settle it on.
+- **Every other sponsorship surface is hidden**, including on admin pages:
   - the navbar: Sponsor Wall link, mobile Sponsor button, modal mount; "Donate & Sponsor"
     becomes "Donate"
   - the footer links
@@ -39,7 +40,6 @@ tree and still tested.
     Being opted in is not enough by itself, because `photoUpdates` defaults to true for every
     address
   - "Notify active sponsors" in the admin pet form
-  - the sponsorship reconciliation queue
 - **The copy changes.** The `/donate` title and heading, the donation form's dedication
   heading and its sponsor perks, and `/faq`: in the `sponsorship` category, entries about
   sponsorship are dropped and the category is relabelled "Donations" (`faqsForSponsorship`).

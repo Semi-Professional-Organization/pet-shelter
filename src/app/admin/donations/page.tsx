@@ -1,7 +1,6 @@
 import { DonationPledgeReconciliation } from "@/components/admin/DonationPledgeReconciliation";
 import { SponsorshipReconciliation } from "@/components/admin/SponsorshipReconciliation";
 import { requireAdminSection } from "@/lib/security/adminSectionGate";
-import { isSponsorshipEnabled } from "@/lib/sponsorshipFlag";
 
 /**
  * One receipt attempt may spend 5 seconds acquiring the transaction and 15 seconds
@@ -27,9 +26,8 @@ export const maxDuration = 60;
  * different tables — a coordinator matching `HFS-GFT-…` against a statement line
  * should not have to scan past sponsorship rows to find it.
  *
- * While sponsorship is off (`isSponsorshipEnabled()`) only the gift queue renders. The
- * sponsorship reconcile actions stay callable, so pledges already recorded can still be
- * settled once the flag is back on, or through the actions directly.
+ * Both render whether or not sponsorship is on (src/lib/sponsorshipFlag.ts): a pledge recorded
+ * before it was switched off still has to be settled (owner's decision on #354, 2026-12-22).
  */
 export default async function AdminDonationsPage() {
   // Both queues already refuse a role without RECONCILE_SPONSORSHIPS; this turns
@@ -39,7 +37,7 @@ export default async function AdminDonationsPage() {
   return (
     <div className="space-y-10">
       <DonationPledgeReconciliation />
-      {isSponsorshipEnabled() && <SponsorshipReconciliation />}
+      <SponsorshipReconciliation />
     </div>
   );
 }

@@ -19,12 +19,13 @@
 - [x] `/sponsors`, `/sponsor/*` call `notFound()` first (and are `force-dynamic`); media route 404s.
 - [x] Public and sponsor actions refuse; staff reconcile actions left callable.
 - [x] UI hidden: navbar, footer, home card, gallery, card, dialog, profile, media panel,
-      email preferences, admin pet form, reconciliation queue, donate copy, FAQ.
+      email preferences, admin pet form, donate copy, FAQ.
+- [x] The staff queue of pending pledges stays visible while off (owner, on #354, 2026-12-22).
 - [x] Photo-update mail skipped; `DonationWidget` ignores `sponsorPetId`/`tier`.
 - [x] Decision entry; tests on and off; e2e spec skips while off.
 - [x] `/code-review`, 5 rounds. Fixed: e2e skip too wide, unsubscribe from photo mail, FAQ
       heading, logout left open. Rounds 4 and 5 found no correctness bug in scope.
-- [ ] Owner answers `tasks/open/sponsorship-off-leaves-three-owner-questions.md`.
+- [ ] Owner answers points 1 and 2 of `tasks/open/sponsorship-off-leaves-three-owner-questions.md`.
 
 ## Review
 

@@ -290,7 +290,7 @@ const NO_SUCH_PLEDGE = "No sponsorship found for that pledge reference";
  */
 export async function listPendingSponsorshipsAction(): Promise<PendingSponsorshipsResult> {
   // Not behind SPONSORSHIP_ENABLED: pledges already in the system must still be settled
-  // while sponsorship is off. Only the queue's UI is hidden (src/lib/sponsorshipFlag.ts).
+  // while sponsorship is off, and their queue on /admin/donations stays visible to staff.
   try {
     await requirePermission(PERMISSIONS.RECONCILE_SPONSORSHIPS);
 
@@ -354,7 +354,7 @@ export async function reconcilePetSponsorshipAction(
   pledgeRef: string
 ): Promise<ReconcileSponsorshipResult> {
   // Not behind SPONSORSHIP_ENABLED: pledges already in the system must still be settled
-  // while sponsorship is off. Only the queue's UI is hidden (src/lib/sponsorshipFlag.ts).
+  // while sponsorship is off, and their queue on /admin/donations stays visible to staff.
   let session: SessionUser;
   try {
     session = await requirePermission(PERMISSIONS.RECONCILE_SPONSORSHIPS);
@@ -473,7 +473,7 @@ export async function rejectPetSponsorshipAction(
   reason?: string | null
 ): Promise<RejectSponsorshipResult> {
   // Not behind SPONSORSHIP_ENABLED: pledges already in the system must still be settled
-  // while sponsorship is off. Only the queue's UI is hidden (src/lib/sponsorshipFlag.ts).
+  // while sponsorship is off, and their queue on /admin/donations stays visible to staff.
   let session: SessionUser;
   try {
     session = await requirePermission(PERMISSIONS.RECONCILE_SPONSORSHIPS);

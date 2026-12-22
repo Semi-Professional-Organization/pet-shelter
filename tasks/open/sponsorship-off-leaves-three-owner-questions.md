@@ -19,12 +19,10 @@ the issue asks for:
    `/sponsor/dashboard`, answers 404. Nothing is charged automatically, because pledges are paid
    by bank transfer, but a cancelled pledge stops counting towards the sponsor's standing, and
    that cannot happen until the flag is back on.
-3. **Pending sponsorship pledges have no screen to settle them on.** #338 keeps the three
-   reconcile actions callable but hides their queue, and staff cannot call a Server Action
-   without a screen. A pledge that was transferred before the switch-off gets no
-   acknowledgement until the flag is turned back on.
+3. **Answered 2026-12-22: pending sponsorship pledges keep their screen.** #338 hid the queue on
+   `/admin/donations`, which left staff nowhere to settle a pledge transferred before the
+   switch-off. The owner chose on #354 to keep it visible whatever the flag says.
 
-**Settles when:** the owner answers each point. The answers that need code are: (1) rename the
-tier, or show a different label while the flag is off; (2) leave the cancel action open; (3)
-keep the queue visible to staff while it has pending rows. The answer that needs none is to
-accept the gap and say so in the decision entry.
+**Settles when:** the owner answers points 1 and 2. The answers that need code are: (1) rename the
+tier, or show a different label while the flag is off; (2) leave the cancel action open. The
+answer that needs none is to accept the gap and say so in the decision entry.

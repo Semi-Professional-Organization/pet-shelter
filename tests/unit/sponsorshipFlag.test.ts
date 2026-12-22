@@ -1,3 +1,4 @@
+import { Children, type ReactElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MockNavigationError } from "../setup/nextMocks";
 import { enableSponsorship, disableSponsorship } from "../support/sponsorshipFlag";
@@ -61,6 +62,11 @@ vi.mock("@/lib/domain/sponsorAccess", async (importOriginal) => ({
   getSponsorWall: spies.getSponsorWall,
   getGatedPetGallery: spies.getGatedPetGallery,
   getGatedPetVideoDiary: spies.getGatedPetVideoDiary,
+}));
+
+// The gate has its own suite (adminSectionPages.test.ts); here it admits, so the page renders.
+vi.mock("@/lib/security/adminSectionGate", () => ({
+  requireAdminSection: vi.fn(async () => {}),
 }));
 
 beforeEach(() => {
@@ -225,6 +231,24 @@ describe("staff reconcile actions with sponsorship off", () => {
     const result = await invoke(await import("@/actions/sponsorships")).catch(() => undefined);
     expect(spies.requirePermission).toHaveBeenCalledTimes(1);
     expect(result).not.toEqual({ success: false, error: SPONSORSHIP_DISABLED_ERROR });
+  });
+});
+
+describe("the admin donations page", () => {
+  // Owner's decision on #354, 2026-12-22: staff keep the screen that settles pending pledges.
+  it.each([
+    ["off", disableSponsorship],
+    ["on", enableSponsorship],
+  ])("shows the sponsorship pledge queue beside the gift queue with sponsorship %s", async (_state, setFlag) => {
+    setFlag();
+    const { default: AdminDonationsPage } = await import("@/app/admin/donations/page");
+    const { DonationPledgeReconciliation } = await import("@/components/admin/DonationPledgeReconciliation");
+    const { SponsorshipReconciliation } = await import("@/components/admin/SponsorshipReconciliation");
+
+    const page = (await AdminDonationsPage()) as ReactElement<{ children: ReactNode }>;
+    const queues = Children.toArray(page.props.children).map((child) => (child as ReactElement).type);
+
+    expect(queues).toEqual([DonationPledgeReconciliation, SponsorshipReconciliation]);
   });
 });
 
