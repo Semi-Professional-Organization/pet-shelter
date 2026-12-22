@@ -94,6 +94,8 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
   // Decisions saved but not emailed, by application id. Apart from `statusError`, which the next
   // change on any row clears: each stands until a later save emails its applicant or it is
   // dismissed, so one applicant's is not lost to another's.
+  // ceiling: held in this page only, so a reload loses them. Write the skip to the audit log if
+  // that ever leaves an applicant untold.
   const [emailWarnings, setEmailWarnings] = useState<Record<string, string | undefined>>({});
 
   const filteredData = useMemo(() => {

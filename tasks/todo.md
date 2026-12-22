@@ -41,7 +41,10 @@ Not done, on purpose:
 ## Review
 
 - **Verified:** each new case failed before the code it covers, but for the one control. Typecheck,
-  lint, docs, API and architecture checks clean; unit, integration and components all pass.
+  lint, docs, API and architecture checks clean; unit, integration and components all pass. Four review rounds;
+  the last two found no in-scope correctness bug.
+- **Left as they are:** the dialog shows the warning in its red error box, and a reload loses the
+  board's warnings. The freeze itself was never reproduced.
 - **Not done, on purpose:** a resend button and the audit viewer (out of scope). The skipped email is
   not sent by itself: saving the decision again sends it, and the warning says so. The log line leaves
   out the entry's id and actor, since either can be an email address. Found and filed, not fixed:
