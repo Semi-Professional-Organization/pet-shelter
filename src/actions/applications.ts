@@ -55,6 +55,8 @@ import {
 } from "@/lib/email";
 import { recordAuditLog } from "@/lib/domain/auditLog";
 import { uniqueViolationOn } from "@/lib/server/uniqueViolation";
+import { describeFailureWithoutValues } from "@/lib/failureForLog";
+import { scheduleAfterResponse } from "@/lib/scheduleAfterResponse";
 
 export async function getApplications(): Promise<AdoptionApplicationRecord[]> {
   const session = await getVerifiedSession();
@@ -134,13 +136,10 @@ async function insertWithUniqueReferenceCode(
 }
 
 /**
- * What the submit path writes to the server log for an unexpected failure. Never the error
- * object itself: a Prisma validation error's message renders the whole `data` argument, and a
- * Postgres constraint error's detail prints the failing row, so either would copy an applicant's
- * NRIC, phone and address into host logs
- * (`tasks/decisions/2026-10-13-an-nric-is-not-copied-into-the-audit-log.md`). A Prisma error is
- * reduced to its name, code, model, SQLSTATE and constraint name or columns; anything else is
- * logged whole, since its message is this codebase's or Node's own text.
+ * What the submit and lookup paths write to the server log for an unexpected failure. An error
+ * from Prisma is reduced by `describeFailureWithoutValues`, because its text can hold an
+ * applicant's details; anything else is logged whole, since its message is this codebase's or
+ * Node's own text.
  *
  * ceiling: "from Prisma" is recognised by a `Prisma*` or `DriverAdapterError` name, a `P####`
  * code, or a `meta.driverAdapterError`. A database error that reached here in some other shape
@@ -149,35 +148,16 @@ async function insertWithUniqueReferenceCode(
  */
 function describeFailureForLog(err: unknown): unknown {
   if (typeof err !== "object" || err === null) return err;
-  const { name, code, errorCode, meta } = err as {
+  const { name, code, meta } = err as {
     name?: unknown;
     code?: unknown;
-    errorCode?: unknown;
-    meta?: {
-      modelName?: unknown;
-      target?: unknown;
-      driverAdapterError?: {
-        cause?: { originalCode?: unknown; constraint?: { fields?: unknown; index?: unknown } };
-      };
-    };
+    meta?: { driverAdapterError?: unknown };
   };
-  const cause = meta?.driverAdapterError?.cause;
   const fromPrisma =
     (typeof name === "string" && (name.startsWith("Prisma") || name === "DriverAdapterError")) ||
     (typeof code === "string" && /^P\d{4}$/.test(code)) ||
     meta?.driverAdapterError !== undefined;
-  if (!fromPrisma) return err;
-  return {
-    name,
-    // An initialization error carries its code as `errorCode`.
-    code: code ?? errorCode,
-    modelName: meta?.modelName,
-    sqlState: cause?.originalCode,
-    // Names only, never values: which unique an insert broke is what tells an `id` collision
-    // (#201) from a reference-code one.
-    fields: cause?.constraint?.fields ?? meta?.target,
-    constraint: cause?.constraint?.index,
-  };
+  return fromPrisma ? describeFailureWithoutValues(err) : err;
 }
 
 export async function submitApplication(
@@ -337,11 +317,10 @@ export async function submitApplication(
         // Safe outside Next.js runtime
       }
 
-      // Non-blocking, resilient email notification dispatch
-      Promise.allSettled([
-        sendApplicationConfirmationEmail(newApp),
-        sendStaffApplicationAlert(newApp),
-      ]).catch((err) => console.error("[Email Notification Dispatch Failed]", err));
+      // Not awaited: the application is saved, so a mail outage must not fail it. Scheduled apart,
+      // so neither email waits for the other or is lost to its failure.
+      scheduleAfterResponse(() => sendApplicationConfirmationEmail(newApp));
+      scheduleAfterResponse(() => sendStaffApplicationAlert(newApp));
 
       return { success: true, data: newApp };
     });
@@ -370,9 +349,20 @@ export async function submitApplication(
   }
 }
 
+/**
+ * What a reviewer is told when a decision was saved but its email could not be sent. Saving the
+ * same decision again is allowed (an unchanged status is a legal transition), and sends it.
+ */
+const DECISION_NOT_EMAILED_WARNING =
+  "The decision was saved, but the applicant was not emailed, because we could not read their application at that moment. To send the email, open the application and save the decision again.";
+
+/**
+ * Saves a review decision. `warning` comes only with `success: true`: the decision stands, but the
+ * email asked for with it was never sent.
+ */
 export async function updateApplicationStatus(
   input: UpdateApplicationStatusInput
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{ success: boolean; error?: string; warning?: string }> {
   try {
     const session = await getVerifiedSession();
     assertHasPermission(session, PERMISSIONS.REVIEW_APPLICATIONS);
@@ -397,6 +387,10 @@ export async function updateApplicationStatus(
       return result;
     }
 
+    // Outside strict persistence a failed read above answers from the mirror. When that lacks the
+    // row, the save can still succeed with nobody to write to (#369).
+    const emailSkipped = notifyApplicant && !existingApp;
+
     // Non-blocking transactional email notification for status change. The applicant reads only
     // the message written for them, never the review notes saved above: those are the
     // reviewers' own (owner's decision on PR #334, 2026-12-18). The audit entry written above keeps
@@ -408,11 +402,9 @@ export async function updateApplicationStatus(
         adminReviewNotes: validated.adminReviewNotes ?? existingApp.adminReviewNotes,
       };
 
-      sendApplicationStatusUpdateEmail(
-        updatedApp,
-        validated.status,
-        applicantMessage
-      ).catch((err) => console.error("[Status Email Notification Error]", err));
+      scheduleAfterResponse(() =>
+        sendApplicationStatusUpdateEmail(updatedApp, validated.status, applicantMessage)
+      );
     }
 
     try {
@@ -424,7 +416,7 @@ export async function updateApplicationStatus(
       // Safe outside Next.js runtime
     }
 
-    return { success: true };
+    return emailSkipped ? { success: true, warning: DECISION_NOT_EMAILED_WARNING } : { success: true };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Failed to update application status";
     return { success: false, error: msg };
@@ -513,14 +505,16 @@ export async function scheduleApplicationInterview(
 
     // Dispatch interview invitation email to applicant
     if (validated.notifyApplicant !== false) {
-      sendInterviewInvitationEmail(app, {
-        interviewDate: validated.interviewDate,
-        interviewTime: validated.interviewTime,
-        location: validated.location,
-        meetingType: validated.meetingType,
-        coordinatorNotes: validated.coordinatorNotes,
-        coordinatorName: session.email.split("@")[0],
-      }).catch((err) => console.error("[Interview Email Notification Error]", err));
+      scheduleAfterResponse(() =>
+        sendInterviewInvitationEmail(app, {
+          interviewDate: validated.interviewDate,
+          interviewTime: validated.interviewTime,
+          location: validated.location,
+          meetingType: validated.meetingType,
+          coordinatorNotes: validated.coordinatorNotes,
+          coordinatorName: session.email.split("@")[0],
+        })
+      );
     }
 
     try {

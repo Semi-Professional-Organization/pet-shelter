@@ -67,7 +67,8 @@ interface ApplicationDetailDialogProps {
   /**
    * Resolves with the server's answer, which the dialog waits for before it reports. `notes`
    * are the reviewers' own and never reach the applicant; `applicantMessage` is what the
-   * decision email says to them, kept only in the audit log.
+   * decision email says to them, kept only in the audit log. A `warning` comes with a decision
+   * that was saved but not emailed.
    */
   onUpdateStatus: (
     id: string,
@@ -75,7 +76,7 @@ interface ApplicationDetailDialogProps {
     notes: string,
     notifyApplicant?: boolean,
     applicantMessage?: string
-  ) => Promise<{ success: boolean; error?: string }>;
+  ) => Promise<{ success: boolean; error?: string; warning?: string }>;
   /**
    * REVIEW_APPLICATIONS. Without it the decision, scheduling and home visit tabs are not
    * offered: all three actions refuse a member who may only read applications.
@@ -210,6 +211,11 @@ export function ApplicationDetailDialog({
       );
       if (!result.success) {
         setErrorMessage(result.error || "Failed to update status.");
+        return;
+      }
+      if (result.warning) {
+        // Left open, with the message still in its box: saving again sends the email.
+        setErrorMessage(result.warning);
         return;
       }
     } finally {

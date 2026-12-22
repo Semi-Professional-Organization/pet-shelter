@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/server/prisma";
 import { handlePersistenceError, isStrictPersistence } from "@/lib/persistenceMode";
 import { registerStateReset } from "@/lib/stateResets";
+import { describeFailureWithoutValues } from "@/lib/failureForLog";
 
 interface DbAuditLogRecord {
   id: string;
@@ -140,11 +141,16 @@ export function recordAuditLog(entry: AuditEntryInput): AuditEntry {
       () => undefined,
       (err: unknown) => {
         lastAuditWriteError = err;
-        if (!isStrictPersistence() && process.env.NODE_ENV === "development") {
-          console.warn(
-            "[Database Store] Audit log write fallback notice:",
-            err instanceof Error ? err.message : err
-          );
+        // Everywhere but in tests, where the offline client refuses every write: the change this
+        // entry records has already happened, so the line is the only trace that its entry was
+        // lost (#369). It names the kind of entry and the failure, never the entry's contents,
+        // its id or its actor, nor the error's own text, which can quote them.
+        if (process.env.NODE_ENV !== "test") {
+          console.error("[Audit] An audit entry could not be saved:", {
+            action: entry.action,
+            entity: entry.entity,
+            failure: describeFailureWithoutValues(err),
+          });
         }
       }
     )

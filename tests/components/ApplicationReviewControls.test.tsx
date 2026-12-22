@@ -164,6 +164,37 @@ describe("applications review dialog", () => {
     expect(within(dialog).getByText(refusal)).toBeInTheDocument();
   });
 
+  /** #369: the decision was saved and the dialog closed on it, though no email could be sent. */
+  const NOT_EMAILED = "The decision was saved, but the applicant was not emailed.";
+
+  it("stays open and says so when a decision was saved but its email was skipped", async () => {
+    actions.updateApplicationStatus.mockResolvedValue({ success: true, warning: NOT_EMAILED });
+    board(true, false);
+
+    const user = setupUser();
+    const dialog = await openDetail();
+    await user.type(within(dialog).getByLabelText(/Message to the applicant/i), "See you on Saturday");
+    await user.click(within(dialog).getByRole("button", { name: /Save Decision/i }));
+
+    expect(await within(dialog).findByText(NOT_EMAILED)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/saved successfully/i)).toBeNull();
+    // Past the 600 ms after which a saved decision closes the dialog.
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 700)));
+    expect(within(screen.getByRole("dialog")).getByText(NOT_EMAILED)).toBeInTheDocument();
+    // Ready to be saved again, which sends the email, with the message still there to go in it.
+    expect(within(dialog).getByRole("button", { name: /Save Decision/i })).toBeEnabled();
+    expect(within(dialog).getByLabelText(/Message to the applicant/i)).toHaveValue("See you on Saturday");
+  });
+
+  it("says so on the board when a quick status change's email was skipped", async () => {
+    actions.updateApplicationStatus.mockResolvedValue({ success: true, warning: NOT_EMAILED });
+    board(true, false);
+
+    await setupUser().selectOptions(statusSelect()!, "UNDER_REVIEW");
+
+    expect(await screen.findByText(NOT_EMAILED)).toBeInTheDocument();
+  });
+
   it("schedules a meet and greet with one write, keeping a decided application's status", async () => {
     actions.scheduleApplicationInterview.mockResolvedValue({
       success: true,

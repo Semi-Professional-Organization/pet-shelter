@@ -150,9 +150,22 @@ describe("the kept copy of the message to the applicant", () => {
       applicantMessage: "See you on Saturday",
     });
 
-    expect(result).toEqual({ success: true });
+    // Saved, and the reviewer is told no email went (#369).
+    expect(result).toEqual({ success: true, warning: expect.stringMatching(/applicant was not emailed/) });
     expect(sendApplicationStatusUpdateEmail).not.toHaveBeenCalled();
     expect(decisionEntry()?.details?.applicantMessage).toBe("See you on Saturday");
+  });
+
+  it("raises no warning over an unread application when no email was asked for", async () => {
+    vi.stubEnv("STRICT_PERSISTENCE", "false");
+    vi.stubEnv("DATABASE_URL", "postgresql://double.invalid/never-dialled");
+    databaseHolds(ROW);
+    double.adoptionApplication.findUnique.mockRejectedValueOnce(new Error("connection reset"));
+    await signInAs("COORDINATOR");
+
+    const result = await updateApplicationStatus({ id: ROW.id, status: "UNDER_REVIEW", notifyApplicant: false });
+
+    expect(result).toEqual({ success: true });
   });
 
   /**

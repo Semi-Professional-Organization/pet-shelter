@@ -130,6 +130,8 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
       .then((serverRes) => {
         if (serverRes && !serverRes.success) {
           setStatusError(serverRes.error || "Failed to update application status.");
+        } else if (serverRes?.warning) {
+          setStatusError(serverRes.warning);
         }
       })
       .catch((err) => {
@@ -144,7 +146,8 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
    * made rather than after the dialog has said it worked.
    *
    * `notes` are the reviewers' own and are stored; `applicantMessage` is what the decision
-   * email tells the applicant, kept only in the audit log.
+   * email tells the applicant, kept only in the audit log. A `warning` comes with a decision
+   * that was saved but not emailed.
    */
   const handleUpdateStatusWithNotes = async (
     id: string,
@@ -152,7 +155,7 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
     notes: string,
     notifyApplicant = true,
     applicantMessage?: string
-  ): Promise<{ success: boolean; error?: string }> => {
+  ): Promise<{ success: boolean; error?: string; warning?: string }> => {
     setStatusError(null);
     try {
       const serverRes = await runChange({ id, patch: { status, adminReviewNotes: notes } }, () =>
@@ -161,7 +164,7 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
       if (serverRes && !serverRes.success) {
         return { success: false, error: serverRes.error || "Failed to update application status." };
       }
-      return { success: true };
+      return { success: true, warning: serverRes?.warning };
     } catch (err) {
       console.warn("Background server update sync:", err);
       return {
