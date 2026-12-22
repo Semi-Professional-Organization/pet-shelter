@@ -75,6 +75,20 @@ describe("readPullRequest", () => {
     },
   );
 
+  it("lets an unticked task line declare and cover nothing", () => {
+    const box = (checked: string, inner: string) =>
+      `<li class="task-list-item"><input type="checkbox" disabled=""${checked}> ${inner}</li>`;
+    const unticked = `<ul>\n${box("", `Part of ${issue(1)}`)}\n${box("", `Refs ${issue(2)}`)}\n</ul>`;
+    expect(read(unticked)).toEqual({ declared: false, uncovered: [1, 2] });
+    expect(read(`<ul>\n${box(' checked=""', `Part of ${issue(1)}`)}\n</ul>`)).toEqual({ declared: true, uncovered: [] });
+  });
+
+  it("reads a link to a comment on an issue as naming it", () => {
+    const comment = `<a href="https://github.com/acme/shelter/issues/7#issuecomment-1">#7 (comment)</a>`;
+    expect(read(p(`Part of ${comment}`))).toEqual({ declared: true, uncovered: [] });
+    expect(read(p(comment)).uncovered).toEqual([7]);
+  });
+
   it("counts the numbers in a title, which is not rendered", () => {
     expect(read("", [], "test: fail on flaky tests (#145, #146/#147)").uncovered).toEqual([145, 146, 147]);
   });
@@ -97,7 +111,8 @@ describe("problems", () => {
 });
 
 describe("check", () => {
-  const github = ({ html, login = "someone", base = "main", closing = [] as number[] }) => ({
+  type Fake = { html: string; login?: string; base?: string; closing?: number[] };
+  const github = ({ html, login = "someone", base = "main", closing = [] }: Fake) => ({
     pull: () => ({ title: "fix: #3 and #4", body_html: html, user: { login }, base: { ref: base, repo: { default_branch: "main" } } }),
     closing: () => closing,
     issue: (n: number) => (n === 1 ? { state: "open" } : n === 2 ? { state: "closed" } : n === 3 ? { state: "open", pull_request: {} } : null),
@@ -111,6 +126,7 @@ describe("check", () => {
   it("says that a pull request into another branch closes nothing", () => {
     const found = check(9, REPO, github({ html: p(`Closes ${issue(1)}`), base: "feat/below" }));
     expect(found.at(-1)).toContain("merges into feat/below");
+    expect(found.join(" ")).not.toContain("Closes #N");
     expect(check(9, REPO, github({ html: p("No issue"), base: "feat/below" }))).toEqual([]);
   });
 

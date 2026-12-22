@@ -32,12 +32,8 @@ export function check(number, repo, github) {
       return issue !== null && !issue.pull_request && issue.state === "open";
     }),
   );
-  const found = problems(read, open);
   const base = pull.base?.ref;
-  if (found.length > 0 && base !== pull.base?.repo?.default_branch) {
-    found.push(`This merges into ${base}, not the default branch, so GitHub will close nothing: use \`Part of #N\`.`);
-  }
-  return found;
+  return problems(read, open, { base, isDefault: base === pull.base?.repo?.default_branch });
 }
 
 function reader(repo) {
