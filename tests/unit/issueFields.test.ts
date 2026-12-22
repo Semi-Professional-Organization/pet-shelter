@@ -69,6 +69,13 @@ describe("planFields", () => {
     expect(planFields({ issues: { 1: entry } }, [issue({ hasChildren: true })]).notes).toEqual([expect.stringContaining("#1 has sub-issues")]);
   });
 
+  it("does not put an effort or a model back on an issue that has been split up", () => {
+    const split = issue({ hasChildren: true, effort: undefined, labels: ["ledger"] });
+    expect(planFields({ issues: { 1: entry } }, [split]).actions).toEqual([
+      expect.objectContaining({ changes: [{ field: "labels", add: ["area/db"], remove: [] }] }),
+    ]);
+  });
+
   it("skips group parents, reports open issues the file lacks, and notes closed ones it lists", () => {
     const plan = planFields({ issues: { 9: entry } }, [issue(), issue({ number: 2, labels: ["Group"] })]);
     expect(plan.actions).toEqual([]);

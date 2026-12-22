@@ -48,7 +48,9 @@ export function ghClient(name) {
       return JSON.parse(run("gh", args));
     } catch (error) {
       const body = String(error.stdout ?? "").trim();
-      if (body.startsWith("{")) return JSON.parse(body);
+      const answer = body.startsWith("{") ? JSON.parse(body) : {};
+      // A refused request (a bad token, a rate limit) answers { message } and neither of these.
+      if (answer.data || answer.errors) return answer;
       throw error;
     }
   }

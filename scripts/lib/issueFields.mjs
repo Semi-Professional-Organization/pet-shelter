@@ -118,10 +118,11 @@ export function planFields(config, issues) {
       notes.push(`#${key} is not an open issue this script manages; --pull drops it from the file.`);
       continue;
     }
+    const isModel = (label) => label.startsWith("model/");
     const missing = gaps(want, issue);
     if (missing.length > 0) notes.push(`#${key} lacks ${missing.join(", ")}.`);
-    if (issue.hasChildren && (want.effort || want.labels.some((label) => label.startsWith("model/")))) {
-      notes.push(`#${key} has sub-issues, so its effort and model/ label belong on them.`);
+    if (issue.hasChildren && (want.effort || want.labels.some(isModel))) {
+      notes.push(`#${key} has sub-issues, so its effort and model/ label belong on them and are not set here.`);
     }
     const have = entryOf(issue);
     const changes = [];
@@ -130,15 +131,15 @@ export function planFields(config, issues) {
       const from = have[field] ?? null;
       if (to === undefined) {
         if (from !== null) notes.push(`#${key} has ${field} "${from}" on GitHub, which the file does not state; --pull ${key} takes it, null clears it.`);
-      } else if (to !== from) changes.push({ field, from, to });
+      } else if (field === "effort" && to !== null && issue.hasChildren) continue;
+      else if (to !== from) changes.push({ field, from, to });
     }
     const extra = have.labels.filter((label) => !want.labels.includes(label));
     const remove = missing.length > 0 ? [] : extra;
     if (extra.length > remove.length) notes.push(`#${key} keeps ${extra.join(", ")}, which the file does not list, until its entry is complete.`);
     // One model/ label an issue: with the old one kept, a second is not added beside it.
-    const isModel = (label) => label.startsWith("model/");
     const modelKept = extra.some(isModel) && remove.length === 0;
-    const absent = sorted(want.labels.filter((label) => !have.labels.includes(label)));
+    const absent = sorted(want.labels.filter((label) => !have.labels.includes(label) && !(issue.hasChildren && isModel(label))));
     const add = absent.filter((label) => !(modelKept && isModel(label)));
     if (add.length < absent.length) notes.push(`#${key} does not get ${absent.filter((label) => !add.includes(label)).join(", ")} until its entry is complete.`);
     if (add.length + remove.length > 0) changes.push({ field: "labels", add, remove });
