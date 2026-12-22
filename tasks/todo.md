@@ -1,3 +1,26 @@
+# #360, #361, #362: review notes and repeat emails (2026-12-23)
+
+Problem: a note-only save re-sends the decision, an approval wipes the notes of the applications it
+closes, and scheduling drops unsaved notes unsaid.
+Claim: email only a changed status, a message or an owed retry; append the closing note per row
+inside the transaction; warn before scheduling.
+
+- [x] Tests first, red: unit, integration, components here; Postgres in CI on the tests-only commit
+- [x] The three fixes, two decision entries, three open entries deleted
+- [x] Gates, `/code-review` (four rounds), PR #385 for the owner to merge
+
+## Review
+
+No Postgres ran locally: `.claude/settings.json` denies `prisma db push`, and another thread owns
+port 5432, so the database tier ran in CI only.
+
+An applicant whose application is closed sees the same "Closed" page as before: it shows no meeting
+for a rejected application, though the lookup's answer now carries one kept only in the notes, as it
+always has when the interview columns hold it. Reopened, the page shows the meeting again.
+
+Not done, on purpose: blocking the schedule on unsaved notes, warning about an unsaved status or
+message, remembering an owed email across a reload, and restoring notes already replaced.
+
 # #274: photo-update emails need SEND_SHELTER_EMAIL (2026-12-23)
 
 Problem: an Animal Manager's save could email an animal's sponsors without the permission to email.
