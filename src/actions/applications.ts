@@ -626,6 +626,10 @@ export async function deleteApplication(id: string): Promise<{ success: boolean;
  * Only the latest meeting line is read. Scheduling appends one per meeting (#169), oldest
  * first, so an earlier line is a meeting that was moved; when the latest cannot be read, no
  * meeting is shown, as when it replaced the notes.
+ *
+ * Both branches answer with when, how and where only. The coordinator's instructions go out in
+ * the invitation email: on the stored line nothing separates them from what a reviewer typed
+ * after them in the internal notes box, so nothing past the closing bracket is read.
  */
 function readInterviewDetails(app: AdoptionApplicationRecord): PublicInterviewDetails | undefined {
   if (app.interviewAt) {
@@ -644,10 +648,10 @@ function readInterviewDetails(app: AdoptionApplicationRecord): PublicInterviewDe
   if (!notes || !notes.includes(MEET_AND_GREET_NOTE_MARKER)) return undefined;
 
   const latestMeeting = notes.slice(notes.lastIndexOf(MEET_AND_GREET_NOTE_MARKER));
-  // The instructions are the rest of the meeting's own line and stop at its line break: a note a
-  // reviewer wrote on a later line is internal, and must not be shown as the coordinator's note.
+  // The location stops at the line break too: with the bracket edited away, it would otherwise
+  // run on through the reviewers' notes to the next one.
   const match = latestMeeting.match(
-    /\[Meet & Greet Scheduled:\s*([0-9-]+)\s*at\s*([0-9:]+)\s*\(([^)]+)\)\s*-\s*Location:\s*([^\]]+)\][ \t]*([^\r\n]*)/i
+    /\[Meet & Greet Scheduled:\s*([0-9-]+)\s*at\s*([0-9:]+)\s*\(([^)]+)\)\s*-\s*Location:[ \t]*([^\]\r\n]+)\]/i
   );
   if (!match) return undefined;
 
@@ -656,7 +660,6 @@ function readInterviewDetails(app: AdoptionApplicationRecord): PublicInterviewDe
     interviewTime: match[2],
     meetingType: match[3].toLowerCase().includes("virtual") ? "video_call" : "in_person",
     location: match[4].trim(),
-    coordinatorNotes: match[5]?.trim() || undefined,
   };
 }
 

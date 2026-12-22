@@ -31,8 +31,8 @@ import { sendApplicationStatusUpdateEmail } from "@/lib/email";
  * message written for the applicant, which is not stored; the lookup carries no notes at all.
  *
  * The email cases and the first lookup case fail against `src/actions/applications.ts` as it
- * stood on 2026-12-18 (`2657de5a`); the meet and greet case passes on both, as the control that
- * the applicant-facing meeting instructions still arrive.
+ * stood on 2026-12-18 (`2657de5a`). The meeting cases hold the lookup to the date, time, format
+ * and place of a meeting recorded only in the notes, and fail against it as of 2026-12-22.
  */
 let double: PrismaDouble;
 
@@ -125,8 +125,10 @@ describe("the tracking lookup", () => {
     expect(JSON.stringify(result)).not.toContain(REVIEW_NOTES);
   });
 
-  it("still tells the applicant a meet and greet's instructions, which are written for them", async () => {
-    // A legacy row, with its meeting in the notes only, after what reviewers wrote.
+  it("tells the applicant when and where a meeting kept only in the notes is, and none of its other text", async () => {
+    // A legacy row, with its meeting in the notes only, after what reviewers wrote. The
+    // instructions belong to the invitation email; nothing on the stored line says who wrote its
+    // tail.
     databaseHolds({
       ...ROW,
       status: "UNDER_REVIEW",
@@ -137,10 +139,34 @@ describe("the tracking lookup", () => {
 
     const result = await lookupApplicationStatusAction({ referenceId: ROW.referenceCode!, email: ROW.email });
 
-    expect(result.data?.interviewDetails).toMatchObject({
+    expect(result.data?.interviewDetails).toEqual({
       interviewDate: "2026-11-02",
-      coordinatorNotes: "Bring the resident dog.",
+      interviewTime: "14:00",
+      meetingType: "in_person",
+      location: "Shelter",
     });
+    expect(JSON.stringify(result)).not.toContain(REVIEW_NOTES);
+  });
+
+  /**
+   * The review dialog's internal notes box is pre-filled with the meeting line last, so a
+   * reviewer typing at its end without a line break writes onto that line, and the applicant was
+   * shown it (review round 9 of #334). In the second case the edit took the closing bracket
+   * with it, and the location ran on to the next bracket, lines below.
+   */
+  it.each([
+    ["typed onto the meeting's own line", `Shelter] Bring ID - ${REVIEW_NOTES}`],
+    ["below a meeting line that lost its bracket", `Shelter\n\n${REVIEW_NOTES} [call back]`],
+  ])("does not show the applicant a note %s", async (_label, rest) => {
+    databaseHolds({
+      ...ROW,
+      status: "UNDER_REVIEW",
+      adminReviewNotes: `[Meet & Greet Scheduled: 2026-12-20 at 10:00 (In-Person Visit) - Location: ${rest}`,
+    });
+
+    const result = await lookupApplicationStatusAction({ referenceId: ROW.referenceCode!, email: ROW.email });
+
+    expect(result.success).toBe(true);
     expect(JSON.stringify(result)).not.toContain(REVIEW_NOTES);
   });
 
@@ -148,9 +174,9 @@ describe("the tracking lookup", () => {
    * A meeting scheduled with no instructions, and a reviewer's note written under it later. The
    * legacy reader took the instructions as everything after the meeting's closing bracket, and
    * its `\s*` crossed the line break, so the note below became the applicant's "Coordinator
-   * Note" (review round 8 of #334). Instructions are the rest of the meeting's own line only.
+   * Note" (review round 8 of #334).
    */
-  it("does not take a note on a later line as the meeting's instructions", async () => {
+  it("does not show the applicant a note on a line below the meeting", async () => {
     databaseHolds({
       ...ROW,
       status: "UNDER_REVIEW",
@@ -162,7 +188,6 @@ describe("the tracking lookup", () => {
     const result = await lookupApplicationStatusAction({ referenceId: ROW.referenceCode!, email: ROW.email });
 
     expect(result.data?.interviewDetails).toMatchObject({ interviewDate: "2026-12-20", location: "Shelter" });
-    expect(result.data?.interviewDetails?.coordinatorNotes).toBeUndefined();
     expect(JSON.stringify(result)).not.toContain(REVIEW_NOTES);
   });
 });

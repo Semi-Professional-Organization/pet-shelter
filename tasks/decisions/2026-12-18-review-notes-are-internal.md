@@ -24,13 +24,24 @@ closed:
   is empty each time the dialog opens and disabled while the email box is unticked.
 - **With a meet and greet:** unchanged. The invitation and its "Coordinator Instructions (Visible
   to Applicant)" are written for the applicant. For an application whose meeting is recorded only
-  in the notes (one from before the interview columns), the lookup still reads the latest meeting
-  line back, instructions included (`readInterviewDetails`), and nothing else from the notes.
+  in the notes (one from before the interview columns), the lookup still reads the latest meeting's
+  date, time, format and place back (`readInterviewDetails`), and nothing else from the notes. It
+  read the instructions back too until 2026-12-22; see below.
 - **From the lookup:** status, milestones, the pet, the meeting and the home visit; no review
   notes.
 
 The dialog's first box is relabelled "Internal Review Notes (Never Sent to Applicant)". It still
 saves to `adminReviewNotes`, so the notes reviewers already keep are where they were.
+
+## The tracker no longer repeats a meeting's instructions (2026-12-22)
+
+Review round 9 of #334. The internal notes box is pre-filled with the meeting line last, so a
+reviewer typing at its end wrote onto that line, and the anonymous tracker showed it as the
+"Coordinator Note". Nothing stored separates the instructions from what was typed after them, so
+the legacy reader now returns neither, as the `interviewAt` branch always has. The field, its
+block on the tracking page and its two translations are deleted: nothing could fill them. The cost
+is that an applicant whose meeting is only in the notes, and who lost the invitation or was never
+sent one, no longer finds the instructions on the tracker.
 
 ## The applicant message is not stored
 
@@ -50,9 +61,8 @@ entry, not the review notes.
   whole record, `adminReviewNotes` included, and the email reads none of it today. The brief kept
   `email.ts` and that record as they were; a template that one day reads the record's notes would
   reopen the email route. The tests pin the third argument, not the first.
-- **The legacy meeting reader's edge.** It takes the rest of the latest meeting line as the
-  applicant's instructions. A reviewer who typed on that same line, after the meeting, would have
-  that text shown; text on any other line is not.
+- **The legacy meeting reader's edge.** Text a reviewer typed inside the meeting line's own
+  brackets, in its location, is still shown as the location; text anywhere else is not.
 - **The board's quick status dropdown** sends no notes and no message, and is unchanged.
 
 Pinned by `tests/integration/reviewNotesStayWithTheReviewers.test.ts` (the email's third argument

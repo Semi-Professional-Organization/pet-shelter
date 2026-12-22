@@ -22,7 +22,6 @@ export interface PublicInterviewDetails {
   interviewTime: string;
   location: string;
   meetingType: "in_person" | "video_call";
-  coordinatorNotes?: string;
   coordinatorName?: string;
 }
 
@@ -33,8 +32,8 @@ export interface PublicInterviewDetails {
  * spreading the record, so a column added to `AdoptionApplicationRecord` is
  * never published by accident. `identification` (NRIC/passport), `phone`,
  * `address` and the reviewers' `adminReviewNotes` are all deliberately absent.
- * The only text read from those notes is a legacy meet and greet's
- * instructions, in `interviewDetails`, which were written for the applicant.
+ * All that is read from those notes is the date, time, format and place of a
+ * legacy meet and greet, in `interviewDetails`.
  */
 export interface PublicApplicationTrackingDTO {
   id: string;

@@ -123,7 +123,6 @@ describe("scheduleApplicationInterview", () => {
       interviewTime: "10:00",
       meetingType: "video_call",
       location: "https://meet.example.test/x",
-      coordinatorNotes: "Moved.",
     });
   });
 
