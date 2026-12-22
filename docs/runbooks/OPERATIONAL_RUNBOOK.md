@@ -45,7 +45,7 @@ Hope for Strays is built on Next.js 16 (App Router + Turbopack) with a resilient
 ## 2. Prerequisites & Environment Setup
 
 ### System Prerequisites
-* **Node.js**: `v20.x` or `v22.x` (LTS recommended)
+* **Node.js**: `v24.x` as in `.nvmrc` (`v22.12` is the minimum)
 * **Package Manager**: `npm` (`v10+`)
 * **Docker & Docker Compose**: (Optional, for local PostgreSQL container)
 
