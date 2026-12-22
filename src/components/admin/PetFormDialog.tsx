@@ -338,7 +338,9 @@ export function PetFormDialog({
   const newlyAddedPhotos = galleryImages
     .map((img) => img.url)
     .filter((url) => url && !existingGallery.includes(url));
-  const hasNewsForSponsors = Boolean(editingPet) && newlyAddedPhotos.length > 0;
+  // Never for an archived animal: the dispatcher emails nobody about one, whoever saves.
+  const hasNewsForSponsors =
+    Boolean(editingPet) && !editingPet?.isArchived && newlyAddedPhotos.length > 0;
   const canNotifySponsors = canEmailSponsors && hasNewsForSponsors;
 
   const onSubmit = async (data: PetFormInput) => {

@@ -13,7 +13,8 @@ the form is open loses their note without being told; the window is one open for
 
 **What it costs.** Only the save that adds a photo can email about it. Today only a Super Admin holds
 both permissions, so sponsors hear nothing about photos an Animal Manager adds, and nobody can send
-that email afterwards. The form says so in place of the option.
+that email afterwards. The form says so in place of the option. For an archived animal it says
+nothing and offers nothing: the dispatcher never emails about one, whoever saves.
 
 **Not chosen:**
 - Granting Animal Managers `SEND_SHELTER_EMAIL`: it also opens the settings section and its test

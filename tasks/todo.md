@@ -6,12 +6,19 @@ Claim: `updatePet` reads the notify option only for a member who holds it; the f
 - [x] Tests first, red on `main`: the action, the form, and what the page passes the form
 - [x] The gate in the action, the option in the form, and a note where the option used to be
 - [x] #270 checked against #377 (no code change)
-- [x] Gates, `/code-review`, PR (`Closes #274`)
+- [x] Gates and `/code-review`
+- [ ] PR (`Closes #274`), for the owner to merge
 
 ## Review
 
 The save ignores the option whole for a member who cannot send, so even an invalid note does not stop
 it. Decision: `tasks/decisions/2026-12-23-a-photo-email-needs-the-permission-to-send-email.md`.
+
+The review found the form also offered the email for an archived animal, which the dispatcher never
+emails about. Fixed here.
+
+Gates: typecheck, lint (0 errors), `docs:check`, `api:check`, `arch:check`, unit, components,
+integration and `build` pass. `test:db` and Playwright run in CI only.
 
 Not done, on purpose:
 - No way to email sponsors later about photos already saved. Only the save that adds a photo can.

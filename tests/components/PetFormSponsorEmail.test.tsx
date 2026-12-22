@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 
 import { PetFormDialog } from "@/components/admin/PetFormDialog";
+import type { Pet } from "@/types/pet";
 import { makePet, renderWithLanguage, setupUser } from "./support/render";
 
 /**
@@ -28,13 +29,13 @@ vi.mock("@/components/admin/ImageUpload", () => ({
   ),
 }));
 
-function renderEdit(canEmailSponsors: boolean) {
+function renderEdit(canEmailSponsors: boolean, pet: Partial<Pet> = {}) {
   const onSave = vi.fn();
   renderWithLanguage(
     <PetFormDialog
       open
       onOpenChange={vi.fn()}
-      editingPet={makePet({ birthDate: "2024-06-12", galleryImages: [] })}
+      editingPet={makePet({ birthDate: "2024-06-12", galleryImages: [], ...pet })}
       onSave={onSave}
       canEmailSponsors={canEmailSponsors}
     />
@@ -73,4 +74,19 @@ describe("PetFormDialog and sponsor emails", () => {
     expect(onSave.mock.calls[0][0]).toMatchObject({ galleryImages: [ADDED] });
     expect(onSave.mock.calls[0][1]).toBeUndefined();
   });
+
+  it.each([true, false])(
+    "says nothing about email for an archived animal, whose sponsors never get one (can email: %s)",
+    async (canEmailSponsors) => {
+      const { onSave, user } = renderEdit(canEmailSponsors, { isArchived: true });
+
+      await user.click(screen.getByRole("button", { name: /3 more photos/i }));
+      expect(notifyCheckbox()).not.toBeInTheDocument();
+      expect(notEmailedNote()).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: /update pet profile/i }));
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+      expect(onSave.mock.calls[0][1]).toBeUndefined();
+    }
+  );
 });
