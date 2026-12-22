@@ -81,9 +81,15 @@ export const updateApplicationStatusSchema = z.object({
   notifyApplicant: z.boolean().optional(),
   /**
    * Written for the applicant: emailed with the decision when `notifyApplicant`, and then kept in
-   * the decision's audit entry, never on the application.
+   * the decision's audit entry, never on the application. A NUL or half a surrogate pair is
+   * dropped: the audit row's jsonb refuses both, and would be lost whole.
    */
-  applicantMessage: z.string().trim().max(2000).optional(),
+  applicantMessage: z
+    .string()
+    .trim()
+    .max(2000)
+    .transform((text) => text.replace(/[\0\p{Cs}]/gu, ""))
+    .optional(),
 });
 
 export type UpdateApplicationStatusInput = z.input<typeof updateApplicationStatusSchema>;

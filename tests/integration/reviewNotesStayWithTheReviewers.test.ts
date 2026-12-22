@@ -21,6 +21,7 @@ vi.mock("@/lib/email", () => ({
 import { lookupApplicationStatusAction, updateApplicationStatus } from "@/actions/applications";
 import { sendApplicationStatusUpdateEmail } from "@/lib/email";
 import { getAuditLogs } from "@/lib/domain/auditLog";
+import { findServerApplicationById } from "@/lib/server/applicationRepository";
 
 /**
  * Tier 3a: a reviewer's notes on an application stay with the reviewers.
@@ -162,6 +163,18 @@ describe("the kept copy of the message to the applicant", () => {
     expect(decisionEntry()?.details?.applicantMessage).toBe("See you on Saturday");
   });
 
+  /**
+   * jsonb holds neither a NUL nor half of a surrogate pair, which is what the box's length limit can
+   * leave of an emoji. Either would fail the audit insert after the decision has committed, losing
+   * the record of who made it (review round 2 of #365).
+   */
+  it("loses the characters the audit row cannot hold, and no others", async () => {
+    const sent = await decide({ applicantMessage: `Hi${String.fromCharCode(0)} 🐾 all${"🐾"[0]}` });
+
+    expect(decisionEntry()?.details?.applicantMessage).toBe("Hi 🐾 all");
+    expect(sent).toBe("Hi 🐾 all");
+  });
+
   it("is not kept when no email was to be sent, since the applicant was told nothing", async () => {
     databaseHolds(ROW);
     await signInAs("COORDINATOR");
@@ -181,6 +194,10 @@ describe("the kept copy of the message to the applicant", () => {
     await decide({ applicantMessage: "See you on Saturday" });
 
     expect(JSON.stringify(double.adoptionApplication.updateMany.mock.calls)).not.toContain("See you on Saturday");
+    expect(JSON.stringify(findServerApplicationById(ROW.id))).not.toContain("See you on Saturday");
+    const lookup = await lookupApplicationStatusAction({ referenceId: ROW.referenceCode!, email: ROW.email });
+    expect(lookup.success).toBe(true);
+    expect(JSON.stringify(lookup)).not.toContain("See you on Saturday");
   });
 });
 

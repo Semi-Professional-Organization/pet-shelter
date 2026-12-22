@@ -19,7 +19,7 @@
 
 ## Review
 
-- **Verified:** two of four new integration cases failed first, the other two are controls. Typecheck,
+- **Verified:** each new integration case failed before the code it covers, but for two controls. Typecheck,
   lint, docs and architecture checks clean; every test project passes, `agentHandoff` once re-run
   alone (it times out on this machine under load; the branch does not touch it).
 - **Not done, on purpose:** telling the reviewer a send failed, a resend button, a backfill.

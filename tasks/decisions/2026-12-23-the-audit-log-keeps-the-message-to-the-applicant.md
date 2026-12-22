@@ -16,8 +16,9 @@ kept only when the email box is ticked: unticked, the applicant was to be told n
 - **Who can read it:** members with VIEW_AUDIT_LOG, in the audit viewer and its CSV export. The same
   entry already held the review notes.
 - **The entry says what was to be sent, not that it arrived.** A send the provider refused has its
-  own EMAIL_FAILED entry for the same application; one cut off with the request has neither that nor
-  EMAIL_SENT (`tasks/open/application-emails-can-be-cut-off-with-the-request.md`). The dialog still
+  own EMAIL_FAILED entry for the same application; one cut off with the request, or never tried
+  because the application could not be read, has neither that nor EMAIL_SENT
+  (`tasks/open/application-emails-can-be-cut-off-with-the-request.md`). The dialog still
   reports only that the review was saved, and resending is by hand from the kept text.
 - **Reading it back has limits**, recorded in
   `tasks/open/a-kept-applicant-message-is-hard-to-read-back.md`.
