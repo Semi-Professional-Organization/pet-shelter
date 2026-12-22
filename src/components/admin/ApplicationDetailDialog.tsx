@@ -67,7 +67,7 @@ interface ApplicationDetailDialogProps {
   /**
    * Resolves with the server's answer, which the dialog waits for before it reports. `notes`
    * are the reviewers' own and never reach the applicant; `applicantMessage` is what the
-   * decision email says to them, and is not stored.
+   * decision email says to them, kept only in the audit log.
    */
   onUpdateStatus: (
     id: string,
@@ -542,13 +542,13 @@ export function ApplicationDetailDialog({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="applicant-message" className="text-xs font-semibold">Message to the Applicant (Emailed, Not Saved)</Label>
+                <Label htmlFor="applicant-message" className="text-xs font-semibold">Message to the Applicant (Emailed, Kept in the Audit Log)</Label>
                 <Textarea
                   id="applicant-message"
                   rows={2}
                   maxLength={2000}
                   disabled={!notifyApplicant}
-                  placeholder="Optional. Added to the status update email; not kept on the application."
+                  placeholder="Optional. Added to the status update email, with a copy in the audit log."
                   value={applicantMessage}
                   onChange={(e) => setApplicantMessage(e.target.value)}
                   className="text-xs leading-relaxed"

@@ -382,11 +382,15 @@ export async function updateApplicationStatus(
     // database or it is down, and after an empty read the mirror holds only fixtures (#206).
     const existingApp = await findServerApplicationByIdAsync(validated.id);
 
+    const notifyApplicant = validated.notifyApplicant !== false;
+    const applicantMessage = validated.applicantMessage || undefined;
+
     const result = await atomicUpdateApplicationStatus(
       validated.id,
       validated.status,
       validated.adminReviewNotes,
-      session
+      session,
+      notifyApplicant ? applicantMessage : undefined
     );
 
     if (!result.success) {
@@ -395,8 +399,9 @@ export async function updateApplicationStatus(
 
     // Non-blocking transactional email notification for status change. The applicant reads only
     // the message written for them, never the review notes saved above: those are the
-    // reviewers' own (owner's decision on PR #334, 2026-12-18). The message is not stored.
-    if (existingApp && validated.notifyApplicant !== false) {
+    // reviewers' own (owner's decision on PR #334, 2026-12-18). The audit entry written above keeps
+    // a copy of the message, since a failed send is not reported here.
+    if (existingApp && notifyApplicant) {
       const updatedApp: AdoptionApplicationRecord = {
         ...existingApp,
         status: validated.status,
@@ -406,7 +411,7 @@ export async function updateApplicationStatus(
       sendApplicationStatusUpdateEmail(
         updatedApp,
         validated.status,
-        validated.applicantMessage || undefined
+        applicantMessage
       ).catch((err) => console.error("[Status Email Notification Error]", err));
     }
 

@@ -399,12 +399,16 @@ function autoRejectionNote(petName: string, day: string): string {
  *
  * The notes are resolved against the row the transaction read, not the mirror's copy, so an
  * appended entry lands after what Postgres holds.
+ *
+ * `applicantMessage` is what the decision email is about to tell the applicant. It is kept in the
+ * audit entry only, never on the application, where a reader could hand it back to the public.
  */
 export async function atomicUpdateApplicationStatus(
   applicationId: string,
   targetStatus: ApplicationStatus,
   notes: ReviewNotesChange,
-  actor: SessionUser
+  actor: SessionUser,
+  applicantMessage?: string
 ): Promise<{ success: boolean; error?: string }> {
   let appIndex = serverApplications.findIndex((a) => a.id === applicationId);
   if (appIndex === -1 && isDatabasePersistent()) {
@@ -619,7 +623,12 @@ export async function atomicUpdateApplicationStatus(
     entity: "AdoptionApplication",
     entityId: applicationId,
     // The note this write supplied: the whole text it set, or the entry it appended.
-    details: { before: oldStatus, after: targetStatus, notes: typeof notes === "object" ? notes.append : notes },
+    details: {
+      before: oldStatus,
+      after: targetStatus,
+      notes: typeof notes === "object" ? notes.append : notes,
+      ...(applicantMessage ? { applicantMessage } : {}),
+    },
   });
 
   return { success: true };
