@@ -1,3 +1,23 @@
+# #274: photo-update emails need SEND_SHELTER_EMAIL (2026-12-23)
+
+Problem: an Animal Manager's save could email an animal's sponsors without the permission to email.
+Claim: `updatePet` reads the notify option only for a member who holds it; the form offers it only to them.
+
+- [x] Tests first, red on `main`: the action, the form, and what the page passes the form
+- [x] The gate in the action, the option in the form, and a note where the option used to be
+- [x] #270 checked against #377 (no code change)
+- [x] Gates, `/code-review`, PR (`Closes #274`)
+
+## Review
+
+The save ignores the option whole for a member who cannot send, so even an invalid note does not stop
+it. Decision: `tasks/decisions/2026-12-23-a-photo-email-needs-the-permission-to-send-email.md`.
+
+Not done, on purpose:
+- No way to email sponsors later about photos already saved. Only the save that adds a photo can.
+- The Better Auth files, which another session holds.
+- No browser pass. The form is covered by component tests.
+
 # #126: read the age spellings `approximateBirthDate` misses (2026-12-23)
 
 Problem: compact and unlisted spellings read as a smaller unit, or as the intake date (newborn).

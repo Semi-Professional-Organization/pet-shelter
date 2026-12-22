@@ -22,6 +22,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { AlertCircle, Plus, X, Loader2, Star, Eye, Send } from "lucide-react";
 import type { PhotoNotificationOptions } from "@/actions/pets";
+import { CANONICAL_ROLES, PERMISSIONS, ROLE_LABELS, roleHasPermission } from "@/lib/security/permissions";
 import {
   AGE_BANDS,
   computeAgeCategory,
@@ -37,6 +38,16 @@ const ADMIN_AGE_BAND_NAMES: Record<(typeof AGE_BANDS)[number], string> = {
   senior: "Senior",
 };
 
+// Who can save a pet and email its sponsors, read from the permission matrix rather than named
+// here, so the note follows the matrix the action enforces. "Super Admin" today.
+const SPONSOR_EMAIL_ROLES = new Intl.ListFormat("en", { type: "disjunction" }).format(
+  CANONICAL_ROLES.filter(
+    (role) =>
+      roleHasPermission(role, PERMISSIONS.MANAGE_PETS) &&
+      roleHasPermission(role, PERMISSIONS.SEND_SHELTER_EMAIL)
+  ).map((role) => ROLE_LABELS[role])
+);
+
 interface PetFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -51,6 +62,10 @@ interface PetFormDialogProps {
    * (`tasks/decisions/2026-10-20-the-pet-form-locks-save-until-it-opens-again.md`)
    */
   onSave: (data: PetFormInput, notification?: PhotoNotificationOptions) => void | Promise<void>;
+  /**
+   * SEND_SHELTER_EMAIL. Without it the server emails nobody, so the form does not offer to (#274).
+   */
+  canEmailSponsors: boolean;
 }
 
 export function PetFormDialog({
@@ -58,6 +73,7 @@ export function PetFormDialog({
   onOpenChange,
   editingPet,
   onSave,
+  canEmailSponsors,
 }: PetFormDialogProps) {
   const [tagInput, setTagInput] = useState("");
   const [tags, setTags] = useState<string[]>(["Vaccinated", "House-Trained"]);
@@ -322,7 +338,8 @@ export function PetFormDialog({
   const newlyAddedPhotos = galleryImages
     .map((img) => img.url)
     .filter((url) => url && !existingGallery.includes(url));
-  const canNotifySponsors = Boolean(editingPet) && newlyAddedPhotos.length > 0;
+  const hasNewsForSponsors = Boolean(editingPet) && newlyAddedPhotos.length > 0;
+  const canNotifySponsors = canEmailSponsors && hasNewsForSponsors;
 
   const onSubmit = async (data: PetFormInput) => {
     if (submittedRef.current) return;
@@ -624,6 +641,13 @@ export function PetFormDialog({
                   description="Add 3 more photos to showcase the pet from different angles"
                 />
               </div>
+
+              {hasNewsForSponsors && !canEmailSponsors && (
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Sponsors will not be emailed about photos you add. That needs the{" "}
+                  {SPONSOR_EMAIL_ROLES} role, and only the save that adds a photo can send it.
+                </p>
+              )}
 
               {canNotifySponsors && (
                 <div className="border border-border bg-muted/40 p-4 space-y-3">

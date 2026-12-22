@@ -38,9 +38,12 @@ import { useLanguage } from "@/components/providers/LanguageProvider";
 
 export function PetDataTable({
   initialPets,
+  canEmailSponsors,
 }: {
   initialPets?: (Pet & { applicationCount?: number })[];
-} = {}) {
+  /** SEND_SHELTER_EMAIL: email an animal's sponsors about photos a save adds. */
+  canEmailSponsors: boolean;
+}) {
   const { t } = useLanguage();
   const { state, handlers } = usePetTableController(initialPets);
   const {
@@ -456,6 +459,7 @@ export function PetDataTable({
         onOpenChange={setIsFormOpen}
         editingPet={editingPet}
         onSave={handleFormSubmit}
+        canEmailSponsors={canEmailSponsors}
       />
 
       {/* Soft Delete / Archive Confirmation Modal */}
