@@ -160,22 +160,32 @@ export function deriveBirthDate(pet: { birthDate?: string; age?: string; intakeD
  * The age units this module understands, English and Malay. Applied to an already-lowercased
  * string, so none needs the `i` flag.
  *
- * **Every unit ends at a word boundary, and every abbreviation is listed explicitly.** Those two
- * properties are one decision, not two. A bare `m` with no boundary matches the *m* of `minggu`
- * — Malay for *weeks* — and read "3 minggu" as three months, ten weeks early, for exactly the
- * operators the Malay vocabulary was added to serve. But adding the boundary alone is a worse
- * bug: `\b` after a bare `m` or `y` rejects any abbreviation that continues with letters, so
- * `2 mth`, `2 mths`, `3 mnth` and `5 yo` all stop parsing and fall silently through to the
- * intake date. Measured, both ways. The boundary is only safe because `mths?`, `mnths?`, `mos?`
- * and `yo` are spelled out beside the bare forms.
+ * **A unit ends at a word boundary, or runs straight into the next number and its unit, and every
+ * abbreviation is listed explicitly.** Those are one decision. A bare `m` with no end rule matches
+ * the *m* of `minggu` — Malay for *weeks* — and read "3 minggu" as three months, ten weeks early.
+ * A bare `\b` rejects `2y3m`, and rejects any abbreviation that continues with letters, so `2 mth`,
+ * `3 mnth` and `5 yo` are only read because they are spelled out beside the bare forms. `old` may
+ * be joined on (`2 yrsold`).
  *
- * `mnths?` is here and is deliberately *not* in the backfill SQL's list: the app has always read
- * `3 mnth` via the bare `m`, and dropping it to match the migration would trade a wrong date for
- * a silent fall-through.
+ * The number after a unit needs a unit of its own. `2m3f` is a litter's sex count, so letting any
+ * digit follow read "2m3f 8 weeks" as two months.
+ *
+ * ceiling: a closed list of spellings. `6-month-old`, `8wo` and `3 mnt` are not read, and a
+ * decimal or range is misread; `tasks/open/approximate-birth-date-misreads-several-age-shapes.md`.
  */
-const AGE_YEARS_PATTERN = /(\d+)\s*(?:years?|yrs?|yo|tahun|thn|y)\b/;
-const AGE_MONTHS_PATTERN = /(\d+)\s*(?:months?|mths?|mnths?|mos?|bulan|bln|m)\b/;
-const AGE_WEEKS_PATTERN = /(\d+)\s*(?:weeks?|wks?|minggu|mggu)\b/;
+const YEAR_UNITS = "years?|yrs?|yo|tahun|thn|y";
+const MONTH_UNITS = "months?|mons?|mths?|mnths?|mts?|mos?|bulan|bln|m";
+const WEEK_UNITS = "weeks?|wks?|minggu|mggu|mgg";
+
+function agePattern(units: string): RegExp {
+  // A bare `w` counts only as what follows another unit, in `1y2w`. On its own it is not read.
+  const next = `\\d+\\s*(?:${YEAR_UNITS}|${MONTH_UNITS}|${WEEK_UNITS}|w)(?![a-z])`;
+  return new RegExp(`(\\d+)\\s*(?:${units})(?:old)?(?=\\b|${next})`);
+}
+
+const AGE_YEARS_PATTERN = agePattern(YEAR_UNITS);
+const AGE_MONTHS_PATTERN = agePattern(MONTH_UNITS);
+const AGE_WEEKS_PATTERN = agePattern(WEEK_UNITS);
 
 /**
  * UTC calendar arithmetic on parsed date parts, as a `YYYY-MM-DD` string — or `null` when the

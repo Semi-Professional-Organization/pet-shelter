@@ -1,3 +1,37 @@
+# #126: read the age spellings `approximateBirthDate` misses (2026-12-23)
+
+Problem: compact and unlisted spellings read as a smaller unit, or as the intake date (newborn).
+Claim: keep the word boundary, and also let a unit run straight into a number that has an age
+unit of its own (`2y3m`). Allow an `old` suffix (`2 yrsold`), and list `mons?`, `mts?`, `mgg`.
+
+Revised after critique: the first draft, `(?![a-z])`, let any digit follow, so the litter note
+`2m3f 8 weeks` would have read as 2 months instead of 8 weeks.
+
+- [ ] Tests first, red on `main`: every shape in the #126 regression table, `3 mgg`, and
+      combinations (compact pairs, a new unit beside an old one in both orders)
+- [ ] Pin what must not change: `3 minggu`, `2m3f 8 weeks`, a word starting with a unit letter
+      (`3 young`, `2 weekends`), the rollover cases
+- [ ] Change the three patterns and the comments that describe them
+- [ ] Old against new over a generated corpus: every difference falls in a named class
+- [ ] `npx tsx prisma/migrations/manual/20260922_pets_birth_date_contract/rehearse.mjs`
+- [ ] Ledger: trim the #126 entry to what is left; decision entry for pinning the years and weeks
+      boundaries (the 2026-10-14 decision names this as its reversal condition)
+- [ ] Cherry-pick the six review notes (`f5712106`) as their own commit
+- [ ] Gates, `/code-review`, PR (`Part of #126`)
+
+## Review
+
+Old against new on 7,067 generated strings: 845 that read as newborn now read an age, none went
+the other way, and every one of the 401 that now read younger holds two quantities, where the
+first or larger unit wins as it does when spaced. Contract rehearsal: 85 passed. Removing the end
+rule from the patterns turns 9 tests red.
+
+Out of scope, stays open: decimals, fractions, ranges, junk counts, the three estimate-rule copies,
+and spellings #126 does not list (`6-month-old`, `8wo`, `3 mnt`), added to its open entry.
+
+Known consequence: a newly read spelling carries the known decimal misread with it. `2.5yrsold`
+goes from newborn to 5 years, as `2.5 yrs` already reads. `1.5y6m` goes from 6 months to 5 years.
+
 # Dependency upgrades, every major (2026-12-23)
 
 - [x] Same-major updates, `parse5` advisory fix
