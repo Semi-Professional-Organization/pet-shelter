@@ -22,8 +22,11 @@ connection drops before it answers: the reviewer is told the save failed, and th
 status stored. It is not marked owed, because a refused save can also mean another reviewer made the
 same decision and emailed the applicant.
 
-Choosing the status a reviewer already told nobody about (box unticked) and ticking the box later
-sends nothing either, for the same reason and with the same way out: write a message.
+An unchanged status is treated as one the applicant was told, whether they were or not. Saving again
+no longer emails someone whose decision was saved with the box unticked, whose email the provider
+refused, or whose application an approval closed
+(`tasks/open/an-applicant-closed-by-an-approval-is-not-emailed.md`). The way out is the same, and the
+notice points to it: write a message.
 
 Pinned by `tests/integration/aSaveThatChangesNothingSendsNoEmail.test.ts` and the "applications review
 dialog" cases in `tests/components/ApplicationReviewControls.test.tsx`.

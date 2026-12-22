@@ -564,7 +564,7 @@ export function ApplicationDetailDialog({
               </div>
               <p id="notify-applicant-hint" className="text-xs text-muted-foreground">
                 {emailOwed
-                  ? "The last decision was not emailed, so saving will send it."
+                  ? "The last decision was not emailed. With this box ticked, saving will send it, with any message you write below."
                   : "Sent only when the status changes or you write a message below."}
               </p>
 

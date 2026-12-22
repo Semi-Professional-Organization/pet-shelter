@@ -381,6 +381,15 @@ function autoRejectionNote(petName: string, day: string): string {
 }
 
 /**
+ * An approval writes once per distinct review-note text among the applications it closes, so an
+ * animal with many noted applications needs more than Prisma's default of 5 seconds.
+ *
+ * ceiling: one round trip per distinct text. Append in a single SQL UPDATE if 15 seconds is ever
+ * too short.
+ */
+const STATUS_TRANSACTION = { timeout: 15_000 } as const;
+
+/**
  * Atomic status update with FSM enforcement, a single ACID Prisma transaction,
  * and audit trail.
  *
@@ -515,7 +524,7 @@ export async function atomicUpdateApplicationStatus(
           // Each row keeps its own notes, with the closing note after them (#360). The statement
           // above locked the rows and returned the notes they hold, so nothing can change them
           // before the writes below. One write per distinct text, not per row: most applications
-          // have no notes yet, and a round trip each could outlast the transaction's time limit.
+          // have no notes yet.
           const append = autoRejectionNote(current.petName, today);
           closedSiblings = closed.map((row) => ({
             id: row.id,
@@ -529,7 +538,7 @@ export async function atomicUpdateApplicationStatus(
           }
           closedForPetId = current.petId;
         }
-      });
+      }, STATUS_TRANSACTION);
     } catch (err) {
       if (err instanceof TransitionError) {
         return { success: false, error: err.message };
