@@ -240,6 +240,11 @@ console.log("backfill.sql");
                  VALUES ('x','PENDING-STAFF','PENDING-STAFF','credential',now())`);
   check("its check reports a sign-in row for someone who is not a member",
     (await problems()).includes("PENDING-STAFF@example.test: has a sign-in row but is not a member"));
+  await db.exec(`INSERT INTO "auth_accounts" ("id","userId","accountId","providerId","updatedAt")
+                 VALUES ('y','REJECTED-STAFF','somebody-else','credential',now()), ('z','ACTIVE-STAFF','nobody','credential',now())`);
+  const problemsNow = await problems();
+  check("and one filed under another person's id", ["REJECTED-STAFF@example.test: has a sign-in row but is not a member",
+    "ACTIVE-STAFF@example.test: sign-in row is filed under another id"].every((p) => problemsNow.includes(p)));
 
   await db.exec(`INSERT INTO "auth_sessions" ("id","userId","token","expiresAt","updatedAt") VALUES ('s','ACTIVE-ADMIN','t',now(),now())`);
   await db.exec(`DELETE FROM "users" WHERE "id" = 'ACTIVE-ADMIN'`);

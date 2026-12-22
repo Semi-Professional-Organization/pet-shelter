@@ -5,8 +5,9 @@
 -- WHY THIS EXISTS
 --
 -- Staff sign-in moves to Better Auth in step 3. It keeps sessions, password hashes and reset
--- tokens in these tables, and expects these two columns on "users". Nothing reads or writes
--- them until step 3, so applying this changes nothing for anyone who signs in today.
+-- tokens in these tables, and expects these two columns on "users". Nothing uses the tables until
+-- step 3, so applying this changes nothing for anyone who signs in today. The step 2 code does write
+-- "emailVerified" whenever it adds a user, which is why the order below matters.
 --
 -- ORDER MATTERS: APPLY THIS TO PRODUCTION BEFORE THE STEP 2 PULL REQUEST MERGES
 --
@@ -69,7 +70,7 @@
 -- Do not run backfill.sql now. It belongs to step 3; its header says when.
 --
 -- Rehearsed 2026-12-23, not against production. rehearse.mjs beside this file (in-memory
--- PostgreSQL 17): 39 checks passed. It compares the result with Prisma's own DDL, names included,
+-- PostgreSQL 17): 40 checks passed. It compares the result with Prisma's own DDL, names included,
 -- and six deliberately broken copies of this file are each noticed. The finished files also ran on
 -- real PostgreSQL 14.25, 15.20, 16.16, 17.12 and 18.7 servers, each with the same result.
 

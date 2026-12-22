@@ -15,7 +15,9 @@
 --
 -- IT NEVER DELETES THE ONLY COPY OF A PASSWORD. If "auth_accounts" holds one that "users" does not,
 -- it stops with an error and changes nothing. Expect that from step 5 on. Before step 5,
--- verify-backfill.sql lists those people. To go ahead, their passwords must be in "users" first.
+-- verify-backfill.sql lists those people. To go ahead, first find out which password is the right
+-- one for each. If it is the one in "auth_accounts", copy it into "users". If it is the one in
+-- "users", delete the "auth_accounts" row.
 --
 -- If it stops with "canceling statement due to lock timeout" or "deadlock detected", nothing has
 -- changed: run it again. The 5 seconds are per lock, so it can take longer in total.
@@ -28,6 +30,8 @@ DO $$ BEGIN
   PERFORM pg_advisory_xact_lock(4210771001);
 
   IF to_regclass('public.auth_accounts') IS NOT NULL THEN
+    -- Lock before looking: a password saved between the check and the DROP would be lost.
+    LOCK TABLE "public"."users", "public"."auth_accounts" IN ACCESS EXCLUSIVE MODE;
     -- Read through to_jsonb, so that this also works once step 5 has dropped "passwordHash".
     IF EXISTS (
       SELECT 1

@@ -237,7 +237,7 @@ this step existed in the repository.
 
 ### Verdict, step 2 (2026-12-23, on the finished files)
 
-None of E1 to E8 fired. All on throwaway databases. "The rehearsal" is `rehearse.mjs`, 39 of 39.
+None of E1 to E8 fired. All on throwaway databases. "The rehearsal" is `rehearse.mjs`, 40 of 40.
 
 - E1: on PostgreSQL 17.12, `npm run db:check-drift` listed 11 additive statements before the file and
   "No drift" after it had run twice. The rehearsal compares 62 facts with Prisma's own DDL, names
@@ -254,7 +254,8 @@ None of E1 to E8 fired. All on throwaway databases. "The rehearsal" is `rehearse
 - E6: in the rehearsal, and on 14 to 18. A person suspended before ever accepting gets a row holding
   their placeholder, which opens nothing.
 - E7: the rollback matched the old schema exactly, twice, and the file applied again after it. It refuses
-  to run while `auth_accounts` holds a password that `users` does not.
+  to run while `auth_accounts` holds a password that `users` does not. With two connections on 17.12, a
+  password saved while it was running was lost at first; it now locks before it looks, and refuses.
 - E8: no test changed. 3399 passed and 7 skipped, as before this step.
 
 Again after merging #382, #383 and #385, on a database whose new tables came from `migration.sql`:
