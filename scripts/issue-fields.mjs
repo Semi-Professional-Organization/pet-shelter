@@ -178,6 +178,9 @@ function main(argv) {
     writeFileSync(path, formatConfig(next));
     write(`issue-fields: wrote ${Object.keys(next.issues).length} open issues to ${CONFIG_PATH}`);
     report(planFields(next, issues));
+    // GitHub allows what the file may not hold (two model/ labels, a type since switched off), and one
+    // such entry would stop the next --apply for every issue. Say so now, before it is committed.
+    validateConfig(next, catalog);
     return;
   }
 
