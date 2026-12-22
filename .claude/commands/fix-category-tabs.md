@@ -42,7 +42,7 @@ dictionary. The `"all"` label is the exception and has no fixture row — say wh
 ## Verify
 
 ```bash
-npx tsc --noEmit
+npm run typecheck
 npx vitest run --project unit tests/unit/faqs.test.ts tests/unit/rehabNeeds.test.ts tests/unit/layerBoundaries.test.ts
 ```
 

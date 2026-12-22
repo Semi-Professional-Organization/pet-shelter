@@ -58,7 +58,7 @@ jobs:
       - name: Lint
         run: npm run lint
       - name: Typecheck
-        run: npx tsc --noEmit
+        run: npm run typecheck
       # The real architecture gate is tests/unit/layerBoundaries.test.ts, run via npm run test:all.
       - name: Doc invariants
         run: npm run docs:check

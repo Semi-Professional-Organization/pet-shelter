@@ -408,7 +408,7 @@ it("should insert a custom clinical milestone and maintain strict chronological 
 npm test -- --run
 
 # 2. Strict Type Check
-npx tsc --noEmit
+npm run typecheck
 
 # 3. Production Build Check
 npm run build

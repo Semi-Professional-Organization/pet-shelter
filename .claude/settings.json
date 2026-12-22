@@ -78,7 +78,8 @@
       "PowerShell(node scripts/issue-groups.mjs *--apply*)"
     ],
     "allow": [
-      "gh pr merge"
+      "Bash(gh pr merge *)",
+      "PowerShell(gh pr merge *)"
     ]
   },
   "hooks": {

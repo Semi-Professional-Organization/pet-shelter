@@ -233,5 +233,5 @@ if (newStatus === "approved" || newStatus === "interview_scheduled") {
 npm test -- --run
 
 # 2. Strict Type Check
-npx tsc --noEmit
+npm run typecheck
 ```

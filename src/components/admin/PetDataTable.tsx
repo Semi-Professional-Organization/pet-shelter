@@ -2,15 +2,8 @@
 
 import React, { useMemo } from "react";
 import Image from "next/image";
-import {
-  useReactTable,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
-  ColumnDef,
-  flexRender,
-} from "@tanstack/react-table";
+import { flexRender, useTable } from "@tanstack/react-table";
+import { adminTableFeatures, type AdminColumnDef } from "./adminTableFeatures";
 import { Pet } from "@/types/pet";
 import { PetFormDialog } from "@/components/admin/PetFormDialog";
 import { Button } from "@/components/ui/button";
@@ -82,7 +75,7 @@ export function PetDataTable({
     resetToDefaultPets,
   } = handlers;
 
-  const columns = useMemo<ColumnDef<Pet & { applicationCount?: number }>[]>(
+  const columns = useMemo<AdminColumnDef<Pet & { applicationCount?: number }>[]>(
     () => [
       {
         accessorKey: "image",
@@ -237,17 +230,14 @@ export function PetDataTable({
     [handleStatusChange, handleOpenEdit, setArchiveCandidate, t]
   );
 
-  const table = useReactTable({
+  const table = useTable({
+    features: adminTableFeatures,
     data: filteredData,
     columns,
     state: { sorting },
     onSortingChange: setSorting,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
     initialState: {
-      pagination: { pageSize: 8 },
+      pagination: { pageIndex: 0, pageSize: 8 },
     },
   });
 
@@ -408,7 +398,7 @@ export function PetDataTable({
                       row.original.isArchived ? "bg-muted/15 opacity-80" : ""
                     }`}
                   >
-                    {row.getVisibleCells().map((cell) => (
+                    {row.getAllCells().map((cell) => (
                       <td key={cell.id} className="p-3.5 sm:p-4 align-middle">
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </td>
@@ -445,7 +435,7 @@ export function PetDataTable({
               <ChevronLeft className="size-3.5 mr-0.5" /> Previous
             </Button>
             <span className="font-mono px-2">
-              Page {table.getState().pagination.pageIndex + 1} of {table.getPageCount() || 1}
+              Page {table.state.pagination.pageIndex + 1} of {table.getPageCount() || 1}
             </span>
             <Button
               variant="outline"
