@@ -73,14 +73,28 @@ export function toApplicationInput(values: AdoptionFormValues): ApplicationFormI
   return applicationFormSchema.parse(values);
 }
 
+/**
+ * Drops a NUL or half a surrogate pair. A decision's audit entry holds both texts below in one jsonb
+ * column, which refuses either character, and the entry would be lost whole after the decision.
+ */
+const dropUnstorable = (text: string) => text.replace(/[\0\p{Cs}]/gu, "");
+
 export const updateApplicationStatusSchema = z.object({
   id: z.string().min(1),
   status: z.enum(["SUBMITTED", "UNDER_REVIEW", "APPROVED", "REJECTED"]),
   /** The reviewers' own notes, stored on the application and never sent to the applicant. */
-  adminReviewNotes: z.string().optional(),
+  adminReviewNotes: z.string().transform(dropUnstorable).optional(),
   notifyApplicant: z.boolean().optional(),
-  /** Written for the applicant: emailed with the decision when `notifyApplicant`, never stored. */
-  applicantMessage: z.string().trim().max(2000).optional(),
+  /**
+   * Written for the applicant: emailed with the decision when `notifyApplicant`, and then kept in
+   * the decision's audit entry, never on the application.
+   */
+  applicantMessage: z
+    .string()
+    .trim()
+    .max(2000)
+    .transform((text) => dropUnstorable(text).trim())
+    .optional(),
 });
 
 export type UpdateApplicationStatusInput = z.input<typeof updateApplicationStatusSchema>;

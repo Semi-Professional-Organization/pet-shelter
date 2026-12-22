@@ -144,7 +144,7 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
    * made rather than after the dialog has said it worked.
    *
    * `notes` are the reviewers' own and are stored; `applicantMessage` is what the decision
-   * email tells the applicant, and is not stored.
+   * email tells the applicant, kept only in the audit log.
    */
   const handleUpdateStatusWithNotes = async (
     id: string,

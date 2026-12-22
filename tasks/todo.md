@@ -30,6 +30,20 @@ Not done, on purpose:
 
 # Active Work Streams
 
+# The audit log keeps the message to the applicant (follows #334)
+
+**Branch:** `feat/keep-applicant-message` · opened 2026-12-23
+
+- [x] The decision's audit entry holds the message when an email is to be sent; box relabelled.
+
+## Review
+
+- **Verified:** each new integration case failed before the code it covers, but for two controls. Typecheck,
+  lint, docs and architecture checks clean; every test project passes, `agentHandoff` once re-run
+  alone (it times out on this machine under load; the branch does not touch it).
+- **Not done, on purpose:** telling the reviewer a send failed, a resend button, a backfill.
+  `tasks/decisions/2026-12-23-the-audit-log-keeps-the-message-to-the-applicant.md`.
+
 # Urgent applications and tracking batch — #169, #206, #215, #299, #300
 
 **Branch:** `fix/urgent-applications-and-tracking` · opened 2026-12-16 · continued 2026-12-17

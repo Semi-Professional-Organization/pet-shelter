@@ -1,5 +1,5 @@
 {
-  "$comment": "Parent issues and their sub-issues. Applied by scripts/issue-groups.mjs; see its header. Each issue belongs to at most one group. `standalone` lists open issues left out of every group on purpose, so the script stops reporting them as ungrouped.",
+  "$comment": "Parent issues and their sub-issues. Applied by scripts/issue-groups.mjs; see its header. Each issue belongs to at most one group. `standalone` lists open issues left out of every group on purpose, so the script stops reporting them as ungrouped: today, sub-issues a person nested under a grouped issue (#70, #123, #138, #168, #338), which reach their group through it.",
   "groups": [
     {
       "key": "database-outage-fallbacks",
@@ -13,28 +13,28 @@
       "title": "Adoption and pet status guards",
       "summary": "Where an animal's status decides what a visitor or coordinator may do, and the places that let a refused or archived animal through.",
       "parent": 184,
-      "issues": [98, 99, 96, 101, 91, 58, 207, 214, 215]
+      "issues": [98, 99, 96, 101, 91, 207, 214, 215]
     },
     {
       "key": "admin-pet-form-and-dates",
       "title": "Admin pet form and birth dates",
-      "summary": "The admin pet form and the writes behind it, the birth-date migration, and how dates are validated and defaulted in the admin dialogs.",
+      "summary": "The admin pet form and the writes and uploads behind it, the birth-date migration, and how dates are validated and defaulted in the admin dialogs.",
       "parent": 185,
-      "issues": [107, 146, 111, 112, 118, 126, 105, 106, 149, 62, 208, 209, 210, 211, 212]
+      "issues": [107, 146, 111, 112, 118, 126, 105, 106, 149, 62, 208, 209, 210, 211, 212, 307, 308, 324, 335]
     },
     {
       "key": "public-gallery-and-navigation",
-      "title": "Public pet gallery and site navigation",
-      "summary": "The public gallery's filters and URL state, the pet profile page, and the site navigation.",
+      "title": "Public pet pages, search and navigation",
+      "summary": "The public gallery's filters and URL state, the quick view and pet profile, how tags and the match quiz read a pet, and the site navigation.",
       "parent": 186,
-      "issues": [53, 54, 55, 57, 64, 121]
+      "issues": [53, 54, 55, 57, 64, 121, 243, 244, 246]
     },
     {
       "key": "language-and-site-copy",
       "title": "Language and site copy",
       "summary": "Malay and English rendering, the translation dictionary, and copy that contradicts what staff can edit.",
       "parent": 187,
-      "issues": [49, 122, 123, 124, 125]
+      "issues": [49, 122, 123, 124, 125, 245]
     },
     {
       "key": "bulletins",
@@ -45,38 +45,62 @@
     },
     {
       "key": "admin-accounts-after-role-sweep",
-      "title": "Admin accounts after the role sweep",
-      "summary": "Admin console and staff account loose ends recorded, not fixed, by the role dead-end sweep (#144).",
+      "title": "Admin console and staff accounts",
+      "summary": "Loose ends in the admin console and in staff account flows, most of them recorded by the role dead-end sweep (#144).",
       "parent": 189,
-      "issues": [168, 169, 171]
+      "issues": [168, 169, 171, 350]
     },
     {
       "key": "donations-receipts-and-sponsors",
       "title": "Donations, receipts and sponsor portal",
-      "summary": "General donations and their receipts, follow-ups from #109, and the sponsor portal.",
+      "summary": "General donations, their acknowledgements and emails, the bank account, the sponsor portal, and the plan to pause sponsorship (#338).",
       "parent": 190,
-      "issues": [50, 70, 170, 132, 133, 134, 205]
+      "issues": [50, 70, 170, 132, 133, 134, 205, 238, 256, 277, 278, 282, 309, 310, 311, 312, 338]
     },
     {
       "key": "production-secrets-deploys-and-ci",
       "title": "Production secrets, deploys and CI",
-      "summary": "Boot-time secrets and the staff invite code, encrypted environment files, what production and previews actually run, and CI settings not yet observed.",
+      "summary": "Boot-time secrets, encrypted environment files, what production and previews actually run, pinned dependencies, and the CI checks and settings.",
       "parent": 191,
-      "issues": [129, 69, 135, 156, 157, 158, 155, 213]
+      "issues": [129, 69, 135, 156, 157, 158, 155, 213, 227, 240, 323, 333]
     },
     {
       "key": "test-suite",
       "title": "Test suite",
       "summary": "Gaps and leaks in the test tiers: missing coverage, environment and locale leaks, flaky runs and shared helpers.",
       "parent": 192,
-      "issues": [142, 145, 147, 150, 151, 152, 153, 154, 148]
+      "issues": [142, 145, 147, 150, 151, 152, 153, 154, 148, 344]
     },
     {
       "key": "agent-tooling-and-process",
       "title": "Agent tooling and session process",
       "summary": "Agent hooks, the drift log, permission rules, the agent scripts, the issue and ledger scripts, and the session close-out.",
       "parent": 193,
-      "issues": [48, 51, 52, 59, 66, 117, 127, 159, 160, 161, 162, 182, 216, 217]
+      "issues": [48, 51, 52, 59, 66, 117, 127, 159, 160, 161, 162, 182, 216, 217, 237]
+    },
+    {
+      "key": "adoption-application-review",
+      "title": "Adoption application review",
+      "summary": "What happens to an application after it is sent: the review board and dialog, review notes, meetings and home visits, the applicant's emails and tracking page, and the audit entries.",
+      "issues": [58, 301, 355, 357, 358, 359, 360, 361, 362, 363, 364, 367, 368, 369]
+    },
+    {
+      "key": "security-privacy-and-rate-limits",
+      "title": "Security, privacy and rate limits",
+      "summary": "Signed tokens and field encryption, personal data in logs and stored requests, what the sign-in and access-request forms reveal, and how the shared rate limits count.",
+      "issues": [283, 284, 285, 293, 294, 295, 296, 346, 347, 349]
+    },
+    {
+      "key": "design-and-accessibility",
+      "title": "Design and accessibility",
+      "summary": "Contrast, phone layout and the palette left over from the blue restyle.",
+      "issues": [234, 235, 236]
+    },
+    {
+      "key": "volunteers",
+      "title": "Volunteers",
+      "summary": "The in-site volunteer application form that replaces the Google Form, and a backup of the duty schedule.",
+      "issues": [138, 331]
     },
     {
       "key": "agent-briefs",
@@ -86,5 +110,5 @@
       "issues": [341, 342, 343, 345]
     }
   ],
-  "standalone": [138]
+  "standalone": [257, 258, 259, 260, 261, 263, 264, 265, 267, 269, 270, 271, 273, 274, 275, 339, 340]
 }
