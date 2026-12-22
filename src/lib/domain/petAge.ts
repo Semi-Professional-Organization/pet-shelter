@@ -254,11 +254,10 @@ const EARLIEST_DATE = new Date(-8.64e15).toISOString().split("T")[0];
  * any of its pattern results is used — widening this function to read Unicode (`\p{Zs}`, normalisation)
  * changes nothing there. `tasks/decisions/2026-10-15-the-backfill-refuses-any-non-ascii-age.md`.
  *
- * It is not a licence to treat the arithmetic as independent. Adding a unit HERE widens the gap, so
- * the backfill must refuse it — `20260922_pets_birth_date_contract/rehearse.mjs` imports this
- * function and compares it against the backfill's SQL. But only when someone runs it with
- * `npx tsx`: it is not part of `npm test` or CI, so changing this function does not, on its own,
- * run that comparison. Run it.
+ * The backfill ran in production on 2026-10-16 and the `age` column it read is gone, so a new unit
+ * here needs no change to that SQL. `20260922_pets_birth_date_contract/rehearse.mjs` still imports
+ * this function and pins some of its readings. It is not part of `npm test` or CI, so run it with
+ * `npx tsx` after changing this function.
  *
  * **The day of month rolls forward, deliberately.** `Date.UTC(2023, 1, 29)` is 1 March, so one
  * year before 2024-02-29 is 2023-03-01, not 2023-02-28; one month before 2026-03-31 is

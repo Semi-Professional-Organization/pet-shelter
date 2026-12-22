@@ -18,7 +18,8 @@ Each falls through to the intake date, which shows a newborn:
 
 - a hyphen between number and unit: `6-month-old`, `8-week-old`, `2-year-old`;
 - `8wo` and `8w` for weeks (a bare `w` is read only straight after another unit, as in `1y2w`);
-- `3 mnt`, `2 thun`, `3 mgu`.
+- `3 mnt`, `2 thun`, `3 mgu`;
+- a trailing day count with no space: `6m2d` and `8w2d` (`1y6m2d` reads the year).
 
 Reading a hyphen needs care: `3-4 years` must not become three.
 
