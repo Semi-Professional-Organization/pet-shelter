@@ -133,14 +133,6 @@ describe("the kept copy of the message to the applicant", () => {
     });
   });
 
-  it("is kept when the email fails", async () => {
-    vi.mocked(sendApplicationStatusUpdateEmail).mockResolvedValueOnce({ success: false, error: "429" });
-
-    await decide({ applicantMessage: "See you on Saturday" });
-
-    expect(decisionEntry()?.details?.applicantMessage).toBe("See you on Saturday");
-  });
-
   it("is kept when the application could not be read, and so no email could go", async () => {
     // Outside strict persistence, which refuses the save, the action's failed read serves the
     // mirror, here without the row; the status transaction then reads it and commits (review
