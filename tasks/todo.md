@@ -15,7 +15,8 @@ The save ignores the option whole for a member who cannot send, so even an inval
 it. Decision: `tasks/decisions/2026-12-23-a-photo-email-needs-the-permission-to-send-email.md`.
 
 The review found the form also offered the email for an archived animal, which the dispatcher never
-emails about. Fixed here.
+emails about. Fixed here. What an out-of-date screen can still drop is in
+`tasks/open/a-photo-email-can-be-dropped-by-an-out-of-date-screen.md`.
 
 Gates: typecheck, lint (0 errors), `docs:check`, `api:check`, `arch:check`, unit, components,
 integration and `build` pass. `test:db` and Playwright run in CI only.
