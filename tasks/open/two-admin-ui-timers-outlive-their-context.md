@@ -2,7 +2,8 @@
 
 **Status:** open · opened 2026-12-17
 
-Found by #322's review. Both predate #322; its new flows make them easier to meet.
+Items 1 and 2 were found by #322's review. Both predate #322; its new flows make them easier to
+meet.
 
 1. **The sign-in page's rate-limit countdown carries over to the other tab.** On `/admin/login`
    (`src/app/admin/login/page.tsx`) the countdown is page state, and both submit buttons stay

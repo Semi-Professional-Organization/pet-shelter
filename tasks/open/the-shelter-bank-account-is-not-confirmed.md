@@ -14,8 +14,9 @@ Two things remain:
    will fail on it, which is intended, since the shelter is not a registered society (#239).
    Then add the DuitNow/transfer FAQ that #238 waits on.
 2. **Production FAQs.** `faq-024` is not on production `/faq`
-   (`tasks/open/production-faqs-need-the-edits-the-fixture-made.md`), so no production edit is
-   needed for it; add the fixed wording there only if that entry brings it across.
+   (`tasks/open/production-faqs-need-the-edits-the-fixture-made.md`), so nothing there is wrong
+   today. Once the account is filled in, add the reworded question at `/admin/faqs`: this entry
+   tracks that, not #238.
 
 When filling it in, also: reword `faq-024` in `src/data/faqs.json`, the README donation line and
 the runbook's §6 "Bank account" paragraph, which all describe the WhatsApp fallback; update every component test that asserts the WhatsApp fallback
@@ -55,4 +56,5 @@ Declined in #281's review, recorded here once:
   no reliable shape for Malaysian account numbers that does not also match phone numbers and
   references.
 
-**Settles when:** the real account is in `SHELTER_BANK_ACCOUNT`.
+**Settles when:** the real account is in `SHELTER_BANK_ACCOUNT`, and the live `/faq` answers how to
+give by DuitNow or bank transfer with it.

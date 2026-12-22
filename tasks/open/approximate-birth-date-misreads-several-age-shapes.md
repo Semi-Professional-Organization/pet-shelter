@@ -50,7 +50,7 @@ and the rest have no unit it reads and stop at "cannot be derived". `2y3m`, `5yr
 
 **The backfill no longer constrains this fix.** It ran in production on 2026-10-16, and the contract
 half dropped the `age` column on 2026-10-19 (recorded in `ade1869`), so no stored row can come to
-disagree with the app. The last section says what that retired.
+disagree with the app. "Folded in on 2026-12-23" below says what that retired.
 
 The fix is not a single token. Replacing each trailing `\b` with `(?![a-z])` restores the compact
 compounds, but not `6 mons`, where the unit is followed by a letter; those need `mons?`, `mts?` and
