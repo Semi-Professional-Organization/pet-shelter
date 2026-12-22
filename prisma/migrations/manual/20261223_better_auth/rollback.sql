@@ -14,10 +14,9 @@
 -- every staff session, for good.
 --
 -- IT NEVER DELETES THE ONLY COPY OF A PASSWORD. If "auth_accounts" holds one that "users" does not,
--- it stops with an error and changes nothing. Expect that from step 5 on. Before step 5,
--- verify-backfill.sql lists those people. To go ahead, first find out which password is the right
--- one for each. If it is the one in "auth_accounts", copy it into "users". If it is the one in
--- "users", delete the "auth_accounts" row.
+-- it stops with an error and changes nothing. Before step 5, verify-backfill.sql lists those people
+-- and says what to do. FROM STEP 5 ON, DO NOT USE THIS FILE, and never delete "auth_accounts" rows to
+-- get past the error: they are then the only passwords there are.
 --
 -- If it stops with "canceling statement due to lock timeout" or "deadlock detected", nothing has
 -- changed: run it again. The 5 seconds are per lock, so it can take longer in total.

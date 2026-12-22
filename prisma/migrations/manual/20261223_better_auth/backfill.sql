@@ -9,7 +9,9 @@
 --   2. Again once the step 3 build is live and the old one has stopped serving. An invitation
 --      accepted on the old build in between writes only "users", and that person cannot sign in
 --      until this has run again.
---   3. The same way after going forward from a rollback of step 3.
+--   3. The same way when going forward again after a rollback of step 3. First, before that build is
+--      live, run DELETE FROM "public"."auth_sessions"; or somebody who signed out on the old build is
+--      signed in again.
 -- Run it no earlier than that: nothing reads the copy before step 3, so an early one can only go
 -- stale.
 --

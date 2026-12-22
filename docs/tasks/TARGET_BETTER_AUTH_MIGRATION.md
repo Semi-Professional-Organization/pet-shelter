@@ -177,7 +177,9 @@ or read in the source; none is built.
 
 Through step 4, promote the previous build. Old code reads `users.passwordHash`, which is still
 current because every write goes to both places. The new tables sit unused. People sign in again.
-The old build writes only `users.passwordHash`, so run the backfill again after going forward.
+The old build writes only `users.passwordHash`, so run the backfill again after going forward. Empty
+`auth_sessions` before going forward: the old build ends none of those sessions, so somebody who signed
+out there would be signed in again.
 Step 5 is the one-way door, and needs its own go. It closes when the build that stops writing
 `users.passwordHash` goes live, not when the column is dropped: from then on an older build finds no
 password, or an old one, for anyone who has set one since.
