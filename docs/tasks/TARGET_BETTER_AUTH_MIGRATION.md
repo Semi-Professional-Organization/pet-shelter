@@ -1,7 +1,8 @@
 # Target: staff authentication on self-hosted Better Auth
 
 **Status:** approved by the owner on 2026-12-23, with all three decisions answered yes. Step 1 is
-done; steps 2 to 5 are not started. Written against `84210c5e`. Claim and kill conditions:
+done. Step 2 is built: the owner applies its `migration.sql` before its pull request merges. Steps 3
+to 5 are not started. Written against `84210c5e`. Claim and kill conditions:
 `tasks/open/CLAIM-better-auth-migration.md`.
 
 ## What changes, and what does not
@@ -18,7 +19,7 @@ lifecycle, the access-request and invitation flows, audit logging and our rate l
 ## Evidence
 
 A throwaway test ran `better-auth@1.7.31` with Prisma 7.10.1 against embedded Postgres, on a copy
-of the `users` table changed only as in the appendix (two roles and two statuses, not all).
+of the `users` table with only additions made to it (two roles and two statuses, not all).
 
 | Claim | Result |
 |---|---|
@@ -70,13 +71,14 @@ Each needs a test that fails if it is lost.
 1. **Remove the legacy `admin_session` shared secret.** A second way in that no new system would
    see. Done:
    `tasks/decisions/2026-12-23-the-legacy-admin-cookie-and-its-secret-are-gone.md`.
-2. **Expand the schema.** `prisma/migrations/manual/…_better_auth/` with `migration.sql`,
-   `backfill.sql`, `rollback.sql` and a rehearsal, plus the Prisma models. No behaviour changes. The
-   owner applies it to production **before** merging, because `main` deploys on merge.
+2. **Expand the schema.** `prisma/migrations/manual/20261223_better_auth/` and the Prisma models. No
+   behaviour changes. The owner applies `migration.sql` to production **before** merging, because
+   `main` deploys on merge. `backfill.sql` ships beside it and waits for step 3. Built:
+   `tasks/decisions/2026-12-23-the-better-auth-tables-ship-empty.md`.
 3. **Switch sign-in.** The design above. Until step 5, every password write (invitation accepted)
-   writes **both** `users.passwordHash` and the account row, and so does the seed. Run the backfill
-   again just before merging and once more when the new build is live, for a password set on the old
-   build in between. The Playwright fixture, which signs its own cookie today, signs in for real.
+   writes **both** `users.passwordHash` and the account row, and so does the seed. Run `backfill.sql`
+   just before merging, and again once the new build is live and the old one has stopped serving, for
+   a password set on the old build in between. The Playwright fixture, which signs its own cookie today, signs in for real.
    Everyone signs in once more after the deploy.
 4. **Password reset and "sign out everywhere"**, sent through Resend, with the reset also writing
    `users.passwordHash`. This also closes the invited-then-suspended dead end in
@@ -91,14 +93,9 @@ or read in the source; none is built.
 
 **Step 2, the schema**
 
-- Do not paste the appendix. Its unnamed unique index gets a name Prisma does not expect, so
-  `db:check-drift` fails and `db:push` is blocked. Name every index and constraint as Prisma does
-  (`auth_accounts_providerId_accountId_key`), make the file safe to run twice, and give it the
-  header, checks and rollback of `20261216_staff_access_requests`.
-- Ship the backfill as its own file, for `ACTIVE` and `SUSPENDED` members only, with
-  `ON CONFLICT DO NOTHING`. The appendix's `DO UPDATE` overwrote a newer password.
-- The Preview database needs the file as well. Until step 2 merges, every other checkout reports the
-  new tables as drift, and `db:push` from one of those would drop them.
+- Done in `prisma/migrations/manual/20261223_better_auth/`; each file's header says when to run it.
+- The Preview database needs `migration.sql` as well. Until step 2 merges, every other checkout reports
+  the new tables as drift, and a forced `prisma db push` from one of those would try to drop them.
 
 **Step 3, the switch**
 
@@ -110,8 +107,9 @@ or read in the source; none is built.
   Left alone, they are 7 days, sliding, and decided by the base URL.
 - Better Auth signs in a suspended member, so our own status check stays, at sign-in and on every
   read. It also tells no difference between "wrong password" and "blocked" except by error code.
-- `acceptInvitation` starts a session too. It must create the account row in the same write as the
-  password, only while the member is still `INVITED`.
+- `acceptInvitation` starts a session too. It must write the account row in the same write as the
+  password, only while the member is still `INVITED`. An upsert, not a create: a create fails on a row
+  that is already there, and the person cannot accept.
 - The seed and the emergency Super Admin SQL in `RUNBOOK_PRODUCTION_STAFF_ACCOUNT_LOCKDOWN.md` create
   a member with no account row, who could not sign in. Both need one.
 - Better Auth refuses a password over 128 characters, even a correct one, and the invitation form has
@@ -125,6 +123,13 @@ or read in the source; none is built.
 - Seven unit suites pass only through the outage fallback that decision 1 removes
   (`tasks/open/seven-unit-suites-are-authorized-by-the-dal-fallback.md`). Fix them first.
 - Playwright signs in once and reuses the session: the limit is five sign-ins a minute per address.
+- Pin the exact `better-auth` version. 1.7.0 to 1.7.2 had a required column that later 1.7 releases
+  dropped, so a minor update can change the tables. Leave its `joins` option off (`schema.prisma` says
+  why).
+- Do not list `passwordHash` in `user.additionalFields`. The library would then load the hash and hand
+  it to the function that sends the reset email.
+- Keep one test that signs in through `auth.api` with the generated client on Postgres. The library
+  checks the client, not the database, so nothing else notices a missing column.
 
 **Step 4, password reset**
 
@@ -153,62 +158,3 @@ Step 5 is the one-way door: it drops the column, and needs its own go.
 2. **Sponsors stay on the current system** for now. *Recommended: yes.*
 3. **Delete the legacy admin token** (step 1). Anything still using that cookie stops working.
    *Recommended: yes.*
-
-## Appendix: the migration the first spike ran
-
-**Not to be applied.** Step 2 replaces it, for the reasons under "What steps 2 to 4 must also do".
-
-```sql
-ALTER TABLE users
-  ADD COLUMN "emailVerified" boolean NOT NULL DEFAULT false,
-  ADD COLUMN image text;
-
-CREATE TABLE auth_sessions (
-  id text PRIMARY KEY,
-  "userId" text NOT NULL REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
-  token text NOT NULL UNIQUE,
-  "expiresAt" timestamp(3) NOT NULL,
-  "ipAddress" text,
-  "userAgent" text,
-  "createdAt" timestamp(3) NOT NULL DEFAULT now(),
-  "updatedAt" timestamp(3) NOT NULL
-);
-CREATE INDEX ON auth_sessions ("userId");
-
-CREATE TABLE auth_accounts (
-  id text PRIMARY KEY,
-  "userId" text NOT NULL REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
-  "accountId" text NOT NULL,
-  "providerId" text NOT NULL,
-  "accessToken" text,
-  "refreshToken" text,
-  "idToken" text,
-  "accessTokenExpiresAt" timestamp(3),
-  "refreshTokenExpiresAt" timestamp(3),
-  scope text,
-  password text,
-  "createdAt" timestamp(3) NOT NULL DEFAULT now(),
-  "updatedAt" timestamp(3) NOT NULL
-);
-CREATE UNIQUE INDEX ON auth_accounts ("providerId", "accountId");
-CREATE INDEX ON auth_accounts ("userId");
-
-CREATE TABLE auth_verifications (
-  id text PRIMARY KEY,
-  identifier text NOT NULL,
-  value text NOT NULL,
-  "expiresAt" timestamp(3) NOT NULL,
-  "createdAt" timestamp(3) NOT NULL DEFAULT now(),
-  "updatedAt" timestamp(3) NOT NULL
-);
-CREATE INDEX ON auth_verifications (identifier);
-
--- Re-runnable: the second run, just before the switch, picks up passwords set in between.
-INSERT INTO auth_accounts (id, "userId", "accountId", "providerId", password, "updatedAt")
-SELECT 'cred_' || id, id, id, 'credential', "passwordHash", now() FROM users
-ON CONFLICT ("providerId", "accountId")
-DO UPDATE SET password = EXCLUDED.password, "updatedAt" = now();
-```
-
-The first spike ran the insert with `ON CONFLICT DO NOTHING`. The `DO UPDATE` form above was run
-later and is wrong: it overwrites a password newer than `users.passwordHash`.

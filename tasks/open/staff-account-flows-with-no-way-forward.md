@@ -21,12 +21,14 @@ Suspending clears the invitation token (`updateMemberStatusRecord` in
 `ACTIVE` account holding the unusable placeholder password. "Resend" is no longer offered and the
 server would refuse it. There is no staff password reset.
 
-## 3. Member actions show nothing when the call itself fails
+## 3. A refused invitation, role change or suspension hides its reason behind the dialog
 
-An expired cookie no longer does this: the proxy lets Server Actions through, and the action's own
-refusal ("Authentication required. Please sign in.") shows in the table's banner. But the four
-handlers in `src/hooks/useMemberTableController.ts` have no `catch`, so a call that throws (the
-network, or a Server Action id gone stale after a deploy) still shows nothing.
+Rewritten 2026-12-23; the missing `catch` this section used to describe is fixed. The three handlers in
+`src/hooks/useMemberTableController.ts` put the reason in the table's banner and leave their dialog
+open in front of it, blurred and hidden from screen readers. The button stops spinning and nothing else
+appears to happen until the dialog is closed. Seen in Chromium with the real components. Approve closes
+its dialog on every answer, and its comment names this hazard. Showing the reason inside the dialog
+would keep what the administrator typed.
 
 ## 4. A dead invitation link still shows the activation form
 
