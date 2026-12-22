@@ -91,6 +91,10 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [deleteCandidate, setDeleteCandidate] = useState<AdoptionApplicationRecord | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
+  // Decisions saved but not emailed, by application id. Apart from `statusError`, which the next
+  // change on any row clears: each stands until a later save of its own application goes through
+  // or it is dismissed, so one applicant's is not lost to another's.
+  const [emailWarnings, setEmailWarnings] = useState<Record<string, string | undefined>>({});
 
   const filteredData = useMemo(() => {
     return applications.filter((app) => {
@@ -124,14 +128,17 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
     });
   }
 
+  const setEmailWarning = (id: string, warning?: string) =>
+    setEmailWarnings((current) => ({ ...current, [id]: warning }));
+
   const handleQuickStatus = (id: string, nextStatus: ApplicationStatus) => {
     setStatusError(null);
     runChange({ id, patch: { status: nextStatus } }, () => serverUpdateStatus({ id, status: nextStatus }))
       .then((serverRes) => {
         if (serverRes && !serverRes.success) {
           setStatusError(serverRes.error || "Failed to update application status.");
-        } else if (serverRes?.warning) {
-          setStatusError(serverRes.warning);
+        } else {
+          setEmailWarning(id, serverRes?.warning);
         }
       })
       .catch((err) => {
@@ -164,6 +171,7 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
       if (serverRes && !serverRes.success) {
         return { success: false, error: serverRes.error || "Failed to update application status." };
       }
+      setEmailWarning(id, serverRes?.warning);
       return { success: true, warning: serverRes?.warning };
     } catch (err) {
       console.warn("Background server update sync:", err);
@@ -206,6 +214,7 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
       isDetailOpen,
       deleteCandidate,
       statusError,
+      emailWarnings,
     },
     handlers: {
       setGlobalFilter,
@@ -215,6 +224,7 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
       setIsDetailOpen,
       setDeleteCandidate,
       setStatusError,
+      setEmailWarning,
       handleQuickStatus,
       handleUpdateStatusWithNotes,
       confirmDelete,

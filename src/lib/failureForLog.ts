@@ -1,5 +1,18 @@
 /**
- * What identifies a failure, with nothing the failing query was given: no message, detail or stack.
+ * pg's own fixed texts for a connection it could not get. They arrive as a plain `Error` with no
+ * code, so the text is all that names the cause, and it quotes no value.
+ *
+ * ceiling: matched exactly. A reworded or new one is logged by name alone; add it here.
+ */
+const CONNECTION_FAILURES = new Set<unknown>([
+  "timeout exceeded when trying to connect",
+  "Connection terminated due to connection timeout",
+  "Connection terminated unexpectedly",
+]);
+
+/**
+ * What identifies a failure, with nothing the failing query was given: no message (but
+ * for the fixed ones above), detail or stack.
  *
  * A Prisma validation error's message renders the whole `data` argument, and a Postgres error's
  * message or detail can print the failing row or the refused value, so logging the error itself
@@ -9,8 +22,9 @@
  */
 export function describeFailureWithoutValues(err: unknown): Record<string, unknown> {
   if (typeof err !== "object" || err === null) return { name: typeof err };
-  const { name, code, errorCode, meta } = err as {
+  const { name, message, code, errorCode, meta } = err as {
     name?: unknown;
+    message?: unknown;
     code?: unknown;
     errorCode?: unknown;
     meta?: {
@@ -24,6 +38,7 @@ export function describeFailureWithoutValues(err: unknown): Record<string, unkno
   const cause = meta?.driverAdapterError?.cause;
   return {
     name,
+    reason: CONNECTION_FAILURES.has(message) ? message : undefined,
     // An initialization error carries its code as `errorCode`.
     code: code ?? errorCode,
     modelName: meta?.modelName,

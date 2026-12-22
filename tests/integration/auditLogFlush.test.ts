@@ -170,8 +170,13 @@ describe("audit log write flushing", () => {
       details: { applicantMessage: PERSONAL },
     };
 
-    async function loggedFor(failure: unknown, environment: "production" | "development") {
+    async function loggedFor(
+      failure: unknown,
+      environment: "production" | "development",
+      database = "postgresql://double.invalid/never-dialled"
+    ) {
       vi.stubEnv("STRICT_PERSISTENCE", "false");
+      vi.stubEnv("DATABASE_URL", database);
       vi.stubEnv("NODE_ENV", environment);
       prismaDouble.auditLog.create.mockRejectedValue(failure);
       const logged = (["error", "warn"] as const).map((level) =>
@@ -193,7 +198,7 @@ describe("audit log write flushing", () => {
       });
     const refusedRow = () =>
       Object.assign(new Error(`Failing row contains (${PERSONAL}).`), {
-        code: "P2010",
+        code: "P2039",
         meta: {
           modelName: "AuditLog",
           driverAdapterError: { cause: { originalCode: "22P05", originalMessage: PERSONAL } },
@@ -204,8 +209,13 @@ describe("audit log write flushing", () => {
 
     it.each([
       ["a Prisma validation error", prismaValidation, { name: "PrismaClientValidationError" }],
-      ["a row Postgres refused", refusedRow, { code: "P2010", sqlState: "22P05" }],
+      ["a row Postgres refused", refusedRow, { code: "P2039", sqlState: "22P05" }],
       ["an error of any other shape", rawDriverError, { code: "22P02" }],
+      [
+        "a connection that could not be had in time",
+        () => new Error("timeout exceeded when trying to connect"),
+        { reason: "timeout exceeded when trying to connect" },
+      ],
       ["something that is not an error", () => PERSONAL, { name: "string" }],
     ])("logs %s in production, without the entry's contents", async (_label, failure, identified) => {
       const calls = await loggedFor(failure(), "production");
@@ -221,6 +231,10 @@ describe("audit log write flushing", () => {
         ],
       ]);
       expect(inspect(calls, { depth: 10 })).not.toContain(PERSONAL);
+    });
+
+    it("logs nothing with no database configured, where memory is the store", async () => {
+      expect(await loggedFor(prismaValidation(), "production", "")).toEqual([]);
     });
 
     it("keeps the contents out of the development log too", async () => {

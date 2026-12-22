@@ -36,7 +36,7 @@ Not done, on purpose:
 
 - [x] The four application emails go through `scheduleAfterResponse`.
 - [x] A decision saved without its email says so, in the dialog and on the board.
-- [x] A failed audit write is logged everywhere but in tests, without the entry's contents.
+- [x] A failed audit write is logged wherever a database is configured, without the entry's contents.
 
 ## Review
 

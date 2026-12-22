@@ -186,13 +186,34 @@ describe("applications review dialog", () => {
     expect(within(dialog).getByLabelText(/Message to the applicant/i)).toHaveValue("See you on Saturday");
   });
 
-  it("says so on the board when a quick status change's email was skipped", async () => {
+  /** Review round 1 of #376: one unnamed warning, which the next change on any row erased. */
+  it("names each applicant whose quick change was not emailed, until a later save reaches them", async () => {
     actions.updateApplicationStatus.mockResolvedValue({ success: true, warning: NOT_EMAILED });
-    board(true, false);
+    render(
+      <ApplicationDataTable
+        initialApplications={[APPLICATION, { ...APPLICATION, id: "app-test-2", applicantName: "Ahmad Razak" }]}
+        canReview={true}
+        canDelete={false}
+      />
+    );
+    const user = setupUser();
+    const change = (applicant: string) =>
+      user.selectOptions(
+        screen.getByRole("combobox", { name: `Change status for application from ${applicant}` }),
+        "UNDER_REVIEW"
+      );
 
-    await setupUser().selectOptions(statusSelect()!, "UNDER_REVIEW");
+    await change("Sarah Tan");
+    expect(await screen.findByText(`Sarah Tan: ${NOT_EMAILED}`)).toBeInTheDocument();
+    await change("Ahmad Razak");
+    expect(await screen.findByText(`Ahmad Razak: ${NOT_EMAILED}`)).toBeInTheDocument();
+    expect(screen.getByText(`Sarah Tan: ${NOT_EMAILED}`)).toBeInTheDocument();
 
-    expect(await screen.findByText(NOT_EMAILED)).toBeInTheDocument();
+    actions.updateApplicationStatus.mockResolvedValue({ success: true });
+    await change("Sarah Tan");
+    await waitFor(() => expect(screen.queryByText(`Sarah Tan: ${NOT_EMAILED}`)).toBeNull());
+    await user.click(screen.getByRole("button", { name: /Dismiss/i }));
+    expect(screen.queryByText(`Ahmad Razak: ${NOT_EMAILED}`)).toBeNull();
   });
 
   it("schedules a meet and greet with one write, keeping a decided application's status", async () => {
