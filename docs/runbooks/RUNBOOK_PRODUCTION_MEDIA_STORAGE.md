@@ -172,12 +172,15 @@ To avoid hitting serverless payload limits (4.5 MB), [`src/components/admin/Imag
 
 The endpoint accepts a signed-in member's session and nothing else. Sign in at `/admin/login` as a
 member who manages pet photos, then copy the value of the `hope_shelter_session` cookie from the
-browser's developer tools. Treat it like a password: it is that member's session for 24 hours.
+browser's developer tools. Treat it like a password: it is that member's session for 24 hours, and
+signing out does not end it. The prompt keeps it out of your shell history.
 
 ```bash
+read -rsp "Cookie value: " SESSION
 curl -X POST https://your-production-domain.com/api/upload \
-  -H "Cookie: hope_shelter_session=PASTE_THE_COOKIE_VALUE" \
+  -H "Cookie: hope_shelter_session=$SESSION" \
   -F "file=@test-image.jpg"
+unset SESSION
 ```
 
 Expected Response:

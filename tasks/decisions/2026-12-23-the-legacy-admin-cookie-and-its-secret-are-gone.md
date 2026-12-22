@@ -42,7 +42,7 @@ can expire and be revoked. Restoring this cookie would bring back all three faul
 ## Left for the operator
 
 - **Check the older production deployments.** Each keeps the code and the variables it was built
-  with, so one from before this change still accepts the cookie at its own address, and changing the
+  with, so one from before this change (#377) still accepts the cookie at its own address, and changing the
   dashboard does not reach it. Confirm that Vercel's Deployment Protection covers those addresses, or
   delete the deployments once they are no longer wanted for a rollback.
 - Delete `ADMIN_SECRET_KEY` from the hosting dashboard once this is deployed, and drop its line from

@@ -36,11 +36,11 @@ each function's cold start, so load a page first, then search.
 > staff sign-up and logs why at boot. Either way back also needs the migration's `rollback.sql`
 > ([RUNBOOK_RELEASE_AND_ROLLBACK.md §4](RUNBOOK_RELEASE_AND_ROLLBACK.md#4-rolling-back-the-database)).
 
-> **`ADMIN_SECRET_KEY` is retired.** The `admin_session` cookie it unlocked was removed on
-> 2026-12-23, so nothing reads the variable. Once that change is deployed, delete it from every
+> **`ADMIN_SECRET_KEY` is retired.** #377 (2026-12-23) removed the `admin_session` cookie it
+> unlocked, so nothing reads the variable. Once that change is deployed, delete it from every
 > Vercel environment. Leaving it set is harmless to the new build.
 >
-> **An older deployment still accepts the cookie, with the key it was built with.** Vercel fixes a
+> **A deployment built before #377 still accepts the cookie, with the key it was built with.** Vercel fixes a
 > deployment's variables when it is created, so deleting the variable does not reach one that
 > already exists, and an Instant Rollback to one brings the cookie back. After such a rollback, go
 > forward again as soon as the reason for it is fixed. The same deployments also answer at their own
