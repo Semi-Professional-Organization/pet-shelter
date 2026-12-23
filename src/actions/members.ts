@@ -760,7 +760,7 @@ export async function acceptInvitation(input: {
     // The account is active and the link is spent, whatever happens now. A session that cannot be
     // started is a success without a member in it, and the page then offers the sign-in form.
     const started = await startSession(member.email, parsed.data.password).catch((error: unknown) => {
-      if (!isAuthorizationError(error)) console.error("[members action]", describeFailureWithoutValues(error));
+      if (!isAuthorizationError(error)) console.error("[members action]", "Sign-in after an accepted invitation failed", describeFailureWithoutValues(error));
       return null;
     });
     if (!started?.ok) return { success: true, status: 200 };

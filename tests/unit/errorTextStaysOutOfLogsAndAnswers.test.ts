@@ -19,6 +19,7 @@ import { getAuditLogs } from "@/lib/domain/auditLog";
 import { dispatchPetPhotoUpdate } from "@/lib/domain/photoUpdateDispatch";
 import { sponsorSessionNamesASponsor } from "@/lib/domain/sponsorAccess";
 import { sendDonationReceiptEmail, sendVolunteerApplicationAlertEmail } from "@/lib/email";
+import { createNotificationToken } from "@/lib/notificationTokens";
 import { scheduleAfterResponse } from "@/lib/scheduleAfterResponse";
 import { ROLES } from "@/lib/security/permissions";
 import { checkSharedRateLimit } from "@/lib/security/sharedRateLimit";
@@ -73,6 +74,11 @@ vi.mock("@/lib/server/sponsorshipLedger", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/server/sponsorshipLedger")>()),
   listActiveSponsorshipsForPet: vi.fn(),
 }));
+
+vi.mock("@/lib/notificationTokens", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/notificationTokens")>();
+  return { ...actual, createNotificationToken: vi.fn(actual.createNotificationToken) };
+});
 
 /** The shape of a refusal from Postgres, with the row in the message and in the driver's account. */
 function databaseError(code = "P2010"): Error {
@@ -256,7 +262,7 @@ describe("an action answers a failed query with its own words", () => {
     ["reading the audit log", "Failed to fetch audit logs", () => fetchAuditLogsAction()],
     [
       "sending a test email",
-      "Failed to dispatch test email",
+      "Could not send the test email. Check the mail key and the sender address.",
       () => sendTestEmailAction({ recipientEmail: "staff@example.com" }),
     ],
   ])("%s", async (_what, answer, run) => {
@@ -296,10 +302,15 @@ describe("a person's address in the email log lines", () => {
     expect(failed?.details?.error).toContain(QUOTED);
   });
 
-  it("names the animal, not the sponsor, when a photo update is not delivered", async () => {
-    refuseEmail();
+  it.each<[string, () => void]>([
+    ["the provider refuses it", refuseEmail],
+    ["the email cannot be written", () => vi.mocked(createNotificationToken).mockImplementationOnce(() => {
+      throw new Error(`Cannot sign for ${QUOTED}`);
+    })],
+  ])("names the animal and the sponsorship, not the sponsor, when %s", async (_why, arrange) => {
+    arrange();
     vi.mocked(listActiveSponsorshipsForPet).mockResolvedValue([
-      { sponsorEmail: QUOTED, sponsorName: "Probe Person", tierId: "kibble", frequency: "monthly", status: "ACTIVE" },
+      { id: "sponsorship-7", sponsorEmail: QUOTED, sponsorName: "Probe Person", tierId: "kibble", frequency: "monthly", status: "ACTIVE" },
     ] as never);
 
     const result = await dispatchPetPhotoUpdate({
@@ -312,7 +323,9 @@ describe("a person's address in the email log lines", () => {
     });
 
     expect(result.failed).toBe(1);
-    expect(lines().find((line) => line.startsWith("[Photo Update] Delivery failed"))).toContain("pet-001");
+    const line = lines().find((candidate) => candidate.startsWith("[Photo Update] Delivery failed"));
+    expect(line).toContain("pet-001");
+    expect(line).toContain("sponsorship-7");
     expect(lines().join("\n")).not.toContain(QUOTED);
   });
 

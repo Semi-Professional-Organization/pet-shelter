@@ -17,10 +17,16 @@ work was open in the same files.
 - `src/actions/sponsorships.ts`: the lookup before a checkout, given the sponsor's email, logs the
   whole error, as do a failed settle, dismiss and queue read. The public summary's fallback logs the
   message. A failed pledge write is the opposite case: it logs nothing at all.
+- `src/actions/applications.ts`: four lines use `describeFailureForLog`, which logs an error whole when
+  it does not look like Prisma's. No database error of such a shape has been seen.
+- `src/lib/server/prisma.ts`: with `PRISMA_LOG=true`, Prisma prints its own error text. It is off unless
+  someone sets it, so the least it needs is a warning where the variable is documented.
 
 ## Actions that return `err.message` to the browser
 
 - `src/actions/donations.ts`: `fetchDonationReceiptsAction`, the receipt export, in any mode.
+- `src/actions/pets.ts` (create, update) and `src/actions/sponsors.ts` (register) answer a rejected input
+  with its serialised issues, in any mode. Not a database error, but the same `actionFailureMessage` fixes it.
 - Only with `STRICT_PERSISTENCE=true`, where the repositories rethrow:
   - `src/actions/applications.ts`: schedule interview, record home visit, delete. The first two also
     answer a rejected input with its serialised issues, in any mode.

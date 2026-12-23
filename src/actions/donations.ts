@@ -186,7 +186,7 @@ export async function submitDonationPledgeAction(
 
     // 5. Email dispatch stays non-blocking: the pledge is already durable, so a
     //    Resend outage must not fail a gift that was genuinely recorded.
-    scheduleAfterResponse(() => sendDonationPledgeEmail(pledge));
+    scheduleAfterResponse(() => sendDonationPledgeEmail(pledge), "donation pledge email");
 
     return { success: true, data: pledge };
   } catch (err: unknown) {
@@ -408,7 +408,7 @@ export async function reconcileDonationPledgeAction(
     },
   });
 
-  scheduleAfterResponse(() => sendDonationReceiptEmail(toDonationReceiptDTO(donation), "general_gift"));
+  scheduleAfterResponse(() => sendDonationReceiptEmail(toDonationReceiptDTO(donation), "general_gift"), "donation receipt email");
 
   return {
     success: true,

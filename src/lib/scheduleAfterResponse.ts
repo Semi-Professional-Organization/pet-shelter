@@ -17,7 +17,7 @@ import { describeFailureWithoutValues } from "@/lib/failureForLog";
  * @param job Names the work in the log line when it fails. The error's own text is left out,
  *            because it can quote a query, so nothing else there says which work it was.
  */
-export function scheduleAfterResponse(work: () => Promise<unknown>, job = "work"): void {
+export function scheduleAfterResponse(work: () => Promise<unknown>, job: string): void {
   // ceiling: lifecycle ownership is not durable delivery. Use a transactional
   // outbox if work must survive max-duration expiry or process loss and be retried.
   const guarded = () =>

@@ -26,8 +26,8 @@ failed job's error text (#394). The other log lines and returns were read, not r
 **PR 1: logs and messages, plus #294 (part of #394, closes #294).**
 - [x] 20 log lines through `describeFailureWithoutValues`: every file on the list except `donations.ts`
       and `sponsorships.ts`. `members.ts` also logs which operation failed.
-- [x] `scheduleAfterResponse` takes an optional job name. Without the message its line would say
-      nothing about which job failed. The three jobs that query the database give one.
+- [x] `scheduleAfterResponse` takes a job name. Without the message its line would say
+      nothing about which job failed. (Required for every job since the first review pass.)
 - [x] `faqs.ts`, `audit.ts` and `settings.ts` (8 returns) answer as `updateApplicationStatus` does: our
       own refusals and the first input problem in words, else a fixed message, with the failure logged.
 - [x] The related lines, whose details the audit log already holds (`EMAIL_FAILED`): the photo-update
@@ -117,7 +117,14 @@ review of the delete before it is relied on. Nothing merges until the owner says
   had already built what it checks.
 - **Not done, on purpose:** the four files of PR 3. `getFaqByIdAction` and `rehabNeeds.ts` still return
   an error's message; both read memory only.
-- **Not verified:** the Postgres tier, which runs in CI. This PR changes no query.
+- **Not verified locally:** the Postgres tier, which runs in CI. I wrote that it was safe because this PR
+  changes no query. That was wrong: one of its tests asserted the text of a changed log line, and CI
+  failed on it (`lessons/2026-12-23-a-suite-you-cannot-run-can-still-assert-the-line-you-changed.md`).
+- **Fixed after review pass 1:** that test; all ten put-off emails now name their job, and the compiler
+  asks for it. That adds a few words to `applications.ts`, `donations.ts` and `sponsorships.ts`, on lines
+  no open pull request touches. A failed photo update names the sponsorship. Two assertions that could no
+  longer fail can again, and four sentences in the runbook and the ledger were made true.
+- **Filed:** `open/an-email-that-cannot-be-sent-logs-the-mail-clients-own-text.md`, on lines not changed here.
 
 ---
 

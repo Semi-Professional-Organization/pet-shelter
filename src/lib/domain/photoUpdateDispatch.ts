@@ -271,16 +271,17 @@ async function runDispatch(
   const recipients: string[] = [];
 
   outcomes.forEach((outcome, index) => {
-    const email = audience[index].sponsorEmail;
+    const { id: sponsorshipId, sponsorEmail: email } = audience[index];
     if (outcome.status === "fulfilled" && outcome.value.success) {
       dispatched += 1;
       recipients.push(email);
     } else {
       failed += 1;
-      // The address and the provider's answer are in the audit log's EMAIL_FAILED entry.
+      // The ledger holds the address, so the sponsorship is enough to find who missed it.
       console.error(
         "[Photo Update] Delivery failed:",
         input.petId,
+        sponsorshipId,
         outcome.status === "rejected" ? describeFailureWithoutValues(outcome.reason) : "see EMAIL_FAILED in the audit log"
       );
     }

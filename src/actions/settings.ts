@@ -300,6 +300,6 @@ export async function sendTestEmailAction(input: {
       messageId,
     };
   } catch (err: unknown) {
-    return { success: false, error: actionFailureMessage(err, "Failed to dispatch test email") };
+    return { success: false, error: actionFailureMessage(err, "Could not send the test email. Check the mail key and the sender address.") };
   }
 }
