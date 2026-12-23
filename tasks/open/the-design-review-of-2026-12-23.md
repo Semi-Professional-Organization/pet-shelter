@@ -17,7 +17,8 @@ Nielsen's ten heuristics: public site 24/36, admin portal 23/40. Not started unl
    and headings are sentence case, labels and buttons at 14px.
 8. **The sidebar is one flat list of nine.** Its labels were shortened on 2026-12-23; grouping it
    is open. The order of the sections also decides where a member lands after signing in.
-9. **The donations screen** has a squashed icon, no main heading and raw stored values.
+9. **The donations screen** has no main heading, and shows raw stored values. Its squashed
+   icon is fixed.
 10. **The donation form's steps** are numbered 1, none, 3, 4, 5, and ask for payment before details.
 11. **38 of 42 spinners** ignore the reduced-motion setting.
 

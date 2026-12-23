@@ -458,7 +458,7 @@ export function ReconciliationQueue({ source }: { source: ReconciliationQueueSou
                   </span>
 
                   {rowIntent === "confirm" ? (
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Button
                         size="xs"
                         onClick={() => void confirm(row)}
@@ -496,7 +496,7 @@ export function ReconciliationQueue({ source }: { source: ReconciliationQueueSou
                       {cancelButton}
                     </div>
                   ) : (
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Button
                         variant="outline"
                         size="xs"

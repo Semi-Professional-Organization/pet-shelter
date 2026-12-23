@@ -480,7 +480,7 @@ export function MemberDataTable({
           <div className="flex items-center gap-2">
             <label
               htmlFor="filter-member-status"
-              className="text-xs font-semibold text-muted-foreground whitespace-nowrap"
+              className="text-sm font-semibold text-muted-foreground whitespace-nowrap"
             >
               Status:
             </label>

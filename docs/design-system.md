@@ -159,7 +159,8 @@ Page-level headings and their responsive steps are owned by
 | **Small / Caption** | 0.875rem / 14px | 400 (normal) | 1.5 | `text-sm` |
 | **Tiny / Badge** | 0.75rem / 12px | 500 (medium) | 1.4 | `text-xs font-medium` |
 | **Metadata label** | 0.6875rem / 11px | 700 (bold) | 1.15 | `text-2xs` |
-| **Eyebrow / fine print** | 0.625rem / 10px | 700 (bold) | 1.0 | `text-3xs`, or the `eyebrow` shell |
+| **Eyebrow** | 0.75rem / 12px | 600 (semibold) | 1.333 | the `eyebrow` shell |
+| **Fine print** | 0.625rem / 10px | 700 (bold) | 1.0 | `text-3xs` |
 
 The scale is extended below `xs` rather than reached around: `text-[10px]` and `text-[11px]` are what
 `text-3xs` and `text-2xs` replaced, and `designSystemGuards` rejects them.
@@ -326,7 +327,7 @@ What still needs a person, because no test can judge it:
 3. Adding a step to the type, radius or elevation scale (the guard checks you used *a* step, not that
    the step was the right one)
 4. Choosing *which* tone a new status maps to
-5. Departing from the shape language the way inputs deliberately do (§5)
+5. Departing from the shape language
 
 ---
 

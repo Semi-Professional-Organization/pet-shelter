@@ -221,8 +221,8 @@ Recorded so a new page copies the intent, not the drift.
 1. **Hero CTA overrides are partly dead.** `Hero.tsx` passes `px-6 text-sm font-bold tracking-wide
    rounded-xl shadow-xs` into `buttonVariants`, which concatenates without merging. Checked in the
    compiled dev CSS (built 2026-09-28): the later rule wins at equal specificity, so `rounded-xl`
-   and `shadow-xs` take effect while `text-sm`, `font-bold`, `tracking-wide` and `px-6` lose to the
-   shell's `text-xs`, `font-semibold`, `tracking-widest` and `px-8`. Use the plain shell (§6).
+   and `shadow-xs` take effect while `font-bold` and `px-6` lose to the shell's `font-semibold` and
+   `px-8`. Use the plain shell (§6).
 2. **`Card` still carries a ring and a shadow.** `ui/card.tsx` is `rounded-card` + `ring-1` +
    `shadow-brand-lg`; the home panel (§5) shares the radius but has neither. `PetCard` passes
    `ring-0`, but its `shadow-brand-lg` survives. `/donate` and `/sponsors` still use the old

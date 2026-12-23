@@ -297,7 +297,7 @@ export function ApplicationDataTable({
           </div>
 
           <div className="flex items-center gap-2">
-            <label htmlFor="filter-app-status" className="text-xs font-semibold text-muted-foreground whitespace-nowrap">
+            <label htmlFor="filter-app-status" className="text-sm font-semibold text-muted-foreground whitespace-nowrap">
               Status:
             </label>
             <select
@@ -443,7 +443,7 @@ export function ApplicationDataTable({
               Are you sure you want to remove the application for <strong>{deleteCandidate?.petName}</strong> submitted by <strong>{deleteCandidate?.applicantName}</strong>?
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="mt-4 flex justify-end gap-2">
+          <DialogFooter className="mt-4 flex flex-wrap justify-end gap-2">
             <Button variant="outline" size="sm" onClick={() => setDeleteCandidate(null)}>
               Cancel
             </Button>

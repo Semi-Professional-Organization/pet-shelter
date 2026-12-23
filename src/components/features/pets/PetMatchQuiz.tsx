@@ -418,7 +418,7 @@ export function PetMatchQuiz(props: UsePetMatchQuizControllerProps) {
               )}
 
               {/* Step Navigation Buttons */}
-              <div className="flex items-center justify-between border-t border-border pt-6 mt-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-6 mt-6">
                 {step > 1 ? (
                   <Button variant="outline" size="sm" onClick={handlePrev} className="gap-1.5">
                     <ArrowLeft className="size-4" />

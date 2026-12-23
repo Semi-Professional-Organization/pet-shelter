@@ -632,10 +632,14 @@ describe("design system guards", () => {
   it("sets no text in capitals", () => {
     // Small tracked capitals are slower to read, and hid which words were labels, headings and
     // buttons. Sentence case since 2026-12-23. What is listed still has them: the certificate is a
-    // printed document, and the others wait for the pull request that is changing them (#354).
-    // Take a file off as it moves; never add one.
+    // printed document, the email has its own look, and the others wait for the pull request that is
+    // changing them (#354). Take a file off as it moves; never add one.
+    //
+    // ceiling: it reads the word where a class or a style holds it whole. Capitals typed into the
+    // copy, or a class name put together from parts, pass.
     const HELD = new Set([
       "src/components/features/sponsors/SponsorCertificate.tsx",
+      "src/lib/email.ts",
       "src/app/sponsor/login/page.tsx",
       "src/app/sponsors/page.tsx",
       "src/components/admin/PetDataTable.tsx",
@@ -654,9 +658,7 @@ describe("design system guards", () => {
     ]);
     const capitals = /(?<=["'`\s:])uppercase(?=["'`\s;])/g;
     const found = [...sources, [GLOBALS, css] as const].flatMap(([file, source]) =>
-      /\.(tsx|css)$/.test(file)
-        ? [...source.matchAll(capitals)].map((match) => ({ file, at: `${file}:${lineAt(source, match.index)}` }))
-        : []
+      [...source.matchAll(capitals)].map((match) => ({ file, at: `${file}:${lineAt(source, match.index)}` }))
     );
 
     // Guards the guard: a pattern that matched nothing would report green.

@@ -504,7 +504,7 @@ function ExpensesTab({
               </div>
             </div>
 
-            <label className="flex items-center gap-2 text-xs font-semibold text-foreground">
+            <label className="flex items-center gap-2 text-sm font-semibold text-foreground">
               <input
                 type="checkbox"
                 className="size-4"
@@ -831,7 +831,7 @@ function ImpactTab({
               </div>
             </div>
 
-            <label className="flex items-center gap-2 text-xs font-semibold text-foreground">
+            <label className="flex items-center gap-2 text-sm font-semibold text-foreground">
               <input
                 type="checkbox"
                 className="size-4"

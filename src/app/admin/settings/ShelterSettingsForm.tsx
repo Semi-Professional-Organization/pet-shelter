@@ -577,7 +577,7 @@ export function ShelterSettingsForm({
                       id="emailFrom"
                       placeholder="Hope for Strays <onboarding@resend.dev>"
                       {...register("emailFrom")}
-                      className="text-sm py-2.5 font-mono"
+                      className="font-mono"
                     />
                   </div>
 

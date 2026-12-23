@@ -343,7 +343,7 @@ export function ApplicationDetailDialog({
             </div>
 
             {/* Quick Actions Header: Copy Link & WhatsApp */}
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
               <Button
                 type="button"
                 variant="outline"
@@ -422,7 +422,7 @@ export function ApplicationDetailDialog({
           {/* 2. Living Situation & Experience */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-2 rounded-sm bg-background p-4 text-xs ring-1 ring-border">
-              <h3 className="flex items-center gap-1.5 font-semibold text-foreground">
+              <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
                 <Home className="size-3.5" aria-hidden="true" /> Residence
               </h3>
               <p><strong className="text-foreground">Housing:</strong> {application.housingType.replace(/_/g, " ")}</p>
@@ -430,7 +430,7 @@ export function ApplicationDetailDialog({
             </div>
 
             <div className="space-y-2 rounded-sm bg-background p-4 text-xs ring-1 ring-border">
-              <h3 className="font-semibold text-foreground">
+              <h3 className="text-sm font-semibold text-foreground">
                 Pet Experience
               </h3>
               <p><strong className="text-foreground">Experience:</strong> {application.householdExperience}</p>
@@ -444,7 +444,7 @@ export function ApplicationDetailDialog({
           {/* Applicant Statement */}
           {application.applicantNotes && (
             <div className="space-y-1 rounded-sm bg-muted/30 p-4 text-xs">
-              <span className="font-semibold text-foreground">Applicant Statement:</span>
+              <span className="text-sm font-semibold text-foreground">Applicant Statement:</span>
               <p className="text-muted-foreground leading-relaxed italic">
                 &ldquo;{application.applicantNotes}&rdquo;
               </p>
@@ -592,7 +592,7 @@ export function ApplicationDetailDialog({
                 />
               </div>
 
-              <div className="flex justify-end gap-3 pt-2">
+              <div className="flex flex-wrap justify-end gap-3 pt-2">
                 <Button
                   type="button"
                   variant="outline"
@@ -706,7 +706,7 @@ export function ApplicationDetailDialog({
                 </p>
               )}
 
-              <div className="flex justify-end gap-3 pt-2">
+              <div className="flex flex-wrap justify-end gap-3 pt-2">
                 <Button
                   type="button"
                   variant="outline"
@@ -774,7 +774,7 @@ export function ApplicationDetailDialog({
                 </div>
               </div>
 
-              <div className="flex justify-end gap-3 pt-2">
+              <div className="flex flex-wrap justify-end gap-3 pt-2">
                 <Button
                   type="button"
                   variant="outline"
