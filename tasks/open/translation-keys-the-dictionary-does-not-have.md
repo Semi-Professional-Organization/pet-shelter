@@ -1,96 +1,43 @@
-# `t()` accepts any string, and the Malay for seventeen keys added on 2026-12-23 is unreviewed
+# The Malay for seventeen keys added on 2026-12-23 is unreviewed
 
-**Status:** open · opened 2026-10-14 · measured at `c9a45e3`
+**Status:** open · opened 2026-10-14 · rewritten 2026-12-23
 
-`useLanguage().t(path, fallback)` looks a key up in the active dictionary, then in `en`, then
-returns the `fallback` it was given, and finally the path itself. When a key exists in neither
-dictionary, the caller's English fallback is what every visitor sees — including on the Malay site,
-with nothing logged and nothing failing. Typing `t()` to accept only real keys surfaced eighteen;
-all eighteen now exist, as the next section says.
+`useLanguage().t` used to take any string and fall back to the caller's English when a key was in
+neither dictionary, so seventeen labels, most of them in the adoption application, showed English on
+the Malay site. The keys were added on 2026-12-23, and `t` now takes `TranslationKey`, so a missing
+key is a compile error (`tests/unit/translationKeyTyping.test.ts`).
 
-## What changed on 2026-12-23
+## Waits on a Malay speaker
 
-The seventeen keys in the table below now exist in both dictionaries, with the English each call
-already showed (sixteen added here; `nav.sponsorPortal` arrived with #432). `Footer` reads
-`nav.sponsorPortal` through the typed `t`, so `untypedT` is gone.
-`tests/unit/translationKeysExist.test.ts` reads every literal key in `src` and fails on one that is
-missing from either dictionary; it cannot see a key built at run time.
+An agent drafted the Malay and no speaker has read it. The first five carry legal weight.
 
-**The Malay was drafted by an agent and no Malay speaker has read it.** The fields with legal weight
-are `identificationLabel`, `identificationHint`, `landlordApprovalLabel`, `landlordApprovalHint` and
-`homeVisitAgreement` under `adoptionForm`. The wizard still calls the untyped `t` with English
-fallbacks; they are dead text now, since every key resolves.
+| Key | English | Draft Malay |
+|---|---|---|
+| `adoptionForm.identificationLabel` | NRIC or Passport Number * | Nombor Kad Pengenalan atau Pasport * |
+| `adoptionForm.identificationHint` | Used only to verify your identity at handover. Never shown on the public tracking page. | Digunakan hanya untuk mengesahkan identiti anda semasa serahan. Tidak sekali-kali dipaparkan di halaman semakan awam. |
+| `adoptionForm.landlordApprovalLabel` | Landlord Approval * | Kelulusan Tuan Rumah * |
+| `adoptionForm.landlordApprovalHint` | Tenancy agreements in Malaysia often restrict pets. We ask so nobody has to return an animal later. | Perjanjian sewa di Malaysia sering mengehadkan haiwan peliharaan. Kami bertanya supaya tiada sesiapa perlu memulangkan haiwan kemudian. |
+| `adoptionForm.homeVisitAgreement` | I consent to a pre-adoption home check and a follow-up visit by a shelter volunteer. | Saya bersetuju dengan pemeriksaan rumah sebelum adopsi dan lawatan susulan oleh sukarelawan pusat perlindungan. |
+| `adoptionForm.vetClinicLabel` | Preferred Veterinary Clinic * | Klinik Veterinar Pilihan * |
+| `adoptionForm.vetClinicPlaceholder` | e.g. Klinik Haiwan SS2, Petaling Jaya | cth. Klinik Haiwan SS2, Petaling Jaya |
+| `adoptionForm.dailyAloneHoursLabel` | Hours Alone on a Normal Weekday * | Tempoh Bersendirian pada Hari Bekerja Biasa * |
+| `adoptionForm.referenceCodeLabel` | Your reference code | Kod rujukan anda |
+| `adoptionForm.referenceCodeHint` | Save this code. You will need it, together with your email address, to track your application. | Simpan kod ini. Anda memerlukannya, bersama alamat e-mel anda, untuk menyemak permohonan anda. |
+| `adoptionForm.nextStep3Prefix` (before a link) | Track live status anytime at | Semak status terkini pada bila-bila masa di |
+| `adoptionForm.nextStep3Suffix` (after it) | using your reference code and email. | menggunakan kod rujukan dan e-mel anda. |
+| `adoptionForm.trackNow` | Track my application | Semak permohonan saya |
+| `common.next` | Next | Seterusnya |
+| `common.copy` | Copy | Salin |
+| `common.copied` | Copied | Disalin |
+| `nav.sponsorPortal` | Sponsor Portal | Portal Penaja |
 
-The rest of this entry is the record from 2026-10-14.
+## Left in the code
 
-## How it was found
+- `useTypedTranslation` in `LanguageProvider.tsx` checked keys while `t` did not. It is redundant now.
+  It stays until #354 merges, because removing it edits the navbar, footer and home sections that
+  pull request changes.
+- Many calls still pass an English fallback to `t`. The key always resolves, so the text is dead and
+  can drift from the dictionary unseen.
 
-`t` takes `path: string`. A review of the home-page work asked for it to take the union of the
-dictionary's leaf paths instead, and the change was probed rather than shipped: a `TranslationKey`
-type was derived from `TranslationDictionary` and `t`'s parameter retyped. `tsc --noEmit` then
-reported **38 errors in nine files**:
-
-- **18 are keys that exist in no dictionary.** Each renders its English fallback in both languages.
-- **20 are dynamic keys** — a `string` built at runtime or passed through a helper such as
-  `genderLabelArgs` — which would need threading through as `TranslationKey` rather than `string`.
-  They are plumbing, not defects; no evidence was collected that any of them is missing.
-
-| Key | Where |
-|---|---|
-| `adoptionForm.referenceCodeLabel` | `AdoptionWizard.tsx:121` |
-| `common.copy`, `common.copied` | `AdoptionWizard.tsx:138` |
-| `adoptionForm.referenceCodeHint` | `AdoptionWizard.tsx:143` |
-| `adoptionForm.nextStep3Prefix` | `AdoptionWizard.tsx:158` |
-| `adoptionForm.nextStep3Suffix` | `AdoptionWizard.tsx:162` |
-| `adoptionForm.trackNow` | `AdoptionWizard.tsx:178` |
-| `adoptionForm.identificationLabel` | `AdoptionWizard.tsx:284` |
-| `adoptionForm.identificationHint` | `AdoptionWizard.tsx:287` |
-| `adoptionForm.landlordApprovalLabel` | `AdoptionWizard.tsx:345` |
-| `adoptionForm.landlordApprovalHint` | `AdoptionWizard.tsx:348` |
-| `adoptionForm.vetClinicLabel` | `AdoptionWizard.tsx:405` |
-| `adoptionForm.vetClinicPlaceholder` | `AdoptionWizard.tsx:410` |
-| `adoptionForm.dailyAloneHoursLabel` | `AdoptionWizard.tsx:418` |
-| `adoptionForm.homeVisitAgreement` | `AdoptionWizard.tsx:485` |
-| `common.next` | `AdoptionWizard.tsx:545` |
-| `nav.sponsorPortal` | `Footer.tsx:86` |
-
-**Resolved 2026-10-14:** `nav.sponsorWall`, the eighteenth. The navbar already carried "Dinding
-Penaja Awam" inline for the same `/sponsors` link, so the key was added with that existing Malay
-and both components read it — no translation was invented to close it.
-
-Sixteen of the seventeen are in the adoption application wizard, so a Malay-speaking applicant gets
-English labels for their identification, their landlord's approval and the home-visit agreement —
-the fields with legal weight — and an English "Next" button.
-
-## A trap this sets
-
-The `Footer` keys are why the fallback argument cannot be treated as dead copy. Sixteen other
-`Footer` calls carried fallbacks for keys that do exist, and those fallbacks had drifted from the
-dictionary unobserved; they were removed on 2026-10-14. Two were kept, because for them the
-fallback was the only text there was — removing it would have put the literal `nav.sponsorWall` in
-the footer. (`nav.sponsorWall` has since become a real key; `nav.sponsorPortal` keeps its fallback.)
-`tests/components/footer.test.tsx` pins both. **Check that a key exists before deleting its
-fallback**; "the fallback is unreachable" is true per key, not per file.
-
-## The path that was not taken, and the one that was
-
-Fixing all 38 inside a home-page PR would have meant authoring Malay for most of an application
-form. Instead the home-page branch added `useTypedTranslation()` to `LanguageProvider`, which
-returns `{ t, isMs }` with `t` restricted to `TranslationKey` (and accepting interpolation
-params), and moved the components it touched onto it — `Hero`, `HomeSections`, `BulletinsPageIntro`, `Navbar`
-and `Footer`, and `BulletinFeed` through `Translated`, a client leaf that wraps it, since #103 made
-the feed a Server Component. A probe confirmed the effect: renaming
-`hero.tnrmHeadline` in the dictionary is now a compile error at `Hero.tsx`, where before it would
-have rendered the literal path as the page's `<h1>`.
-
-`Footer` is the instructive one. Its other keys are now compile-checked; the one Footer key in the
-table above still goes through an untyped handle, named `untypedT` and commented as this defect,
-and it is the only untyped call left in any file the branch touched.
-
-The no-provider fallback inside `useLanguage` was also a second, diverged copy of `t`: it returned a
-fallback string *ahead of* the dictionary and never interpolated, so `Footer` rendered outside a
-provider printed "ROS Reg: {regNo}". Both paths now call one `translate()` function.
-
-**Settles when:** a Malay speaker has read the seventeen strings; the twenty dynamic call sites are
-typed as `TranslationKey`; and `t` itself then takes `TranslationKey`, at which point
-`useTypedTranslation` and the key scan are redundant and should be deleted.
+**Settles when:** a Malay speaker has confirmed or corrected the seventeen strings, and
+`useTypedTranslation` is gone.
