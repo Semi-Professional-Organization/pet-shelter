@@ -21,12 +21,13 @@ import {
 } from "@/lib/validations/applicationTracking";
 import { AdoptionApplicationRecord, ApplicationStatus } from "@/types/application";
 import { getVerifiedSession } from "@/lib/security/dal";
-import { assertHasPermission, PERMISSIONS } from "@/lib/security/rbac";
+import { assertHasPermission, isAuthorizationError, PERMISSIONS } from "@/lib/security/rbac";
 import { checkRateLimit } from "@/lib/security/rateLimit";
 import { checkAddressRateLimit } from "@/lib/security/clientAddress";
 import { withIdempotency } from "@/lib/security/idempotency";
 import {
   getServerApplicationsAsync,
+  APPLICATION_CHANGE_UNCONFIRMED_MESSAGE,
   ApplicationWriteError,
   ClosedApplication,
   applicantKey,
@@ -139,8 +140,8 @@ async function insertWithUniqueReferenceCode(
 }
 
 /**
- * What the submit and lookup paths write to the server log for an unexpected failure. An error
- * from Prisma is reduced by `describeFailureWithoutValues`, because its text can hold an
+ * What the submit, status and lookup paths write to the server log for an unexpected failure. An
+ * error from Prisma is reduced by `describeFailureWithoutValues`, because its text can hold an
  * applicant's details; anything else is logged whole, since its message is this codebase's or
  * Node's own text.
  *
@@ -480,8 +481,15 @@ export async function updateApplicationStatus(
     else if (notifyApplicant && !emailDue) answer.nothingToEmail = true;
     return answer;
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Failed to update application status";
-    return { success: false, error: msg };
+    if (isAuthorizationError(err)) return { success: false, error: err.message };
+    // A ZodError's `.message` is its serialised issues.
+    if (err instanceof ZodError) {
+      return { success: false, error: err.issues[0]?.message ?? "Please check the decision and try again." };
+    }
+    // Refused transitions were returned above. What is left was not written for staff, and is logged
+    // here because `handlePersistenceError` rethrows without logging.
+    console.error("[updateApplicationStatus] Unexpected failure", describeFailureForLog(err));
+    return { success: false, error: APPLICATION_CHANGE_UNCONFIRMED_MESSAGE };
   }
 }
 

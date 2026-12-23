@@ -1,6 +1,6 @@
 import initialApplicationsData from "@/data/applications.json";
 import { AdoptionApplicationRecord, ApplicationStatus } from "@/types/application";
-import { validateApplicationTransition } from "@/lib/domain/stateMachine";
+import { DomainValidationError, validateApplicationTransition } from "@/lib/domain/stateMachine";
 import { recordAuditLog } from "@/lib/domain/auditLog";
 import { SessionUser } from "@/lib/security/session";
 import { prisma } from "@/lib/server/prisma";
@@ -10,11 +10,19 @@ import { normalizeEmail } from "@/lib/notificationTokens";
 import { registerStateReset } from "@/lib/stateResets";
 
 /**
- * Internal signal distinguishing "the caller asked for an illegal transition or
- * lost a race" from "the database is unreachable". The former is a user-facing
- * answer; the latter routes through handlePersistenceError.
+ * Internal signal distinguishing "the application is gone, or the caller lost a race" from "the
+ * database is unreachable". The former is a user-facing answer, as is the `DomainValidationError`
+ * of an illegal transition; the latter routes through handlePersistenceError.
  */
 class TransitionError extends Error {}
+
+/**
+ * What staff are told when a status save failed for any reason not written for them. The error's
+ * own text is never shown: Prisma's can quote the query, review notes included. A connection lost
+ * after Postgres committed also lands here, so this cannot claim nothing was saved.
+ */
+export const APPLICATION_CHANGE_UNCONFIRMED_MESSAGE =
+  "We could not confirm that this change was saved. Reload the page and check the application before trying again.";
 
 /**
  * A configured database refused or could not take a new application. Thrown
@@ -513,7 +521,7 @@ export async function atomicUpdateApplicationStatus(
         const current = await tx.adoptionApplication.findUnique({
           where: { id: applicationId },
         });
-        if (!current) throw new Error("Application not found");
+        if (!current) throw new TransitionError("Application not found");
 
         currentDbApp = current as unknown as DbApplicationRecord;
 
@@ -581,11 +589,11 @@ export async function atomicUpdateApplicationStatus(
         }
       }, STATUS_TRANSACTION);
     } catch (err) {
-      if (err instanceof TransitionError) {
+      if (err instanceof TransitionError || err instanceof DomainValidationError) {
         return { success: false, error: err.message };
       }
       handlePersistenceError("Prisma application status transaction", err, "write");
-      return { success: false, error: err instanceof Error ? err.message : "Persistence failed" };
+      return { success: false, error: APPLICATION_CHANGE_UNCONFIRMED_MESSAGE };
     }
   }
 

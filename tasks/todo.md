@@ -1,3 +1,25 @@
+# #394, in part: a failed status save shows staff no database text (2026-12-23)
+
+Problem: when an application's status cannot be saved, staff see the database error's own text, which
+can quote the review notes. The follow-up list in #394 also missed several places.
+Claim: staff see our own refusals or one fixed message, on both persistence paths.
+
+- [x] Tests first, red on both paths, with the error raised by the real Prisma client
+- [x] The fix, in the repository's catch and the action's
+- [x] The ledger entry, after reading every `console` call and returned `err.message` in `src/`
+- [x] Gates
+- [ ] `/code-review`, then the PR (`Part of #394`), for the owner to merge
+
+## Review
+
+Also changed by the same catches: a refused transition is no longer logged as a database failure, and
+a rejected input answers with its first issue instead of serialised JSON.
+
+Not done, on purpose, and recorded in
+`tasks/open/other-log-lines-print-a-database-errors-own-text.md`: converting the other log lines, and
+the other actions that return `err.message`. The FAQ edits and the receipt export are the two that can
+do it in production's mode, so they come first.
+
 # #387: email the applicants an approval closes (2026-12-23)
 
 Problem: approving one application rejects the others for that animal, and tells neither their
