@@ -6,13 +6,18 @@ export class TrackingPage {
 
   async goto(): Promise<void> {
     await this.page.goto("/applications/track");
-    await this.page.getByRole("heading", { name: /track adoption application/i }).waitFor();
+    await this.page.getByRole("heading", { name: /track application status/i }).waitFor();
   }
 
   async lookup(referenceId: string, email: string): Promise<void> {
-    await this.page.getByPlaceholder(/app-\d/i).fill(referenceId);
-    await this.page.getByPlaceholder(/your\.email@example\.com/i).fill(email);
-    await this.page.getByRole("button", { name: /track|search|look ?up/i }).first().click();
+    await this.page.getByLabel(/application reference id/i).fill(referenceId);
+    await this.page.getByLabel(/applicant email/i).fill(email);
+    await this.page.getByRole("button", { name: /check application status/i }).click();
+  }
+
+  /** The step the application has reached, once a lookup has found it. */
+  currentStep(): Locator {
+    return this.page.locator('[aria-current="step"]');
   }
 
   /**
