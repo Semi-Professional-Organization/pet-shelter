@@ -402,6 +402,12 @@ Your work helps rescue animals find their forever homes.
 
 **Last Updated**: 2026-08-15
 
+## Work tiers
+
+Use [the work-tier classifier](../docs/bench.md#classifying-work) to assess difficulty.
+Preview issue label changes with `node scripts/issue-fields.mjs`. The sync derives tiers
+from issue fields. Leave model and tier labels out of `.github/issue-fields.json`.
+
 ## Code review passes
 
 Follow [the shared trial](the-code-review-pass.md), including point 9 for the PR body and status. Keep a single record per PR. Update it after merge when a Critical or High is discovered.

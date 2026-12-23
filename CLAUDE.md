@@ -90,4 +90,4 @@ places is lost at the context boundary, and the cost lands on whoever picks the 
 
 ## Review coordination
 
-Report concrete defects with evidence and consequence. Use the Claude Midwife method for independent PR passes and the shared rules in `.github/the-code-review-pass.md`.
+Report concrete defects with evidence and consequence. Use the [Claude Midwife method](.claude/skills/midwife/SKILL.md) for independent PR passes and the shared rules in `.github/the-code-review-pass.md`.
