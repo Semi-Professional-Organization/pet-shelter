@@ -1,3 +1,33 @@
+# Better Auth, step 2: the tables (2026-12-23)
+
+**Branch:** `feat/better-auth-schema` · plan `docs/tasks/TARGET_BETTER_AUTH_MIGRATION.md`, claim and
+verdicts `tasks/open/CLAIM-better-auth-migration.md`
+
+- [x] Kill conditions committed first, then five testers against a draft of the SQL
+- [x] `20261223_better_auth`: migration, rollback, backfill, a check query for each, rehearsal
+- [x] `AuthSession`, `AuthAccount`, `AuthVerification`, and two `User` fields
+- [x] Plan, decision, lesson, one open entry, one corrected
+- [x] Drift check against production, at the owner's request (2026-12-23): "No drift"
+- [x] `migration.sql` on production, by the owner (2026-12-23). Read back afterwards: `verify.sql` says
+      `OK`, 45 match, 0 differ; the new tables are empty; "No drift" from this branch
+- [ ] The merge
+
+## Review
+
+- **Verified,** all again after merging #391, #393, #395 and #400: typecheck, lint (0 errors, 12 warnings as
+  before), docs, api and arch checks; unit, integration and components 3540 passed, 7 skipped;
+  `next build`; `npm run test:db` 78 passed on PostgreSQL 17.12 with the file applied; the rehearsal
+  40 of 40.
+- **Not run locally:** `npm run test:e2e`. CI runs it, and builds its database from `schema.prisma`, so
+  a green CI run says nothing about the SQL file. The rehearsal is what does.
+- **Production's schema matches `main`,** read by `db:check-drift` on 2026-12-23. That also settled
+  whether #276's receipt tax columns were still there: they are gone, so its entry was deleted.
+- **Not verified:** how the Neon editor sends a pasted file. It no longer matters: each file is one
+  statement.
+- **Not done, on purpose:** the `better-auth` package and anything under `src/` (step 3); running the
+  backfill (step 3); the hidden error in the member dialogs (`tasks/open/`); the schema-auditor agent's
+  model count, wrong long before this.
+
 # #394, in part: a failed status save shows staff no database text (2026-12-23)
 
 Problem: when an application's status cannot be saved, staff see the database error's own text, which
