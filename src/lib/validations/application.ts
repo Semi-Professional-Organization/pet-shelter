@@ -101,10 +101,12 @@ export const updateApplicationStatusSchema = z.object({
 
 export type UpdateApplicationStatusInput = z.input<typeof updateApplicationStatusSchema>;
 
-/** The other applicants an approval turned down, and whether they are being emailed that. */
+/** The other applications an approval closed, by applicant, and whether they are being emailed that. */
 export interface ApplicantsClosedByApproval {
   applicants: Array<{ id: string; applicantName: string }>;
   emailed: boolean;
+  /** Further applications by the approved applicant, closed and never emailed. */
+  ownDuplicates?: number;
 }
 
 /** What `updateApplicationStatus` answers. */

@@ -388,9 +388,30 @@ describe("the applicants an approval closes", () => {
 
     const notice = await screen.findByText(/Approving Sarah Tan closed 1 other application for Barnaby: Ahmad Razak\./);
     expect(notice).toHaveTextContent(/being emailed/);
+    expect(notice).not.toHaveTextContent(/own/);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await user.click(screen.getByRole("button", { name: "Dismiss the notice about closed applications for Barnaby" }));
     expect(screen.queryByText(/closed 1 other application/)).toBeNull();
+  });
+
+  it("says when the approved applicant's own second application was closed too", async () => {
+    actions.updateApplicationStatus.mockResolvedValueOnce({
+      success: true,
+      closed: { applicants: [], emailed: true, ownDuplicates: 1 },
+    });
+    twoRows();
+    await change(setupUser(), "Sarah Tan", "APPROVED");
+
+    const notice = await screen.findByText(/Approving Sarah Tan closed 1 other application for Barnaby\./);
+    expect(notice).toHaveTextContent(/It was Sarah Tan's own, closed without an email\.$/);
+  });
+
+  it("names somebody who had applied twice once", async () => {
+    const both = [AHMAD.id, "app-test-3"].map((id) => ({ id, applicantName: AHMAD.applicantName }));
+    actions.updateApplicationStatus.mockResolvedValueOnce({ success: true, closed: { applicants: both, emailed: true } });
+    twoRows();
+    await change(setupUser(), "Sarah Tan", "APPROVED");
+    expect(await screen.findByText(/closed 2 other applications for Barnaby: Ahmad Razak\. /)).toBeInTheDocument();
   });
 
   it("says when they were not emailed, and lets a save on one send it", async () => {

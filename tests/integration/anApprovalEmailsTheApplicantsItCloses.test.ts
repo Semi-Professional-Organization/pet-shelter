@@ -137,10 +137,42 @@ describe("an approval that closes other applications", () => {
 
     expect(await approve()).toEqual({
       success: true,
-      closed: { applicants: names(SECOND), emailed: true },
+      closed: { applicants: names(SECOND), emailed: true, ownDuplicates: 1 },
     });
     await runScheduled();
     expect(rejections().map(([app]) => app.id)).toEqual([SECOND.id]);
+  });
+
+  it("tells the reviewer of the approved applicant's second application when it is the only one closed", async () => {
+    double.adoptionApplication.updateManyAndReturn.mockResolvedValue([row("itest-own", { email: APPROVED.email })]);
+
+    expect(await approve()).toEqual({ success: true, closed: { applicants: [], emailed: true, ownDuplicates: 1 } });
+    await runScheduled();
+    expect(rejections()).toEqual([]);
+  });
+
+  it("sends one rejection to somebody who had applied twice", async () => {
+    const again = row("itest-first-again", { email: FIRST.email.toUpperCase(), applicantName: FIRST.applicantName });
+    double.adoptionApplication.updateManyAndReturn.mockResolvedValue([FIRST, again, SECOND]);
+
+    expect(await approve()).toMatchObject({ closed: { applicants: names(FIRST, again, SECOND) } });
+    await runScheduled();
+    expect(rejections().map(([app]) => app.id)).toEqual([FIRST.id, SECOND.id]);
+  });
+
+  it("knows the approved applicant though the in-memory list moves while the transaction runs", async () => {
+    const { insertServerApplication, getServerApplications } = await import("@/lib/server/applicationRepository");
+    type Stored = Parameters<typeof insertServerApplication>[0];
+    // FIRST ends up in front of APPROVED, so one more insert puts it where APPROVED was.
+    await insertServerApplication({ ...APPROVED } as unknown as Stored);
+    await insertServerApplication({ ...FIRST } as unknown as Stored);
+    double.adoptionApplication.updateManyAndReturn.mockImplementation(async () => {
+      await insertServerApplication({ ...row("itest-newcomer", { petId: "itest-other" }) } as unknown as Stored);
+      return [FIRST];
+    });
+
+    expect(await approve()).toMatchObject({ closed: { applicants: names(FIRST) } });
+    expect(getServerApplications().find((app) => app.id === FIRST.id)?.status).toBe("REJECTED");
   });
 
   it("emails them even when the approved application could not be read for its own email", async () => {

@@ -427,8 +427,9 @@ function toClosedApplication({ id, petName, applicantName, email, phone }: Close
  * the transition was checked against: the caller's own earlier read may be older.
  *
  * `turnedDown` are the other applications this approval closed, from the rows the transaction
- * changed, so the caller can tell their applicants (#387). Absent when there are none. It leaves out
- * a second application by the approved applicant, whom a rejection would only contradict.
+ * changed, so the caller can tell their applicants (#387). Absent when there are none. A second
+ * application by the approved applicant, whom a rejection would only contradict, is counted in
+ * `ownDuplicates` instead.
  */
 export async function atomicUpdateApplicationStatus(
   applicationId: string,
@@ -441,6 +442,7 @@ export async function atomicUpdateApplicationStatus(
   error?: string;
   statusUnchanged?: true;
   turnedDown?: ClosedApplication[];
+  ownDuplicates?: number;
 }> {
   let appIndex = serverApplications.findIndex((a) => a.id === applicationId);
   if (appIndex === -1 && isDatabasePersistent()) {
@@ -575,7 +577,9 @@ export async function atomicUpdateApplicationStatus(
     }
   }
 
-  // Synchronize the in-memory mirror cache after the transaction commits.
+  // Synchronize the in-memory mirror cache after the transaction commits. Found again by id: an
+  // application inserted or deleted while the transaction ran moves every index.
+  appIndex = serverApplications.findIndex((a) => a.id === applicationId);
   // If appIndex was -1 (record existed in DB but wasn't in cache), reconstruct it from the DB read.
   if (appIndex === -1 && currentDbApp) {
     const freshRecord = mapDbApplicationToRecord(currentDbApp);
@@ -688,10 +692,12 @@ export async function atomicUpdateApplicationStatus(
 
   const approvedEmail = normalizeEmail(currentApp.email);
   const turnedDown = closedSiblings.map(toClosedApplication).filter((app) => normalizeEmail(app.email) !== approvedEmail);
+  const ownDuplicates = closedSiblings.length - turnedDown.length;
   return {
     success: true,
     statusUnchanged: statusUnchanged || undefined,
     turnedDown: turnedDown.length > 0 ? turnedDown : undefined,
+    ownDuplicates: ownDuplicates || undefined,
   };
 }
 

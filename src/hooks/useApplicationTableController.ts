@@ -48,15 +48,29 @@ function applyBoardChange(
 }
 
 /** What the board says of the applicants an approval turned down (#387). */
-function describeClosed(approved: AdoptionApplicationRecord, { applicants, emailed }: ApplicantsClosedByApproval): string {
-  const count = `${applicants.length} other application${applicants.length === 1 ? "" : "s"}`;
-  const names = new Intl.ListFormat("en").format(applicants.map((applicant) => applicant.applicantName));
-  return (
-    `Approving ${approved.applicantName} closed ${count} for ${approved.petName}: ${names}. ` +
-    (emailed
-      ? "Each applicant is being emailed that they were not successful. The audit log shows any email that fails."
-      : "They were not emailed. To email one, open their application and save it with the email box ticked.")
-  );
+function describeClosed(
+  approved: AdoptionApplicationRecord,
+  { applicants, emailed, ownDuplicates = 0 }: ApplicantsClosedByApproval
+): string {
+  const total = applicants.length + ownDuplicates;
+  const count = `${total} other application${total === 1 ? "" : "s"}`;
+  // Somebody who applied twice is named once.
+  const names = new Intl.ListFormat("en").format(new Set(applicants.map((applicant) => applicant.applicantName)));
+  const sentences = [
+    `Approving ${approved.applicantName} closed ${count} for ${approved.petName}${names ? `: ${names}` : ""}.`,
+  ];
+  if (names) {
+    sentences.push(
+      emailed
+        ? "Each applicant is being emailed that they were not successful. The audit log lists each email once it is sent."
+        : "They were not emailed. To email one, open their application and save it with the email box ticked."
+    );
+  }
+  if (ownDuplicates) {
+    const which = total === 1 ? "It was" : ownDuplicates === 1 ? "One of them was" : `${ownDuplicates} of them were`;
+    sentences.push(`${which} ${approved.applicantName}'s own, closed without an email.`);
+  }
+  return sentences.join(" ");
 }
 
 /**

@@ -58,6 +58,7 @@ import {
 import { recordAuditLog } from "@/lib/domain/auditLog";
 import { uniqueViolationOn } from "@/lib/server/uniqueViolation";
 import { describeFailureWithoutValues } from "@/lib/failureForLog";
+import { normalizeEmail } from "@/lib/notificationTokens";
 import { scheduleAfterResponse } from "@/lib/scheduleAfterResponse";
 
 export async function getApplications(): Promise<AdoptionApplicationRecord[]> {
@@ -363,18 +364,24 @@ const DECISION_NOT_EMAILED_WARNING =
  * Between the starts of two emails to closed applicants: four a second, well under the ten a
  * second Resend allows a team by default, past which it refuses the email.
  *
- * ceiling: about 1,000 applications before the last start passes a five-minute function limit. Use
+ * ceiling: about 200 applicants inside a 60-second function limit; any past it are cut off. Use
  * Resend's batch endpoint if an animal ever draws that many.
  */
 const CLOSED_EMAIL_INTERVAL_MS = 250;
 
 /**
  * Emails the applicants an approval turned down. Each send starts on its own time and none waits
- * for the one before, so one that fails or never answers holds up nobody else's.
+ * for the one before, so one that fails or never answers holds up nobody else's. One letter for each
+ * address, however many times that person applied.
  */
 async function emailClosedApplicants(closed: ClosedApplication[]): Promise<void> {
+  const byAddress = new Map<string, ClosedApplication>();
+  for (const app of closed) {
+    const address = normalizeEmail(app.email);
+    if (!byAddress.has(address)) byAddress.set(address, app);
+  }
   await Promise.all(
-    closed.map(async (app, index) => {
+    [...byAddress.values()].map(async (app, index) => {
       await new Promise((resolve) => setTimeout(resolve, (index + 1) * CLOSED_EMAIL_INTERVAL_MS));
       try {
         await sendApplicationStatusUpdateEmail(app, "REJECTED");
@@ -460,10 +467,11 @@ export async function updateApplicationStatus(
     }
 
     const answer: UpdateApplicationStatusResult = { success: true };
-    if (turnedDown.length > 0) {
+    if (turnedDown.length > 0 || result.ownDuplicates) {
       answer.closed = {
         applicants: turnedDown.map(({ id, applicantName }) => ({ id, applicantName })),
         emailed: notifyApplicant,
+        ...(result.ownDuplicates ? { ownDuplicates: result.ownDuplicates } : {}),
       };
     }
     if (emailSkipped) answer.warning = DECISION_NOT_EMAILED_WARNING;
