@@ -10,13 +10,9 @@ import {
 import { findMemberRow, signInAs, signOut } from "../setup/authSession";
 
 /**
- * The volunteer application link is admin-configurable and rendered straight into an
- * `href` on a public page, so the guards here matter more than the plumbing: a bad
- * value becomes either a dead primary CTA or a script URL.
- *
- * The page itself is a Server Component and is deliberately not rendered here — see
- * the "Server Component / jsdom Trap" note in vitest.config.mts. Its markup is
- * verified against a running server instead.
+ * The two Google Form links in Settings. The admin sidebar renders the responses link straight into an
+ * `href`, so a bad value would be a dead link or a script URL. Nothing shows the application link since
+ * the site has its own form (#264); both settings go with #265.
  */
 
 /**

@@ -12,8 +12,8 @@ import type { AdoptionFormValues } from "@/lib/validations/application";
  * for every field, fifteen times, which is why three of them silently rendered
  * no validation message at all. Here it exists once.
  *
- * A control names its hint and its error by their ids, `<id>-hint` and `<id>-error`, in
- * `aria-describedby`.
+ * The hint and the error get the ids `<id>-hint` and `<id>-error`, for the caller to list in the
+ * control's `aria-describedby`. `VolunteerForm` does; the adoption wizard does not yet.
  */
 export function Field({
   id,

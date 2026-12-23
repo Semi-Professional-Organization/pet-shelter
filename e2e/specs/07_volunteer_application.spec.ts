@@ -31,6 +31,8 @@ test("an application sent from the public page reaches the coordinator, who dele
 
   await card.getByRole("button", { name: `Delete ${name}'s application` }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  // An open dialog hides the list behind it, so the card would count as gone before it was.
+  await expect(page.getByRole("dialog")).toBeHidden();
   await expect(card).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 2 })).toBeFocused();
 });
@@ -44,9 +46,9 @@ for (const language of ["en", "ms"]) {
     await page.getByRole("button", { name: language === "en" ? "Send" : "Hantar" }).click();
     await expect(page.locator("#volunteer-form").getByRole("alert").first()).toBeVisible();
 
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
-    );
-    expect(overflow).toBeLessThanOrEqual(0);
+    // The card cuts off what does not fit, so the page alone would not show a form that is too wide.
+    for (const part of [page.locator("html"), page.locator("#volunteer-form [data-slot=card]")]) {
+      expect(await part.evaluate((box) => box.scrollWidth - box.clientWidth)).toBeLessThanOrEqual(0);
+    }
   });
 }

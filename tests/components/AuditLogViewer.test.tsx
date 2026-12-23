@@ -86,3 +86,29 @@ describe("the audit log's export notice", () => {
     expect(screen.getByText(/Older entries may be missing/)).toBeInTheDocument();
   }, 15_000);
 });
+
+it("keeps volunteer applications out of the adoption tab", async () => {
+  const deleted = (action: string, entity: string): AuditEntry => ({
+    id: action,
+    actorId: "staff-1",
+    actorEmail: "a@example.test",
+    actorRole: "SUPER_ADMIN",
+    action,
+    entity,
+    entityId: "1",
+    createdAt: "2026-12-23T00:00:00.000Z",
+  });
+  actions.fetchAuditLogsAction.mockReset().mockResolvedValue({
+    success: true,
+    data: [
+      deleted("APPLICATION_DELETED", "AdoptionApplication"),
+      deleted("VOLUNTEER_APPLICATION_DELETED", "VolunteerApplication"),
+    ],
+  });
+  render(<AuditLogViewer />);
+  expect(await screen.findByText("VOLUNTEER_APPLICATION_DELETED")).toBeInTheDocument();
+
+  await setupUser().click(screen.getByRole("button", { name: /Adoptions & Pets/ }));
+  expect(screen.getByText("APPLICATION_DELETED")).toBeInTheDocument();
+  expect(screen.queryByText("VOLUNTEER_APPLICATION_DELETED")).not.toBeInTheDocument();
+});

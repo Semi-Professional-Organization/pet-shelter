@@ -1,3 +1,4 @@
+import { startTransition, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import type { VolunteerApplicationRecord } from "@/lib/validations/volunteer";
@@ -57,10 +58,10 @@ describe("the volunteer application list", () => {
     expect(aisyah.getByText("Sat, Sun")).toBeInTheDocument();
     expect(aisyah.getByText("under 18")).toBeInTheDocument();
     expect(aisyah.getByText(/Received 2 Dec 2026/)).toBeInTheDocument();
-    expect(aisyah.getByText(/Deleted after 2 Jan 2027/)).toBeInTheDocument();
+    expect(aisyah.getByText(/Deleted on or after 2 Jan 2027/)).toBeInTheDocument();
   });
 
-  it.each(["03-7876 5432 ext 12", "*21*0123456789#"])("shows %s without a link that would dial something else", (phone) => {
+  it.each(["03-7876 5432 ext 12", "03-7876 5432/33", "*21*0123456789#"])("shows %s without a link that would dial something else", (phone) => {
     render(<VolunteerApplicationList applications={[{ ...AISYAH, phone }]} />);
 
     expect(screen.getByText(phone)).toBeInTheDocument();
@@ -73,22 +74,35 @@ describe("the volunteer application list", () => {
     expect(screen.getByRole("heading", { level: 2, name: "No applications right now." })).toBeInTheDocument();
   });
 
-  it("deletes one application after the coordinator confirms, then returns to the heading", async () => {
-    const { rerender } = render(<VolunteerApplicationList applications={[AISYAH, BEN]} />);
+  it("deletes one application after the coordinator confirms, then returns to the new count", async () => {
+    let redraw!: (applications: VolunteerApplicationRecord[]) => void;
+    function Page() {
+      const [applications, setApplications] = useState([AISYAH, BEN]);
+      redraw = setApplications;
+      return <VolunteerApplicationList applications={applications} />;
+    }
+    render(<Page />);
+    const heading = screen.getByRole("heading", { level: 2, name: "2 applications" });
+    const read: (string | null)[] = [];
+    heading.addEventListener("focus", () => read.push(heading.textContent));
     const { user, dialog } = await openDelete("Aisyah Rahman");
     expect(within(dialog).getByText(/\(\+60\) 12-345 6789/)).toBeInTheDocument();
     expect(remove).not.toHaveBeenCalled();
 
-    // The server's answer carries the new list.
+    // As Next.js does it: the new list comes in a transition that ends after the action has answered.
     remove.mockImplementation(async () => {
-      rerender(<VolunteerApplicationList applications={[BEN]} />);
+      startTransition(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        startTransition(() => redraw([BEN]));
+      });
       return { success: true };
     });
     await user.click(within(dialog).getByRole("button", { name: "Delete" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(remove).toHaveBeenCalledExactlyOnceWith("vol-1");
-    await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: "1 application" })).toHaveFocus());
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(read).toEqual(["1 application"]);
   });
 
   it("deletes nothing when the coordinator cancels", async () => {
@@ -105,7 +119,7 @@ describe("the volunteer application list", () => {
 
   it.each([
     ["the server's reason", () => remove.mockResolvedValue({ success: false, error: "Not today" }), "Not today"],
-    ["its own words when the connection is lost", () => remove.mockRejectedValue(new Error("x")), /could not be deleted/],
+    ["its own words when the connection is lost", () => remove.mockRejectedValue(new Error("x")), /could not confirm/],
   ])("keeps the question open and shows %s", async (_label, arrange, message) => {
     arrange();
     render(<VolunteerApplicationList applications={[AISYAH]} />);

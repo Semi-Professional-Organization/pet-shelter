@@ -1,5 +1,7 @@
+import { inspect } from "node:util";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { signInAs } from "../setup/authSession";
+import { getRevalidatedPaths } from "../setup/nextMocks";
 import { ROLES, type Role } from "@/lib/security/permissions";
 import { wireTransaction } from "./support/prismaDouble";
 
@@ -37,6 +39,7 @@ async function actAs(role: Role): Promise<void> {
   });
 }
 
+const redrawn = () => getRevalidatedPaths().map(({ path }) => path);
 const deletions = () => getAuditLogs().filter((entry) => entry.action === "VOLUNTEER_APPLICATION_DELETED");
 
 beforeEach(() => {
@@ -56,6 +59,7 @@ describe("deleting a volunteer application", () => {
     expect(db.volunteerApplication.delete).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ where: { id: "vol-1" } })
     );
+    expect(redrawn()).toContain("/admin/volunteers");
     expect(deletions()).toHaveLength(1);
     expect(deletions()[0]).toMatchObject({ actorRole: role, entity: "VolunteerApplication", entityId: "vol-1" });
     expect(deletions()[0].details).toBeUndefined();
@@ -89,6 +93,7 @@ describe("deleting a volunteer application", () => {
       success: false,
       error: "This application has already been deleted.",
     });
+    expect(redrawn()).toContain("/admin/volunteers");
     expect(deletions()).toHaveLength(0);
   });
 
@@ -99,8 +104,9 @@ describe("deleting a volunteer application", () => {
 
     const result = await deleteVolunteerApplicationAction("vol-1");
 
-    expect(result).toMatchObject({ success: false, error: expect.stringContaining("could not be deleted") });
-    expect(JSON.stringify([result, log.mock.calls])).not.toContain("Aisyah");
+    expect(result).toMatchObject({ success: false, error: expect.stringContaining("could not confirm") });
+    // `inspect`, because JSON leaves out an Error's message.
+    expect(inspect([result, log.mock.calls], { depth: null })).not.toContain("Aisyah");
     expect(deletions()).toHaveLength(0);
     log.mockRestore();
   });

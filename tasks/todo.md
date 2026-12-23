@@ -28,6 +28,22 @@ Form settings and their columns stay for #265. Anything else a review finds goes
   It is left alone here and listed in #468.
 - **Not run on this machine:** the Postgres test and the send, read and delete journey in Playwright.
   Building a local database needs a Prisma command that this repository denies to agents. CI runs both.
+- **Review, completion** (Diogenes, on `5db61aba`): accept with reservations, one Medium and four Low.
+- **Review, pass 1** (a fresh agent, on `5db61aba`): one Medium and ten Low. The Medium is the one the
+  completion review and CI also found: the browser journey looked for the page heading while the delete
+  dialog was still closing, found two, and failed, although the delete had worked. Four more readers then
+  took the browser tests, the Malay, accessibility and odd inputs, each checked by a second one.
+- Fixed in one batch, each with a test that fails without it unless said otherwise: the journey waits for
+  the dialog; the dialog closes with the new list, because focus had landed on the old count in three
+  deletes out of three when measured; Send waits for the page's script and says when it is sending; a
+  number such as "03-7876 5432/33" is no link; volunteer deletions stay out of the adoption tab of the
+  audit log; a delete that was not confirmed is no longer called failed; the date reads "on or after",
+  because the nightly deletion can come early on that day; the page refreshes itself every five minutes
+  (no test); keyboard focus on the list's heading is visible (seen in the browser, no test).
+- Refuted and left alone: "butiran hubungan" as wrong Malay, and a pattern for Malaysian numbers only.
+- Out of scope, in `tasks/open/`: the adoption form does not link its errors to its fields.
+- The journey passed on this machine against a temporary store in memory, removed afterwards. That store
+  proves the page and the test, not the database.
 
 ---
 

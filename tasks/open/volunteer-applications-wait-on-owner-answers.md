@@ -35,10 +35,18 @@ the moment #264 is live, so the owner decides when it is merged.
    FAQ editor, in both languages. The live text is in the database.
 
 **From then on:** the owner opens the list every Monday, email or no email, and answers people within
-two weeks. A failed alert is never sent again. An application whose "Deleted after" date is some days
-past means that the daily deletion has stopped.
+two weeks. A failed alert is never sent again. An application whose "Deleted on or after" date is
+some days past means that the daily deletion has stopped.
 
-**Not answered by anybody:** whether orientation is still on the first Saturday and one four-hour shift a
-month is still asked. The FAQ answer kept both, because nobody has said that they changed.
+**Not answered by anybody:**
+
+- Whether orientation is still on the first Saturday and one four-hour shift a month is still asked. The
+  FAQ answer kept both, because nobody has said that they changed.
+- Whether a month is long enough. First Saturdays are 35 days apart about a third of the time: someone
+  who applies on 2 January 2027 is deleted by 3 February, before the orientation on 6 February. Answering
+  people within two weeks and keeping the details of those who are joining covers it. If that is not how
+  it goes, `RETENTION_MS` in `src/lib/server/volunteerApplicationRepository.ts` is the one number.
+- Whether `/privacy` has to be in Malay too, as two law firms' guides say. The page is in English only, and
+  the form's Malay text says so beside the link.
 
 **Settles when:** steps 1 to 6 are done, and the clean-up has been seen to delete an application.

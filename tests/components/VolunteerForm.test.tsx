@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { renderToString } from "react-dom/server";
 import { screen, waitFor, within } from "@testing-library/react";
+import { LanguageProvider } from "@/components/providers/LanguageProvider";
 import type { VolunteerApplicationInput } from "@/lib/validations/volunteer";
 import type { Language } from "@/lib/i18n/translations";
 import { renderWithLanguage, setupUser } from "./support/render";
@@ -41,8 +43,21 @@ describe("the volunteer form", () => {
     const { form } = open();
 
     for (const checkbox of screen.getAllByRole("checkbox")) expect(checkbox).not.toBeChecked();
-    // A form with no method sends its fields in the address when Send is pressed before the script loads.
+    // A form with no method puts its fields in the address when a browser sends it without the script.
     expect(form).toHaveAttribute("method", "post");
+  });
+
+  it("holds Send back until the page's script has loaded", () => {
+    const served = document.createElement("div");
+    served.innerHTML = renderToString(
+      <LanguageProvider>
+        <VolunteerForm />
+      </LanguageProvider>
+    );
+    expect(within(served).getByRole("button", { name: "Send" })).toBeDisabled();
+
+    open();
+    expect(send()).toBeEnabled();
   });
 
   it("sends what was typed and says it arrived", async () => {
@@ -139,13 +154,14 @@ describe("the volunteer form", () => {
     expect(await screen.findByText(/We have your application/)).toBeInTheDocument();
   });
 
-  it("sends once however often Send is pressed", async () => {
+  it("sends once however often Send is pressed, and says that it is sending", async () => {
     let answer!: (result: { success: true }) => void;
     submit.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     const { user, form } = open();
     await fillIn(user);
     await user.dblClick(send());
     await waitFor(() => expect(submit).toHaveBeenCalled());
+    expect(screen.getByRole("status")).toHaveTextContent("Submitting...");
     await user.click(within(form).getByRole("button"));
 
     expect(submit).toHaveBeenCalledOnce();

@@ -50,12 +50,14 @@ const formatDate = (date: Date) =>
 
 /**
  * The number to dial, or null when the text holds more than one plain number. Stripping "ext 12" or
- * a dialler code such as *21*012# would call something the applicant did not write.
+ * a dialler code such as *21*012#, or joining the two lines of "345 6789/33", would call something the
+ * applicant did not write.
  *
- * ceiling: "+60 (0)12-345 6789" dials a zero too many. The number is shown as typed beside the link.
+ * ceiling: "+60 (0)12-345 6789" dials a zero too many, and digits after a space are joined on. The link
+ * shows the number as it was typed.
  */
 const dialable = (phone: string) =>
-  /^[\d\s()+./\u2013-]+$/.test(phone) ? phone.replace(/[^\d+]/g, "") : null;
+  /^[\d\s()+.\u2013-]+$/.test(phone) ? phone.replace(/[^\d+]/g, "") : null;
 
 const linkClass = "font-semibold text-foreground underline underline-offset-2";
 
@@ -84,10 +86,13 @@ export function VolunteerApplicationList({ applications }: { applications: Volun
       setError(null);
       try {
         const result = await deleteVolunteerApplicationAction(target.id);
-        if (result.success) setIsOpen(false);
+        // In a transition, so that the dialog closes with the new list and not a moment before it.
+        if (result.success) startDeleting(() => setIsOpen(false));
         else setError(result.error);
       } catch {
-        setError("This application could not be deleted. Check your connection and try again.");
+        setError(
+          "We could not confirm that this application was deleted. Check your connection, then reload the page to see."
+        );
       }
     });
 
@@ -96,7 +101,7 @@ export function VolunteerApplicationList({ applications }: { applications: Volun
       <h2
         ref={headingRef}
         tabIndex={-1}
-        className="font-heading text-lg font-bold text-foreground outline-none"
+        className="font-heading text-lg font-bold text-foreground"
       >
         {applications.length === 0
           ? "No applications right now."
@@ -110,7 +115,8 @@ export function VolunteerApplicationList({ applications }: { applications: Volun
               <CardHeader>
                 <CardTitle as="h3">{application.name}</CardTitle>
                 <p className="text-xs text-muted-foreground">
-                  Received {formatDate(application.createdAt)}. Deleted after {formatDate(application.expiresAt)}.
+                  Received {formatDate(application.createdAt)}. Deleted on or after{" "}
+                  {formatDate(application.expiresAt)}.
                 </p>
               </CardHeader>
               <CardContent className="flex flex-1 flex-col gap-4">

@@ -123,13 +123,13 @@ function CheckboxGroup({
  * form's own sentence instead.
  */
 export function VolunteerForm() {
-  const { isMs } = useLanguage();
+  const { t, isMs } = useLanguage();
   const say = ({ en, ms }: Bilingual) => (isMs ? ms : en);
   const [outcome, setOutcome] = useState<"sent" | "unconfirmed" | null>(null);
   const {
     register,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { errors, isReady, isSubmitting },
   } = useForm({
     resolver: zodResolver(volunteerApplicationSchema),
     defaultValues: { name: "", phone: "", email: "", helpTypes: [], availableDays: [], notes: "" },
@@ -166,8 +166,8 @@ export function VolunteerForm() {
   }
 
   return (
-    // `post`, because a form with no method puts every field in the web address if Send is pressed
-    // before this page's script has loaded.
+    // Send waits for the page's script (`isReady`), without which the details would go nowhere.
+    // `post`, so that a browser that sends them all the same does not put them in the web address.
     <form method="post" noValidate onSubmit={send} className="space-y-6">
       <p className="text-sm font-medium leading-relaxed text-foreground">
         {isMs
@@ -283,14 +283,20 @@ export function VolunteerForm() {
           className="rounded-md border border-destructive/30 bg-destructive/10 p-4 text-sm font-medium text-destructive"
         >
           {isMs
-            ? "Kami tidak dapat mengesahkan bahawa permohonan anda telah disimpan. Tunggu beberapa minit dan cuba lagi. Jika masih gagal, muat semula halaman ini atau mesej kami melalui WhatsApp."
-            : "We could not confirm that your application was saved. Wait a few minutes and try again. If it still fails, reload this page or message us on WhatsApp."}
+            ? "Kami tidak dapat mengesahkan bahawa permohonan anda telah disimpan. Tunggu beberapa minit dan cuba lagi. Jika masih gagal, mesej kami melalui WhatsApp, atau muat semula halaman ini dan isi borang sekali lagi."
+            : "We could not confirm that your application was saved. Wait a few minutes and try again. If it still fails, message us on WhatsApp, or reload this page and fill in the form again."}
         </p>
       )}
 
-      <Button type="submit" size="lg" disabled={isSubmitting}>
-        {isMs ? "Hantar" : "Send"}
-      </Button>
+      <div className="flex flex-wrap items-center gap-4">
+        <Button type="submit" size="lg" disabled={!isReady || isSubmitting}>
+          {isMs ? "Hantar" : "Send"}
+        </Button>
+        {/* Always on the page, so that a screen reader reads the text when it appears. */}
+        <p role="status" className="text-sm text-muted-foreground">
+          {isSubmitting && t("common.submitting")}
+        </p>
+      </div>
     </form>
   );
 }

@@ -123,6 +123,9 @@ export async function deleteVolunteerApplicationAction(id: string): Promise<Volu
   } catch (err) {
     if (isAuthorizationError(err)) return { success: false, error: err.message };
     console.error("[volunteers] An application could not be deleted:", describeFailureWithoutValues(err));
-    return { success: false, error: "This application could not be deleted. Try again in a few minutes." };
+    return {
+      success: false,
+      error: "We could not confirm that this application was deleted. Try again in a few minutes.",
+    };
   }
 }
