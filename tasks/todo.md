@@ -929,6 +929,28 @@ TypeScript one, so such a file reading the raw session would have passed the gua
 
 ---
 
+# Audit text, tracking example, home visit spec: batch B of #371 (2026-12-23)
+
+**Branch:** `fix/371-audit-text-and-example` · closes #368 and #301, refs #58. Tier T2, the audit log
+edited by a T3 model. The family's plan is in the stream of `fix/371-application-review`.
+
+- [x] An audit entry's details lose a NUL or half an emoji instead of losing the whole entry
+- [x] The tracking page's example is a reference code, in English and Malay
+- [x] A browser test records a home visit in the dialog and sees the fourth step on the tracking page
+- [x] The code-review pass: one, six Low findings, filed in `tasks/open/`
+- [x] The owner's merge
+
+## Review
+
+- **Verified:** the unit and integration tests were seen failing first. The browser specs 01, 04 and 07
+  ran without a database; the other gates are listed in the pull request.
+- **First run in CI, and green there:** `tests/integration/db/auditLog.postgres.test.ts`, and the browser test against
+  PostgreSQL. The schema load into a local throwaway database was refused by the permission check.
+- **Not done, on purpose:** the audit entry's other columns
+  (`tasks/open/text-with-a-nul-is-still-refused-outside-audit-details.md`); the live look for
+  #58, which is the owner's.
+
+
 # Rate-limit keys and writes: #284, #283, #285 (2026-12-23)
 
 **Branch:** `fix/rate-limit-keys-and-writes` · one PR for three issues in the family "Security,

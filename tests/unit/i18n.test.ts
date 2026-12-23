@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { translations, getTranslation } from "@/lib/i18n/translations";
+import { REFERENCE_CODE_PATTERN } from "@/lib/domain/applicationWorkflow";
 
 describe("Bilingual i18n Translation Dictionary", () => {
   it("should have both 'en' and 'ms' languages defined", () => {
@@ -51,6 +52,11 @@ describe("Bilingual i18n Translation Dictionary", () => {
 
     const missingKeyNoFallback = getTranslation("en", "non.existent.key");
     expect(missingKeyNoFallback).toBe("non.existent.key");
+  });
+
+  it.each(["en", "ms"] as const)("shows a reference code applicants really receive as the example in %s", (language) => {
+    const example = translations[language].tracking.refPlaceholder.split(" ").at(-1);
+    expect(example).toMatch(REFERENCE_CODE_PATTERN);
   });
 
   it("should perform variable interpolation with params", () => {
