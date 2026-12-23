@@ -291,7 +291,7 @@ export function TransparencyEditor() {
       )}
 
       {/* Without a ledger the tabs would say nothing has been recorded yet, which nobody knows. */}
-      {snapshot && (
+      {snapshot && snapshot.source !== "unavailable" && (
       <>
       <div className="flex gap-2 overflow-x-auto border-b border-border text-sm font-semibold sm:gap-6">
         {tabs.map(({ id, label, icon: Icon }) => (

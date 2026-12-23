@@ -55,8 +55,8 @@ describe("the settings load and the settings save", () => {
 
     expect(saved.success).toBe(true);
     const { id, ...columns } = STORED;
-    expect(double.shelterSettings.upsert.mock.calls[0][0].update).toEqual(columns);
-    expect(double.shelterSettings.upsert.mock.calls[0][0].create).toEqual({ id, ...columns });
+    expect(double.shelterSettings.upsert.mock.calls[0][0].update).toStrictEqual(columns);
+    expect(double.shelterSettings.upsert.mock.calls[0][0].create).toStrictEqual({ id, ...columns });
   });
 
   it("sends no settings at all when the database could not be read", async () => {

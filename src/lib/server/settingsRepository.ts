@@ -69,7 +69,7 @@ export function getServerSettings(): ShelterSettingsOutput {
   };
 }
 
-/** The saved row over the in-memory copy, which still holds the settings that have no column. */
+/** The saved row over the in-memory copy, which holds the settings this file does not store (the mail key, storage). */
 function settingsFromRow(row: ShelterSettings): ShelterSettingsOutput {
   return {
     ...serverSettings,

@@ -186,12 +186,32 @@ describe("/admin/settings", () => {
 
       expect(nameField()).toBeDisabled();
       expect(saveButton()).toBeDisabled();
+      // Seen, not only read out: greyed-out fields with old values in them need a reason.
+      expect(screen.getByText(/Loading the saved settings/).closest(".sr-only")).toBeNull();
 
       await act(async () => answer({ settings: LIVE, source: "saved" }));
 
       expect(nameField()).toBeEnabled();
       expect(nameField()).toHaveValue("Live Sanctuary");
       expect(saveButton()).toBeEnabled();
+    });
+
+    it("switches the fields on only with the loaded values already in them", async () => {
+      let answer!: (value: unknown) => void;
+      settingsActions.loadShelterSettings.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+      await renderSettingsAs(ROLES.SUPER_ADMIN);
+      const seenOnceEnabled: string[] = [];
+      const observer = new MutationObserver(() => {
+        if (!saveButton().matches(":disabled")) seenOnceEnabled.push((nameField() as HTMLInputElement).value);
+      });
+      observer.observe(document.body, { subtree: true, attributes: true, childList: true });
+
+      // Outside act, which would run the later effects before the observer could look.
+      answer({ settings: LIVE, source: "saved" });
+      await waitFor(() => expect(seenOnceEnabled).not.toHaveLength(0));
+      observer.disconnect();
+
+      expect(seenOnceEnabled[0]).toBe("Live Sanctuary");
     });
 
     it.each([

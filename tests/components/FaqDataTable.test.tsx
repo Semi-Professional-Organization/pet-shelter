@@ -40,7 +40,10 @@ describe("a FAQ row action that never gets an answer (#433)", () => {
 
     await setupUser().click(screen.getByRole("button", { name: /Live/ }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(/could not reach the server/i);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      // The change may have been made, and moving an entry twice is not the same as once.
+      /could not reach the server\. refresh the page to see whether the change was made/i
+    );
     expect(screen.getByText("When are you open?")).toBeInTheDocument();
   });
 });

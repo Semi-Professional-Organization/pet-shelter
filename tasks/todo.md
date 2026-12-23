@@ -320,12 +320,14 @@ Found while building A, same files and same fault:
 
 - The settings reader queried twice, and the second failure was answered with the defaults marked as saved. One query now.
 - A save that never got an answer said nothing either. It now shows a message.
-- A ledger whose load was rejected or refused was drawn as "No expenses recorded yet". The tabs now stay hidden then.
-  A failed database read is answered differently and still draws it, under a warning.
+- A ledger that did not load was drawn as "No expenses recorded yet". The tabs stay hidden until there is a ledger.
 
 Not done in A, on purpose: the settings that the repository does not store (mail key, sender, storage) still come from
-this browser, as before. Review of A: Diogenes accepted it, and pass 1 found nine Low points. They are in
-`tasks/open/small-points-left-by-the-silent-screens-review.md`; Low points alone do not earn another code push.
+this browser, as before.
+
+Review of A: Diogenes accepted it, and pass 1 found nine Low points. Then a test failed once in CI and showed a real
+gap: Save switched on one render before the loaded values were in the form. That fix needed another pass anyway, so the
+simple Low points went with it. The rest are in `tasks/open/small-points-left-by-the-silent-screens-review.md`.
 
 **PR B: timers and dialogs.** Closes #350, Part of #171 (section 3). T2, no access rule. Both live in
 `useMemberTableController.ts`, so one PR. Also `MemberDataTable.tsx`, `InviteMemberDialog.tsx`, `login/page.tsx`.

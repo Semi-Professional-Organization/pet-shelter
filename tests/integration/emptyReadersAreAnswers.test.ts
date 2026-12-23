@@ -57,6 +57,11 @@ describe("an empty applications table is an answer", () => {
 });
 
 describe("a missing settings row is answered from the in-memory copy", () => {
+  beforeEach(() => {
+    vi.stubEnv("STRICT_PERSISTENCE", "false");
+    vi.stubEnv("DATABASE_URL", "postgresql://itest/unreachable");
+  });
+
   it("serves the defaults, and does not claim they came from the database", async () => {
     double.shelterSettings.findUnique.mockResolvedValue(null);
     const { getServerSettingsAsync, getServerSettingsWithSource, getServerSettings } = await import(
@@ -70,8 +75,6 @@ describe("a missing settings row is answered from the in-memory copy", () => {
   });
 
   it("serves the defaults on a failed query too, still not as database values", async () => {
-    vi.stubEnv("STRICT_PERSISTENCE", "false");
-    vi.stubEnv("DATABASE_URL", "postgresql://itest/unreachable");
     double.shelterSettings.findUnique.mockRejectedValue(new Error("connection refused"));
     const { getServerSettingsAsync, getServerSettingsWithSource, getServerSettings } = await import(
       "@/lib/server/settingsRepository"

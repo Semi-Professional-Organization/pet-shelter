@@ -111,15 +111,22 @@ export function ShelterSettingsForm({
   settingsRef.current = settings;
 
   const load = useCallback(async (isCurrent: () => boolean = () => true) => {
-    const read = await loadShelterSettings().catch(() => ({ source: "unavailable" as const }));
+    const read = await loadShelterSettings().catch((err: unknown) => {
+      console.error("[settings] load failed before returning a result", err);
+      return { source: "unavailable" as const };
+    });
     if (!isCurrent()) return;
     if (read.source === "unavailable") {
       setLoadState("failed");
       return;
     }
-    saveSettings({ ...settingsRef.current, ...read.settings });
+    const loaded = { ...settingsRef.current, ...read.settings };
+    // Into the form here, in the update that switches Save on. The effect below follows the
+    // store, and runs only after a render that would have Save on over the old values.
+    reset(loaded);
+    saveSettings(loaded);
     setLoadState("ready");
-  }, [saveSettings]);
+  }, [reset, saveSettings]);
 
   useEffect(() => {
     // The read needs MANAGE_SETTINGS and would only be refused.
@@ -339,8 +346,13 @@ export function ShelterSettingsForm({
       )}
 
       {/* Always mounted: a screen reader announces text put into a live region it already knows. */}
-      <div role="status" className={savedSuccess ? undefined : "sr-only"}>
-        {loadState === "loading" && "Loading the saved settings…"}
+      <div role="status" className={savedSuccess || loadState === "loading" ? undefined : "sr-only"}>
+        {loadState === "loading" && (
+          <p className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+            Loading the saved settings…
+          </p>
+        )}
         {savedSuccess && (
           <div className="tone-soft tone-success flex items-center gap-2 rounded-md border p-4 text-xs font-semibold animate-in">
             <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />

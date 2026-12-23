@@ -41,7 +41,7 @@ import { FAQ_CATEGORIES, FaqFormInput } from "@/lib/validations/faq";
 import { FaqRecord } from "@/types/faq";
 import { cn } from "@/lib/utils";
 
-const UNREACHABLE_MESSAGE = "Could not reach the server. Please refresh and try again.";
+const UNREACHABLE_MESSAGE = "Could not reach the server. Refresh the page to see whether the change was made.";
 
 type CategoryFilter = (typeof FAQ_CATEGORIES)[number] | "all";
 type PublishedFilter = "all" | "published" | "draft";
