@@ -67,7 +67,7 @@ export interface Pet {
 ## ⚡ 2. Server Action Contracts
 
 ### A. `getPublicPets`
-- **Caller**: Frontend (the pages that mount `PetGallery.tsx`, `/adopt`, `/pets/[id]` through the `getPets` alias, and `DonationWidget.tsx`)
+- **Caller**: Frontend (the pages that mount `PetGallery.tsx`, `/adopt` and `DonationWidget.tsx`)
 - **Input**: none. It returns every non-archived animal, and the gallery filters in the browser
   (`src/hooks/usePetGalleryFilters.ts`).
 - **Output**: `Promise<Pet[]>`
