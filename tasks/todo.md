@@ -1,3 +1,21 @@
+# Applications are reviewed in the dialog, and fit a phone (2026-12-23)
+
+**Branch:** `feat/applications-review-flow` · part of #419, from the UI overhaul (#422)
+
+- [x] The status menu in each row is gone; "Review" opens the dialog, which saves and emails
+- [x] Each application is a card where the admin area is narrower than 896px
+- [x] Closing the dialog gives the focus back to the button that opened it
+- [x] The Low points left by the review of #450
+- [x] The code-review passes: three, two Medium findings fixed, nothing above Low at the last
+- [ ] The owner's merge
+
+## Review
+
+- **Verified:** tests first seen failing for the lost focus; Chromium at 320 to 1440px, light and dark.
+- **Not done, on purpose:** the other admin tables on phones; the board still returns to page one
+  after a change (`tasks/open/the-applications-board-returns-to-page-one-after-a-change.md`).
+
+
 # Rate-limit keys and writes: #284, #283, #285 (2026-12-23)
 
 **Branch:** `fix/rate-limit-keys-and-writes` · one PR for three issues in the family "Security,
@@ -322,7 +340,7 @@ in no group until a follow-up pull request.
 - [x] Phone and desktop widths checked in a browser, in both languages
 - [x] A graded design review, filed in `tasks/open/the-design-review-of-2026-12-23.md`
 - [x] The code-review pass: five Low findings, listed in the design review entry
-- [ ] The owner's merge
+- [x] Merged as `997b0585` (#450)
 
 ## Review
 
@@ -730,7 +748,7 @@ them on the board.
 
 Not done, on purpose: showing a failed send on the board
 (`tasks/open/a-failed-decision-email-is-only-in-the-audit-log.md`), a time limit on sends, a confirm
-step on the table's status menu (`tasks/open/the-status-menu-approves-without-a-confirm-step.md`), a rejection text of its own for this case,
+step on the table's status menu (settled since by `tasks/decisions/2026-12-23-applications-are-decided-in-the-dialog-only.md`), a rejection text of its own for this case,
 wording in the email's plain-text half (`tasks/open/a-rejection-email-in-plain-text-says-only-rejected.md`),
 and scheduling's own way to approve (`tasks/open/scheduling-can-approve-again-without-telling-anyone.md`).
 

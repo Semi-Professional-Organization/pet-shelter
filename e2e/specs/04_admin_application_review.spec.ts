@@ -27,7 +27,7 @@ test.describe("admin application review", () => {
     const applications = new AdminApplicationsPage(adminPage);
     await applications.goto();
 
-    await applications.row(APPLICANT).first().getByTitle(/view full questionnaire/i).click();
+    await applications.row(APPLICANT).first().getByRole("button", { name: /review application/i }).click();
 
     const dialog = applications.dialog();
     await expect(dialog).toBeVisible();
@@ -39,7 +39,7 @@ test.describe("admin application review", () => {
     await adminPage.setViewportSize({ width: 390, height: 844 });
     const applications = new AdminApplicationsPage(adminPage);
     await applications.goto();
-    await applications.row(APPLICANT).first().getByTitle(/view full questionnaire/i).click();
+    await applications.row(APPLICANT).first().getByRole("button", { name: /review application/i }).click();
 
     const dialog = applications.dialog();
     const tabs = dialog.getByRole("button", { name: /home visit/i }).locator("..");
@@ -51,10 +51,26 @@ test.describe("admin application review", () => {
       .toBe(0);
   });
 
+  test("shows each application as a card on a phone, with its status and actions in view", async ({ adminPage }) => {
+    await adminPage.setViewportSize({ width: 390, height: 844 });
+    const applications = new AdminApplicationsPage(adminPage);
+    await applications.goto();
+
+    const row = applications.row(APPLICANT).first();
+    // `ratio: 1`: nothing is cut off by the edge of the screen or of the table's box.
+    await row.scrollIntoViewIfNeeded();
+    await expect(row.getByText(/^(submitted|under review|approved|rejected)$/i)).toBeInViewport({ ratio: 1 });
+    await expect(row.getByRole("button", { name: /review application/i })).toBeInViewport({ ratio: 1 });
+    await expect(row.getByRole("button", { name: /delete application/i })).toBeInViewport({ ratio: 1 });
+
+    const box = adminPage.getByRole("table").first().locator("..");
+    expect(await box.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+  });
+
   test("offers every state the machine allows, as pressable controls", async ({ adminPage }) => {
     const applications = new AdminApplicationsPage(adminPage);
     await applications.goto();
-    await applications.row(APPLICANT).first().getByTitle(/view full questionnaire/i).click();
+    await applications.row(APPLICANT).first().getByRole("button", { name: /review application/i }).click();
 
     const dialog = applications.dialog();
     for (const label of ["Submitted", "Under Review", "Approve", "Reject"]) {
@@ -67,7 +83,7 @@ test.describe("admin application review", () => {
   test("advances an application to Under Review and back", async ({ adminPage }) => {
     const applications = new AdminApplicationsPage(adminPage);
     await applications.goto();
-    await applications.row(APPLICANT).first().getByTitle(/view full questionnaire/i).click();
+    await applications.row(APPLICANT).first().getByRole("button", { name: /review application/i }).click();
 
     const dialog = applications.dialog();
     await dialog.getByRole("button", { name: "Under Review", exact: true }).click();
@@ -81,7 +97,7 @@ test.describe("admin application review", () => {
     await expect(applications.row(APPLICANT).first()).toContainText(/under review/i);
 
     // Wound back so the shared queue is left as it was found.
-    await applications.row(APPLICANT).first().getByTitle(/view full questionnaire/i).click();
+    await applications.row(APPLICANT).first().getByRole("button", { name: /review application/i }).click();
     await dialog.getByRole("button", { name: "Submitted", exact: true }).click();
     await dialog.getByRole("button", { name: /save decision/i }).click();
     await expect(dialog).toBeHidden();
