@@ -29,6 +29,12 @@ seed pets keep the special-needs caution.
 - **Not checked:** which tags and notes production holds. Agents cannot read that database, so an
   Available animal there with a real condition loses its caution until staff tag it.
 
+- **Reviews, 2026-12-23.** One code-review pass and one Diogenes completion review, both in fresh
+  contexts at `9ef72eaf`: no Critical, High or Medium; Diogenes accepted with reservations. The Low
+  findings are in `tasks/open/pet-tag-reading-has-known-limits.md`. No code was changed after review.
+- **A line the lead got wrong.** The plan said the litter box icon was no longer a cat. It is still a
+  cat outline; the thread is kept in `tasks/open/the-litter-box-icon-is-a-cat-outline.md`.
+
 # Better Auth, step 2: the tables (2026-12-23)
 
 **Branch:** `feat/better-auth-schema` · plan `docs/tasks/TARGET_BETTER_AUTH_MIGRATION.md`, claim and
