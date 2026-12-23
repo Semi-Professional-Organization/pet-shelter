@@ -129,6 +129,16 @@
     "364": { "type": "Bug", "priority": "Medium", "effort": "M", "labels": ["area/backend", "area/db"] },
     "367": { "type": "Quality of Life", "priority": "Low", "effort": "M", "labels": ["area/frontend"] },
     "368": { "type": "Bug", "priority": "Medium", "effort": "S", "labels": ["area/backend", "area/db"] },
-    "369": { "type": "Bug", "priority": "High", "effort": "M", "labels": ["area/backend"] }
+    "369": { "type": "Bug", "priority": "High", "effort": "M", "labels": ["area/backend"] },
+    "407": { "type": "Bug", "priority": "Low", "effort": "S", "labels": ["area/tooling"] },
+    "413": { "type": "Task", "priority": "Low", "effort": "S", "labels": ["area/tooling"] },
+    "423": { "type": "Bug", "priority": "Low", "effort": "S", "labels": ["area/frontend"] },
+    "424": { "type": "Bug", "priority": "Low", "effort": "S", "labels": ["area/frontend"] },
+    "425": { "type": "Bug", "priority": "Medium", "effort": "S", "labels": ["area/backend", "area/frontend"] },
+    "426": { "type": "Bug", "priority": "Low", "effort": "M", "labels": ["area/backend"] },
+    "427": { "type": "Bug", "priority": "Low", "effort": "S", "labels": ["area/frontend"] },
+    "428": { "type": "Bug", "priority": "Low", "effort": "S", "labels": ["area/frontend"] },
+    "429": { "type": "Bug", "priority": "Medium", "effort": "S", "labels": ["area/frontend", "area/i18n"] },
+    "430": { "type": "Bug", "priority": "Low", "effort": "M", "labels": ["area/frontend"] }
   }
 }
