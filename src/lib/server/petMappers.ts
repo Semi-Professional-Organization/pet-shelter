@@ -266,7 +266,9 @@ export function mapDbPetToPet(p: DbPetRecord): Pet {
     rescueStory: p.rescueStory,
     image: p.image,
     galleryImages: p.galleryImages,
-    tags: p.tags,
+    // SQL or an import can leave a NULL element in the array, whatever the row type says. Dropped
+    // here so that no reader has to expect one.
+    tags: p.tags.filter((tag) => typeof tag === "string"),
     featured: p.featured,
     intakeDate: p.intakeDate,
     customQrUrl: p.customQrUrl ?? null,
