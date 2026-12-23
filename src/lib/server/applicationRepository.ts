@@ -21,9 +21,14 @@ class TransitionError extends Error {}
  * own text is never shown: Prisma's can quote the query, review notes included. A connection lost
  * after Postgres committed also lands here, so this cannot claim nothing was saved. Another tab,
  * not a reload: a reload loses what was typed in the dialog and which decision emails are still owed.
+ *
+ * It also says what a reviewer who finds the change saved cannot see: nothing that follows a save
+ * was done, and what saving again does and does not make up for (#401). A second save writes the
+ * decision's own audit entry; an approval's other entries and its emails belong to the first. Scheduling a meet and greet follows
+ * the same save with other steps, so its action answers `unconfirmed` in its own words.
  */
 export const APPLICATION_CHANGE_UNCONFIRMED_MESSAGE =
-  "We could not confirm that this change was saved. Before trying again, open the application in another tab and check its status and review notes.";
+  "We could not confirm that this change was saved. Before trying again, open the application in another tab and check its status and review notes. If the change is there, nothing that follows a save was done: the audit log has no entry for it, and no email went to the applicant or to any applicant an approval closed. Saving the same decision again adds the decision to the audit log, though not an animal it marked adopted or the applications it closed. An unchanged decision is normally not emailed, so write a message to the applicant to send them one.";
 
 /**
  * A configured database refused or could not take a new application. Thrown
@@ -455,6 +460,9 @@ export function applicantKey({ email, applicantName }: Pick<ClosedApplication, "
  * `application` is who to write to about the decision, from the row the transaction read, or the
  * mirror's when there is no database and the mirror is the store. The caller's own earlier read may have failed (#380). It
  * carries what an email needs and none of the review notes.
+ *
+ * `unconfirmed` marks the one failure that may have been saved: the transaction failed for a
+ * reason that is not a refusal, which includes a connection lost after the commit.
  */
 export async function atomicUpdateApplicationStatus(
   applicationId: string,
@@ -465,6 +473,7 @@ export async function atomicUpdateApplicationStatus(
 ): Promise<{
   success: boolean;
   error?: string;
+  unconfirmed?: true;
   statusUnchanged?: true;
   application?: Pick<AdoptionApplicationRecord, "id" | "petName" | "applicantName" | "email" | "phone">;
   turnedDown?: ClosedApplication[];
@@ -599,7 +608,7 @@ export async function atomicUpdateApplicationStatus(
         return { success: false, error: err.message };
       }
       handlePersistenceError("Prisma application status transaction", err, "write");
-      return { success: false, error: APPLICATION_CHANGE_UNCONFIRMED_MESSAGE };
+      return { success: false, error: APPLICATION_CHANGE_UNCONFIRMED_MESSAGE, unconfirmed: true };
     }
   }
 
