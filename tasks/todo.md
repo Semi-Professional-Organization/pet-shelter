@@ -1,3 +1,65 @@
+# Adoption application review, batches C and D: the check before building (2026-12-24)
+
+**Branch:** `fix/371-review-dialog` for batch C; batch D gets its own from `main`. The approved plan, its
+checklists and the owner's answers are the stream "Adoption application review: the family under #371"
+below. This stream holds only what differs from it. Read at `cabf83c3`; nothing is built yet.
+
+**C is free to start:** #474 merged as `cabf83c3`. **D waits for #487.** The rest of #420 is the pets and
+donations screens, and no open pull request restyles D's two tables.
+
+## What differs from the plan
+
+Every fault in C and D is still in the code, in the files the plan names. Read, not run, except the date
+helper: a copy of it turned `2026-02-31` into 3 March and `2:00 pm` into 02:00.
+
+- **A returned animal (question 1).** Staff may move an animal from Adopted back to Available, and nothing
+  then touches its approved application. "Refused while another application for the animal is approved",
+  taken literally, would refuse the next family until somebody reopened the old approval.
+- **Scheduling and a colleague's notes (question 2).** The owner's answer 3 refuses scheduling when the
+  status changed. The checklist sends the notes too. Scheduling only adds to the notes, so it loses none.
+- **#445 joins C (question 3).** Agreed with the owner in the notification emails thread, by its own
+  stream. The home visit and delete `catch` blocks show the browser's text in the same way.
+- **The `warning` is more than comments.** It feeds the board's banner and its state, and nine mocks in
+  `ApplicationReviewControls.test.tsx` return it. The tests of a still-owed email move to an approval that
+  closed applicants without emailing them, the one way left to owe one.
+- **A failed delete** needs `deleteServerApplication` to answer more than true or false: "no such row" and
+  "the write failed" are both false today.
+- **Points 1 and 3 of `small-points-left-by-the-applications-review-flow.md`** are in lines C rewrites:
+  notes typed and undone, and one comment. C settles those and leaves point 2.
+- **For D:** `getAuditLogsAsync` answers an empty read from memory. The read for one application must not.
+
+## Neighbours
+
+- **#491** makes the board's read throw in an outage, so a refresh would replace the dialog and its typed
+  text with the error page. That is a stronger reason for the plan's rule: no refresh when unconfirmed.
+- **#486** moves the dialog's day helper to `calendarDay.ts`, in the lines C changes for the visit's
+  default. **#498** edits the #364 entry, which C deletes. **#492** and **#496** edit other lines of the action.
+- **D meets three in `useAuditLogController.ts` or `AuditLogViewer.tsx`:** #473 (one filter line), the
+  admin console family's PR D (the export), and #148 (the two date lines). Small, but D checks each first.
+- **#396** waits for C and D. Batch B's browser test records a visit two days ago, so C's rule allows it.
+
+## Order, and the tests written first
+
+C, as one pull request:
+
+- [ ] Repository, with the in-memory copy and the row disagreeing: stored status or notes not as seen, refused
+      and nothing written; a retry after a lost answer, accepted; a second approval, refused; the same
+      approval given again, accepted; a deletion audited from the row
+- [ ] Postgres, pushed red first: a colleague's note kept, and a second approval refused after the wait for
+      the animal's lock. The visit in 2999 changes to one in the past
+- [ ] Action: a visit later than now in Malaysia refused, one a minute ago accepted, on both sides of the UTC
+      day; a refusal refreshes the list and an unconfirmed failure does not
+- [ ] Date helper: `2026-02-31` and `2:00 pm` refused
+- [ ] Board: the list refreshed by recording a visit while notes are typed, and the save still sends what was
+      first seen; a refusal keeps the text and shows the newer notes; a row deleted during a schedule puts
+      the message on the board; the Schedule tab warns of a status and of a message; a lost answer
+
+Then D, as one pull request:
+
+- [ ] A change on page 2 stays there; search and filter go to page 1; the last row of the last page goes
+- [ ] One application's entries older than the newest 250; an empty answer stays empty; line breaks and
+      quotes shown as typed; a member without the permission refused
+
 # Adoption application review: the family under #371 (2026-12-23)
 
 **Branch:** `fix/371-application-review` · four batches, one PR each. Applicant records and the audit
