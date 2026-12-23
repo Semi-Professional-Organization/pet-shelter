@@ -548,8 +548,8 @@ async function main() {
   // republish or re-pin a notice staff have deliberately taken down.
   //
   // `authorName` comes from the fixture rather than a session because these
-  // rows predate any editor. Notices posted through /admin/bulletins take the
-  // byline from the acting staff member instead.
+  // notices have no author: they are launch content. A notice posted through the
+  // action gets its byline from `src/lib/domain/bulletinBylines.ts`.
   for (const bulletin of bulletinsData) {
     await prisma.bulletin.upsert({
       where: { id: bulletin.id },

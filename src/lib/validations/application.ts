@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { dropUnstorable } from "@/lib/storableText";
 
 /**
  * The canonical adoption application contract.
@@ -72,12 +73,6 @@ export type AdoptionFormValues = z.infer<typeof adoptionFormSchema>;
 export function toApplicationInput(values: AdoptionFormValues): ApplicationFormInput {
   return applicationFormSchema.parse(values);
 }
-
-/**
- * Drops a NUL or half a surrogate pair. A decision's audit entry holds both texts below in one jsonb
- * column, which refuses either character, and the entry would be lost whole after the decision.
- */
-const dropUnstorable = (text: string) => text.replace(/[\0\p{Cs}]/gu, "");
 
 export const updateApplicationStatusSchema = z.object({
   id: z.string().min(1),

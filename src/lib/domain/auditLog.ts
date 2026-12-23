@@ -4,6 +4,7 @@ import { prisma } from "@/lib/server/prisma";
 import { handlePersistenceError, isDatabasePersistent, isStrictPersistence } from "@/lib/persistenceMode";
 import { registerStateReset } from "@/lib/stateResets";
 import { describeFailureWithoutValues } from "@/lib/failureForLog";
+import { dropUnstorable } from "@/lib/storableText";
 
 interface DbAuditLogRecord {
   id: string;
@@ -90,6 +91,11 @@ export function resetAuditLogs(): void {
 registerStateReset("auditLog", resetAuditLogs);
 
 function auditLogCreateData(entry: AuditEntryInput) {
+  // Cleaned here, not by each caller: `recordAuditLog` writes after the change, so a row Postgres
+  // refuses leaves no record of it (#368).
+  const details = JSON.stringify(entry.details || {}, (_key, value: unknown) =>
+    typeof value === "string" ? dropUnstorable(value) : value
+  );
   return {
     action: entry.action,
     actorId: entry.actorId,
@@ -97,8 +103,8 @@ function auditLogCreateData(entry: AuditEntryInput) {
     actorRole: entry.actorRole,
     targetEntity: entry.entity,
     targetId: entry.entityId,
-    details: JSON.stringify(entry.details || {}),
-    metadata: entry.details ? (entry.details as object) : undefined,
+    details,
+    metadata: entry.details ? (JSON.parse(details) as object) : undefined,
   };
 }
 

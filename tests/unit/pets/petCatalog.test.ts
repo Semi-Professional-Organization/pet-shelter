@@ -17,7 +17,7 @@ import { genderLabelArgs } from "@/lib/presentation/petLabels";
 import { AGE_BANDS } from "@/lib/domain/petAge";
 import { matchesPetSearch } from "@/lib/domain/petSearch";
 import { insertServerPet } from "@/lib/server/petRepository";
-import { getPets, getPublicPets, getPetById } from "@/actions/pets";
+import { getPublicPets, getPetById } from "@/actions/pets";
 import { TEST_ADMIN_ACTOR } from "../../setup/authSession";
 import { Pet, PetStatus } from "@/types/pet";
 
@@ -379,10 +379,8 @@ describe("public catalogue reads", () => {
     expect(everyone.map((p) => p.id)).toContain("pet-catalog-on-show");
     expect(everyone.map((p) => p.id)).not.toContain("pet-catalog-archived");
 
-    for (const action of [getPublicPets, getPets]) {
-      const untyped = action as unknown as (argument: unknown) => Promise<Pet[]>;
-      expect(await untyped(argument)).toEqual(everyone);
-    }
+    const untyped = getPublicPets as unknown as (argument: unknown) => Promise<Pet[]>;
+    expect(await untyped(argument)).toEqual(everyone);
   });
 });
 

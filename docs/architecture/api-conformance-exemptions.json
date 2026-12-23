@@ -20,6 +20,11 @@
     "reason": "The link travels by email. A strict parse would fail an unsubscribe whose URL a mail tool added parameters to; `list` already maps to a closed set and the token is verified."
   },
   {
+    "route": "src/app/api/notifications/unsubscribe/route.ts",
+    "rule": "C5",
+    "reason": "Mail providers call the POST and act on its status alone (RFC 8058). Nothing reads the body, so there is no client for a problem+json code."
+  },
+  {
     "route": "src/app/api/upload/route.ts",
     "rule": "C9",
     "reason": "A second copy of a repeated upload is accepted: nothing sends one twice, and it costs one unused file. Decided in tasks/decisions/2026-12-23-a-repeated-upload-may-store-a-second-copy.md."

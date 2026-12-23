@@ -67,6 +67,23 @@ describe("audit log write flushing", () => {
       });
     });
 
+    it("hands over the details without the characters a jsonb column refuses", async () => {
+      const { recordAuditLog, flushAuditLogWrites } = await import("@/lib/domain/auditLog");
+      const nul = String.fromCharCode(0);
+      const halfEmoji = String.fromCharCode(0xd83d);
+
+      recordAuditLog({
+        ...ENTRY,
+        details: { notes: `Good${nul} yard`, visits: [{ location: `Gate${halfEmoji}` }], count: 2, none: null, whole: "🐶" },
+      });
+      await flushAuditLogWrites();
+
+      const { details, metadata } = prismaDouble.auditLog.create.mock.calls[0][0].data;
+      const cleaned = { notes: "Good yard", visits: [{ location: "Gate" }], count: 2, none: null, whole: "🐶" };
+      expect(metadata).toEqual(cleaned);
+      expect(JSON.parse(details)).toEqual(cleaned);
+    });
+
     it("returns the entry synchronously, before the write settles", async () => {
       const { recordAuditLog, flushAuditLogWrites } = await import("@/lib/domain/auditLog");
       let settle!: () => void;

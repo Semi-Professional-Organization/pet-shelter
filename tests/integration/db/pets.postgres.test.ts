@@ -284,6 +284,24 @@ describe("an archive by an id that is not stored verbatim (#292)", () => {
   });
 });
 
+describe("a NULL element in the tags column", () => {
+  // Prisma refuses the row before the mapper that would drop the element, so one such pet fails the
+  // read of every pet. The form cannot write one; an import or a hand-written UPDATE can.
+  it("fails the read of that pet and of the whole catalogue", async () => {
+    const id = await newProbe();
+    try {
+      await prisma.$executeRawUnsafe(`UPDATE "pets" SET "tags" = ARRAY['Probe', NULL]::text[] WHERE "id" = $1`, id);
+
+      await expect(findServerPetByIdAsync(id)).rejects.toThrow(/Expected a string in column 'tags/);
+      await expect(getServerPetsAsync()).rejects.toThrow(/Expected a string in column 'tags/);
+    } finally {
+      // Left in place, the row would fail every later read in this tier.
+      await prisma.$executeRawUnsafe(`UPDATE "pets" SET "tags" = ARRAY['Probe']::text[] WHERE "id" = $1`, id);
+    }
+    expect((await findServerPetByIdAsync(id))?.tags).toEqual(["Probe"]);
+  });
+});
+
 describe("a status the enum does not know (#214)", () => {
   it("is refused by the column, so the catalogue read never meets one", async () => {
     const id = await newProbe();

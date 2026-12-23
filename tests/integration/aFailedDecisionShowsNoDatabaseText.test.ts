@@ -12,6 +12,7 @@ vi.mock("@/lib/server/prisma", async () => {
 });
 
 import { scheduleApplicationInterview, updateApplicationStatus } from "@/actions/applications";
+import { APPLICATION_CHANGE_UNCONFIRMED_MESSAGE } from "@/lib/server/applicationRepository";
 
 /**
  * Tier 3a: a status save the database refused tells staff a fixed message, never the error's own
@@ -21,8 +22,9 @@ import { scheduleApplicationInterview, updateApplicationStatus } from "@/actions
  * the text under test is Prisma's and not this file's idea of it.
  */
 const NOTES = "Applicant disclosed a past eviction.";
-// What each says a save skipped is checked in anUnconfirmedSaveSaysWhatWasSkipped.test.ts.
-const UNCONFIRMED = /^We could not confirm that this change was saved\. Before trying again, open the application in another tab and check its status and review notes\. /;
+// Its wording is checked in anUnconfirmedSaveSaysWhatWasSkipped.test.ts, and not repeated here.
+const UNCONFIRMED = APPLICATION_CHANGE_UNCONFIRMED_MESSAGE;
+// The start only: the action does not export this one, and the same file compares all of it.
 const MEETING_UNCONFIRMED = /^We could not confirm that this meet and greet was saved\. /;
 
 const UNDER_REVIEW = makeDbApplication({ id: "itest-refused", petId: null, status: "UNDER_REVIEW" });
@@ -93,7 +95,7 @@ describe.each([
     const { result, logged } = await logsOf(() => save());
 
     expect(write.raised()).toContain(NOTES); // the error really did quote them
-    expect(result).toEqual({ success: false, error: expect.stringMatching(UNCONFIRMED) });
+    expect(result).toEqual({ success: false, error: UNCONFIRMED });
     expect(logged).toContain("PrismaClientValidationError");
     expect(logged).not.toContain(NOTES);
   });
@@ -145,7 +147,7 @@ describe("the other answers to a status save", () => {
   it("covers scheduling a meet and greet in production's persistence, through the same write", async () => {
     vi.stubEnv("STRICT_PERSISTENCE", "false");
     vi.stubEnv("DATABASE_URL", "postgresql://nobody:nothing@127.0.0.1:1/none");
-    refuseTheWrite();
+    const write = refuseTheWrite();
 
     const { result } = await logsOf(() =>
       scheduleApplicationInterview({
@@ -157,6 +159,10 @@ describe("the other answers to a status save", () => {
       })
     );
 
+    expect(write.raised()).toContain(NOTES);
     expect(result).toEqual({ success: false, error: expect.stringMatching(MEETING_UNCONFIRMED) });
+    const answer = JSON.stringify(result);
+    expect(answer).not.toContain(NOTES);
+    expect(answer).not.toMatch(/prisma/i);
   });
 });

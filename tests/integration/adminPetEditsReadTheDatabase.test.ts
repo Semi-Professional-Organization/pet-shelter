@@ -405,12 +405,12 @@ describe("when the database cannot be read", () => {
 });
 
 describe("a fault in mapping the row that was read", () => {
-  it("still falls back to the mirror on the display path, as it always has", async () => {
+  it("falls back to the mirror only for a caller that accepts it, and the profile does not", async () => {
     double.pet.findUnique.mockResolvedValue({ ...newerRow(), medicalTimeline: [null] });
 
     expect((await findServerPetByIdAsync(PET_ID))?.description).toBe(fixture.description);
-    // And so the public profile is served rather than failing.
-    expect((await getPetById(PET_ID))?.id).toBe(PET_ID);
+    // Next.js saves the profile page, so it fails rather than save the older copy (#203).
+    await expect(getPetById(PET_ID)).rejects.toThrow();
   });
 
   it("surfaces as itself on a write path, not as a database outage", async () => {

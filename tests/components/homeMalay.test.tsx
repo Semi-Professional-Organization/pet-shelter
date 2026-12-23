@@ -35,7 +35,9 @@ function bulletin(overrides: Partial<Bulletin> = {}): Bulletin {
   return {
     id: "bulletin-test",
     title: "Test notice",
+    titleMs: "Test notice",
     content: "Body copy.",
+    contentMs: "Body copy.",
     category: "announcement",
     targetPage: "all",
     mediaType: "none",
