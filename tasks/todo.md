@@ -739,9 +739,11 @@ Two independent reviews on 2026-12-23, by agents that had not seen the reasoning
 `test/test-suite-family-192` carries the first pull request. Line numbers at `a8cd1deb`.
 
 - [x] PR 1: #344, #460 and #453, each new test seen failing against its fault
-- [ ] PR 2: #142 and #462
-- [ ] PR 3: #148 and #152
-- [ ] #247: prove the setting, correct the title, start new runs (#145)
+- [x] PR 2: #142 and #462, with the one-line fix for #459 and two Low points from the review of PR 1
+- [x] PR 3: #148 and #152 (pull request #532)
+- [x] #145: our own two lines instead of #247, on the owner's word of 2026-12-24 (pull request #507).
+  Correcting the title of #247 would not have been enough: its commit subject fails the required
+  "Commit messages" check too. Close #247 with thanks once #507 has merged.
 
 ## Verdicts, checked against `a8cd1deb`
 
@@ -807,8 +809,9 @@ Two independent reviews on 2026-12-23, by agents that had not seen the reasoning
      stays open.
    - Ceiling: four calls and one guard. No time zone change, and no shared formatter.
 
-#145 needs no pull request of ours. `.github/issue-groups.json` gains the five entries in the first
-pull request if the owner agrees; `--apply` is run after the merge.
+(Changed on 2026-12-24: #145 does have a pull request of ours, #507.)
+`.github/issue-groups.json` gains the five entries in the first pull request if the owner agrees;
+`--apply` is run after the merge.
 
 **Review ceiling, each pull request:** one pass in a fresh context, `medium` only at 3 or fewer code
 files and 100 or fewer lines, otherwise `high`. In-scope Critical, High and Medium are fixed; the
@@ -862,9 +865,8 @@ planned pull requests do not touch the four locale calls.
   file read twice. The new ones fail each. The guard's fixture case fails when a kind is dropped from
   the list and when one is added with no file.
 - **`sourceTree.test.ts`** now proves the `node_modules` rule on a committed fixture that has one of its
-  own, added past `.gitignore` on purpose. One case still lists the whole repository, to keep the
-  `"."` root covered, and can fail when a build removes a folder during the walk:
-  `tasks/open/the-source-listing-test-walks-the-whole-repository.md`.
+  own, added past `.gitignore` on purpose. One case still listed the whole repository, which can fail
+  when a build removes a folder during the walk. PR 2 takes that case out.
 - **No product code changed.**
 - **Verified:** typecheck, lint, docs and arch checks; the unit, integration and component tiers in one
   run at 100% CPU, 4,060 passed, 4 failed, all timeouts in files this branch does not touch. One passed when
@@ -876,6 +878,38 @@ planned pull requests do not touch the four locale calls.
   Low, nothing higher, so the review stopped. This stream said that listing the root costs time and not
   correctness, which is wrong while a build runs; corrected, and recorded. The newly grouped issues have no
   row in `.github/issue-fields.json`; that file counts as code, so it goes in PR 2 with the listing.
+
+## Review: PR 2 (2026-12-24)
+
+- **`npm run test:db:docker` works on this machine.** 14 files and 109 tests on the merged tree, beside a
+  full run of the other tiers (4,155 passed, 9 skipped, none failed). Two runs at once each got their own
+  port and container. A run that fails exits with the tests' code and removes its container.
+- **Ctrl+C** was sent during the seed, during the tests and through `npm run`. The container was removed
+  each time. The first attempt seemed to show the opposite; the probe was at fault, because a process
+  started from a background shell ignores Ctrl+C. The second probe had a control that must see the signal.
+- **The unit test can fail.** Eleven faults planted in copies of the script and the compose file, one at a
+  time: each fails at least one case.
+- **#459:** a file's first sign-in took 6.1 to 12.7 s without the line and 0.7 to 1.4 s with it, three
+  runs each on a busy machine. Its entry stays open for the ten loaded runs it asks for.
+- **Not verified:** the command on Linux. No `next build`: nothing it reads changed.
+- **From the review of #507:** the sign-out browser test has flaked once already, and a comment in
+  `ci.yml` is out of date. Both are in
+  `tasks/open/the-sign-out-browser-test-failed-once-and-passed-on-its-retry.md`.
+- **Review, pass 1** (a fresh general-purpose agent, the code-review skill at high, read `2756dc38`): ten Low,
+  nothing higher, so the review stopped. The two in Markdown are corrected. The eight in code are in
+  `tasks/open/small-points-left-by-the-docker-database-command.md`, because a fix for Low points alone is
+  not pushed.
+
+## Review: PR 3 (2026-12-24)
+
+- **#148:** `en-MY` at the four calls. The guard test fails on them as they were and passes with the fix.
+- **#152 is closed as a one-off.** Five `npm test` runs, each beside an `npm run build`: 156 files and
+  3,269 tests passed every time, and every build succeeded.
+- **Not done, on purpose:** no time zone change, no shared formatter, and no check of `Intl` formatters
+  without a locale, of which `src/` has none.
+- **Review, pass 1** (same method, read `271c4804`): four Low, nothing higher. One wording is corrected, and
+  the guard's two blind spots are in an open entry of that pull request.
+- **Not verified:** the integration tier was left to CI there.
 
 ---
 

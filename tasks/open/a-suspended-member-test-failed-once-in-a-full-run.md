@@ -38,4 +38,7 @@ back: with it the same three files passed twice at the default limit, under the 
 `settingsSaveFailClosed` timed out once in that full run too, at the 20 s limit of a test and not of a
 hook; it signs in inside the test, and passed when run again.
 
-**Settles when:** that import is made static and ten loaded full runs pass, or another cause is named.
+**The line is in** since the pull request for #142 (2026-12-24): `import "better-auth";` at the top of
+`tests/setup/authSession.ts`. The ten loaded runs are what is left.
+
+**Settles when:** ten full runs on a loaded machine pass with that import, or another cause is named.

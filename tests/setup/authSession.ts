@@ -4,6 +4,10 @@ import { ROLES, USER_STATUSES, type Role, type UserStatus } from "@/lib/security
 // The session modules are imported inside the functions that use them, never here. Seventeen suites
 // mock `@/lib/server/prisma` with a factory that loads this file, and an import of `server/auth` at
 // the top would reach the module still being mocked: the suite then fails to load, or hangs.
+//
+// The library itself loads here, before any clock starts. It imports nothing of ours, and on a busy
+// machine it takes 5 to 8 s, which a file's first `signInAs` would spend inside a 10 s hook (#459).
+import "better-auth";
 
 /** Re-exported so a suite needs one import for the whole sign-in ceremony. */
 export type { Role };
