@@ -1,7 +1,7 @@
 # Bulletins, #188 (#120, #115, #116): plan (2026-12-23)
 
-**Branch:** `fix/bulletins-family-188` · **Status: plan only, waiting for the owner. No product code
-changed.** Read at `4f08a018`, which is `origin/main`. One pull request for whatever is approved.
+**Branch:** `fix/bulletins-family-188` · **Status: built, in review. Not merged; the owner
+merges.** Read at `4f08a018`. The owner accepted every recommendation below on 2026-12-23.
 
 ## Verdicts
 
@@ -45,17 +45,17 @@ or "my name"), never a name; the server turns it into text, and refuses a key it
 
 ## Tests that prove it, each seen failing first
 
-- [ ] #120, unit: `getPublicBulletins` returns the Malay; null and whitespace-only Malay return the
+- [x] #120, unit: `getPublicBulletins` returns the Malay; null and whitespace-only Malay return the
       English; one field translated falls back on the other alone.
-- [ ] #120, component, for each layout: Malay notice shows Malay and not its English on the Malay
+- [x] #120, component, for each layout: Malay notice shows Malay and not its English on the Malay
       site; the reverse on the English site; an untranslated notice shows its English on both. The
       image `alt` and video `title` are read from the attribute.
-- [ ] #120, Postgres (`settingsAndContent.postgres.test.ts`, runs only in CI): the round trip reads
+- [ ] #120, Postgres (first run is in CI; `settingsAndContent.postgres.test.ts`, runs only in CI): the round trip reads
       its Malay title through the public feed. No caller there compares the whole public shape.
-- [ ] #115, unit: each team key stores its name; "my name" stores the session's; an unknown key and
+- [x] #115, unit: each team key stores its name; "my name" stores the session's; an unknown key and
       a posted `authorName` never reach the write; an edit with no choice leaves the byline alone.
-- [ ] #115, component: the select's options and default, for a new notice and for an edit.
-- [ ] A build with throwaway secrets still lists `/` and `/bulletins` as static, five minutes.
+- [x] #115, component: the select's options and default, for a new notice and for an edit.
+- [ ] The production build (first run is in CI) still lists `/` and `/bulletins` as static, five minutes.
 
 ## Questions for the owner
 
@@ -99,6 +99,21 @@ or "my name"), never a name; the server turns it into text, and refuses a key it
 One PR. Review at `high`, per `.github/the-code-review-pass.md`: stop at the first counted pass with no
 open Critical or High and every Medium fixed or deferred by the owner. If in-scope findings are not
 falling after two rounds, stop and ask. Anything outside the approved issues goes to `tasks/open/`.
+
+## Review
+
+- **Built:** #120 and #115 as designed. `t` became typed and #123 was settled on `main` meanwhile (#471),
+  as "the language is a choice in the browser", which is what #120 relies on.
+- **Red first:** the Malay cases failed in all three layouts and in the repository, and the byline cases
+  failed in the action and the form. Three mutants are caught: a blank Malay title, "my name" on an
+  edit, and a wrong default team.
+- **Not run here:** `next build` and the Postgres suite. The machine was overloaded and C: nearly full,
+  so `npm ci` hit its 30-minute limit and the tests ran through a link to another worktree's install,
+  which Turbopack does not accept. CI runs both.
+- **Slow, not broken:** under that load 20 unit tests failed and nine component files did not start in
+  the full run. All passed when run again with two workers; six of the files needed longer time limits.
+- **Not done, on purpose:** #116 waits for staff to edit the notices, so its entry stays open with the
+  owner's decision in it. Team names stay English on the Malay site. No migration.
 
 
 # Malay pet ages, and where the language choice lives: #49, #123 (2026-12-23)
