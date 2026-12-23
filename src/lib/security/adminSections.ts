@@ -28,25 +28,26 @@ import { PERMISSIONS, roleHasPermission, type Permission } from "./permissions";
 
 interface AdminSectionDefinition {
   href: `/admin/${string}`;
+  /** One to three words, so the sidebar can be scanned. */
   label: string;
   permissions: readonly Permission[];
 }
 
 /** In navigation order, which is also the order a member's landing section is chosen in. */
 const SECTIONS = [
-  { href: "/admin/pets", label: "Pet Management (CRUD)", permissions: [PERMISSIONS.MANAGE_PETS] },
-  { href: "/admin/applications", label: "Adoption Applications", permissions: [PERMISSIONS.VIEW_APPLICATIONS] },
-  { href: "/admin/faqs", label: "FAQ Knowledge Base", permissions: [PERMISSIONS.MANAGE_CONTENT] },
-  { href: "/admin/transparency", label: "Financial Transparency", permissions: [PERMISSIONS.MANAGE_CONTENT] },
-  { href: "/admin/donations", label: "Payment Reconciliation", permissions: [PERMISSIONS.RECONCILE_SPONSORSHIPS] },
-  { href: "/admin/members", label: "Staff & Permissions", permissions: [PERMISSIONS.MANAGE_MEMBERS] },
-  { href: "/admin/audit", label: "Audit & Security Logs", permissions: [PERMISSIONS.VIEW_AUDIT_LOG] },
+  { href: "/admin/pets", label: "Pets", permissions: [PERMISSIONS.MANAGE_PETS] },
+  { href: "/admin/applications", label: "Applications", permissions: [PERMISSIONS.VIEW_APPLICATIONS] },
+  { href: "/admin/faqs", label: "FAQs", permissions: [PERMISSIONS.MANAGE_CONTENT] },
+  { href: "/admin/transparency", label: "Transparency", permissions: [PERMISSIONS.MANAGE_CONTENT] },
+  { href: "/admin/donations", label: "Donations", permissions: [PERMISSIONS.RECONCILE_SPONSORSHIPS] },
+  { href: "/admin/members", label: "Staff", permissions: [PERMISSIONS.MANAGE_MEMBERS] },
+  { href: "/admin/audit", label: "Audit Log", permissions: [PERMISSIONS.VIEW_AUDIT_LOG] },
   {
     href: "/admin/settings",
-    label: "Shelter Settings",
+    label: "Settings",
     permissions: [PERMISSIONS.MANAGE_SETTINGS, PERMISSIONS.SEND_SHELTER_EMAIL],
   },
-  { href: "/admin/bulletins", label: "Community Bulletins", permissions: [PERMISSIONS.MANAGE_CONTENT] },
+  { href: "/admin/bulletins", label: "Bulletins", permissions: [PERMISSIONS.MANAGE_CONTENT] },
 ] as const satisfies readonly AdminSectionDefinition[];
 
 export type AdminSectionHref = (typeof SECTIONS)[number]["href"];

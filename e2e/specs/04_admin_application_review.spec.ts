@@ -42,7 +42,9 @@ test.describe("admin application review", () => {
     await applications.row(APPLICANT).first().getByTitle(/view full questionnaire/i).click();
 
     const dialog = applications.dialog();
-    await expect(dialog.getByRole("button", { name: /home visit/i })).toBeAttached();
+    const tabs = dialog.getByRole("button", { name: /home visit/i }).locator("..");
+    await expect(tabs).toHaveCSS("overflow-x", "auto");
+    expect(await tabs.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
     // Polled, because the dialog is still opening when its controls are first attached.
     await expect
       .poll(() => dialog.evaluate((element) => element.scrollWidth - element.clientWidth))
