@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Table2, PieChart } from "lucide-react";
 import { AllocationSlice, formatMYR } from "@/lib/domain/transparency";
+import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { categoryVar } from "./palette";
 
@@ -40,7 +41,7 @@ export function ExpenseAllocationChart({ allocation, totalSen }: Props) {
 
   if (allocation.length === 0 || totalSen <= 0) {
     return (
-      <div className="rounded-2xl border border-border bg-background p-8 text-center">
+      <div className="rounded-card bg-work-panel p-8 text-center">
         <p className="text-sm text-muted-foreground">
           {isMs
             ? "Belum ada perbelanjaan diterbitkan untuk tempoh ini."
@@ -60,7 +61,7 @@ export function ExpenseAllocationChart({ allocation, totalSen }: Props) {
       {/* 100% stacked allocation bar. The 2px gaps are surface showing through,
           not strokes — a border around each segment would add non-data ink.
           Hidden from assistive tech: the ranked list and table carry the data. */}
-      <div className="flex w-full gap-[2px] overflow-hidden rounded-md bg-card" aria-hidden="true">
+      <div className="flex w-full gap-[2px] overflow-hidden rounded-md bg-work-ground" aria-hidden="true">
         {allocation.map((slice, idx) => (
           <div
             key={slice.key}
@@ -89,14 +90,14 @@ export function ExpenseAllocationChart({ allocation, totalSen }: Props) {
 
       {/* Ranked breakdown. Doubles as the legend (a swatch beside every name) and
           as the direct-label layer the light-mode contrast relief requires. */}
-      <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
         {allocation.map((slice) => (
           <li
             key={slice.key}
             onMouseEnter={() => setActiveKey(slice.key)}
             onMouseLeave={() => setActiveKey(null)}
-            className={`rounded-2xl border border-border bg-background p-4 transition-colors ${
-              activeKey === slice.key ? "border-foreground/40 bg-muted/40" : ""
+            className={`rounded-card p-5 transition-colors ${
+              activeKey === slice.key ? "bg-accent-subtle-strong" : "bg-work-panel"
             }`}
           >
             <div className="flex items-start justify-between gap-3">
@@ -129,7 +130,7 @@ export function ExpenseAllocationChart({ allocation, totalSen }: Props) {
       </ul>
 
       {showTable && (
-        <div className="overflow-x-auto rounded-2xl border border-border">
+        <div className="relative overflow-x-auto rounded-card bg-work-panel">
           <table className="w-full min-w-[420px] border-collapse text-sm">
             <caption className="sr-only">
               {isMs
@@ -204,11 +205,12 @@ export function ExpenseAllocationChart({ allocation, totalSen }: Props) {
             ? `Dikira daripada ${entryCount} rekod perbelanjaan disahkan · Jumlah ${formatMYR(totalSen)}`
             : `Computed from ${entryCount} verified expense records · Total ${formatMYR(totalSen)}`}
         </span>
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="sm"
           onClick={() => setShowTable((v) => !v)}
           aria-expanded={showTable}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted"
         >
           {showTable ? <PieChart className="size-3.5" /> : <Table2 className="size-3.5" />}
           {showTable
@@ -218,7 +220,7 @@ export function ExpenseAllocationChart({ allocation, totalSen }: Props) {
             : isMs
               ? "Lihat sebagai jadual"
               : "View as table"}
-        </button>
+        </Button>
       </figcaption>
     </figure>
   );

@@ -34,14 +34,14 @@ export function Field({
       </Label>
       {children}
       {hint && <p className="text-xs text-muted-foreground leading-relaxed">{hint}</p>}
-      {error && <p className="text-sm font-medium text-destructive mt-1">{error}</p>}
+      {error && <p role="alert" className="mt-1 text-sm font-medium text-destructive">{error}</p>}
     </div>
   );
 }
 
 /** The one select skin used across the form. */
 export const SELECT_CLASS =
-  "w-full bg-background border border-input px-3.5 py-2.5 text-sm sm:text-base text-foreground focus:outline-hidden focus:ring-2 focus:ring-foreground font-medium rounded-lg";
+  "w-full rounded-md border border-input bg-background px-3.5 py-2.5 text-base font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:text-sm";
 
 export const FIELD_ROW_CLASS = "grid grid-cols-1 sm:grid-cols-2 gap-4";
 

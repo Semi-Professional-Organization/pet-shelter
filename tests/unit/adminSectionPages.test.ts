@@ -93,6 +93,12 @@ async function open(href: AdminSectionHref): Promise<string> {
 
 const sections = ADMIN_SECTIONS.map((section) => section.href);
 
+describe("the sidebar labels", () => {
+  it.each(ADMIN_SECTIONS.map(({ label }) => label))("%s is one to three words", (label) => {
+    expect(label.split(" ").length).toBeLessThanOrEqual(3);
+  });
+});
+
 describe("the section table", () => {
   it("covers exactly the sections in the matrix", () => {
     expect([...sections].sort()).toEqual(Object.keys(OPENS).sort());
