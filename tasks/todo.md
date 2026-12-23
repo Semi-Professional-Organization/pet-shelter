@@ -34,6 +34,11 @@ entries and emails were never made, or that saving again would not make them.
   a test that could not fail on the closed applicants' emails; it now can. Two are left: the pages
   are not refreshed after an unconfirmed save, and scheduling under strict persistence, which was
   already recorded.
+- **Review, pass 2:** the corrections hold; four Low, nothing higher, so the review stopped. Two are
+  loose tests and one is an older fault in the in-memory copy, all three recorded in
+  `tasks/open/the-unconfirmed-save-tests-are-looser-than-they-read.md`. The fourth was the PR
+  description quoting the first wording, now corrected. The gates were run again on the corrected
+  tree: integration is 252, the rest unchanged.
 
 # A decision email goes to the row the save wrote (2026-12-23)
 
