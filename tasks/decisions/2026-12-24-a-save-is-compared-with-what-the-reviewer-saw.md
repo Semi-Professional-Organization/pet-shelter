@@ -21,7 +21,8 @@ was looking at, and `assertAsSeen` in `src/lib/server/applicationRepository.ts` 
   did not answer the save, so it may not answer the list either, and the page would lose the typed text.
 - **An answer lost on the way to the browser** says the change may have been saved and where to look. The
   browser's own "Failed to fetch" is logged, not shown.
-- **What was seen is required.** A page opened before this was deployed is told to reload.
+- **What was seen is required.** A page from before this field, whose request still reaches the action, is told to
+  reload. If the deployment changed the action's id, it gets the text for a lost answer instead.
 
 This replaces "Not covered" in `2026-12-23-a-save-works-from-the-row-its-transaction-read.md`.
 

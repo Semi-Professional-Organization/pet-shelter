@@ -78,6 +78,9 @@ Then D, as one pull request:
   `tasks/open/small-points-left-by-the-check-of-what-a-reviewer-saw.md`.
 - **Review pass 2, on `d4f60055`:** both fixes hold. One new Medium, fixed test first: a status that moved
   while the Schedule tab was open passed as seen. Two Lows joined the same open entry.
+- **Review pass 3, on `24fe877a`:** one Medium, the same fault by another way in: the Home Visit tab hides
+  the status too, and recording a visit there refreshes the list. **Not fixed yet.** Mediums went 3, 1, 1,
+  so work stopped for the owner, as the plan says.
 - **Not covered:** a meeting whose answer was lost and which is scheduled again is noted twice, as before.
   The new message says to check first.
 
@@ -2308,7 +2311,7 @@ entries and emails were never made, or that saving again would not make them.
 - **Not done, on purpose:** the large version, which would check the database and complete the
   steps (`tasks/decisions/2026-12-23-an-unconfirmed-save-tells-the-reviewer-and-completes-nothing.md`).
   The second half of #401, an answer lost between server and browser, needs the board changed and
-  is now `tasks/open/a-lost-answer-to-the-browser-shows-the-browsers-own-error.md`; the board is
+  was #445, settled with #517; the board is
   being moved to new primitives (#420). Under strict persistence, which production does not use,
   scheduling still shows the error's own text; that is already in
   `tasks/open/other-log-lines-print-a-database-errors-own-text.md`.
@@ -2351,7 +2354,7 @@ no email and the reviewer was told to save again.
   addressed from this instance's in-memory copy of the application, not the row the transaction
   read, so a corrected address in the database was ignored. Fixed, with a test where the two
   disagree. Four Low: two became true with the fix, and two are recorded in
-  `tasks/open/a-status-save-reads-this-instances-copy-for-its-audit-entry.md`.
+  #443, since settled.
 - **Review, pass 2:** the fix holds on every path; nothing Medium or above. Three Low, recorded in
   the same entry or corrected in the PR description. The gates were run again on the fixed tree:
   integration is 246, the rest unchanged.
@@ -2912,7 +2915,7 @@ from `tasks/open/HANDOFF-urgent-applications-and-tracking-batch.md` (deleted at 
 - **Round 3:** one finding, concurrent writes to one application's notes losing one of them.
   Traced against `main`: scheduling replaced the notes there, so every interleaving lost as much
   or more; the append adds no loss. Recorded as
-  `tasks/open/two-reviewers-writing-one-application-is-last-write-wins.md`, declined (a refusal
+  #364, declined (a refusal
   path is new behaviour). Rounds 2 and 3: no in-scope correctness finding.
 - **Round 4:** two findings. The decision-email class again, declined as above. A nit: the old
   localStorage copy is cleared only where the adoption form is opened again; the comment said so

@@ -16,5 +16,14 @@
    application". The stored values are shown and saving again works.
 6. **The Schedule tab's advice needs the email box ticked.** It says to save an unsaved message on the
    Review tab first. With the box unticked, a save neither sends the message nor keeps it.
+7. **A page from before a deployment is told its answer was lost.** When the server no longer knows the
+   action, nothing ran and only a reload helps, but the text says the change may have been saved.
+8. **A second try after a lost answer says "No email was sent, because the status did not change".** The
+   first try may have sent one. The text is older than #517.
+9. **A computer whose clock runs fast can have the form's own visit time refused.** Before ten the form
+   offers the present minute, and the server allows no difference.
+10. **Two leftovers in the code.** An invalid home visit request answers with raw validation JSON, which the
+    form cannot cause. The comment on `ApplicationChange.nextStatus` says it is never given an earlier
+    status, and `assertAsSeen` gives it the one the reviewer saw.
 
 **Settles when:** each point is fixed, or the owner declines it here.
