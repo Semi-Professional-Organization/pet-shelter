@@ -155,7 +155,7 @@ export function FaqFormDialog({
           </div>
 
           <div className="border-t border-border pt-5 space-y-4">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <p className="text-sm font-semibold text-muted-foreground">
               Bahasa Malaysia (optional)
             </p>
 

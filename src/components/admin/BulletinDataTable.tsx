@@ -241,7 +241,7 @@ export function BulletinDataTable({ initialBulletins, today }: BulletinDataTable
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search notices…"
-              className="py-2 pl-9"
+              className="pl-9"
               aria-label="Search bulletins"
             />
           </div>
