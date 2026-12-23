@@ -147,6 +147,43 @@ comment about Node in `ci.yml` is out of date too, and changes with #156.
 
 ---
 
+# Donations, receipts and sponsor portal: the family under parent 190 (2026-12-23)
+
+**Branch:** `fix/donations-family-190` · **Status: approved by the owner on 2026-12-23, with all five recommendations.**
+Money logic and donor data: every edit is `sensitive`, so a T3 model at least.
+
+## What was observed (phase 1)
+
+A probe of 21 cases failed on `d4d42e6e` for issues 309 (1), 311 (16), 277 (3) and 310 (1), then was
+removed. The live `/faq` and `/transparency` carry no tax, LHDN or ROS wording (read 2026-12-23).
+The review for issue 132 ran in a fresh context: no Critical or High, one Medium, two Low.
+
+## Plan
+
+- [x] **PR A, donor text (issues 309, 311, 134, 256).** Tests first. The server takes the tier name from
+  the catalogue; one single-line helper, taken out of `normaliseDedication`, covers every
+  interpolated donor value in the three donation emails' text bodies.
+  Ceiling: `validations/donation.ts`, `actions/donations.ts` (pledge), `domain/donationPledge.ts`,
+  `email.ts` (those three mails), `useSponsorshipController.ts`, tests, notes.
+- [ ] **PR B, receipt records and export (issues 310, 277, 278, 132, README part of 238).** Two CSV
+  columns, the source read from `PetSponsorship.receiptNumber`; explicit fields in the three memory
+  branches; one acknowledgement type; comments and a fixture for `uniqueViolation.ts`.
+  Ceiling: no migration, no email change, no admin screen change.
+- [x] Record for later in `tasks/open/`: the sponsorship lane's client tier name, the QR settings
+  screen offering uploads no donor sees, the e2e spec's stale comment (all in PR 354's files); the
+  privacy page's donor NRIC line; newlines in the adoption and caretaker mails.
+
+**Not in scope:** any file on PR 354's list, the `/donate` redesign, issues 312, 338, 170 and 70.
+
+## Review, PR A
+
+- **Seen failing first:** 21 cases, 19 for the emails and 2 for the tier name.
+- **Issue 256** joined PR A when the owner said on 2026-12-23 that it may close. The count and why no
+  redaction is needed: `tasks/decisions/2026-12-23-the-old-audit-rows-hold-no-donor-nric.md`.
+- **Not done, on purpose:** the HTML halves keep the donor's text as typed, because a newline cannot
+  start a row there. Gifts already in the queue keep the tier name they were recorded with. The
+  donation form still sends a tier name, which the server drops: that file is on PR 354's list.
+
 # Adoption application review: the family under #371 (2026-12-23)
 
 **Branch:** `fix/371-application-review` · four batches, one PR each. Applicant records and the audit
