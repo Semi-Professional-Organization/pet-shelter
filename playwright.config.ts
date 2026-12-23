@@ -48,6 +48,8 @@ export default defineConfig({
 
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
+  // A test that passes only on its retry fails the run, so CI shows the flake (#145).
+  failOnFlakyTests: !!process.env.CI,
 
   // One worker: the specs share a single database and a single shelter
   // catalogue, so a parallel admin mutation would change what a public spec
