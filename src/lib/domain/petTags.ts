@@ -11,8 +11,7 @@
  * values (the unused PetTag model).
  */
 export function petTagKey(tag: string): string {
-  // String() keeps a NULL tag element from throwing. The database mapper drops those, but the
-  // browser store does not go through it.
+  // String() keeps a NULL tag element from throwing: the browser store can hold one.
   // \s covers the BOM. \p{Pd} is every Unicode dash and hyphen and \u2212 the minus sign. The
   // rest are the invisible characters Word and web pages paste: soft hyphen, zero-width space
   // and joiners, left-to-right and right-to-left marks, word joiner. Not all of \p{Cf}: that
