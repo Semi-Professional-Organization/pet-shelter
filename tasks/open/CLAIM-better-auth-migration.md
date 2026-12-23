@@ -361,7 +361,8 @@ SURVIVED: none of T1 to T9 fired.
   cookie after the exactness check has refused it; trimming before that check turns one red.
 - **T5:** no authorization test was weakened. Three claims went with what they were about: a sealed cookie
   still working in an outage (inverted, decision 1), the seeded login on an unseeded database, and
-  "reads the user exactly once".
+  "reads the user exactly once". A fourth changed: a tampered or expired cookie on `/admin/members` is
+  still refused, by the page's 401 and no longer by the proxy's redirect to the sign-in form.
 - **T6:** Postgres stopped under the running build. The console and its tabs stayed, each section said it
   could not be loaded, a correct password was answered "unavailable", four public pages answered 200, and
   the same cookie worked again once Postgres did.

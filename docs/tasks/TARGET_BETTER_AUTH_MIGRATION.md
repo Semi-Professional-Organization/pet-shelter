@@ -111,10 +111,14 @@ the sealed-cookie code is deleted here, not in step 5, because nothing calls it 
 1. Set `BETTER_AUTH_SECRET` in Vercel, for production and for preview: two different random values of
    at least 32 characters. Without it the site serves and no member can sign in.
 2. On the branch Vercel previews use, make sure `migration.sql` has run, then run `backfill.sql` and
-   `verify-backfill.sql`. Then try signing in on the pull request's preview.
-3. Just before merging, run `backfill.sql` and `verify-backfill.sql` on production.
-4. Merge.
-5. Once the new build is live and the old one has stopped serving, run both on production again.
+   `verify-backfill.sql`.
+3. Redeploy the pull request's preview, because a build keeps the variables it was built with. Sign in
+   there with a real account: the published passwords are refused. Open `/admin/members`, the one page
+   `proxy.ts` guards as well: a Super Admin sees it, and any other role gets a 403.
+4. Just before merging, run `backfill.sql` and `verify-backfill.sql` on production.
+5. Merge.
+6. Once the new build is live and the old one has stopped serving, run both on production again. With
+   Vercel's Skew Protection on, the old one keeps answering open pages until that window ends.
 
 What later steps and anybody changing sign-in must keep:
 
@@ -132,8 +136,9 @@ Its known limits:
 
 - Signing out while the database is down clears the browser's cookie and leaves the session's row, so a
   copy of that cookie works again until its 24 hours end.
-- When the database hangs rather than refuses, each check waits out the connection timeout, 10 seconds.
-  `/admin/members` checks twice, in the proxy and in the page.
+- When the database cannot be reached and does not refuse either, each check waits out the connection
+  timeout, 10 seconds. `/admin/members` checks twice, in the proxy and in the page. A query on a
+  connection already open has no time limit of ours, as before this.
 - Trying again during an outage uses up the sign-in limits, which are spent before anything is looked up.
 - A member's expired sessions are deleted when they next sign in. Somebody who never returns leaves
   theirs behind.

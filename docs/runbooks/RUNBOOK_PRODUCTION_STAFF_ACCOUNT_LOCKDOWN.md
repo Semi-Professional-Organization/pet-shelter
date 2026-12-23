@@ -27,7 +27,8 @@ Confirmed by the owner, not observed from the repo:
 (`hope_staff_session`) only names it. Delete the row and that browser is signed out on its next
 request, with no redeploy. Suspending a member in the app deletes their rows. Suspending by SQL does
 not, unless the SQL does it too, as B3 does: a suspended member is refused either way, but a row left
-behind works again if the account is reactivated within 24 hours of that sign-in.
+behind works again if SQL reactivates the account within 24 hours of that sign-in. Reactivating in the
+app deletes the rows too.
 
 To sign one person out (**suspend them first**, or they can sign in again):
 
