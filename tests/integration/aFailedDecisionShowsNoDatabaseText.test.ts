@@ -22,7 +22,7 @@ import { scheduleApplicationInterview, updateApplicationStatus } from "@/actions
  */
 const NOTES = "Applicant disclosed a past eviction.";
 const UNCONFIRMED =
-  "We could not confirm that this change was saved. Reload the page and check the application before trying again.";
+  "We could not confirm that this change was saved. Copy any notes you typed, then reload the page and check the application before trying again.";
 
 const UNDER_REVIEW = makeDbApplication({ id: "itest-refused", petId: null, status: "UNDER_REVIEW" });
 
@@ -138,11 +138,10 @@ describe("the other answers to a status save", () => {
     const { success, error } = await save({ applicantMessage: "x".repeat(2001) });
 
     expect(success).toBe(false);
-    expect(error).toMatch(/2000/);
-    expect(error).not.toMatch(/[[{]/);
+    expect(error).toBe("The message to the applicant can be at most 2000 characters.");
   });
 
-  it("covers scheduling a meet and greet, which saves through the same write", async () => {
+  it("covers scheduling a meet and greet in production's persistence, through the same write", async () => {
     vi.stubEnv("STRICT_PERSISTENCE", "false");
     vi.stubEnv("DATABASE_URL", "postgresql://nobody:nothing@127.0.0.1:1/none");
     refuseTheWrite();

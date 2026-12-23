@@ -39,6 +39,12 @@ line is worth a look at what staff lose when the message goes.
 - `src/actions/sponsorships.ts`: the public sponsorship summary's fallback.
 - `src/lib/security/sharedRateLimit.ts`: a rate limit that could not be read. Its key is hashed.
 
+Checked, and cannot receive a database error: the failed email to a closed applicant
+(`src/actions/applications.ts`), the caretaker question (`src/actions/sponsors.ts`), the revalidation
+line in `bulletins.ts`, the refused `after()` in `src/lib/domain/auditLog.ts`, and the two in
+`src/app/api/upload/route.ts`. Browser-side `console` calls see only what an action returned or
+Next.js masked.
+
 ## Actions that return `err.message` to the browser
 
 Saving an application's status no longer does: it answers with its own refusals or one fixed
