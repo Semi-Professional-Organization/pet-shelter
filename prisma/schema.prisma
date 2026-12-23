@@ -1151,10 +1151,10 @@ model Bulletin {
   isPinned    Boolean @default(false)
   isPublished Boolean @default(true)
 
-  /// Byline shown on the card. A point-in-time snapshot of the editor's display
-  /// name at the moment of writing, captured by the action from the verified
-  /// session — never accepted from the form, which would let any CONTENT_EDITOR
-  /// publish under another person's name.
+  /// Byline shown on the card: a team from src/lib/domain/bulletinBylines.ts, or
+  /// the editor's display name as it was at the moment of writing, taken from the
+  /// verified session. The form sends a choice, never a name, which would let any
+  /// CONTENT_EDITOR publish under another person's.
   ///
   /// Denormalised on purpose, in the same way AdoptionApplication.petName is: the
   /// byline on a published notice must survive the staff member's row being

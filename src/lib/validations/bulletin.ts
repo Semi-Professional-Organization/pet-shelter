@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { BULLETIN_TEAMS } from "@/lib/domain/bulletinBylines";
 import { isIsoDate } from "@/lib/domain/transparency";
 
 import {
@@ -96,11 +97,10 @@ const EMBED_HOST_MESSAGE =
 /**
  * Payload accepted by the admin create/update actions.
  *
- * Note what is NOT here: `authorName`. The byline is taken from the verified
- * session by the action, never from the form — otherwise any CONTENT_EDITOR
- * could publish a notice under a colleague's name, or under "Veterinary Team"
- * without being on it. `id`, `createdAt` and `updatedAt` are likewise the
- * database's to set.
+ * Note what is NOT here: `authorName`. The form chooses a `byline` from a fixed
+ * list and the server works out the name, so no CONTENT_EDITOR can publish under
+ * a colleague's. Any editor may sign as any team; the audit log records who
+ * posted. `id`, `createdAt` and `updatedAt` are likewise the database's to set.
  *
  * Malay fields are optional: staff may publish an English notice and translate
  * it later. Until they do, the Malay site shows the English.
@@ -121,6 +121,12 @@ export const bulletinFormSchema = z
       .max(5000, "Content is too long (maximum 5,000 characters)"),
     titleMs: optionalText(200, "Malay title"),
     contentMs: optionalText(5000, "Malay content"),
+    /** Empty is what the edit form sends for "keep the byline it has". */
+    byline: z
+      .enum([...BULLETIN_TEAMS, "self"])
+      .optional()
+      .or(z.literal(""))
+      .transform((v) => v || undefined),
     mediaType: bulletinMediaTypeSchema.default("none"),
     mediaUrl: optionalUrl(),
     videoEmbedUrl: optionalUrl(),

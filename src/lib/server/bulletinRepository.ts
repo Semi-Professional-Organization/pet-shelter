@@ -19,6 +19,7 @@ import {
   BULLETIN_TARGET_PAGES,
   BulletinFormValues,
 } from "@/lib/validations/bulletin";
+import { bylineForEdit, bylineForNewNotice } from "@/lib/domain/bulletinBylines";
 import { toPublicEmbedUrl, toPublicMediaUrl } from "@/lib/domain/bulletinMedia";
 import {
   BULLETIN_FEED_ORDER_BY,
@@ -430,10 +431,9 @@ function auditableState(record: BulletinRecord) {
 /**
  * The fields an editor controls, shared by create and update.
  *
- * `authorName` is deliberately NOT here: a create takes it from the acting
- * session, an update must leave it alone, and neither may take it from the
- * form. Keeping it out of the shared shape means a future field cannot pick up
- * the byline by accident.
+ * `authorName` is deliberately NOT here: a create and an update work it out by
+ * different rules, both in `@/lib/domain/bulletinBylines`, and neither may take
+ * a name from the form.
  */
 function editablePayload(values: BulletinFormValues) {
   return {
@@ -459,14 +459,8 @@ export async function insertServerBulletin(
   values: BulletinFormValues,
   actor: SessionUser
 ): Promise<BulletinRecord> {
-  // The byline is the actor's, never the form's. See bulletinFormSchema.
-  //
-  // It falls back to the shelter, not to `actor.email`: the byline is rendered
-  // on three public, cached, crawlable pages, and an address there is an
-  // address published. A member without a display name is an edge case the
-  // byline should survive quietly, not one that leaks.
   const created = await prisma.bulletin.create({
-    data: { ...editablePayload(values), authorName: actor.name?.trim() || "Shelter Team" },
+    data: { ...editablePayload(values), authorName: bylineForNewNotice(values.byline, actor.name) },
   });
   const record = mapDbBulletin(created);
 
@@ -483,6 +477,9 @@ export async function insertServerBulletin(
       title: record.title,
       isPublished: record.isPublished,
       isPinned: record.isPinned,
+      // Beside `actorId`: the public byline may be a team, so this is what
+      // links the name on the page to the person who posted it.
+      authorName: record.authorName,
     },
   });
 
@@ -498,11 +495,14 @@ export async function updateServerBulletin(
   if (!existing) return null;
 
   const before = mapDbBulletin(existing);
-  // `authorName` is omitted: an edit does not reassign the byline, so correcting
-  // a colleague's typo does not silently put your name on their notice.
+  // Absent unless the editor moved the notice to a team.
+  const authorName = bylineForEdit(values.byline);
   // Null if someone else deleted it between the read above and this write.
   const updated = await orNullIfMissing(() =>
-    prisma.bulletin.update({ where: { id }, data: editablePayload(values) })
+    prisma.bulletin.update({
+      where: { id },
+      data: { ...editablePayload(values), ...(authorName ? { authorName } : {}) },
+    })
   );
   if (!updated) return null;
   const record = mapDbBulletin(updated);

@@ -201,6 +201,7 @@ describe("Bulletin Postgres CRUD round-trip", () => {
         targetPage: "home",
         title: `Bulletin ${PROBE_MARKER}`,
         content: "Body for PostgreSQL bulletin round-trip test.",
+        byline: "self",
         titleMs: "",
         contentMs: "",
         mediaType: "none",
@@ -238,6 +239,8 @@ describe("Bulletin Postgres CRUD round-trip", () => {
         content: "Updated body for PostgreSQL bulletin round-trip test.",
         titleMs: `Buletin ${PROBE_MARKER}`,
         contentMs: "Isi notis untuk ujian PostgreSQL.",
+        // No choice, so the edit leaves the byline the notice was posted with.
+        byline: undefined,
         mediaType: "none",
         mediaUrl: "",
         videoEmbedUrl: "",
