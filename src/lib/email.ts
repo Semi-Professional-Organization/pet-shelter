@@ -46,12 +46,25 @@ function getTrackingUrl(appId: string, email: string): string {
  * the route has left, and a provider that takes the connection and never answers would hold it
  * until the platform stops the function, leaving neither EMAIL_SENT nor EMAIL_FAILED (#381).
  *
- * ceiling: one limit for every send, sized to fit a route with no `maxDuration` of its own, which
- * is believed to get ten seconds on the current plan; that figure was not measured. An approval
- * sends several emails at once, so they share this limit and do not add up. Raise it only together
- * with the shortest route budget.
+ * ceiling: a limit for each send, not for a route, so sends made one after another add up. Vercel
+ * documents 300 seconds for a route that sets no `maxDuration` (Fluid compute, read 2026-12-23; not
+ * checked for this project), and the admin pages set 60. Why no deadline is shared by a whole route:
+ * tasks/decisions/2026-12-24-each-email-send-has-a-limit-and-a-route-has-none.md.
  */
 export const EMAIL_SEND_TIMEOUT_MS = 8_000;
+
+/**
+ * The provider's id for an email it accepted, or undefined when its answer stalled or made no sense.
+ * Never throws: the email is on its way by then, and calling it failed invites a second copy.
+ */
+async function readMessageId(accepted: Response): Promise<string | undefined> {
+  try {
+    const data = await accepted.json();
+    return data?.id || undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Deliverability-Optimized Transactional Email Dispatcher.
@@ -151,7 +164,7 @@ async function sendRawEmail({
     });
 
     if (!res.ok) {
-      const errText = await res.text();
+      const errText = await res.text().catch(() => "the provider's explanation could not be read");
       console.error("[Email Dispatch Error]", res.status, errText);
 
       recordAuditLog({
@@ -172,7 +185,7 @@ async function sendRawEmail({
       return { success: false, error: `HTTP ${res.status}: ${errText}` };
     }
 
-    const data = await res.json();
+    const messageId = await readMessageId(res);
 
     recordAuditLog({
       actorId: "system_mailer",
@@ -185,12 +198,13 @@ async function sendRawEmail({
         template,
         recipient: primaryRecipient,
         subject,
-        messageId: data.id,
+        messageId,
         simulated: false,
+        ...(messageId ? {} : { note: "The provider accepted this email, but its id could not be read." }),
       },
     });
 
-    return { success: true, messageId: data.id };
+    return { success: true, messageId };
   } catch (err: unknown) {
     const errorMsg = limit.signal.aborted
       ? `No answer from the email provider within ${EMAIL_SEND_TIMEOUT_MS / 1000} seconds`
