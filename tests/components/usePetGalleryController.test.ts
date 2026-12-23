@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import type { Pet } from "@/types/pet";
 import { routerMock, setMockLocation } from "../setup/nextMocks";
@@ -15,9 +15,10 @@ import { GALLERY_PETS, ARCHIVED_PET_ID } from "./support/galleryPopulation";
  * the query string and the derived collections, and reading them off the DOM would test the
  * gallery's rendering as much as the controller's logic.
  *
- * `next/navigation` is not mocked here. `tests/setup/nextMocks.ts` already supplies
- * `useRouter`/`usePathname`/`useSearchParams` and clears the router spies before every test,
- * so a local `vi.mock` would be a second, drifting copy of the harness.
+ * `next/navigation` is not mocked here. `tests/setup/nextMocks.ts` already supplies it, and feeds
+ * `window.history` back into `useSearchParams` as Next does, so these tests can assert the address
+ * bar and what the hook reads from it next. What only a browser can show — real typing speed, no
+ * request to the server, the back button — is `e2e/specs/06_gallery_filters_url_state.spec.ts`.
  */
 
 /**
@@ -33,6 +34,7 @@ vi.mock("@/lib/client/petStore", () => ({
 }));
 
 import { usePetGalleryController } from "@/hooks/usePetGalleryController";
+import { useLocalPetFilters, useUrlPetFilters } from "@/hooks/usePetGalleryFilters";
 
 const PATHNAME = "/pets";
 
@@ -44,20 +46,29 @@ interface RenderOptions {
   initialPets?: Pet[];
 }
 
-function renderController({ search = "", initialPets = GALLERY_PETS, ...props }: RenderOptions = {}) {
+function renderController({
+  search = "",
+  initialPets = GALLERY_PETS,
+  syncUrl = true,
+  featuredOnly,
+}: RenderOptions = {}) {
   setMockLocation(PATHNAME, search);
-  return renderHook(() => usePetGalleryController({ initialPets, ...props }));
+  // The choice `PetGallery` makes between its two filter homes.
+  const useFilterState = syncUrl ? useUrlPetFilters : useLocalPetFilters;
+  return renderHook(() =>
+    usePetGalleryController({ initialPets, featuredOnly, filterState: useFilterState() })
+  );
 }
 
-/** The href handed to the nth `router.replace`, defaulting to the only expected one. */
-function replacedHref(call = 0): string {
-  return routerMock.replace.mock.calls[call]?.[0] as string;
-}
+/** What the address bar holds now, without the origin. */
+const addressBar = () => window.location.pathname + window.location.search;
 
-/** The nth replace's query string, parsed — order of parameters is not a contract. */
-function replacedQuery(call = 0): URLSearchParams {
-  return new URLSearchParams(replacedHref(call).split("?")[1] ?? "");
-}
+/** The address bar's query string, parsed — order of parameters is not a contract. */
+const addressQuery = () => new URLSearchParams(window.location.search);
+
+/** Counts writes to the address bar from here on; arranging a location is not one of them. */
+const spyOnWrites = () => vi.spyOn(window.history, "replaceState");
+afterEach(() => vi.restoreAllMocks());
 
 const idsOf = (pets: readonly Pet[]) => pets.map((pet) => pet.id);
 
@@ -90,7 +101,7 @@ describe("usePetGalleryController", () => {
       petStore.pets = GALLERY_PETS;
       setMockLocation(PATHNAME);
 
-      const { result } = renderHook(() => usePetGalleryController());
+      const { result } = renderHook(() => usePetGalleryController({ filterState: useUrlPetFilters() }));
 
       expect(idsOf(result.current.state.pets)).toEqual(idsOf(GALLERY_PETS));
     });
@@ -127,14 +138,48 @@ describe("usePetGalleryController", () => {
       expect(result.current.state).toMatchObject(NEUTRAL_FILTER_STATE);
     });
 
-    it("writes a filter change to the URL without scrolling the page", () => {
+    it("writes a filter change to the URL, and reads it back, without a navigation", () => {
       const { result } = renderController();
+      const historyLength = window.history.length;
 
       act(() => result.current.handlers.setSelectedSpecies("cat"));
 
-      // `scroll: false` is what keeps a filter change from throwing the visitor back to the
-      // top of the grid they were reading.
-      expect(routerMock.replace).toHaveBeenCalledWith("/pets?species=cat", { scroll: false });
+      expect(addressBar()).toBe("/pets?species=cat");
+      expect(result.current.state.selectedSpecies).toBe("cat");
+      expect(idsOf(result.current.state.filteredPets)).toEqual(["gallery-milo", "gallery-nala"]);
+      // A router navigation would render `/pets` on the server again and scroll to the top; a
+      // pushed entry would put a filter between the visitor and the page they came from.
+      expect(routerMock.replace).not.toHaveBeenCalled();
+      expect(routerMock.push).not.toHaveBeenCalled();
+      expect(window.history.length).toBe(historyLength);
+    });
+
+    it("applies two changes made in the same tick, in the URL and on screen", () => {
+      const { result } = renderController();
+
+      // Both handlers come from one render. Each used to build its URL from that render's query,
+      // so the second wrote over the first.
+      act(() => {
+        result.current.handlers.setSelectedGender("Female");
+        result.current.handlers.setSelectedSpecies("dog");
+      });
+
+      expect(addressQuery().get("gender")).toBe("Female");
+      expect(addressQuery().get("species")).toBe("dog");
+      expect(result.current.state).toMatchObject({ selectedGender: "Female", selectedSpecies: "dog" });
+      expect(idsOf(result.current.state.filteredPets)).toEqual(["gallery-luna", "gallery-cleo"]);
+    });
+
+    it("follows a navigation it did not make, after writing one of its own", () => {
+      const { result } = renderController();
+      act(() => result.current.handlers.setSelectedSpecies("cat"));
+
+      // The back button, or a link to `/pets` while standing on it: the query changes and no
+      // handler runs.
+      act(() => setMockLocation(PATHNAME, "track=alumni"));
+
+      expect(result.current.state).toMatchObject({ selectedSpecies: "all", selectedTrack: "alumni" });
+      expect(idsOf(result.current.state.filteredPets)).toEqual(["gallery-cleo"]);
     });
 
     it("preserves query parameters it does not own", () => {
@@ -144,8 +189,8 @@ describe("usePetGalleryController", () => {
 
       // The gallery is not the only thing reading this URL; dropping foreign keys on every
       // filter change would silently break campaign attribution.
-      expect(replacedQuery().get("utm_source")).toBe("poster");
-      expect(replacedQuery().get("size")).toBe("Large");
+      expect(addressQuery().get("utm_source")).toBe("poster");
+      expect(addressQuery().get("size")).toBe("Large");
     });
   });
 
@@ -181,7 +226,7 @@ describe("usePetGalleryController", () => {
     });
 
     it("never touches the address bar, for any handler", () => {
-      const { result } = renderController({ syncUrl: false });
+      const { result } = renderController({ syncUrl: false, search: "utm_source=poster" });
       const { handlers } = result.current;
 
       act(() => {
@@ -192,12 +237,13 @@ describe("usePetGalleryController", () => {
         handlers.setSelectedSize("Small");
         handlers.setSelectedStatus("Available");
         handlers.setSelectedTrack("adoptable");
-        handlers.handleResetFilters();
       });
 
-      // The home page mounts this gallery; a `router.replace` there would rewrite the URL
-      // under a visitor who never asked to filter anything.
-      expect(routerMock.replace).not.toHaveBeenCalled();
+      // The home page mounts this gallery; a write there would rewrite the URL under a visitor
+      // who never asked to filter anything.
+      expect(addressBar()).toBe("/pets?utm_source=poster");
+      act(() => handlers.handleResetFilters());
+      expect(addressBar()).toBe("/pets?utm_source=poster");
     });
 
     it("applies filter changes to local state instead", () => {
@@ -231,22 +277,17 @@ describe("usePetGalleryController", () => {
     });
   });
 
-  describe("one history entry per interaction", () => {
-    /**
-     * The reason `updateFilters` takes a partial record instead of a single key. Two
-     * `router.replace` calls in one tick would each be built from the same pre-change
-     * `searchParams` snapshot, so the second would overwrite the first and one of the two
-     * changes — most likely the status clear — would be silently dropped.
-     */
-    it("sets the track and clears the status in a single replace", () => {
+  describe("one write per interaction", () => {
+    it("sets the track and clears a status it does not hold in a single write", () => {
       const { result } = renderController({ search: "status=Pending&species=dog" });
+      const writes = spyOnWrites();
 
       act(() => result.current.handlers.setSelectedTrack("rehabilitation"));
 
-      expect(routerMock.replace).toHaveBeenCalledTimes(1);
-      expect(replacedQuery().get("track")).toBe("rehabilitation");
-      expect(replacedQuery().has("status")).toBe(false);
-      expect(replacedQuery().get("species")).toBe("dog");
+      expect(writes).toHaveBeenCalledTimes(1);
+      expect(addressQuery().get("track")).toBe("rehabilitation");
+      expect(addressQuery().has("status")).toBe(false);
+      expect(addressQuery().get("species")).toBe("dog");
     });
 
     it("clears a status that no longer exists under the new track", () => {
@@ -256,7 +297,7 @@ describe("usePetGalleryController", () => {
 
       act(() => result.current.handlers.setSelectedTrack("alumni"));
 
-      expect(replacedHref()).toBe("/pets?track=alumni");
+      expect(addressBar()).toBe("/pets?track=alumni");
     });
 
     it("keeps the status when widening to all tracks", () => {
@@ -264,29 +305,51 @@ describe("usePetGalleryController", () => {
       // "and throw away the status I picked" — the widening control silently narrowed nothing
       // and forgot a choice instead.
       const { result } = renderController({ search: "track=adoptable&status=Pending&species=dog" });
+      const writes = spyOnWrites();
 
       act(() => result.current.handlers.setSelectedTrack("all"));
 
-      expect(routerMock.replace).toHaveBeenCalledTimes(1);
-      expect(replacedQuery().has("track")).toBe(false);
-      expect(replacedQuery().get("status")).toBe("Pending");
-      expect(replacedQuery().get("species")).toBe("dog");
+      expect(writes).toHaveBeenCalledTimes(1);
+      expect(addressQuery().has("track")).toBe(false);
+      expect(addressQuery().get("status")).toBe("Pending");
+      expect(addressQuery().get("species")).toBe("dog");
     });
 
     it("keeps the status when switching to the track it belongs to", () => {
       // Arriving from All onto Pending's own track leaves the grid exactly as filtered as
       // before; the status is still one of that tab's options, so there is nothing to clear.
       const { result } = renderController({ search: "status=Pending" });
+      const writes = spyOnWrites();
 
       act(() => result.current.handlers.setSelectedTrack("adoptable"));
 
-      expect(routerMock.replace).toHaveBeenCalledTimes(1);
-      expect(replacedQuery().get("track")).toBe("adoptable");
-      expect(replacedQuery().get("status")).toBe("Pending");
+      expect(writes).toHaveBeenCalledTimes(1);
+      expect(addressQuery().get("track")).toBe("adoptable");
+      expect(addressQuery().get("status")).toBe("Pending");
     });
   });
 
   describe("query-string hygiene", () => {
+    it.each([
+      ["species", "Dog"],
+      ["gender", "female"],
+      ["ageCategory", "Puppy"],
+      ["size", "small"],
+      ["status", "available"],
+      ["track", "Adoptable"],
+      ["type", "rehoming"],
+    ])("does not carry the unrecognised %s value %j into the next URL", (key, value) => {
+      const { result } = renderController({ search: `${key}=${value}&utm_source=poster` });
+
+      act(() => result.current.handlers.setSearchQuery("luna"));
+
+      // Nothing was filtering on it and Reset was hidden, yet every link the visitor went on to
+      // share carried it. A parameter the gallery does not own is not its to clean up.
+      expect(addressQuery().has(key)).toBe(false);
+      expect(addressQuery().get("utm_source")).toBe("poster");
+      expect(addressQuery().get("search")).toBe("luna");
+    });
+
     it("deletes a filter returned to its default rather than writing it out", () => {
       const { result } = renderController({ search: "species=dog&size=Small" });
 
@@ -294,8 +357,8 @@ describe("usePetGalleryController", () => {
 
       // `?species=all` is noise in a shared link and would make `hasActiveFilters` the only
       // thing standing between the reset button and a URL that never empties.
-      expect(replacedQuery().has("species")).toBe(false);
-      expect(replacedQuery().get("size")).toBe("Small");
+      expect(addressQuery().has("species")).toBe(false);
+      expect(addressQuery().get("size")).toBe("Small");
     });
 
     it("drops the question mark entirely when the last filter clears", () => {
@@ -303,7 +366,7 @@ describe("usePetGalleryController", () => {
 
       act(() => result.current.handlers.setSelectedSpecies("all"));
 
-      expect(replacedHref()).toBe("/pets");
+      expect(addressBar()).toBe("/pets");
     });
 
     it.each([
@@ -316,7 +379,8 @@ describe("usePetGalleryController", () => {
 
       // The search box reads its value back from the URL. Trimmed on write, the space just
       // typed vanished on the next render, so "golden retriever" could not be entered at all.
-      expect(replacedHref()).toBe(href);
+      expect(addressBar()).toBe(href);
+      expect(result.current.state.searchQuery).toBe(typed);
     });
 
     it("reads a typed space back unchanged while matching on the trimmed query", () => {
@@ -335,7 +399,7 @@ describe("usePetGalleryController", () => {
 
       act(() => result.current.handlers.setSearchQuery("   "));
 
-      expect(replacedHref()).toBe("/pets");
+      expect(addressBar()).toBe("/pets");
     });
   });
 
@@ -357,6 +421,27 @@ describe("usePetGalleryController", () => {
       expect(state.statusOptions.map((option) => option.value)).toContain(state.selectedStatus);
       expect(idsOf(state.filteredPets)).toEqual(["gallery-milo", "gallery-nala"]);
       expect(state.hasActiveFilters).toBe(true);
+    });
+
+    it.each(["track=rehabilitation&status=Pending", "status=Adopted&track=adoptable"])(
+      "drops a status the link's track does not hold: %s",
+      (search) => {
+        const { result } = renderController({ search });
+        const { state } = result.current;
+
+        // Each value is real, and no animal can have both. The rule is the one a track switch
+        // follows, so a link cannot reach an empty grid the controls refuse to lead to.
+        expect(state.selectedStatus).toBe("all");
+        expect(state.selectedTrack).not.toBe("all");
+        expect(state.filteredPets).toHaveLength(2);
+      }
+    );
+
+    it("keeps a status in the track that holds it", () => {
+      const { result } = renderController({ search: "track=rehabilitation&status=Rehabilitation" });
+
+      expect(result.current.state.selectedStatus).toBe("In Rehabilitation");
+      expect(result.current.state.selectedTrack).toBe("rehabilitation");
     });
 
     it.each([["available"], ["Fostered"]])(
@@ -440,21 +525,23 @@ describe("usePetGalleryController", () => {
   });
 
   describe("handleResetFilters in URL mode", () => {
-    it("clears every filter it owns in a single replace", () => {
+    it("clears every filter it owns in a single write", () => {
       const { result } = renderController({
         search: "search=Luna&species=dog&gender=Female&size=Small&status=Available&track=adoptable",
       });
+      const writes = spyOnWrites();
 
       act(() => result.current.handlers.handleResetFilters());
 
-      expect(routerMock.replace).toHaveBeenCalledTimes(1);
-      expect(replacedHref()).toBe("/pets");
-      expect(replacedHref()).not.toContain("?");
+      expect(writes).toHaveBeenCalledTimes(1);
+      expect(addressBar()).toBe("/pets");
+      expect(result.current.state).toMatchObject(NEUTRAL_FILTER_STATE);
+      expect(idsOf(result.current.state.filteredPets)).toEqual(PUBLIC_IDS);
     });
 
     it("keeps query parameters the gallery does not own", () => {
-      // Reset used to `router.replace(pathname)`, which threw away `utm_source` and anything
-      // else riding along — so the one control that says "show me everything" also detached
+      // Reset used to replace the URL with a bare pathname, which threw away `utm_source` and
+      // anything else riding along — so the one control that says "show me everything" also detached
       // the visit from the campaign that brought it, while every other filter interaction
       // preserved it. Found by review after this suite pinned the preservation rule for
       // `updateFilters` but not for reset.
@@ -464,7 +551,7 @@ describe("usePetGalleryController", () => {
 
       act(() => result.current.handlers.handleResetFilters());
 
-      const href = replacedHref();
+      const href = addressBar();
       expect(href).toContain("utm_source=newsletter");
       expect(href).toContain("ref=poster");
       expect(href).not.toContain("species=");
@@ -551,6 +638,20 @@ describe("usePetGalleryController", () => {
         alumni: 1,
       });
       expect(idsOf(result.current.state.filteredPets)).toEqual(["gallery-cleo"]);
+    });
+
+    it("ignores the status filter, so the tabs that lead out of it stay on screen", () => {
+      // Intended, not an oversight: "All" reads 5 over a grid of 1. Counting only Pending animals
+      // would empty and hide every other tab, and a visitor with a status picked could not leave
+      // its track. `tasks/decisions/2026-12-23-gallery-tab-counts-stay-per-track.md`.
+      const { result } = renderController({ search: "status=Pending" });
+
+      expect(idsOf(result.current.state.filteredPets)).toEqual(["gallery-rex"]);
+      expect(countsOf(result.current.state.trackOptions)).toEqual({
+        adoptable: 2,
+        rehabilitation: 2,
+        alumni: 1,
+      });
     });
 
     it("drops a track nobody is in", () => {
