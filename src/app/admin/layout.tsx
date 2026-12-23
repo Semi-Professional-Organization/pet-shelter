@@ -58,7 +58,7 @@ export default function AdminLayout({
     syncWithServer: !isPublicAdminRoute,
   });
   const [volunteerResponsesUrl, setVolunteerResponsesUrl] = useState("");
-  const [isSigningOut, setIsSigningOut] = useState(false);
+  const [signOutState, setSignOutState] = useState<"idle" | "pending" | "failed">("idle");
 
   // Volunteer intake lives in an external Google Form; whoever reviews
   // applications gets a direct shortcut to its responses sheet. Expressed as the
@@ -193,20 +193,26 @@ export default function AdminLayout({
           <Button
             variant="outline"
             size="xs"
-            disabled={isSigningOut}
+            disabled={signOutState === "pending"}
             // The browser holds its cookie until the server answers, so the sign-in form waits for that:
             // the redirect above follows from nobody being signed in.
-            onClick={() => {
-              setIsSigningOut(true);
-              void logout();
+            onClick={async () => {
+              setSignOutState("pending");
+              setSignOutState((await logout()) ? "idle" : "failed");
             }}
             className="text-xs gap-1 font-semibold text-destructive hover:text-destructive"
           >
             <LogOut className="size-3" />
-            {isSigningOut ? "Signing Out..." : "Sign Out"}
+            {signOutState === "pending" ? "Signing Out..." : "Sign Out"}
           </Button>
         </div>
       </header>
+
+      {signOutState === "failed" && (
+        <p role="alert" className="border-b border-destructive/30 bg-destructive/10 px-6 sm:px-8 py-3 text-xs text-destructive">
+          We could not confirm the sign-out. You may still be signed in, so please try again.
+        </p>
+      )}
 
       {/* Navigation Tabs Bar */}
       <div className="border-b border-border bg-muted/30 px-6 sm:px-8">

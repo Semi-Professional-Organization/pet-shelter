@@ -42,8 +42,8 @@ test("signs in through the form, opens the members page, and signing out ends th
 
   await page.getByRole("button", { name: "Sign Out" }).click();
   await expect(page).toHaveURL(/\/admin\/login$/);
-  // The page changes before the sign-out has been answered.
-  await expect.poll(() => sessionCookie(context)).toBeUndefined();
+  // At once, not in time: the sign-in form says it is safe to walk away.
+  expect(await sessionCookie(context)).toBeUndefined();
 
   expect(await sendsMembersPage(copy)).toBe(false);
   const copyPage = await copy.newPage();

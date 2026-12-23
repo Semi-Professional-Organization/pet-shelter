@@ -86,11 +86,11 @@ function AcceptInvitationForm() {
       >
         <CheckCircle2 className="size-4 shrink-0 mt-0.5" />
         <span>
-          Your account is active, but we could not sign you in just now.{" "}
+          Your password is set, but we could not sign you in just now.{" "}
           <Link href="/admin/login" className="underline">
             Sign in
           </Link>{" "}
-          with the password you chose.
+          with it to continue.
         </span>
       </div>
     );

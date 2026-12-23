@@ -62,11 +62,14 @@ describe("the console when the session check fails and the browser knows nobody"
  * on a shared computer they may walk away, and leaves the next person signed in as them.
  */
 describe("signing out during an outage", () => {
-  it("keeps the console until the server has answered, then goes to the sign-in form", async () => {
+  beforeEach(() => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     setMockLocation("/admin/pets");
     cacheUser({ id: "usr-1", email: "member@shelter.example", name: "Member", role: "ADMIN" });
     actions.getCurrentUserAction.mockReset().mockRejectedValue(new Error("masked"));
+  });
+
+  it("keeps the console until the server has answered, then goes to the sign-in form", async () => {
     let answer!: (value: { success: boolean }) => void;
     actions.logoutAction.mockReset().mockReturnValue(new Promise((resolve) => (answer = resolve)));
     show();
@@ -81,5 +84,19 @@ describe("signing out during an outage", () => {
     expect(routerMock.push).toHaveBeenCalledWith("/admin/login");
     // It would say "You have not been signed out".
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("keeps the console and says so when no answer comes", async () => {
+    // The network dropped, or a deploy retired the page's action. The cookie is still in the browser.
+    actions.logoutAction.mockReset().mockRejectedValue(new Error("Failed to fetch"));
+    show();
+
+    await setupUser().click(await screen.findByRole("button", { name: "Sign Out" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("You may still be signed in");
+    expect(screen.getByText("section")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign Out" })).toBeEnabled();
+    await act(async () => {});
+    expect(routerMock.push).not.toHaveBeenCalled();
   });
 });

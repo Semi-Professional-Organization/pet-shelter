@@ -832,14 +832,14 @@ describe("Member administration actions", () => {
     });
 
     // Somebody else changed it after this administrator's page was loaded.
-    it.each(["ACTIVE", "SUSPENDED"] as const)("changes nothing for a member who is already %s", async (status) => {
-      const target = addUser({ id: "usr-s4", email: "s4@hopeforstrays.org", status });
+    it("changes nothing when it reactivates a member who is already active", async () => {
+      const target = addUser({ id: "usr-s4", email: "s4@hopeforstrays.org", status: "ACTIVE" });
       const session = { token: "laptop", userId: target.id };
       h.sessions.push(session);
 
-      const res = await toggleMemberStatus(target.id, status);
+      const res = await toggleMemberStatus(target.id, "ACTIVE");
 
-      expect(res).toMatchObject({ success: true, data: { id: target.id, status } });
+      expect(res).toMatchObject({ success: true, data: { id: target.id, status: "ACTIVE" } });
       expect(h.sessions).toEqual([session]);
       expect(h.updates).toEqual([]);
       expect(h.auditLogs).toEqual([]);
@@ -849,7 +849,9 @@ describe("Member administration actions", () => {
     it.each([
       { from: "ACTIVE", to: "SUSPENDED" },
       { from: "SUSPENDED", to: "ACTIVE" },
-    ] as const)("ends every session of the member with the write that makes them $to", async ({ from, to }) => {
+      // A suspension made by hand in SQL can leave a session behind it.
+      { from: "SUSPENDED", to: "SUSPENDED" },
+    ] as const)("ends every session with the write that makes a member $to who was $from", async ({ from, to }) => {
       const target = addUser({ id: "usr-s3", email: "s3@hopeforstrays.org", status: from });
       const bystander = { token: "someone-else", userId: superAdmin.id };
       h.sessions.push({ token: "laptop", userId: target.id }, bystander, { token: "phone", userId: target.id });

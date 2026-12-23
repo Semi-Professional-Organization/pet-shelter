@@ -158,6 +158,7 @@ export function useAdminAuth({ syncWithServer = true }: { syncWithServer?: boole
       try {
         const res = await getCurrentUserAction();
         if (mounted) {
+          setCheckFailed(false);
           if (res.user) {
             setUser(res.user);
             cacheUser(res.user);
@@ -192,11 +193,13 @@ export function useAdminAuth({ syncWithServer = true }: { syncWithServer?: boole
     };
   }, [syncWithServer]);
 
-  const logout = useCallback(async () => {
+  /** False when no answer came: the browser may still hold its cookie, so nothing here changes. */
+  const logout = useCallback(async (): Promise<boolean> => {
     try {
       await logoutAction();
     } catch (e) {
       console.error("Logout error", e);
+      return false;
     }
     setUser(null);
     // Nobody is what they asked for now, not a check that failed.
@@ -205,6 +208,7 @@ export function useAdminAuth({ syncWithServer = true }: { syncWithServer?: boole
     if (typeof window !== "undefined") {
       document.cookie = `hope_admin_token=; path=/; max-age=0; SameSite=Lax`;
     }
+    return true;
   }, []);
 
   // No normalised `role` is offered here. It existed to fold a deprecated alias

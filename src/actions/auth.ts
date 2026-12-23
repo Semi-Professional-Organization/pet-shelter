@@ -3,7 +3,7 @@
 import { checkRateLimit } from "@/lib/security/rateLimit";
 import { checkAddressRateLimit } from "@/lib/security/clientAddress";
 import { checkSharedRateLimit } from "@/lib/security/sharedRateLimit";
-import { endSession, getCurrentSession, startSession, type SessionUser } from "@/lib/security/session";
+import { clearSessionCookies, endSession, getCurrentSession, startSession, type SessionUser } from "@/lib/security/session";
 import { getVerifiedSession } from "@/lib/security/dal";
 import { recordAuditLog } from "@/lib/domain/auditLog";
 import { SessionCheckUnavailableError, normalizeRole } from "@/lib/security/rbac";
@@ -380,10 +380,15 @@ export async function requestAccessAction(data: {
  * Works with the database down, but then nobody can say who signed out, so there is no audit entry.
  */
 export async function logoutAction(): Promise<{ success: boolean }> {
-  const currentSession = await getCurrentSession().catch((error: unknown) => {
-    if (error instanceof SessionCheckUnavailableError) return null;
-    throw error;
-  });
+  let currentSession: SessionUser | null;
+  try {
+    currentSession = await getCurrentSession();
+  } catch (error) {
+    if (!(error instanceof SessionCheckUnavailableError)) throw error;
+    // The browser keeps its cookie until this answers, so no second wait for a delete that would fail too.
+    await clearSessionCookies();
+    return { success: true };
+  }
 
   if (currentSession) {
     recordAuditLog({

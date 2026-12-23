@@ -66,10 +66,14 @@ export async function startSession(
 
 /** Signs this browser out: deletes the session and clears the cookie, whether or not the delete worked. */
 export async function endSession(): Promise<void> {
-  const cookieStore = await cookies();
-  const cookieValue = cookieStore.get(STAFF_SESSION_COOKIE_NAME)?.value;
+  const cookieValue = (await cookies()).get(STAFF_SESSION_COOKIE_NAME)?.value;
   if (cookieValue) await endStaffSession(cookieValue);
+  await clearSessionCookies();
+}
 
+/** Only the browser's side of a sign-out: the session's row stays until it expires. */
+export async function clearSessionCookies(): Promise<void> {
+  const cookieStore = await cookies();
   cookieStore.set(STAFF_SESSION_COOKIE_NAME, "", { ...COOKIE_ATTRIBUTES(), maxAge: 0 });
   cookieStore.set(RETIRED_SESSION_COOKIE_NAME, "", { ...COOKIE_ATTRIBUTES(), maxAge: 0 });
 }

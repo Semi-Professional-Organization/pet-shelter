@@ -915,12 +915,27 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
       await breakIt();
       vi.spyOn(console, "error").mockImplementation(() => {});
       await expect(getCurrentUserAction()).rejects.toBeInstanceOf(SessionCheckUnavailableError);
+      const deletion = vi.spyOn(getStaffAuth().api, "signOut");
 
       expect(await logoutAction()).toEqual({ success: true });
 
       expect(mockCookieStore.getAll()).toEqual([]);
+      // It would fail too, and the browser keeps its cookie for as long as both take.
+      expect(deletion).not.toHaveBeenCalled();
       // Nobody can say who signed out.
       expect(getAuditLogs().filter(({ action }) => action === "AUTH_LOGOUT")).toEqual([]);
+    });
+
+    it("still clears both cookies when only the delete fails", async () => {
+      await loginAction(STAFF);
+      mockCookieStore.seed(RETIRED_COOKIE_NAME, "sealed.signature");
+      vi.spyOn(getStaffAuth().api, "signOut").mockRejectedValue(new Error("down"));
+      vi.spyOn(console, "error").mockImplementation(() => {});
+
+      expect(await logoutAction()).toEqual({ success: true });
+
+      expect(mockCookieStore.getAll()).toEqual([]);
+      expect(getAuditLogs(1)).toMatchObject([{ action: "AUTH_LOGOUT", actorId: STAFF_ID }]);
     });
 
     it("should return the current session user when authenticated", async () => {

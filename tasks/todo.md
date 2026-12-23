@@ -23,7 +23,7 @@ Claim: sign-in, sessions and sign-out go through Better Auth behind the function
   uploads told an administrator "Unauthorized" in an outage. The library accepted four spellings of one
   cookie. All fixed here.
 - **Changed from the plan:** the sealed-cookie code is deleted now, not in step 5.
-- **Not done, on purpose:** three admin screens that stay silent when a call fails, which are older than
+- **Not done, on purpose:** four admin screens that stay silent when a call fails, which are older than
   this (`tasks/open/`); password reset (step 4); dropping `users.passwordHash` (step 5).
 - **Not verified:** anything on Vercel, Preview or production.
 

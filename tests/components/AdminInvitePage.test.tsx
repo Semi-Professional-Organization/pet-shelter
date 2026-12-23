@@ -98,7 +98,7 @@ describe("/admin/invite", () => {
 
     await activate();
 
-    expect(screen.getByRole("status")).toHaveTextContent(/your account is active, but we could not sign you in/i);
+    expect(screen.getByRole("status")).toHaveTextContent(/your password is set, but we could not sign you in/i);
     expect(screen.getByRole("link", { name: /sign in/i })).toHaveAttribute("href", "/admin/login");
     // The link is spent: a second try would be told it is not valid.
     expect(screen.queryByRole("button", { name: /Activate Staff Account/i })).not.toBeInTheDocument();

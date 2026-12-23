@@ -440,9 +440,8 @@ export async function toggleMemberStatus(
     const requestRefusal = refuseAccessRequestTarget(target);
     if (requestRefusal) return requestRefusal;
 
-    // Somebody else got there first. Writing it again would end the sessions of a member who has been
-    // reactivated and has signed in since.
-    if (target.status === nextStatus) {
+    // Somebody else reactivated them first. Writing it again would end a session they have started since.
+    if (nextStatus === USER_STATUSES.ACTIVE && target.status === USER_STATUSES.ACTIVE) {
       revalidatePath(MEMBERS_PATH);
       return { success: true, data: target, status: 200 };
     }
