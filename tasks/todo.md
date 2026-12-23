@@ -664,6 +664,123 @@ planned pull requests do not touch the four locale calls.
 - **Left open:** `tasks/open/the-pets-filter-buttons-overflow-a-small-phone.md`, in a file #354 holds, and
   `tasks/open/small-points-left-by-the-fields-and-labels-review.md`.
 
+# What the site shows when its database is down: #203, #271 (2026-12-23)
+
+**Branch:** `fix/outage-fallbacks-183` · family #183 · one PR, ROUTINE. Tiers: #203 T2, #271 T3.
+**Status: approved by the owner on 2026-12-23 ("approve", all three recommendations), built, PR #491.**
+
+Checked at `a8cd1deb` with throwaway tests, probe routes and one production build whose database
+address had nothing listening (all deleted).
+
+## Verdicts
+
+| Item | Verdict | Evidence |
+| --- | --- | --- |
+| #203, demo animal kept | Real | The build saved all 10 demo profiles. `/pets/pet-001` was then served from the cache, kept for a year, with no connection made to the database port once it answered. |
+| #203, not in the entry | Real, worse | An id the demo copy lacks, as a real animal's would be, was saved as **404** on its first visit in the outage and still served, again with no connection. Only an edit to that animal or a new deployment clears it. |
+| #271, whole outage | Already fixed by #408 | The section gate throws `SessionCheckUnavailableError` and `src/app/admin/error.tsx` shows. Both boards tested. |
+| #271, only the board's query fails | Real | With the sign-in check answering and the two reads failing: 10 demo animals and 3 demo applicants, no warning. If only the applications read fails, real animals show 0 applications. |
+| #168 section 6 | Same work as #271 | Done here. The admin console thread should leave it. |
+
+How a partial failure happens: a column the code expects and production lacks, a timeout, or a
+connection lost between the two queries.
+
+## The rule
+
+A reader's caller says what a failed read means. `findServerPetByIdAsync` already takes
+`onOutage: "mirror" | "refuse"`; the two list readers get the same option.
+
+| Reader's caller | Now | Planned |
+| --- | --- | --- |
+| Admin pets and applications boards | demo records | refuse |
+| `/pets/[id]` and its `generateStaticParams` | demo or 404, saved | refuse; the build saves no profiles |
+| `/pets`, `/adopt`, donation chooser (rendered or loaded per visit) | demo, not saved | unchanged, by the 2026-10-27 decision |
+| `/` (saved, renewed after 5 minutes) | demo until renewed | unchanged, recorded in `tasks/open/` |
+| Sponsor dashboard, application tracker | mirror | unchanged, recorded in `tasks/open/` |
+
+With no `DATABASE_URL` nothing changes: the demo copy is the whole store.
+
+## Owner questions
+
+1. **#271.** Recommend no records and the outage screen that already exists: "This section could not be
+   loaded. The database may be out of reach. You do not need to sign in again. Wait a few minutes, then
+   try again." The other choice is to mark each record as demo data, which leaves staff with controls
+   over records that are not theirs. This widens the 2026-10-27 decision's "display stays as it is"; a new
+   decision file records it.
+2. **#203.** Recommend C.
+
+   | | A. Render every visit | B. Renew every 5 minutes | C. Refuse to save a failed read |
+   | --- | --- | --- | --- |
+   | Real animal, page already saved | "not found" during the outage | its good page can be replaced by "not found" | its real page stays up |
+   | Real animal, page not yet saved | "not found" during the outage | "not found", up to 5 minutes or more after | an error page; right on the next visit after recovery |
+   | Database load | one read a visit | up to one read per page every 5 minutes | as today |
+   | Speed | every visit waits for the database | mostly saved | as today |
+
+   "Not found" assumes a fresh server; one that has read the animal before can still show it.
+   Observed for C on probe routes: a thrown render answers 500, is not saved, and the next visit
+   after recovery is saved normally; a timed renewal that throws keeps the good copy. Next cannot
+   mark a single render "do not save": `connection()` there gave a 500 as well.
+   Text for C's page: "We can't show this animal right now. Our records are out of reach. This does not
+   mean the animal has been adopted or removed. Please wait a few minutes and try again." Button: "Try
+   again". Malay draft, to be checked by a reader: "Kami tidak dapat memaparkan haiwan ini buat masa ini.
+   Rekod kami tidak dapat dicapai. Ini tidak bermakna haiwan ini telah diterima sebagai anak angkat atau
+   dikeluarkan. Sila tunggu beberapa minit dan cuba lagi." Button: "Cuba lagi".
+3. **`STRICT_PERSISTENCE` in production.** Recommend leaving it off. The 2026-09-22 decision says no
+   deployed environment sets it; the live setting was not read. Turning it on would also replace `/`,
+   `/pets` and `/adopt` with an error page in an outage, and fail any build that cannot reach the database.
+
+## Work, tests first
+
+- [x] `tests/integration/`: with strict mode off, a database configured and the reads failing, both board
+      actions reject; a failed applications read alone rejects rather than counting 0. Controls: a
+      healthy read and the no-database mode still answer.
+- [x] `tests/integration/`: `getPetById` rejects for `pet-001` and for a real id when the query fails; a
+      missing row is still not found; `generateStaticParams` answers `[]` when the read fails.
+- [x] `tests/components/`: the profile's error screen in both languages, without the error's own text.
+- [x] `petRepository.ts`, `applicationRepository.ts`, `actions/pets.ts`, `actions/applications.ts`,
+      `pets/[id]/page.tsx`, new `pets/[id]/error.tsx`, dictionary keys.
+- [x] Repeat the outage build on the real code and record it. A saved page purged while the database is
+      down answers 500 until it recovers (the decision, "What it costs").
+- [x] Delete #203's entry; strike #168 section 6; new decision; correct the comment in `pets/page.tsx`,
+      `LAYERS.md` and the Prisma guide; record the unchanged readers above in `tasks/open/`.
+- Existing tests that pin a profile showing the demo animal in an outage change with the decision.
+- No test here needs Postgres, so all of them run locally.
+
+**Ceiling:** about 80 product lines. **Review:** one Diogenes completion review, then the code-review pass
+at `high`; stop and ask if in-scope findings are not falling after two rounds.
+
+**Out of scope:** the `/` page, #433, #275 (site-wide error pages), write paths, settings.
+
+**Known effects of C:** a build that loses the database part way through a profile fails, and Vercel keeps
+the previous deployment. A build that cannot reach it at all still succeeds.
+
+## Neighbours
+
+- #474 (application review, draft) edits `applicationRepository.ts` and `actions/applications.ts`. It goes
+  first if ready; our change there is one option on one reader.
+- `fix/public-pet-pages-186`, its second PR, removes the Suspense wrapper in `pets/[id]/page.tsx`. We change
+  `generateStaticParams` in the same file, not those lines.
+- #473 and #354 edit `pets/page.tsx`; we correct one comment there. #354 also edits `pets/[id]/page.tsx`.
+
+## Review
+
+One counted code-review pass at `07d88415`: no Critical, High or Medium, six Low. Diogenes: accept with
+reservations. The documents and ledger text they found false are corrected; the code Lows are in
+`tasks/open/loose-ends-from-the-outage-fallback-review.md`, because a Low-only code push would need
+another pass.
+
+**Not done, on purpose:**
+
+- The visitor's browser still prefers its own copy of an animal it knows, even with the database up, so
+  the demo ids can show demo text on a correct page. That is
+  `tasks/open/the-browser-pet-store-skips-a-database-only-pet.md`, a different cause.
+- An approval does not discard the animal's saved profile: older than this work,
+  `tasks/open/an-adopted-pets-saved-profile-can-still-say-available.md`.
+- The error screen was looked at in a browser in English only. The Malay is covered by the component
+  test, uses the site's own word for adoption, and still needs a reader.
+- The first local run was not clean (timeouts on a shared machine). A later one, at `f1d82490`, was: only
+  one unit file timed out, and it passed alone. CI ran everything clean.
+
 # One home for the home page's standards, and no unread keys: #122 (2026-12-23)
 
 **Branch:** `fix/unused-copy-keys-122` · third of three pull requests for #187
@@ -834,6 +951,28 @@ TypeScript one, so such a file reading the raw session would have passed the gua
   after a change (`tasks/open/the-applications-board-returns-to-page-one-after-a-change.md`).
 
 ---
+
+# Audit text, tracking example, home visit spec: batch B of #371 (2026-12-23)
+
+**Branch:** `fix/371-audit-text-and-example` · closes #368 and #301, refs #58. Tier T2, the audit log
+edited by a T3 model. The family's plan is in the stream of `fix/371-application-review`.
+
+- [x] An audit entry's details lose a NUL or half an emoji instead of losing the whole entry
+- [x] The tracking page's example is a reference code, in English and Malay
+- [x] A browser test records a home visit in the dialog and sees the fourth step on the tracking page
+- [x] The code-review pass: one, six Low findings, filed in `tasks/open/`
+- [x] The owner's merge
+
+## Review
+
+- **Verified:** the unit and integration tests were seen failing first. The browser specs 01, 04 and 07
+  ran without a database; the other gates are listed in the pull request.
+- **First run in CI, and green there:** `tests/integration/db/auditLog.postgres.test.ts`, and the browser test against
+  PostgreSQL. The schema load into a local throwaway database was refused by the permission check.
+- **Not done, on purpose:** the audit entry's other columns
+  (`tasks/open/text-with-a-nul-is-still-refused-outside-audit-details.md`); the live look for
+  #58, which is the owner's.
+
 
 # Rate-limit keys and writes: #284, #283, #285 (2026-12-23)
 
