@@ -1,3 +1,26 @@
+# #295, #296, #293: decryption, refused-write logs, preference links (2026-12-23)
+
+Brief: #341. Problem: `decryptField` accepts a cut-down authentication tag, a refused write logs the
+row it refused, and a preference link that picked up a `)` is refused.
+Claim: match the exact payload format before decoding; log what identifies the failure, not its text;
+trim the token at the two preference actions only.
+
+- [x] Tests first, red: 22 of the new ones on Node 26, and the shortened-tag ones on Node 24
+- [x] The three fixes, one decision entry, three open entries deleted, one opened
+- [x] Gates
+- [ ] `/code-review`, then the PR, for the owner to merge
+
+## Review
+
+What the brief got wrong or did not know: `describeFailureWithoutValues` already existed (#376), so
+#296 reuses it instead of adding a formatter; Node 26 refuses a short tag by itself, so that red run
+needed Node 24; and #293 needed no change to the page or its client component.
+
+Not done, on purpose:
+- Other catch blocks that log a database error's text for themselves
+  (`tasks/open/other-log-lines-print-a-database-errors-own-text.md`).
+- `verifyPassword`'s hex decode, as the brief says.
+
 # A pull request declares the issues it names (2026-12-23)
 
 - [x] `scripts/check-pr-issues.mjs`, run by the required `Commit messages` job
