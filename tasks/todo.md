@@ -8,7 +8,7 @@ trim the token at the two preference actions only.
 - [x] Tests first, red: 22 of the new ones on Node 26, and the shortened-tag ones on Node 24
 - [x] The three fixes, one decision entry, three open entries deleted, one opened
 - [x] Gates
-- [ ] `/code-review`, then the PR, for the owner to merge
+- [x] `/code-review`, then the PR, for the owner to merge
 
 ## Review
 
