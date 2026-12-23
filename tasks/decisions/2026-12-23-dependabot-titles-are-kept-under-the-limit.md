@@ -27,5 +27,5 @@ new shape is reasoned from the old titles. The next weekly update shows it.
 
 ## Reversible, and why someone might
 
-Renaming the group back or restoring `include: scope` costs a hand edit on most weekly updates that
-touch one action. The npm entry keeps its scope: it has no group, so its titles are shorter.
+With only one of the two undone (the group's name, or `include: scope`), an update of
+`actions/upload-artifact` alone is over the limit again. With both undone, so is `actions/setup-node`. The npm entry keeps its scope: it has no group, so its titles are shorter.
