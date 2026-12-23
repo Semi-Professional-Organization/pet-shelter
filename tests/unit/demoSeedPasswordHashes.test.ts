@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { verifyPassword } from "@/lib/security/crypto";
+import { CANONICAL_ROLES, ROLES } from "@/lib/security/permissions";
 import { INITIAL_STAFF_USERS } from "@/lib/server/userStore";
 import { PUBLISHED_STAFF_PASSWORDS } from "@/lib/security/publishedPasswords";
 import { SEED_SPONSORS } from "@/lib/server/sponsorRepository";
@@ -35,6 +36,26 @@ const SEEDS = [
   ...INITIAL_STAFF_USERS.map((s) => ({ who: `staff ${s.email}`, password: STAFF_PASSWORDS[s.email], hash: s.passwordHash })),
   ...SEED_SPONSORS.map((s) => ({ who: `sponsor ${s.email}`, password: SPONSOR_PASSWORDS[s.email], hash: s.passwordHash })),
 ];
+
+describe("the demo staff accounts", () => {
+  // Who can sign in with no database (`src/lib/server/auth.ts`), and what `prisma/seed.ts` writes.
+  it("are one per role, each under its own id and address", () => {
+    expect(INITIAL_STAFF_USERS.map((s) => s.role).sort()).toEqual([...CANONICAL_ROLES].sort());
+    expect(new Set(INITIAL_STAFF_USERS.map((s) => s.id)).size).toBe(INITIAL_STAFF_USERS.length);
+    expect(new Set(INITIAL_STAFF_USERS.map((s) => s.email)).size).toBe(INITIAL_STAFF_USERS.length);
+  });
+
+  it("keep the names, addresses and roles the documented logins use", () => {
+    expect(INITIAL_STAFF_USERS.map(({ email, role }) => [email, role])).toEqual([
+      ["admin@hopeforstrays.org", ROLES.SUPER_ADMIN],
+      ["coordinator@hopeforstrays.org", ROLES.VOLUNTEER_COORDINATOR],
+      ["animals@hopeforstrays.org", ROLES.ANIMAL_MANAGER],
+      ["content@hopeforstrays.org", ROLES.CONTENT_EDITOR],
+      ["staff@hopeforstrays.org", ROLES.STAFF],
+    ]);
+    expect(INITIAL_STAFF_USERS[0]).toMatchObject({ id: "usr-admin-01", name: "Dr. Sarah Tan" });
+  });
+});
 
 describe("demo seed password hashes", () => {
   it("knows each staff account's password, and every one is a published password the login refuses", () => {

@@ -2,10 +2,8 @@
  * The words of the 403 page, in one place.
  *
  * Two things render it: `src/app/forbidden.tsx`, for a page gate that refuses the live
- * role, and the bare document `src/proxy.ts` returns for /admin/members, which reads the
- * cookie's role. They were two hand-kept copies and had already drifted apart. The proxy
- * adds one sentence of its own, because only it can be wrong about a role changed since
- * sign-in.
+ * role, and the bare document `src/proxy.ts` returns for /admin/members. They were two
+ * hand-kept copies and had already drifted apart.
  *
  * Plain text: the proxy escapes it into HTML, React escapes it into the page.
  */

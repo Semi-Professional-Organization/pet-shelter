@@ -183,10 +183,10 @@ jobs:
       # `npm run test:db` overrode DATABASE_URL with the script's value and the
       # probes failed 28P01 against a database that was running fine.
       DATABASE_URL: postgresql://postgres:postgrespassword@localhost:5432/pet_shelter?schema=public
-      # The specs seal their own admin session cookie, so this must match what
-      # the server verifies with. Any value over 32 characters works; it is a
-      # throwaway for a throwaway database.
+      # Throwaways for a throwaway database, read only by the server. Without them `next dev`
+      # warns and uses the development values this repository publishes.
       SESSION_SECRET: ci-only-session-secret-not-used-anywhere-else-0000
+      BETTER_AUTH_SECRET: ci-only-better-auth-secret-not-used-anywhere-else-0000
       E2E_PORT: "3100"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -199,8 +199,9 @@ jobs:
       - run: npm ci
       - run: npx prisma generate
       - name: Apply the schema and seed the catalogue
-        # The golden paths assert on named fixture animals and applicants, so an
-        # empty database would fail them for the wrong reason.
+        # The golden paths sign in as the seeded Super Admin and assert on named
+        # fixture animals and applicants, so an empty database would fail them for
+        # the wrong reason.
         run: |
           npx prisma db push
           npm run db:seed

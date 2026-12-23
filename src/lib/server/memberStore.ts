@@ -22,10 +22,10 @@ export type { MemberRecord };
 /**
  * Data access for staff member administration.
  *
- * Kept separate from `userStore.ts`, which serves the authentication path and
- * carries an in-memory demo fallback. Member administration is a real
- * privileged operation, so it talks to Postgres only and surfaces failures
- * instead of silently succeeding against a process-local map.
+ * Kept separate from `auth.ts`, which signs members in and has an in-memory store
+ * of demo accounts. Member administration is a real privileged operation, so it
+ * talks to Postgres only and surfaces failures instead of silently succeeding
+ * against a process-local map.
  */
 
 interface RawMember {
@@ -375,6 +375,10 @@ export async function updateMemberRoleRecord(
  *
  * Suspending clears any outstanding invitation token so a suspended invitee
  * cannot redeem a link that was already in their inbox.
+ *
+ * Every session of theirs ends in the same write. Reactivating ends them too: a sign-in that checked
+ * the status just before a suspension can write its session just after it, and that session would
+ * work again.
  */
 export async function updateMemberStatusRecord(
   userId: string,
@@ -382,10 +386,11 @@ export async function updateMemberStatusRecord(
 ): Promise<MemberRecord> {
   const row = await prisma.user.update({
     where: { id: userId },
-    data:
-      status === USER_STATUSES.SUSPENDED
-        ? { status, inviteTokenHash: null, inviteTokenExpiresAt: null }
-        : { status },
+    data: {
+      status,
+      sessions: { deleteMany: {} },
+      ...(status === USER_STATUSES.SUSPENDED ? { inviteTokenHash: null, inviteTokenExpiresAt: null } : {}),
+    },
     select: MEMBER_SELECT,
   });
   return toMemberRecord(row as unknown as RawMember);
@@ -397,8 +402,6 @@ export async function recordLogin(userId: string): Promise<void> {
     await prisma.user.update({
       where: { id: userId },
       data: { lastLoginAt: new Date() },
-      // Without a select, Prisma returns every column, so a deploy that runs ahead of a
-      // migration loses this stamp to an unknown-column error. Sign-in reads only old columns.
       select: { id: true },
     });
   } catch {
@@ -432,7 +435,7 @@ export const INVITE_REDEMPTION_FAILED_MESSAGE =
 export async function verifyInviteToken(
   email: string,
   token: string
-): Promise<{ ok: true; member: MemberRecord } | { ok: false; reason: string }> {
+): Promise<{ ok: true; member: MemberRecord; inviteTokenHash: string } | { ok: false; reason: string }> {
   const row = (await prisma.user.findUnique({
     where: { email: email.trim().toLowerCase() },
     select: MEMBER_SELECT,
@@ -451,24 +454,51 @@ export async function verifyInviteToken(
     return { ok: false, reason: "Invitation token did not match the stored hash." };
   }
 
-  return { ok: true, member: toMemberRecord(row) };
+  return { ok: true, member: toMemberRecord(row), inviteTokenHash: row.inviteTokenHash };
 }
 
-/** Redeems an invitation: sets the chosen password, activates, burns the token. */
-export async function activateInvitedMember(
-  userId: string,
-  passwordHash: string
-): Promise<MemberRecord> {
-  const row = await prisma.user.update({
-    where: { id: userId },
-    data: {
-      passwordHash,
-      status: USER_STATUSES.ACTIVE,
-      inviteTokenHash: null,
-      inviteTokenExpiresAt: null,
-      lastLoginAt: new Date(),
-    },
-    select: MEMBER_SELECT,
-  });
-  return toMemberRecord(row as unknown as RawMember);
+/**
+ * Redeems an invitation: sets the chosen password, activates, burns the token.
+ *
+ * The password goes to two places in one write: `auth_accounts`, which sign-in reads, and
+ * `users.passwordHash`, which the build before Better Auth reads after a rollback. The second goes
+ * away with step 5 of `docs/tasks/TARGET_BETTER_AUTH_MIGRATION.md`. An upsert, so a sign-in row that
+ * is already there cannot stop somebody accepting.
+ *
+ * Returns null, and changes nothing, unless the member is still INVITED on the token
+ * `verifyInviteToken` checked. Two password hashes are computed in between, long enough for a
+ * suspension or a second redemption.
+ */
+export async function activateInvitedMember(input: {
+  userId: string;
+  inviteTokenHash: string;
+  passwordHash: string;
+}): Promise<MemberRecord | null> {
+  const { userId, inviteTokenHash, passwordHash } = input;
+  const row = await orNullIfMissing(() =>
+    prisma.user.update({
+      where: { id: userId, status: USER_STATUSES.INVITED, inviteTokenHash },
+      data: {
+        passwordHash,
+        status: USER_STATUSES.ACTIVE,
+        inviteTokenHash: null,
+        inviteTokenExpiresAt: null,
+        lastLoginAt: new Date(),
+        accounts: {
+          upsert: {
+            where: { providerId_accountId: { providerId: "credential", accountId: userId } },
+            update: { password: passwordHash },
+            create: {
+              id: `cred_${userId}`,
+              accountId: userId,
+              providerId: "credential",
+              password: passwordHash,
+            },
+          },
+        },
+      },
+      select: MEMBER_SELECT,
+    })
+  );
+  return row ? toMemberRecord(row as unknown as RawMember) : null;
 }

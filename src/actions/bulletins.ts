@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { requirePermission } from "@/lib/security/dal";
-import { ForbiddenError, PERMISSIONS, UnauthorizedError } from "@/lib/security/rbac";
+import { PERMISSIONS, isAuthorizationError } from "@/lib/security/rbac";
 import { checkRateLimit } from "@/lib/security/rateLimit";
 import {
   bulletinFormSchema,
@@ -116,11 +116,7 @@ function revalidateBulletins(): void {
  * replaced.
  */
 function toMessage(err: unknown, fallback: string): string {
-  if (
-    err instanceof UnauthorizedError ||
-    err instanceof ForbiddenError ||
-    err instanceof RateLimitedError
-  ) {
+  if (isAuthorizationError(err) || err instanceof RateLimitedError) {
     return err.message;
   }
 

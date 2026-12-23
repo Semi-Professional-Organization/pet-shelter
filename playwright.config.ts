@@ -7,12 +7,9 @@ import { resolveE2eDatabaseUrl } from "./prisma/env";
 /**
  * Tier 5 — golden-path browser journeys.
  *
- * Loaded before anything else here: the auth fixture seals a real session
- * cookie with `SESSION_SECRET`, and the app itself needs `DATABASE_URL`. Neither
- * Playwright nor Vitest reads `.env.local` on its own — that is a Next.js
- * behaviour — so without this the fixture would sign sessions with the insecure
- * development fallback while `next dev` signed them with the real secret, and
- * every authenticated spec would be silently rejected as a forgery.
+ * Loaded before anything else here, because Playwright does not read `.env.local`
+ * on its own: that is a Next.js behaviour. A local `DATABASE_URL` in it is the
+ * database the specs run against, and a remote one is dropped below.
  */
 for (const filename of [".env.local", ".env"]) {
   const path = resolve(process.cwd(), filename);

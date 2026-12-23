@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ReactElement } from "react";
-import { getLastRedirect, MockNavigationError } from "../setup/nextMocks";
-import { signInAs, identityForRole } from "../setup/authSession";
+import { getLastRedirect, MockNavigationError, mockCookieStore } from "../setup/nextMocks";
+import { signInAs } from "../setup/authSession";
+import { STAFF_SESSION_COOKIE_NAME, endStaffSession } from "@/lib/server/auth";
+import { getCurrentSession } from "@/lib/security/session";
 import { ROLES, type Role } from "@/lib/security/permissions";
 
 /**
@@ -78,9 +80,8 @@ describe("/admin sends each member to the first section their role opens", () =>
     expect((await enterConsole()).redirectedTo).toBe(expected);
   });
 
-  it("chooses from the live role, not the one sealed into the cookie", async () => {
-    // Demoted since signing in: the cookie still says Super Admin, the row says
-    // STAFF, and every section's gate reads the row.
+  it("chooses from the live role, not the one the session was started with", async () => {
+    // Demoted since signing in: every section's gate reads the member's row too.
     await signInAs(ROLES.SUPER_ADMIN);
     await liveRowIs(activeRow(ROLES.STAFF));
 
@@ -88,9 +89,9 @@ describe("/admin sends each member to the first section their role opens", () =>
   });
 
   it("tells a VOLUNTEER it has no section instead of sending it to one that refuses it", async () => {
-    // Sign-in seals VOLUNTEER as STAFF, which would land it on applications;
-    // the row keeps VOLUNTEER, which holds no permission at all.
-    await signInAs({ ...identityForRole(ROLES.VOLUNTEER), role: ROLES.STAFF });
+    // Folded onto STAFF, as `normalizeRole` does for display, it would land on applications.
+    // As stored it holds no permission at all.
+    await signInAs(ROLES.VOLUNTEER);
     await liveRowIs(activeRow(ROLES.VOLUNTEER));
 
     const { redirectedTo, html } = await enterConsole();
@@ -105,10 +106,8 @@ describe("/admin sends each member to the first section their role opens", () =>
     expect((await enterConsole()).redirectedTo).toBe("/admin/login");
   });
 
-  // A session the DAL will not honour gets the 401 page, as on every section, rather than
-  // a silent redirect to the sign-in form: a sign-in can succeed for an account the DAL
-  // then refuses (one held only in the in-memory store), and the form would come straight
-  // back with no reason given.
+  // A cookie the DAL will not honour gets the 401 page, as on every section, rather than a
+  // silent redirect to the sign-in form, which would give no reason.
 
   it("answers a suspended member with the 401 page", async () => {
     await signInAs(ROLES.SUPER_ADMIN);
@@ -117,8 +116,18 @@ describe("/admin sends each member to the first section their role opens", () =>
     expect(await enterConsole()).toMatchObject({ interrupt: UNAUTHORIZED, redirectedTo: null });
   });
 
+  it("answers a suspended member whose session was deleted with the 401 page", async () => {
+    // Suspending deletes the sessions, so only the cookie tells this member from a visitor.
+    await signInAs(ROLES.SUPER_ADMIN);
+    await liveRowIs({ ...activeRow(ROLES.SUPER_ADMIN), status: "SUSPENDED" });
+    await endStaffSession(mockCookieStore.get(STAFF_SESSION_COOKIE_NAME)!.value);
+    expect(await getCurrentSession()).toBeNull();
+
+    expect(await enterConsole()).toMatchObject({ interrupt: UNAUTHORIZED, redirectedTo: null });
+  });
+
   it("answers a signed-in member the database does not hold with the 401 page", async () => {
-    // A valid cookie for an id no store vouches for.
+    // A valid session for an id the member lookup does not find.
     await signInAs(ROLES.STAFF);
 
     expect(await enterConsole()).toMatchObject({ interrupt: UNAUTHORIZED, redirectedTo: null });

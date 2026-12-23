@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -22,7 +22,8 @@ import {
 import { matchesStatusFilter } from "@/lib/presentation/petStatusPresentation";
 import { insertServerPet } from "@/lib/server/petRepository";
 import { getPublicPets, createPet, updatePet } from "@/actions/pets";
-import { signInAsAdmin, TEST_ADMIN_ACTOR } from "../setup/authSession";
+import { ROLES } from "@/lib/security/permissions";
+import { findMemberRow, signInAs, TEST_ADMIN_ACTOR } from "../setup/authSession";
 import { Pet, PetStatus } from "@/types/pet";
 
 // Mock next/cache — src/actions/pets.ts calls revalidatePath at module scope on mutation.
@@ -31,7 +32,24 @@ import { Pet, PetStatus } from "@/types/pet";
 // own `vi.mock` wins over a setup file's -- so its `cookies()` returned
 // `undefined` for everything and no test here could hold a session. That was
 // survivable only while admin mutations had a non-production bypass. Do not
-// reinstate them: `signInAsAdmin()` below writes into the harness's jar.
+// reinstate them: `signInAs()` below writes into the harness's jar.
+
+/**
+ * The member lookup `getVerifiedSession` makes on every guarded call, answered with the row of
+ * the identity the test signed in as. Everything else is the real offline client, so
+ * pets and audit entries stay in their in-memory stores.
+ */
+const memberLookup = vi.hoisted(() => ({
+  findUnique: vi.fn((args?: { where?: { id?: string } }) => findMemberRow(args)),
+}));
+
+vi.mock("@/lib/server/prisma", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/server/prisma")>();
+  const prisma = new Proxy(actual.prisma, {
+    get: (target, key) => (key === "user" ? memberLookup : Reflect.get(target, key)),
+  });
+  return { ...actual, prisma, default: prisma };
+});
 
 describe("Rehabilitation Status Lifecycle & Persistence", () => {
   const ALL_PET_STATUSES = [
@@ -49,7 +67,7 @@ describe("Rehabilitation Status Lifecycle & Persistence", () => {
     // The admin mutations exercised below authenticate for real. Signing in
     // here rather than per-test keeps the invariant statable: every test in
     // this file acts as one signed-in administrator.
-    await signInAsAdmin();
+    await signInAs(ROLES.ADMIN);
   });
 
   function threw(fn: () => void): boolean {

@@ -1,81 +1,59 @@
-import { test as base, type Page } from "@playwright/test";
-import { sealSession, SESSION_COOKIE_NAME, type SessionUser } from "@/lib/security/session";
+import { test as base, expect, type BrowserContext, type Page } from "@playwright/test";
 
 /**
- * A browser context already carrying a valid staff session.
- *
- * Driving `/admin/login` before every admin spec would spend a scrypt
- * verification and two navigations per test to re-prove something Tier 3
- * already covers, and it makes every admin journey fail whenever the login form
- * changes. Sealing the cookie directly is the same credential the server issues
- * — `sealSession` is the production function, not a stand-in — so the session is
- * genuine, merely obtained without the form.
+ * Members that `prisma/seed.ts` writes, who are also in the offline store. The passwords are
+ * published in this repository, and production refuses them.
  */
+export const SUPER_ADMIN = { email: "admin@hopeforstrays.org", password: "admin123" };
+export const STAFF = { email: "staff@hopeforstrays.org", password: "staff123" };
 
-/** Storage key `useAdminAuth` caches the signed-in user under. */
-const ADMIN_STORAGE_KEY = "hope_for_strays_admin_session";
-
-export const ADMIN_USER: Omit<SessionUser, "expiresAt"> = {
-  id: "usr-admin-01",
-  email: "admin@hopeforstrays.org",
-  name: "Dr. Sarah Tan",
-  role: "ADMIN",
-};
-
-export const COORDINATOR_USER: Omit<SessionUser, "expiresAt"> = {
-  id: "usr-coord-01",
-  email: "coordinator@hopeforstrays.org",
-  name: "Priya Devi",
-  role: "COORDINATOR",
-};
-
-/**
- * Signs `page` in as `user`, seeding both halves of the session.
- *
- * The cookie is what the server reads. `localStorage` matters too: the admin
- * layout gate is a client component whose `useAdminAuth` hook renders a loading
- * screen, then redirects to `/admin/login` if it resolves before the session
- * round-trip returns. Seeding its cache as well removes that race, so an admin
- * spec never flakes on the redirect firing first.
- */
-export async function signIn(page: Page, user = ADMIN_USER): Promise<void> {
-  await page.context().addCookies([
-    {
-      name: SESSION_COOKIE_NAME,
-      value: sealSession(user),
-      domain: "localhost",
-      path: "/",
-      httpOnly: true,
-      sameSite: "Lax",
-    },
-  ]);
-
-  await page.addInitScript(
-    ([key, payload]) => {
-      try {
-        window.localStorage.setItem(key, payload);
-      } catch {
-        // Private-mode storage; the cookie alone still authenticates.
-      }
-    },
-    [ADMIN_STORAGE_KEY, JSON.stringify({ ...user, expiresAt: Date.now() + 86_400_000 })] as const
+/** Signs `page` in the way a person does. */
+export async function signInThroughForm(page: Page, member = SUPER_ADMIN): Promise<void> {
+  await page.goto("/admin/login");
+  await page.getByLabel("Staff Email").fill(member.email);
+  await page.getByLabel("Password", { exact: true }).fill(member.password);
+  await page.getByRole("button", { name: "Sign In to Portal" }).click();
+  // The console opens at the first section the member's role opens.
+  await expect(page, "Sign-in did not open the console. Is the database seeded?").toHaveURL(
+    /\/admin\/(?!login$)[a-z]+$/,
+    { timeout: 30_000 }
   );
 }
 
+type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>>;
+
 /**
- * `test` extended with an `adminPage` already signed in as an ADMIN.
+ * `test` whose browser is already signed in as the seeded Super Admin.
  *
- * Specs that need the public, signed-out experience keep using the plain `page`
- * fixture from `@playwright/test`.
+ * The form is used once per worker, and every test starts from the cookie and local storage it left:
+ * one account may sign in only five times a minute (`loginAction`). A test that signs out would end
+ * the session for the tests after it, so it signs in for itself with `signInThroughForm`.
+ *
+ * Specs that need the public, signed-out experience keep using the plain `test` from
+ * `@playwright/test`.
+ *
+ * ceiling: Playwright starts a new worker after a failed test, and that one signs in again. After
+ * five failures within a minute the sign-in itself is refused, so read the first failures. Saving the
+ * state to a file would lift it.
  */
-export const test = base.extend<{ adminPage: Page }>({
+export const test = base.extend<{ adminPage: Page }, { adminState: StorageState }>({
   // The second parameter is Playwright's `use`, renamed because it is passed
   // positionally and `react-hooks/rules-of-hooks` otherwise reads the call as a
   // misplaced React `use()` hook and fails the lint job.
-  adminPage: async ({ page }, provide) => {
-    await signIn(page, ADMIN_USER);
-    await provide(page);
-  },
+  adminState: [
+    async ({ browser }, provide, workerInfo) => {
+      // A worker fixture does not get the project's `use` options by itself.
+      const page = await browser.newPage({ baseURL: workerInfo.project.use.baseURL });
+      await signInThroughForm(page);
+      const state = await page.context().storageState();
+      await page.close();
+      await provide(state);
+    },
+    // Its own budget: the first sign-in also waits for `next dev` to compile the pages.
+    { scope: "worker", timeout: 120_000 },
+  ],
+  storageState: ({ adminState }, provide) => provide(adminState),
+  adminPage: ({ page }, provide) => provide(page),
 });
 
-export { expect } from "@playwright/test";
+export { expect };

@@ -10,6 +10,7 @@ import { senFromInteger } from "@/lib/domain/money";
 // Type-only, so it is erased at compile time: nothing here instantiates the
 // repository ahead of a file's own vi.mock.
 import type { SponsorshipDraft } from "@/lib/server/sponsorshipLedger";
+import { findMemberRow, identityForRole, signInAs, signOut } from "../setup/authSession";
 
 /**
  * The sponsor portal shipped inert.
@@ -24,39 +25,22 @@ import type { SponsorshipDraft } from "@/lib/server/sponsorshipLedger";
  * equivalence the admin nav depends on.
  */
 
-const currentRole = { value: null as string | null };
-
 /**
- * The seeded staff account for each role.
- *
- * The actions guard through `requirePermission`, which re-reads the member behind
- * the cookie — Postgres first, then the in-memory seed when nothing is listening —
- * and only an id one of those stores vouches for survives it. With no database at
- * all the lookup throws and the cookie's own claims pass through. These ids resolve
- * to the same role and email on every path, so a case means the same thing with or
- * without a database on localhost.
+ * The member lookup the DAL makes on every guarded call, answered with the row of
+ * the identity signed in. Everything else is the real client, which has no database
+ * in this tier, so the ledgers are in-memory.
  */
-const SEEDED: Record<string, { id: string; email: string }> = {
-  [ROLES.SUPER_ADMIN]: { id: "usr-admin-01", email: "admin@hopeforstrays.org" },
-  [ROLES.VOLUNTEER_COORDINATOR]: { id: "usr-coord-01", email: "coordinator@hopeforstrays.org" },
-  [ROLES.ANIMAL_MANAGER]: { id: "usr-animal-01", email: "animals@hopeforstrays.org" },
-  [ROLES.CONTENT_EDITOR]: { id: "usr-editor-01", email: "content@hopeforstrays.org" },
-  [ROLES.STAFF]: { id: "usr-staff-01", email: "staff@hopeforstrays.org" },
-};
-
-vi.mock("@/lib/security/session", () => ({
-  getCurrentSession: vi.fn(async () => {
-    if (currentRole.value === null) return null;
-    const seeded = SEEDED[currentRole.value];
-    return {
-      id: seeded.id,
-      email: seeded.email,
-      name: `Test ${currentRole.value}`,
-      role: currentRole.value,
-      expiresAt: Date.now() + 3_600_000,
-    };
-  }),
+const memberLookup = vi.hoisted(() => ({
+  findUnique: vi.fn((args?: { where?: { id?: string } }) => findMemberRow(args)),
 }));
+
+vi.mock("@/lib/server/prisma", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/server/prisma")>();
+  const prisma = new Proxy(actual.prisma, {
+    get: (target, key) => (key === "user" ? memberLookup : Reflect.get(target, key)),
+  });
+  return { ...actual, prisma, default: prisma };
+});
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 
@@ -131,10 +115,8 @@ describe("the reconciliation guard admits exactly who the mutation admits", () =
 });
 
 describe("listPendingSponsorshipsAction", () => {
-  beforeEach(() => {
-    currentRole.value = null;
-  });
-
+  // Signed out unless a case signs in: the harness empties the cookie jar before
+  // every test.
   it("refuses an anonymous caller with a returned denial, not a thrown one", async () => {
     const { listPendingSponsorshipsAction } = await import("@/actions/sponsorships");
 
@@ -151,7 +133,7 @@ describe("listPendingSponsorshipsAction", () => {
   it.each([ROLES.CONTENT_EDITOR, ROLES.ANIMAL_MANAGER, ROLES.STAFF])(
     "refuses a %s by name, naming the missing permission",
     async (role) => {
-      currentRole.value = role;
+      await signInAs(role);
       const { listPendingSponsorshipsAction } = await import("@/actions/sponsorships");
 
       const result = await listPendingSponsorshipsAction();
@@ -178,7 +160,7 @@ describe("listPendingSponsorshipsAction", () => {
     );
     await reconcileSponsorship("HFS-PLG-000003", "HFS-DON-202609-0001", "coordinator@x.org");
 
-    currentRole.value = ROLES.VOLUNTEER_COORDINATOR;
+    await signInAs(ROLES.VOLUNTEER_COORDINATOR);
     const result = await listPendingSponsorshipsAction();
 
     expect(result.success).toBe(true);
@@ -195,7 +177,7 @@ describe("listPendingSponsorshipsAction", () => {
     await recordSponsorshipPledge(pledge({ pledgeRef: "HFS-PLG-000010" }));
     await recordSponsorshipPledge(pledge({ pledgeRef: "HFS-PLG-000011" }));
 
-    currentRole.value = ROLES.SUPER_ADMIN;
+    await signInAs(ROLES.SUPER_ADMIN);
     const result = await listPendingSponsorshipsAction();
 
     const timestamps = result.data!.map((r) => Date.parse(r.createdAt));
@@ -213,7 +195,7 @@ describe("listPendingSponsorshipsAction", () => {
       );
     }
 
-    currentRole.value = ROLES.VOLUNTEER_COORDINATOR;
+    await signInAs(ROLES.VOLUNTEER_COORDINATOR);
     const result = await listPendingSponsorshipsAction();
 
     expect(result.success).toBe(true);
@@ -228,7 +210,7 @@ describe("listPendingSponsorshipsAction", () => {
     // Smuggled past the draft type, which no longer accepts an NRIC (#239).
     await recordSponsorshipPledge(Object.assign(pledge(), { taxIdOrIc: "920512-10-5432" }));
 
-    currentRole.value = ROLES.VOLUNTEER_COORDINATOR;
+    await signInAs(ROLES.VOLUNTEER_COORDINATOR);
     const result = await listPendingSponsorshipsAction();
 
     // Confirming a bank transfer landed does not require the supporter's NRIC, so
@@ -244,7 +226,7 @@ describe("listPendingSponsorshipsAction", () => {
 
     await recordSponsorshipPledge(pledge({ amountSen: senFromInteger(12050) }));
 
-    currentRole.value = ROLES.VOLUNTEER_COORDINATOR;
+    await signInAs(ROLES.VOLUNTEER_COORDINATOR);
     const result = await listPendingSponsorshipsAction();
 
     expect(result.data![0].amountDisplay).toContain("120.50");
@@ -252,8 +234,8 @@ describe("listPendingSponsorshipsAction", () => {
 });
 
 describe("a failed read is reported as a failure, never as an empty queue", () => {
-  beforeEach(() => {
-    currentRole.value = ROLES.VOLUNTEER_COORDINATOR;
+  beforeEach(async () => {
+    await signInAs(ROLES.VOLUNTEER_COORDINATOR);
   });
 
   it("returns success:false rather than [] when the ledger read throws", async () => {
@@ -277,8 +259,8 @@ describe("a failed read is reported as a failure, never as an empty queue", () =
 });
 
 describe("reconcilePetSponsorshipAction issues exactly one receipt per pledge", () => {
-  beforeEach(() => {
-    currentRole.value = ROLES.VOLUNTEER_COORDINATOR;
+  beforeEach(async () => {
+    await signInAs(ROLES.VOLUNTEER_COORDINATOR);
   });
 
   it("issues one receipt when two coordinators confirm the same pledge at once", async () => {
@@ -332,7 +314,7 @@ describe("reconcilePetSponsorshipAction issues exactly one receipt per pledge", 
   });
 
   it("refuses an anonymous caller with a returned denial, like its siblings", async () => {
-    currentRole.value = null;
+    await signOut();
     const { reconcilePetSponsorshipAction } = await import("@/actions/sponsorships");
 
     // Confirm and Dismiss sit on the same row; one throwing its denial while the
@@ -344,7 +326,7 @@ describe("reconcilePetSponsorshipAction issues exactly one receipt per pledge", 
   });
 
   it("refuses a STAFF account with a returned denial", async () => {
-    currentRole.value = ROLES.STAFF;
+    await signInAs(ROLES.STAFF);
     const { recordSponsorshipPledge, findSponsorshipByPledgeRef } = await import(
       "@/lib/server/sponsorshipLedger"
     );
@@ -390,7 +372,7 @@ describe("the queue breaks a same-millisecond tie in recording order", () => {
       await recordSponsorshipPledge(pledge({ pledgeRef }), { now: instant });
     }
 
-    currentRole.value = ROLES.VOLUNTEER_COORDINATOR;
+    await signInAs(ROLES.VOLUNTEER_COORDINATOR);
     const result = await listPendingSponsorshipsAction();
 
     // Equal `createdAt` on all three. The memory ledger stores newest-first, so a
@@ -405,8 +387,8 @@ describe("the queue breaks a same-millisecond tie in recording order", () => {
 });
 
 describe("rejectPetSponsorshipAction", () => {
-  beforeEach(() => {
-    currentRole.value = ROLES.VOLUNTEER_COORDINATOR;
+  beforeEach(async () => {
+    await signInAs(ROLES.VOLUNTEER_COORDINATOR);
   });
 
   it("removes an unpaid pledge from the queue without issuing anything", async () => {
@@ -440,7 +422,7 @@ describe("rejectPetSponsorshipAction", () => {
     // The reason and the actor live in the audit trail.
     const entry = getAuditLogs().find((e) => e.action === "SPONSORSHIP_REJECTED");
     expect(entry).toMatchObject({
-      actorEmail: "coordinator@hopeforstrays.org",
+      actorEmail: identityForRole(ROLES.VOLUNTEER_COORDINATOR).email,
       entity: "PetSponsorship",
       entityId: "HFS-PLG-000040",
       details: { pledgeRef: "HFS-PLG-000040", reason: "No transfer received after 30 days" },
@@ -498,7 +480,7 @@ describe("rejectPetSponsorshipAction", () => {
   });
 
   it("refuses an anonymous caller with a returned denial", async () => {
-    currentRole.value = null;
+    await signOut();
     const { rejectPetSponsorshipAction } = await import("@/actions/sponsorships");
     const result = await rejectPetSponsorshipAction("HFS-PLG-000040");
     expect(result.success).toBe(false);
@@ -506,7 +488,7 @@ describe("rejectPetSponsorshipAction", () => {
   });
 
   it("refuses a STAFF account, naming the missing permission", async () => {
-    currentRole.value = ROLES.STAFF;
+    await signInAs(ROLES.STAFF);
     const { rejectPetSponsorshipAction } = await import("@/actions/sponsorships");
     const result = await rejectPetSponsorshipAction("HFS-PLG-000040");
     expect(result.success).toBe(false);
@@ -515,8 +497,8 @@ describe("rejectPetSponsorshipAction", () => {
 });
 
 describe("the queue's arguments are checked before anything is written", () => {
-  beforeEach(() => {
-    currentRole.value = ROLES.VOLUNTEER_COORDINATOR;
+  beforeEach(async () => {
+    await signInAs(ROLES.VOLUNTEER_COORDINATOR);
   });
 
   it("refuses a pledge reference that is not a string, on both mutations", async () => {
@@ -601,7 +583,7 @@ describe("the queue's arguments are checked before anything is written", () => {
 
 describe("a settled commitment its supporter later withdrew still names its receipt", () => {
   it("reports the existing receipt to Confirm and refuses Dismiss by number", async () => {
-    currentRole.value = ROLES.VOLUNTEER_COORDINATOR;
+    await signInAs(ROLES.VOLUNTEER_COORDINATOR);
     const ledger = await import("@/lib/server/sponsorshipLedger");
     const { reconcilePetSponsorshipAction, rejectPetSponsorshipAction } = await import(
       "@/actions/sponsorships"

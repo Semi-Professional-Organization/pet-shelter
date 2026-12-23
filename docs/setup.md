@@ -104,7 +104,7 @@ This command:
 npm run db:seed
 ```
 
-This populates the database with sample pets, applications, and audit logs for local testing.
+This populates the database with sample pets, applications, audit logs and staff accounts for local testing. With a `DATABASE_URL` set, nobody can sign in at `/admin/login` until the database holds a staff account.
 
 ---
 

@@ -26,7 +26,7 @@ const STORE_OWNERS = [
   "@/lib/server/sponsorDemoSeed",
   "@/lib/server/sponsorRepository",
   "@/lib/server/notificationPreferences",
-  "@/lib/server/userStore",
+  "@/lib/server/auth", // the staff accounts, which `userStore` held then
   // Not on that list, and reset by hand in their own suites until they registered.
   "@/lib/server/clinicalRepository",
   "@/lib/server/transparencyRepository",
@@ -49,7 +49,7 @@ const EXPECTED = [
   "sponsorDemoSeed",
   "sponsorRepository",
   "notificationPreferences",
-  "userStore",
+  "offlineStaffStore",
   "clinical",
   "transparency",
   "secretWarnings",

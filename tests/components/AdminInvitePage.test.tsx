@@ -92,4 +92,17 @@ describe("/admin/invite", () => {
     expect(mocks.enterAdminConsole).not.toHaveBeenCalled();
     expect(screen.getByText("This invitation link is not valid.")).toBeInTheDocument();
   });
+
+  it("offers the sign-in page, and caches nobody, when the account is active but nobody was signed in", async () => {
+    mocks.acceptInvitation.mockResolvedValue({ success: true, status: 200 });
+
+    await activate();
+
+    expect(screen.getByRole("status")).toHaveTextContent(/your password is set, but we could not sign you in/i);
+    expect(screen.getByRole("link", { name: /sign in/i })).toHaveAttribute("href", "/admin/login");
+    // The link is spent: a second try would be told it is not valid.
+    expect(screen.queryByRole("button", { name: /Activate Staff Account/i })).not.toBeInTheDocument();
+    expect(mocks.enterAdminConsole).not.toHaveBeenCalled();
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
 });
