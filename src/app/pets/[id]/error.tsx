@@ -26,6 +26,7 @@ export default function PetProfileError({
 
   return (
     <div className="px-6 py-16 sm:px-8 sm:py-20">
+      <title>{`${t("petDetail.unavailableTitle")} | Hope for Strays`}</title>
       <Card role="alert" className="mx-auto max-w-lg items-center gap-4 px-6 text-center sm:px-8">
         <IconTile variant="subtle" size="lg">
           <DatabaseZap aria-hidden="true" />

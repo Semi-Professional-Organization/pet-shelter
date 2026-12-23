@@ -22,7 +22,10 @@ A production build with the database address unreachable, then `next start`:
   was saved as 404 on its first visit. Both were still served once something answered at that address,
   without a connection to it.
 - On throwaway routes, a render that throws answers 500 and is not saved, and the next visit after
-  recovery is saved. A timed renewal that throws keeps the earlier copy.
+  recovery is saved. A timed renewal that throws keeps the earlier copy; a copy discarded by
+  `revalidatePath` is gone, and the page answers 500 until the database does.
+- With this change, the same build saved no profiles, `/pets/pet-001` and an unknown id answered 500
+  uncached, and the next visit asked the database again.
 - Next.js cannot mark one render of a saved route as not to be saved: `connection()` there gives a 500.
 
 ## So
@@ -38,7 +41,9 @@ replace a good page with "not found".
 `STRICT_PERSISTENCE` stays off in production. It would put an error page in place of `/`, `/pets` and
 `/adopt` too, and fail every build that cannot reach the database.
 
-**What it costs.** A profile nobody opened before an outage shows an error during it. A build that loses
+**What it costs.** A profile nobody opened before an outage shows an error during it. So does one whose
+saved copy was just discarded: editing an animal discards its page, and saving the settings discards
+every page. A build that loses
 the database after listing the animals fails, and the previous deployment stays up; one that cannot
 reach it at all succeeds and saves no profiles.
 

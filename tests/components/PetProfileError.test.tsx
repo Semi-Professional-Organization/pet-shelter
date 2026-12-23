@@ -16,6 +16,8 @@ describe("a pet profile that cannot be shown", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent(title);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(title);
+    // The page's own metadata failed with it, so without this the browser tab has no name.
+    expect(document.title).toContain(title);
     expect(document.body.textContent).not.toContain("postgres://");
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("postgres://");
 

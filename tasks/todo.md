@@ -1,7 +1,7 @@
 # What the site shows when its database is down: #203, #271 (2026-12-23)
 
 **Branch:** `fix/outage-fallbacks-183` · family #183 · one PR, ROUTINE. Tiers: #203 T2, #271 T3.
-**Status: plan, waiting for the owner's approval. No product code changed.**
+**Status: approved by the owner on 2026-12-23 ("approve", all three recommendations), built, PR #491.**
 
 Checked at `a8cd1deb` with throwaway tests, probe routes and one production build whose database
 address had nothing listening (all deleted).
@@ -65,17 +65,17 @@ With no `DATABASE_URL` nothing changes: the demo copy is the whole store.
 
 ## Work, tests first
 
-- [ ] `tests/integration/`: with strict mode off, a database configured and the reads failing, both board
+- [x] `tests/integration/`: with strict mode off, a database configured and the reads failing, both board
       actions reject; a failed applications read alone rejects rather than counting 0. Controls: a
       healthy read and the no-database mode still answer.
-- [ ] `tests/integration/`: `getPetById` rejects for `pet-001` and for a real id when the query fails; a
+- [x] `tests/integration/`: `getPetById` rejects for `pet-001` and for a real id when the query fails; a
       missing row is still not found; `generateStaticParams` answers `[]` when the read fails.
-- [ ] `tests/components/`: the profile's error screen in both languages, without the error's own text.
-- [ ] `petRepository.ts`, `applicationRepository.ts`, `actions/pets.ts`, `actions/applications.ts`,
+- [x] `tests/components/`: the profile's error screen in both languages, without the error's own text.
+- [x] `petRepository.ts`, `applicationRepository.ts`, `actions/pets.ts`, `actions/applications.ts`,
       `pets/[id]/page.tsx`, new `pets/[id]/error.tsx`, dictionary keys.
-- [ ] Repeat the outage build on the real code and record it. Also look at a profile purged by an admin
-      edit while the database is down, which was not observed.
-- [ ] Delete #203's entry; strike #168 section 6; new decision; correct the comment in `pets/page.tsx`,
+- [x] Repeat the outage build on the real code and record it. A saved page purged while the database is
+      down answers 500 until it recovers (the decision, "What it costs").
+- [x] Delete #203's entry; strike #168 section 6; new decision; correct the comment in `pets/page.tsx`,
       `LAYERS.md` and the Prisma guide; record the unchanged readers above in `tasks/open/`.
 - Existing tests that pin a profile showing the demo animal in an outage change with the decision.
 - No test here needs Postgres, so all of them run locally.
