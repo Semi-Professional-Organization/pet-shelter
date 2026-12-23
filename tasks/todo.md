@@ -1,3 +1,32 @@
+# A decision email goes to the row the save wrote (2026-12-23)
+
+**Branch:** `fix/decision-email-from-written-row` · closes #380, from the notification emails family (#405)
+
+Problem: when the action could not read an application but the save went through, the applicant got
+no email and the reviewer was told to save again.
+
+- [x] The three tests that pinned the warning now expect the email, and were seen failing
+- [x] The save returns who to write to; the action emails from that
+- [x] Gates, the code-review pass, then the PR, for the owner to merge
+
+## Review
+
+- **Verified** on the finished tree: typecheck, lint, docs and arch checks, unit, components,
+  integration and `next build` with throwaway secrets. Totals are in the PR description.
+- **Changed on the way:** six tests compared the save's exact answer and now name `application`.
+- **Not done, on purpose:** the board's warning banner and its `warning` field stay, though this
+  action no longer fills them; the applications board is being moved to new primitives (#420) and
+  removing them there would collide. #396 waits for the same work. #401 is next.
+- **Not verified:** the Postgres-backed suite runs only in CI. Nothing was checked in a browser.
+- **Review, pass 1:** one Medium, and it was a fault in this change. With a database the email was
+  addressed from this instance's in-memory copy of the application, not the row the transaction
+  read, so a corrected address in the database was ignored. Fixed, with a test where the two
+  disagree. Four Low: two became true with the fix, and two are recorded in
+  `tasks/open/a-status-save-reads-this-instances-copy-for-its-audit-entry.md`.
+- **Review, pass 2:** the fix holds on every path; nothing Medium or above. Three Low, recorded in
+  the same entry or corrected in the PR description. The gates were run again on the fixed tree:
+  integration is 246, the rest unchanged.
+
 # Email sends: a time limit and a plain-text letter (2026-12-23)
 
 **Branch:** `fix/notification-email-sends` · closes #381 and #397, from the notification emails family (#405)

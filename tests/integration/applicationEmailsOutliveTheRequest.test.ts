@@ -112,7 +112,7 @@ describe("application emails are sent by work the platform waits for", () => {
     expect(result).toEqual({ success: true });
     await respondThenRunScheduled();
     expect(sendApplicationStatusUpdateEmail).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ id: ROW.id, status: "UNDER_REVIEW" }),
+      expect.objectContaining({ id: ROW.id, email: ROW.email }),
       "UNDER_REVIEW",
       "See you on Saturday"
     );
