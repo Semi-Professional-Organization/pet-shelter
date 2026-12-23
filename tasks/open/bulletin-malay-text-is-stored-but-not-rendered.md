@@ -29,7 +29,7 @@ ships a blank Malay title for every notice that has no translation. #103's decis
 
 The feed is a Server Component and the reader's language is client state, so "pick the language"
 cannot happen on the server without giving up static rendering of `/` and `/bulletins` — the same
-constraint as `tasks/open/served-html-is-english-whatever-language-the-reader-chose.md`. The
+constraint as `tasks/decisions/2026-12-23-the-language-choice-is-a-saved-preference-not-an-address.md`. The
 likely shape is to pass both languages to the card and choose on the client, but that is not
 decided here.
 

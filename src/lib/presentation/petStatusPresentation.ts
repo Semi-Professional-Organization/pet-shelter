@@ -1,3 +1,4 @@
+import type { TranslationKey } from "@/lib/i18n/translations";
 import { Pet, PetStatus } from "@/types/pet";
 import { hasPetTag } from "@/lib/domain/petTags";
 import { isKnownPetStatus, normalizePetStatus } from "@/lib/domain/stateMachine";
@@ -18,7 +19,7 @@ export type PetTrack = "adoptable" | "rehabilitation" | "alumni";
 export interface PetStatusPresentation {
   tone: PetStatusTone;
   /** Dictionary key for the badge label. */
-  labelKey: string;
+  labelKey: TranslationKey;
   /** English text used until the key is looked up. */
   labelFallback: string;
   /**
@@ -134,7 +135,7 @@ export interface PetStatusFilterOption {
   /** Canonical status, used as the `<option value>` and fed back to `matchesStatusFilter`. */
   value: PetStatus;
   tone: PetStatusTone;
-  labelKey: string;
+  labelKey: TranslationKey;
   labelFallback: string;
   /** How many of the supplied animals carry this status, either spelling. */
   count: number;
@@ -250,7 +251,7 @@ export const PET_TRACK_SEQUENCE: PetTrack[] = ["adoptable", "rehabilitation", "a
  * joins the rehabilitation track, that tab's label must not start following whichever status
  * happens to be listed first.
  */
-const TRACK_LABELS: Record<PetTrack, { labelKey: string; labelFallback: string }> = {
+const TRACK_LABELS: Record<PetTrack, { labelKey: TranslationKey; labelFallback: string }> = {
   adoptable: { labelKey: "pets.trackAdoptable", labelFallback: "Adoptable" },
   rehabilitation: { labelKey: "pets.trackRehabilitation", labelFallback: "In Rehabilitation" },
   alumni: { labelKey: "pets.trackAlumni", labelFallback: "Adopted" },
@@ -259,7 +260,7 @@ const TRACK_LABELS: Record<PetTrack, { labelKey: string; labelFallback: string }
 export interface PetTrackOption {
   /** Canonical track, used as the tab value and fed back to `matchesTrackFilter`. */
   value: PetTrack;
-  labelKey: string;
+  labelKey: TranslationKey;
   labelFallback: string;
   /** How many of the supplied animals file under this track. */
   count: number;

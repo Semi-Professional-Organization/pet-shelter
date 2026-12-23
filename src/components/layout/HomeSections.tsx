@@ -36,9 +36,9 @@ import { Section, SectionHeader } from "@/components/layout/Section";
  * `<html lang>` attribute takes the same path rather than being simply wrong —
  * `layout.tsx` serves `lang="en"` and `LanguageProvider` corrects
  * `document.documentElement.lang` in an effect — so the mismatch exists only
- * in the server-rendered document, which is what a crawler reads. Closing it
- * means deciding whether `/` gives up ISR, a larger change than this one; it is
- * tracked in `tasks/open/served-html-is-english-whatever-language-the-reader-chose.md`.
+ * in the server-rendered document, which is what a crawler reads. That is
+ * accepted in
+ * `tasks/decisions/2026-12-23-the-language-choice-is-a-saved-preference-not-an-address.md`.
  */
 export function HomeGalleryLoading() {
   const { t } = useTypedTranslation();
