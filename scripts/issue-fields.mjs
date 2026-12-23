@@ -22,7 +22,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { canApply, ghClient } from "./lib/gh.mjs";
 import { invokedAs } from "./lib/invokedAs.mjs";
-import { CONFIG_PATH, FIELDS, formatAction, formatConfig, planFields, pull, validateConfig, validateShape } from "./lib/issueFields.mjs";
+import { CONFIG_PATH, FIELDS, hasLabel, formatAction, formatConfig, planFields, pull, validateConfig, validateShape } from "./lib/issueFields.mjs";
 import { hasGroupLabel } from "./lib/issueGroups/plan.mjs";
 
 const { run, graphql, rest } = ghClient("issue-fields");
@@ -143,7 +143,7 @@ export function applyAction(send, repo, action, catalog) {
 // Check the entire batch before the first mutation, including derived labels.
 export function missingLabels(plan, catalog) {
   const additions = plan.actions.flatMap(({ changes }) => changes.flatMap(({ add }) => add ?? []));
-  return [...new Set(additions.filter((label) => !catalog.labels.includes(label)))].sort();
+  return [...new Set(additions.filter((label) => !hasLabel(catalog.labels, label)))].sort();
 }
 
 function report(plan) {

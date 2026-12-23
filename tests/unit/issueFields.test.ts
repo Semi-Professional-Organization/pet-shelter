@@ -23,6 +23,14 @@ const entry = { type: "Bug", priority: "High", effort: "S", labels: ["area/db"] 
 const issue = (over = {}) => ({ id: "I_1", number: 1, title: "One", subIssueCount: 0, ...entry, labels: [...entry.labels, "tier:T2", "ledger"], ...over });
 
 describe("planFields", () => {
+  it("recognizes tier labels regardless of their catalog or issue casing", () => {
+    const config = { issues: { 1: entry } };
+    const present = issue({ labels: ["area/db", "tier:t2"] });
+    expect(planFields(config, [present]).actions).toEqual([]);
+    const plan = planFields(config, [issue({ labels: ["area/db"] })]);
+    expect(missingLabels(plan, { labels: ["Tier:t2"] })).toEqual([]);
+  });
+
   it("isolates unsupported field values without blocking other issues", () => {
     const plan = planFields({ issues: { 1: { ...entry, effort: undefined }, 2: entry } },
       [issue({ type: "Task", effort: "XL", labels: ["tier:T2", "security"] }), issue({ number: 2, labels: ["area/db"] })]);
@@ -98,7 +106,7 @@ describe("planFields", () => {
   });
 
   it("uses T4 only for a tracking Task with children and no priority or effort", () => {
-    const tracker = { type: "Task", labels: ["tracking"] };
+    const tracker = { type: "Task", labels: ["Tracking"] };
     const current = issue({ ...tracker, subIssueCount: 2, priority: undefined, effort: undefined });
     expect(planFields({ issues: { 1: tracker } }, [current]).actions[0].changes)
       .toEqual([{ field: "labels", add: ["tier:T4"], remove: [] }]);

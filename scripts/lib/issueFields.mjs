@@ -14,6 +14,8 @@ export const isForeign = (label) => FOREIGN.has(label.toLowerCase());
 
 /** The organization's issue fields this script sets, by the name the file uses for each. */
 export const FIELDS = { priority: "Priority", effort: "Effort" };
+const lower = (label) => label.toLowerCase();
+export const hasLabel = (labels, name) => labels.some((label) => lower(label) === lower(name));
 const assignment = (label) => /^(model[/:]|tier:)/i.test(label);
 const VALUES = ["type", ...Object.keys(FIELDS)];
 const KEYS = [...VALUES, "labels"];
@@ -62,7 +64,7 @@ export function validateShape(config) {
 
 /**
  * Refuses a file that cannot be applied as written, naming every problem at once. `catalog` is what
- * GitHub offers: `{ types, priority, effort, labels }`, each a list of names, matched exactly.
+ * GitHub offers: `{ types, priority, effort, labels }`, each a list of names. Labels ignore case.
  */
 export function validateConfig(config, catalog) {
   const errors = shapeErrors(config);
@@ -78,9 +80,9 @@ export function validateConfig(config, catalog) {
     for (const label of labels) {
       if (assignment(label)) errors.push(`${where}: "${label}" is derived, not a configured label`);
       else if (isForeign(label)) errors.push(`${where}: label "${label}" belongs to another script`);
-      else if (!catalog.labels.includes(label)) errors.push(`${where}: label "${label}" does not exist`);
+      else if (!hasLabel(catalog.labels, label)) errors.push(`${where}: label "${label}" does not exist`);
     }
-    if (new Set(labels).size !== labels.length) errors.push(`${where}: a label is listed twice`);
+    if (new Set(labels.map(lower)).size !== labels.length) errors.push(`${where}: a label is listed twice`);
   }
   refuse(errors);
   return config;
@@ -91,7 +93,7 @@ export function gaps(entry, { subIssueCount }) {
   const missing = [];
   if (!entry.type) missing.push("a type");
   if (!entry.priority) missing.push("a priority");
-  if (!entry.labels.some((label) => label.startsWith("area/"))) missing.push("an area/ label");
+  if (!entry.labels.some((label) => lower(label).startsWith("area/"))) missing.push("an area/ label");
   if (subIssueCount > 0) return missing;
   if (!entry.effort) missing.push("an effort");
   return missing;
@@ -129,8 +131,8 @@ export function planFields(config, issues) {
       else if (to !== from) changes.push({ field, from, to });
     }
     // Use the fields that will actually remain after this plan, including omitted values.
-    const labels = [...new Set([...have.labels, ...want.labels])];
-    const facts = { ...have, labels, subIssueCount: issue.subIssueCount };
+    const labels = [...have.labels, ...want.labels];
+    const facts = { ...have, labels: labels.map(lower), subIssueCount: issue.subIssueCount };
     for (const { field, to } of changes) facts[field] = to;
     let tier = null;
     try {
@@ -144,8 +146,8 @@ export function planFields(config, issues) {
     }
     const target = tier && "tier:" + tier;
     if (target) labels.push(target);
-    const add = sorted(labels.filter((label) => !issue.labels.includes(label)));
-    const remove = sorted(issue.labels.filter((label) => assignment(label) && label !== target));
+    const add = sorted(labels.filter((label) => !hasLabel(issue.labels, label)));
+    const remove = sorted(issue.labels.filter((label) => assignment(label) && lower(label) !== target?.toLowerCase()));
     if (add.length + remove.length > 0) changes.push({ field: "labels", add, remove });
     if (changes.length > 0) actions.push({ number: issue.number, id: issue.id, changes });
   }
