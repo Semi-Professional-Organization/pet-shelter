@@ -9,9 +9,10 @@ export function issueTier(issue) {
 		throw new Error("Supply subIssueCount as a non-negative integer");
 	if (!Array.isArray(labels) || labels.some(label => typeof label !== "string"))
 		throw new Error("Supply labels as an array of names");
+	const names = labels.map(label => label.toLowerCase());
 	const missing = ["type", "priority", "effort"].filter(key => !issue[key]);
 	const result = (tier, rule) => ({ tier, rule, missing: tier ? [] : missing });
-	if (type === "Task" && labels.includes("tracking") && !priority && !effort) {
+	if (type === "Task" && names.includes("tracking") && !priority && !effort) {
 		if (subIssueCount === undefined) return { tier: null, rule: 0, missing: ["subIssueCount"] };
 		if (subIssueCount > 0) return result("T4", 0);
 	}
@@ -22,7 +23,7 @@ export function issueTier(issue) {
 	if (type === "Feature" || type === "Investigation" || effort === "L"
 		|| (effort === "M" && (type === "Bug" || type === "Task")))
 		return result("T3", 3);
-	if (effort === "S" && type === "Maintenance" && labels.includes("documentation"))
+	if (effort === "S" && type === "Maintenance" && names.includes("documentation"))
 		return result("T1", 4);
 	return result("T2", 5);
 }
