@@ -159,7 +159,8 @@ Page-level headings and their responsive steps are owned by
 | **Small / Caption** | 0.875rem / 14px | 400 (normal) | 1.5 | `text-sm` |
 | **Tiny / Badge** | 0.75rem / 12px | 500 (medium) | 1.4 | `text-xs font-medium` |
 | **Metadata label** | 0.6875rem / 11px | 700 (bold) | 1.15 | `text-2xs` |
-| **Eyebrow / fine print** | 0.625rem / 10px | 700 (bold) | 1.0 | `text-3xs`, or the `eyebrow` shell |
+| **Eyebrow** | 0.75rem / 12px | 600 (semibold) | 1.333 | the `eyebrow` shell |
+| **Fine print** | 0.625rem / 10px | 700 (bold) | 1.0 | `text-3xs` |
 
 The scale is extended below `xs` rather than reached around: `text-[10px]` and `text-[11px]` are what
 `text-3xs` and `text-2xs` replaced, and `designSystemGuards` rejects them.
@@ -177,9 +178,11 @@ is the token, not a measured pixel value — resolve it in `globals.css` rather 
 `@base-ui/react/button`.
 
 The base shell is the brand signature and applies to *every* variant: `rounded-control`,
-`shadow-brand-xs`, and `text-xs font-semibold uppercase tracking-widest`. **Buttons in this app are
-uppercase tracked labels**, not sentence-case text — a new button that does not look like that is
-almost certainly bypassing the shell.
+`shadow-brand-xs`, and `text-sm font-semibold`. **Buttons and labels are sentence case at 14px**, by
+the owner's decision of 2026-12-23
+([decision](../tasks/decisions/2026-12-23-fields-are-boxes-and-labels-are-sentence-case.md)). Do not
+pass a type size to a button, and do not set text in capitals: the `uppercase` class fails
+`designSystemGuards` outside the files it still lists.
 
 - **Variants** (6): `default` (primary coral, `shadow-brand-md`), `outline` (bordered, translucent
   card fill), `secondary` (blush), `ghost` (hover wash only), `destructive` (tinted, not solid — it
@@ -224,15 +227,17 @@ almost certainly bypassing the shell.
 
 [`src/components/ui/input.tsx`](../src/components/ui/input.tsx)
 
-**Inputs in this app are underlines, not boxes.** Worth stating plainly, because it is the one place
-the shape language deliberately departs from the rounded surfaces everywhere else:
+**Every field is a box with a visible border.** `Input`, `Textarea` and the native selects share one
+class, `fieldClass` in [`src/components/ui/field.ts`](../src/components/ui/field.ts). They were
+underlines at 1.26:1 until 2026-12-23, and did not look like something to type in.
 
-- **Edge**: `border border-transparent` with only `border-b-input` visible — a single bottom rule.
-- **Radius**: none. Do not add one.
-- **Box**: `h-10`, `px-0`, `py-1`. The field is flush with its label, not inset.
-- **Focus**: `focus-visible:border-b-ring` — the bottom rule changes colour. There is **no focus
-  ring** on inputs, unlike buttons.
-- **Invalid**: `aria-invalid:border-b-destructive`.
+- **Edge**: `border border-input` on all four sides. `--input` is 3:1 or better on every ground in
+  both themes, and `designSystemGuards` measures it.
+- **Radius**: `rounded-sm`, a step below the card around it.
+- **Box**: `min-h-10`, `px-3`, `bg-transparent`, because panels and dialogs have different grounds in the dark theme. With an icon inside, `pl-9`.
+- **Type**: 16px on phones, 14px from `md`. Do not make it smaller: Safari zooms in below 16px.
+- **Focus**: the 2px `outline-ring` that buttons use.
+- **Invalid**: `aria-invalid:border-destructive`.
 - **Placeholder**: `text-muted-foreground`, with the global `::placeholder` rule adding `/70`.
 
 ---
@@ -300,14 +305,12 @@ shell reads (§5).
 - A pair of tokens says nothing about which ground a text lands on, so
   `e2e/specs/07_contrast_and_phone_width.spec.ts` also measures the rendered public pages in both
   themes with axe-core. It sees a page as it loads: check a dialog, a hover state or an admin screen by hand.
-- **Non-text contrast is deliberately not asserted.** WCAG's 3:1 rule covers boundaries required to
+- **Non-text contrast is asserted for field borders only** (§5). WCAG's 3:1 rule covers boundaries required to
   understand content; a tinted `border` on its own tinted `surface` is decorative, and the panel is
   distinguished by its fill. Asserting those would fail sixteen legitimate design choices. If you add
   a boundary that genuinely carries meaning on its own, measure it by hand.
-- Focus states must always be visible. Note the two mechanisms differ by control: buttons and links
-  use the base 2px `outline-ring` at `outline-offset-2` (plus the button's `ring-ring/30` halo),
-  inputs use a bottom-border colour change (§5). Do not "fix" an input to
-  match a button.
+- Focus states must always be visible. Buttons, links and fields all use the base 2px `outline-ring` at
+  `outline-offset-2`.
 - Colour must never be the only carrier of meaning — pair a tone with an icon, a label or a border.
   The seven tones are meanings first (§1.2); the colour is how they are shown, not what they are.
 
@@ -327,7 +330,7 @@ What still needs a person, because no test can judge it:
 3. Adding a step to the type, radius or elevation scale (the guard checks you used *a* step, not that
    the step was the right one)
 4. Choosing *which* tone a new status maps to
-5. Departing from the shape language the way inputs deliberately do (§5)
+5. Departing from the shape language
 
 ---
 

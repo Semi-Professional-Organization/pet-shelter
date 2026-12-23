@@ -135,7 +135,7 @@ export function BankTransferDetails({
             variant="outline"
             size="sm"
             onClick={handleCopy}
-            className="h-8 px-3 text-xs font-semibold gap-1.5 rounded-lg cursor-pointer"
+            className="px-3 gap-1.5 rounded-lg cursor-pointer"
           >
             {copied ? (
               <CheckCircle2 className="size-3.5 text-success-accent" />

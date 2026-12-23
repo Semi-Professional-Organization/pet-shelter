@@ -172,7 +172,7 @@ export function DonationQrPanel(props: DonationQrPanelProps) {
       {/* The brand colours mark the frame, the tab and the pill. Words are in ink: DuitNow's pink is
           4.22:1 on white, and it is not ours to darken. */}
       <div
-        className={`${titleSize} font-extrabold uppercase tracking-widest mb-0.5`}
+        className={`${titleSize} font-extrabold mb-0.5`}
       >
         {presentation.label}
       </div>
@@ -215,7 +215,7 @@ export function DonationQrPanel(props: DonationQrPanelProps) {
       {resolved.isPetSpecific && (
         <div
           style={{ backgroundColor: `color-mix(in srgb, ${accent} 10%, transparent)` }}
-          className="mt-1 inline-block rounded-full px-2 py-0.5 text-3xs font-bold uppercase tracking-wide"
+          className="mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold"
         >
           Dedicated fund drive
         </div>

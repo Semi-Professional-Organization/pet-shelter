@@ -174,7 +174,7 @@ export function FaqDataTable({ initialFaqs }: { initialFaqs: FaqRecord[] }) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search questions and answers…"
-              className="py-2 pl-9"
+              className="pl-9"
               aria-label="Search FAQ entries"
             />
           </div>
@@ -237,7 +237,7 @@ export function FaqDataTable({ initialFaqs }: { initialFaqs: FaqRecord[] }) {
         <div className={cn("space-y-8", isPending && "opacity-60 pointer-events-none")}>
           {groups.map((group) => (
             <section key={group.value}>
-              <h2 className="font-heading text-sm font-bold uppercase tracking-wider text-muted-foreground mb-2">
+              <h2 className="font-heading text-base font-bold text-foreground mb-2">
                 {group.label}
                 <span className="ml-2 font-normal normal-case tracking-normal">
                   ({group.rows.length})
@@ -282,17 +282,17 @@ export function FaqDataTable({ initialFaqs }: { initialFaqs: FaqRecord[] }) {
                       {/* Content */}
                       <div className="flex-1 min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-sm border border-border px-1.5 py-0.5 text-2xs font-bold uppercase tracking-wider text-muted-foreground tabular-nums">
+                          <span className="rounded-sm border border-border px-1.5 py-0.5 text-xs font-semibold text-muted-foreground tabular-nums">
                             #{faq.displayOrder}
                           </span>
                           {!faq.isPublished && (
-                            <span className="rounded-sm bg-muted px-2 py-0.5 text-2xs font-bold uppercase tracking-wider text-muted-foreground">
+                            <span className="rounded-sm bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">
                               Draft
                             </span>
                           )}
                           {!faq.questionMs && (
                             <span
-                              className="rounded-sm bg-muted/60 px-2 py-0.5 text-2xs font-bold uppercase tracking-wider text-muted-foreground"
+                              className="rounded-sm bg-muted/60 px-2 py-0.5 text-xs font-semibold text-muted-foreground"
                               title="No Bahasa Malaysia translation; Malay visitors see the English copy"
                             >
                               EN only

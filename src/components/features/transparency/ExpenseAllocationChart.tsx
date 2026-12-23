@@ -130,16 +130,16 @@ export function ExpenseAllocationChart({ allocation, totalSen }: Props) {
             </caption>
             <thead>
               <tr className="bg-muted/40 text-left">
-                <th scope="col" className="px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <th scope="col" className="px-4 py-2.5 text-sm font-semibold text-muted-foreground">
                   {isMs ? "Kategori" : "Category"}
                 </th>
-                <th scope="col" className="px-4 py-2.5 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <th scope="col" className="px-4 py-2.5 text-right text-sm font-semibold text-muted-foreground">
                   {isMs ? "Jumlah" : "Amount"}
                 </th>
-                <th scope="col" className="px-4 py-2.5 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <th scope="col" className="px-4 py-2.5 text-right text-sm font-semibold text-muted-foreground">
                   {isMs ? "Peratus" : "Share"}
                 </th>
-                <th scope="col" className="px-4 py-2.5 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <th scope="col" className="px-4 py-2.5 text-right text-sm font-semibold text-muted-foreground">
                   {isMs ? "Rekod" : "Entries"}
                 </th>
               </tr>

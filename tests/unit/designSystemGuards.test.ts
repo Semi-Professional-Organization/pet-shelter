@@ -467,7 +467,7 @@ describe("design system guards", () => {
    * text on cream and 3.00:1 under white text — below AA in both directions, across 262
    * utility uses. The token was darkened; this is what stops it drifting back.
    *
-   * Scoped to *text* on purpose. WCAG's 3:1 non-text rule covers boundaries required to
+   * Scoped to *text* on purpose, with field borders the one exception. WCAG's 3:1 non-text rule covers boundaries required to
    * understand content, not a decorative hairline on a panel already distinguished by its
    * fill — asserting those would turn sixteen legitimate design choices red and teach people
    * to skip the guard, which is the failure mode this whole file is written to avoid.
@@ -582,6 +582,21 @@ describe("design system guards", () => {
       ).toEqual([]);
     });
 
+    it("draws the border of a field at 3:1 or better on every ground it sits on", () => {
+      // The one non-text pairing measured here: the border is all that says where to type, so
+      // WCAG 1.4.11 applies to it. It was 1.26:1 on white until 2026-12-23.
+      const grounds = ["--background", "--card", "--popover", "--muted", "--work-ground", "--work-panel", "--band-blush", "--band-mint"];
+      const offenders = THEMES.flatMap(({ name, tokens }) => {
+        const page = parseCssColor(tokens.get("--background")!).hex;
+        return grounds.flatMap((ground) => {
+          const result = measure(tokens, page, ["--input", ground]);
+          if (typeof result === "string") return [`${name}: ${result}`];
+          return result.ratio < 3 ? [`${name} --input on ${ground}: ${result.ratio.toFixed(2)}:1, needs 3:1`] : [];
+        });
+      });
+      expect(offenders).toEqual([]);
+    });
+
     it("puts every promised text pairing at or above AA", () => {
       const offenders: string[] = [];
 
@@ -664,6 +679,43 @@ describe("design system guards", () => {
   // -------------------------------------------------------------------------
   // Type and shape scales
   // -------------------------------------------------------------------------
+
+  it("sets no text in capitals", () => {
+    // Small tracked capitals are slower to read, and hid which words were labels, headings and
+    // buttons. Sentence case since 2026-12-23. What is listed still has them: the certificate is a
+    // printed document, the email has its own look, and the others wait for the pull request that is
+    // changing them (#354). Take a file off as it moves; never add one.
+    //
+    // ceiling: it reads the word where a class or a style holds it whole. Capitals typed into the
+    // copy, or a class name put together from parts, pass.
+    const HELD = new Set([
+      "src/components/features/sponsors/SponsorCertificate.tsx",
+      "src/lib/email.ts",
+      "src/app/sponsor/login/page.tsx",
+      "src/app/sponsors/page.tsx",
+      "src/components/admin/PetDataTable.tsx",
+      "src/components/admin/PetFormDialog.tsx",
+      "src/components/features/donations/DonatePageView.tsx",
+      "src/components/features/donations/DonationWidget.tsx",
+      "src/components/features/donations/PetChooserCarousel.tsx",
+      "src/components/features/faq/FaqBrowser.tsx",
+      "src/components/features/pets/PetCard.tsx",
+      "src/components/features/pets/PetDetailDialog.tsx",
+      "src/components/features/pets/PetDetailView.tsx",
+      "src/components/features/pets/PetGallery.tsx",
+      "src/components/layout/Footer.tsx",
+      "src/components/layout/HomeSections.tsx",
+      "src/components/layout/Navbar.tsx",
+    ]);
+    const capitals = /(?<=["'`\s:])uppercase(?=["'`\s;])/g;
+    const found = [...sources, [GLOBALS, css] as const].flatMap(([file, source]) =>
+      [...source.matchAll(capitals)].map((match) => ({ file, at: `${file}:${lineAt(source, match.index)}` }))
+    );
+
+    // Guards the guard: a pattern that matched nothing would report green.
+    expect(found.some(({ file }) => file.endsWith("SponsorCertificate.tsx"))).toBe(true);
+    expect(found.filter(({ file }) => !HELD.has(file)).map(({ at }) => at)).toEqual([]);
+  });
 
   it("uses no arbitrary type, radius or elevation value", () => {
     // 121 arbitrary font sizes (text-[9px], text-[10px], text-[11px]) and a

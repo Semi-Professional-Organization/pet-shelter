@@ -67,7 +67,7 @@
   --destructive: #9f0712;
   --destructive-foreground: #fffdfb;
   --border: #ecd7d0;
-  --input: #f1e2dc;
+  --input: #9c7a6f;
   --ring: #1f6a8f;
   --radius: 1.15rem;
 
@@ -237,6 +237,9 @@
 }
 
 .dark {
+  /* Native parts, such as a select's list and the date picker's icon, follow the theme. */
+  color-scheme: dark;
+
   --background: #171214;
   --foreground: #f8efe9;
   --card: #201a1b;
@@ -270,7 +273,7 @@
   --destructive: #ffa2a2;
   --destructive-foreground: #221718;
   --border: #4a3c3c;
-  --input: #433535;
+  --input: #93807d;
   --ring: #9bcfe5;
 
   --brand-mark: #382d2d;
@@ -666,14 +669,14 @@
     color: var(--tone-accent);
   }
 
-  /* --- Micro label: the uppercase eyebrow above a value or section. --- */
+  /* --- Micro label: the small line above a value or section. --- */
   .eyebrow {
-    @apply text-3xs font-bold uppercase tracking-wider text-muted-foreground;
+    @apply text-xs font-semibold text-muted-foreground;
   }
 
   /* --- Filled status badge. Pair with a tone class. --- */
   .tone-chip {
-    @apply inline-flex items-center gap-1 rounded-md border px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider;
+    @apply inline-flex items-center gap-1 rounded-md border px-2.5 py-0.5 text-xs font-semibold;
     background-color: var(--tone-solid);
     color: var(--tone-on-solid);
     border-color: transparent;

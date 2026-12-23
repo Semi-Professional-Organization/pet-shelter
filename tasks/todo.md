@@ -82,11 +82,36 @@ goes to `tasks/open/`.
 - **Not done, on purpose:** hover states and the admin tables with rows
   (`tasks/open/text-contrast-behind-a-click-is-not-checked.md`); the Postgres tier, which this does
   not touch; the settings page overflow, which #490 fixes.
+- **After #490 merged (2026-12-24):** merged again, keeping its type classes and our ink text. The browser
+  spec (36), typecheck, lint, docs, arch and API checks, components (564), unit and integration pass. Four
+  unit files and one integration file timed out on a machine at 100% CPU. All passed when rerun, three of
+  them only with a longer limit for the setup hook.
+- **Closed with it:** the entry about the `/pets` filter buttons at 320px, which #490 had left open.
 - **Not done yet:** Vitruvius, Diogenes, the code-review pass, and PR 2 (the neutrals, #236).
 
 **Review ceiling:** two rounds. If in-scope findings are not falling after the second, stop and ask.
 
 ---
+
+# Fields look like fields, and labels are readable (2026-12-23)
+
+**Branch:** `feat/readable-fields-and-labels` · part of #419, from the UI overhaul (#422)
+
+- [x] One field style for inputs, text areas and selects, with a 3:1 border in both themes
+- [x] Labels, buttons and small headings in sentence case, labels and buttons at 14px
+- [x] Both rules changed in `docs/design-system.md`, each with a guard
+- [x] The code-review passes: two, three Medium findings fixed, nothing above Low at the last
+- [ ] The owner's merge (#490)
+
+## Review
+
+- **Not done, on purpose:** the capitals in the files #354 is changing. Its pages do get the new fields,
+  labels and buttons through the shared parts.
+- **Verified:** Chromium at 320, 390 and 1280px, light and dark, English and Malay, without a database.
+  Four faults it showed are fixed: the settings footer and the pager did not fit at 320px, the close
+  button covered "WhatsApp" in the application dialog, and the date picker's icon was dark on dark.
+- **Left open:** `tasks/open/small-points-left-by-the-fields-and-labels-review.md`. The `/pets` filter
+  buttons that overflowed a small phone were fixed by #497.
 
 # One home for the home page's standards, and no unread keys: #122 (2026-12-23)
 
@@ -249,7 +274,7 @@ TypeScript one, so such a file reading the raw session would have passed the gua
 - [x] Closing the dialog gives the focus back to the button that opened it
 - [x] The Low points left by the review of #450
 - [x] The code-review passes: three, two Medium findings fixed, nothing above Low at the last
-- [ ] The owner's merge
+- [x] Merged as `4f08a018` (#463)
 
 ## Review
 
