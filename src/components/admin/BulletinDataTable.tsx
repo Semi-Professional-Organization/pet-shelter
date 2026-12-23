@@ -236,7 +236,7 @@ export function BulletinDataTable({ initialBulletins, today }: BulletinDataTable
       <AdminToolbar>
         <div className="flex flex-1 flex-wrap items-center gap-3">
           <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
-            <Search aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}

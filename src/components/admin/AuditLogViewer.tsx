@@ -129,7 +129,7 @@ export function AuditLogViewer() {
                 onClick={() => setActiveTab(tab.id)}
                 className={`flex items-center gap-1.5 rounded-control border px-3 py-1.5 text-xs font-semibold transition-colors ${
                   isActive
-                    ? "border-foreground bg-foreground font-bold text-background shadow-xs"
+                    ? "border-foreground bg-foreground font-bold text-background"
                     : "border-border bg-background text-foreground hover:bg-muted/50"
                 }`}
               >
@@ -148,7 +148,7 @@ export function AuditLogViewer() {
         </div>
 
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" aria-hidden="true" />
           <Input
             placeholder="Filter by action, staff email, entity ID, donation record number, donor name..."
             value={filter}

@@ -153,7 +153,7 @@ export default function AdminLoginPage() {
               type="button"
               aria-pressed={activeTab === "login"}
               onClick={() => switchTab("login")}
-              className={`flex items-center justify-center gap-2 border-b-2 py-3.5 transition-colors ${
+              className={`flex items-center justify-center gap-2 border-b-2 py-3.5 transition-colors focus-visible:-outline-offset-2 ${
                 activeTab === "login"
                   ? "border-primary-ink bg-work-panel text-primary-ink"
                   : "border-transparent bg-muted/40 text-muted-foreground hover:text-foreground"
@@ -166,7 +166,7 @@ export default function AdminLoginPage() {
               type="button"
               aria-pressed={activeTab === "request"}
               onClick={() => switchTab("request")}
-              className={`flex items-center justify-center gap-2 border-b-2 py-3.5 transition-colors ${
+              className={`flex items-center justify-center gap-2 border-b-2 py-3.5 transition-colors focus-visible:-outline-offset-2 ${
                 activeTab === "request"
                   ? "border-primary-ink bg-work-panel text-primary-ink"
                   : "border-transparent bg-muted/40 text-muted-foreground hover:text-foreground"
@@ -178,7 +178,7 @@ export default function AdminLoginPage() {
           </div>
 
           <div className="p-6 sm:p-8">
-            {/* Keep both live regions mounted without margin or parent space-y-* so empty slots add no gap. */}
+            {/* Keep both live regions mounted without margin or parent space-y-* so empty slots add no gap; hide the ticking countdown from screen readers. */}
             <div role="alert">
               {error && (
                 <div className="mb-6 flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3.5 text-xs text-destructive">
@@ -326,7 +326,7 @@ export default function AdminLoginPage() {
                   <div className="space-y-1">
                     <Label htmlFor="request-note" className="text-xs font-semibold">
                       How are you connected to the shelter?{" "}
-                      <span className="font-normal text-muted-foreground">
+                      <span className="font-normal normal-case tracking-normal text-muted-foreground">
                         (optional)
                       </span>
                     </Label>

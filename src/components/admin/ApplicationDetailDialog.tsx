@@ -473,7 +473,7 @@ export function ApplicationDetailDialog({
             <button
               type="button"
               onClick={() => setActiveTab("review")}
-              className={`whitespace-nowrap border-b-2 pb-2 text-xs font-bold uppercase tracking-wider transition-colors ${
+              className={`whitespace-nowrap border-b-2 px-2 pt-1.5 pb-2 text-xs font-bold uppercase tracking-wider transition-colors focus-visible:-outline-offset-2 ${
                 activeTab === "review"
                   ? "border-primary-ink text-primary-ink"
                   : "border-transparent text-muted-foreground hover:text-foreground"
@@ -484,7 +484,7 @@ export function ApplicationDetailDialog({
             <button
               type="button"
               onClick={() => setActiveTab("interview")}
-              className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 pb-2 text-xs font-bold uppercase tracking-wider transition-colors ${
+              className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 px-2 pt-1.5 pb-2 text-xs font-bold uppercase tracking-wider transition-colors focus-visible:-outline-offset-2 ${
                 activeTab === "interview"
                   ? "border-primary-ink text-primary-ink"
                   : "border-transparent text-muted-foreground hover:text-foreground"
@@ -496,7 +496,7 @@ export function ApplicationDetailDialog({
             <button
               type="button"
               onClick={() => setActiveTab("homeVisit")}
-              className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 pb-2 text-xs font-bold uppercase tracking-wider transition-colors ${
+              className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 px-2 pt-1.5 pb-2 text-xs font-bold uppercase tracking-wider transition-colors focus-visible:-outline-offset-2 ${
                 activeTab === "homeVisit"
                   ? "border-primary-ink text-primary-ink"
                   : "border-transparent text-muted-foreground hover:text-foreground"

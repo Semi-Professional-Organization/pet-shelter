@@ -327,7 +327,7 @@ export function ShelterSettingsForm({
         <button
           type="button"
           onClick={() => setActiveTab("general")}
-          className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-1 pb-3 transition-colors ${
+          className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-2 pt-1.5 pb-3 transition-colors focus-visible:-outline-offset-2 ${
             activeTab === "general"
               ? "border-primary-ink text-primary-ink"
               : "border-transparent text-muted-foreground hover:text-foreground"
@@ -340,7 +340,7 @@ export function ShelterSettingsForm({
         <button
           type="button"
           onClick={() => setActiveTab("email")}
-          className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-1 pb-3 transition-colors ${
+          className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-2 pt-1.5 pb-3 transition-colors focus-visible:-outline-offset-2 ${
             activeTab === "email"
               ? "border-primary-ink text-primary-ink"
               : "border-transparent text-muted-foreground hover:text-foreground"
@@ -353,7 +353,7 @@ export function ShelterSettingsForm({
         <button
           type="button"
           onClick={() => setActiveTab("storage")}
-          className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-1 pb-3 transition-colors ${
+          className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-2 pt-1.5 pb-3 transition-colors focus-visible:-outline-offset-2 ${
             activeTab === "storage"
               ? "border-primary-ink text-primary-ink"
               : "border-transparent text-muted-foreground hover:text-foreground"
@@ -366,7 +366,7 @@ export function ShelterSettingsForm({
         <button
           type="button"
           onClick={() => setActiveTab("donation")}
-          className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-1 pb-3 transition-colors ${
+          className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-2 pt-1.5 pb-3 transition-colors focus-visible:-outline-offset-2 ${
             activeTab === "donation"
               ? "border-primary-ink text-primary-ink"
               : "border-transparent text-muted-foreground hover:text-foreground"

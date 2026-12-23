@@ -288,7 +288,7 @@ export function TransparencyEditor() {
             key={id}
             type="button"
             onClick={() => setTab(id)}
-            className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-1 pb-3 transition-colors ${
+            className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-2 pt-1.5 pb-3 transition-colors focus-visible:-outline-offset-2 ${
               tab === id
                 ? "border-primary-ink text-primary-ink"
                 : "border-transparent text-muted-foreground hover:text-foreground"

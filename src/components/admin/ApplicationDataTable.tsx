@@ -274,7 +274,7 @@ export function ApplicationDataTable({
         {/* Search & Status Filter */}
         <div className="flex flex-1 flex-wrap items-center gap-3">
           <div className="relative min-w-[240px] flex-1 sm:flex-none">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" aria-hidden="true" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" aria-hidden="true" />
             <Input
               placeholder="Search applicant or pet..."
               value={globalFilter}
