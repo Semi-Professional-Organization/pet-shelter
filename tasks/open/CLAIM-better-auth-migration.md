@@ -355,7 +355,7 @@ SURVIVED: none of T1 to T9 fired.
   Chromium.
 - **T3:** the build succeeds with neither `BETTER_AUTH_SECRET` nor `DATABASE_URL`. Served without the
   secret, with its published development value, and without a database, four public pages answer 200 and
-  the form says sign-in is unavailable, for a published password too.
+  the form signs nobody in, with a published password or another.
 - **T4:** 155 small edits, each removing one protection, were run in scratch copies: 135 against the unit,
   component and integration suites, 20 against Postgres. 154 turned a test red. The other trims the
   cookie after the exactness check has refused it; trimming before that check turns one red.

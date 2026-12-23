@@ -172,8 +172,11 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
       expect(scrypt).toHaveBeenCalledTimes(1);
     });
 
-    it("asks for an email when it is sent something that is no string", async () => {
-      expect(await loginAction({ email: { length: 8 } as never, password: "admin123" })).toEqual({
+    it.each([
+      ["no credentials", null],
+      ["an email that is no string", { email: { length: 8 }, password: "admin123" }],
+    ])("asks for both when it is sent %s", async (_label, credentials) => {
+      expect(await loginAction(credentials as never)).toEqual({
         success: false,
         error: "Email and password are required.",
       });

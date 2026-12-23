@@ -132,6 +132,9 @@ Its known limits:
 
 - Signing out while the database is down clears the browser's cookie and leaves the session's row, so a
   copy of that cookie works again until its 24 hours end.
+- When the database hangs rather than refuses, each check waits out the connection timeout, 10 seconds.
+  `/admin/members` checks twice, in the proxy and in the page.
+- Trying again during an outage uses up the sign-in limits, which are spent before anything is looked up.
 - A member's expired sessions are deleted when they next sign in. Somebody who never returns leaves
   theirs behind.
 - The library refuses an address our invitation form would refuse, which matters only for a member added by

@@ -130,7 +130,7 @@ export function isLiveAccessRequest(
  * The live authorization state of an account, as the database currently has it.
  *
  * Read on every guarded request so a role change or suspension applies at once
- * rather than whenever the 24-hour session cookie happens to expire.
+ * rather than whenever the 24-hour session happens to expire.
  */
 export interface MemberAuthState {
   role: string;

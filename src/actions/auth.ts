@@ -65,9 +65,9 @@ export async function loginAction(credentials: {
   email: string;
   password: string;
 }): Promise<AuthResponse> {
-  // Both types are checked, because anybody can post to this. The library's refusal of a password that
-  // is no string would be reported as an outage.
-  const emailKey = typeof credentials.email === "string" ? credentials.email.trim().toLowerCase() : "";
+  // The shape is checked, because anybody can post to this. The library's refusal of a password that is
+  // no string would be reported as an outage.
+  const emailKey = typeof credentials?.email === "string" ? credentials.email.trim().toLowerCase() : "";
   if (!emailKey || typeof credentials.password !== "string" || !credentials.password) {
     return { success: false, error: "Email and password are required." };
   }
