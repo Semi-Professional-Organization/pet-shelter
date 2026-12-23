@@ -260,12 +260,39 @@ describe("the readers", () => {
   it("offers only enabled types, and fails when a field is missing", () => {
     const answer = (fields: unknown[]) => () => ({
       data: {
-        repository: { labels: { totalCount: 1, nodes: [{ name: "area/db" }] } },
+        repository: { labels: { totalCount: 1, pageInfo: { hasNextPage: false, endCursor: "c1" }, nodes: [{ name: "area/db" }] } },
         organization: { issueTypes: { nodes: [{ name: "Bug", isEnabled: true }, { name: "Old", isEnabled: false }] }, issueFields: { nodes: fields } },
       },
     });
     expect(readCatalog(answer([{}, catalog.fields.priority, catalog.fields.effort]), { owner: "o", name: "r" })).toMatchObject({ types: ["Bug"], effort: ["S", "M"] });
     expect(() => readCatalog(answer([catalog.fields.priority]), { owner: "o", name: "r" })).toThrow('named "Effort"');
+  });
+});
+
+describe("readCatalog's labels", () => {
+  const organization = { issueTypes: { nodes: [{ name: "Bug", isEnabled: true }] }, issueFields: { nodes: [catalog.fields.priority, catalog.fields.effort] } };
+  const names = (from: number, count: number) => Array.from({ length: count }, (_, i) => ({ name: `label-${from + i}` }));
+  /** GitHub holding `total` labels and answering `pages`, the last of which says there are no more. */
+  const github = (total: number, pages: { name: string }[][]) =>
+    vi.fn((_query: string, { after }: { after?: string }) => {
+      const at = after ? Number(after) : 0;
+      const labels = { totalCount: total, pageInfo: { hasNextPage: at + 1 < pages.length, endCursor: String(at + 1) }, nodes: pages[at] };
+      return { data: { repository: { labels }, ...(after ? {} : { organization }) } };
+    });
+
+  it("finds a label on the second page, so a plan that adds it is not refused", () => {
+    const ask = github(101, [names(0, 100), [{ name: "tier:T2" }]]);
+    const read = readCatalog(ask, { owner: "o", name: "r" });
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(read.labels).toHaveLength(101);
+    expect(read.types).toEqual(["Bug"]);
+    const plan = planFields({ issues: { 1: entry } }, [issue({ labels: ["area/db"] })]);
+    expect(missingLabels(plan, read)).toEqual([]);
+  });
+
+  it("refuses a read that ends short of the count, before anything is planned from it", () => {
+    expect(() => readCatalog(github(101, [names(0, 100)]), { owner: "o", name: "r" })).toThrow("read 100 of 101 labels");
+    expect(() => readCatalog(github(250, [names(0, 100), names(100, 100)]), { owner: "o", name: "r" })).toThrow("read 200 of 250 labels");
   });
 });
 

@@ -5,18 +5,26 @@
  * always gives argv[1] as an absolute path. Windows separators are normalised first, and on
  * Windows and macOS, where paths are case-insensitive, so is the comparison.
  *
- * Used by the agent scripts. Three older scripts (`commit-msg.mjs`, `ledger-issues.mjs`,
- * `check-doc-invariants.mjs`) still carry their own looser check; aligning them was out of the
- * scope of the change that added this file and is recorded in
- * `tasks/open/three-scripts-keep-their-own-invocation-check.md`.
+ * Two scripts cannot import this and keep a copy of the rule: `commit-msg.mjs`, which a git hook
+ * runs wherever that one file exists, and `ledger-issues.mjs`, whose workflow starts only when that
+ * file changes. `tests/unit/scriptInvocation.test.ts` runs both copies against this one, which is
+ * why `invokedAs` takes a stand-in for `process`.
  */
 
-/** A path as a file system on `platform` compares it: Windows and macOS ignore case by default. */
+/**
+ * A path as a file system on `platform` compares it: Windows and macOS ignore case by default.
+ * @param {string} [platform]
+ * @returns {(path: string) => string}
+ */
 export const caseFolder = (platform = process.platform) =>
   platform === "win32" || platform === "darwin" ? (path) => path.toLowerCase() : (path) => path;
 
-export const invokedAs = (script) => {
-  if (!process.argv[1]) return false;
-  const fold = caseFolder();
-  return fold(process.argv[1].replace(/\\/g, "/")).endsWith(fold(`/${script}`));
+/**
+ * @param {string} script
+ * @param {{ argv: (string | undefined)[], platform: string }} [at] `process`, or a stand-in for it
+ */
+export const invokedAs = (script, { argv, platform } = process) => {
+  if (!argv[1]) return false;
+  const fold = caseFolder(platform);
+  return fold(argv[1].replace(/\\/g, "/")).endsWith(fold(`/${script}`));
 };

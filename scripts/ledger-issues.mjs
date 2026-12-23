@@ -325,10 +325,16 @@ async function main(argv) {
   applyActions(actions, { repo, sha, exec: run, log: (line) => process.stdout.write(`${line}\n`) });
 }
 
-// Only run the CLI when executed directly, so the module stays importable by tests.
-const invokedDirectly =
-  process.argv[1] && process.argv[1].replace(/\\/g, "/").endsWith("scripts/ledger-issues.mjs");
-if (invokedDirectly) {
+// Only run the CLI when executed directly, so the module stays importable by tests. The rule is
+// scripts/lib/invokedAs.mjs, copied here because the workflow that runs this file starts only when
+// this file changes, so an edit to an imported rule would not run it.
+// tests/unit/scriptInvocation.test.ts keeps the copy the same rule.
+const invokedAs = (script) => {
+  if (!process.argv[1]) return false;
+  const fold = process.platform === "win32" || process.platform === "darwin" ? (path) => path.toLowerCase() : (path) => path;
+  return fold(process.argv[1].replace(/\\/g, "/")).endsWith(fold(`/${script}`));
+};
+if (invokedAs("scripts/ledger-issues.mjs")) {
   main(process.argv.slice(2)).catch((error) => {
     process.stderr.write(`ledger-issues: ${error.message}\n`);
     process.exit(1);

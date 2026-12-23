@@ -526,10 +526,16 @@ async function main(argv) {
   process.exitCode = 0;
 }
 
-// Only run the CLI when executed directly, so the module stays importable by tests.
-const invokedDirectly =
-  process.argv[1] && process.argv[1].replace(/\\/g, "/").endsWith("scripts/commit-msg.mjs");
-if (invokedDirectly) {
+// Only run the CLI when executed directly, so the module stays importable by tests. The rule is
+// scripts/lib/invokedAs.mjs, copied here because the commit-msg hook runs this file wherever it
+// exists, and an import from scripts/lib/ would fail every commit in a checkout without it.
+// tests/unit/scriptInvocation.test.ts keeps the copy the same rule.
+const invokedAs = (script) => {
+  if (!process.argv[1]) return false;
+  const fold = process.platform === "win32" || process.platform === "darwin" ? (path) => path.toLowerCase() : (path) => path;
+  return fold(process.argv[1].replace(/\\/g, "/")).endsWith(fold(`/${script}`));
+};
+if (invokedAs("scripts/commit-msg.mjs")) {
   main(process.argv.slice(2)).catch((error) => {
     process.stderr.write(`commit-msg: ${error.message}\n`);
     process.exit(1);

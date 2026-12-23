@@ -254,7 +254,6 @@ export function planGroups(config, snapshot, target) {
   for (const [number, key] of memberOf) {
     const issue = byNumber.get(number);
     const target = node(key);
-    if (isClosed(issue)) notes.push(`#${number} (in ${key}) is closed. If its ledger entry was renamed, put the new issue in its place.`);
     if (issue.parentId === target) continue;
     if (issue.parentHidden) {
       problems.push(`#${number} (in ${key}) is under an issue this account cannot see; someone who can see it must unlink it first`);
@@ -289,6 +288,16 @@ export function planGroups(config, snapshot, target) {
       body: issue.body,
       parent: issue.parentHidden || (issue.parentId && !released.has(issue.id)) ? parentRefOf(issue, byId, repo) : null,
     }));
+
+  // One line for them all: a closed member is finished work, and stays linked for its parent's
+  // progress. Only a renamed ledger entry needs an edit, and its new issue is in no group.
+  const closed = [...memberOf.keys()].filter((number) => isClosed(byNumber.get(number))).length;
+  if (closed > 0) {
+    notes.push(
+      `${closed} ${closed === 1 ? "member is closed and stays" : "members are closed and stay"} linked as finished work.` +
+        (ungrouped.length > 0 ? " If an issue in no group replaces one of them (a renamed ledger entry), put it in that member's group in its place." : ""),
+    );
+  }
 
   const order = ["create", "label", "reopen", "update"];
   parentActions.sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
