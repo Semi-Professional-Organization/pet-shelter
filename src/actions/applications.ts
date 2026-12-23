@@ -29,14 +29,15 @@ import {
   getServerApplicationsAsync,
   APPLICATION_CHANGE_UNCONFIRMED_MESSAGE,
   ApplicationWriteError,
-  ClosedApplication,
+  ApplicantContact,
   applicantKey,
   insertServerApplication,
   atomicUpdateApplicationStatus,
   deleteServerApplication,
   findServerApplicationByIdAsync,
   findServerApplicationByReferenceAsync,
-  recordApplicationMilestones,
+  recordHomeVisitMilestone,
+  scheduleApplicationMeeting,
 } from "@/lib/server/applicationRepository";
 import {
   generateReferenceCode,
@@ -66,7 +67,7 @@ export async function getApplications(): Promise<AdoptionApplicationRecord[]> {
   const session = await getVerifiedSession();
   assertHasPermission(session, PERMISSIONS.VIEW_APPLICATIONS);
 
-  return getServerApplicationsAsync();
+  return getServerApplicationsAsync({ onOutage: "refuse" });
 }
 
 const MAX_REFERENCE_CODE_ATTEMPTS = 5;
@@ -369,8 +370,8 @@ const CLOSED_EMAIL_INTERVAL_MS = 250;
  *
  * One letter for each person, however many times they applied.
  */
-async function emailClosedApplicants(closed: ClosedApplication[]): Promise<void> {
-  const byPerson = new Map<string, ClosedApplication>();
+async function emailClosedApplicants(closed: ApplicantContact[]): Promise<void> {
+  const byPerson = new Map<string, ApplicantContact>();
   for (const app of closed) {
     const person = applicantKey(app);
     if (!byPerson.has(person)) byPerson.set(person, app);
@@ -430,7 +431,7 @@ export async function updateApplicationStatus(
     // reviewers' own (owner's decision on PR #334, 2026-12-18). The audit entry written above keeps
     // a copy of the message, since a failed send is not reported here.
     const recipient = result.application;
-    if (recipient && emailDue) {
+    if (emailDue) {
       scheduleAfterResponse(() =>
         sendApplicationStatusUpdateEmail(recipient, validated.status, applicantMessage)
       );
@@ -484,12 +485,10 @@ const MEET_AND_GREET_NOTE_MARKER = "[Meet & Greet Scheduled:";
 
 /**
  * What a reviewer is told when the save behind a meet and greet could not be confirmed (#401).
- * The note may be saved, so the meeting looks booked, and none of the steps after it ran. The
- * tracking page reads the latest note when an application has no interview date, so only a
- * meeting moved from one that set the date shows wrongly there.
+ * The meeting may be saved, on the tracking page too, and none of the steps after it ran.
  */
 const MEET_AND_GREET_UNCONFIRMED_MESSAGE =
-  "We could not confirm that this meet and greet was saved. Before trying again, open the application in another tab and check its review notes. If the meeting is there, nothing that follows a save was done: no invitation was sent, the audit log has no entry for it, and the applicant's tracking page may still show an earlier meeting for this application. Scheduling it again does those steps and adds a second note for the same meeting.";
+  "We could not confirm that this meet and greet was saved. Before trying again, open the application in another tab and check its review notes. If the meeting is there, nothing that follows a save was done: no invitation was sent, and the audit log has no entry for it. Scheduling it again does those steps and adds a second note for the same meeting.";
 
 /**
  * Schedules a meet and greet. Answers with the status it wrote; the board shows the rest from
@@ -508,47 +507,32 @@ export async function scheduleApplicationInterview(
     assertHasPermission(session, PERMISSIONS.REVIEW_APPLICATIONS);
 
     const validated = scheduleInterviewSchema.parse(input);
-    const app = await findServerApplicationByIdAsync(validated.applicationId);
-
-    if (!app) {
-      return { success: false, error: "Application not found" };
+    // Refused before anything is written: a note the columns cannot hold would leave the tracking
+    // page on an earlier meeting while the invitation names this one (#359).
+    const interviewAt = combineInterviewDateTime(validated.interviewDate, validated.interviewTime);
+    if (!interviewAt) {
+      return { success: false, error: "Meeting date and time could not be understood." };
     }
 
     const meetingTypeLabel = validated.meetingType === "video_call" ? "Virtual Video Call" : "In-Person Visit";
     const formattedNotes = `${MEET_AND_GREET_NOTE_MARKER} ${validated.interviewDate} at ${validated.interviewTime} (${meetingTypeLabel}) - Location: ${validated.location}] ${validated.coordinatorNotes || ""}`.trim();
 
-    // A submitted application moves to Under Review; any other status is kept. Either way
-    // the meeting's details are appended to the review notes, inside the transaction, after
-    // what the database holds. A write the repository refused stops here, before the
-    // milestones, the audit entry and the invitation claim it happened.
-    const status: ApplicationStatus = app.status === "SUBMITTED" ? "UNDER_REVIEW" : app.status;
-    const written = await atomicUpdateApplicationStatus(app.id, status, { append: formattedNotes }, session);
-    if (!written.success) {
-      return {
-        success: false,
-        error: written.unconfirmed
-          ? MEET_AND_GREET_UNCONFIRMED_MESSAGE
-          : written.error || "Failed to schedule interview",
-      };
-    }
-
-    // Record the interview as structured data. The formatted note above stays
-    // for staff readability, but the public tracking portal now reads these
-    // columns instead of parsing that text back out of the notes field.
-    //
-    // Only written when the date and time actually parse. Passing the null
-    // through would clear whatever interview was already on the record, so an
-    // unparseable time would silently un-schedule a real appointment; leaving
-    // the columns alone instead means the note above still carries it, and the
-    // legacy reader in `readInterviewDetails` still lights the step.
-    const interviewAt = combineInterviewDateTime(validated.interviewDate, validated.interviewTime);
-    if (interviewAt) {
-      await recordApplicationMilestones(app.id, {
+    // A write the repository refused stops here, before the audit entry and the invitation claim
+    // it happened.
+    const written = await scheduleApplicationMeeting(
+      validated.applicationId,
+      {
         interviewAt,
         interviewLocation: validated.location,
         interviewMeetingType: validated.meetingType,
-      });
+      },
+      formattedNotes,
+      session
+    );
+    if (!written.success) {
+      return { success: false, error: written.unconfirmed ? MEET_AND_GREET_UNCONFIRMED_MESSAGE : written.error };
     }
+    const { application, status, petId } = written;
 
     // Record interview scheduled audit log
     recordAuditLog({
@@ -557,11 +541,11 @@ export async function scheduleApplicationInterview(
       actorRole: session.role,
       action: "INTERVIEW_SCHEDULED",
       entity: "AdoptionApplication",
-      entityId: app.id,
+      entityId: application.id,
       details: {
-        petId: app.petId,
-        petName: app.petName,
-        applicantName: app.applicantName,
+        petId,
+        petName: application.petName,
+        applicantName: application.applicantName,
         interviewDate: validated.interviewDate,
         interviewTime: validated.interviewTime,
         meetingType: validated.meetingType,
@@ -572,7 +556,7 @@ export async function scheduleApplicationInterview(
     // Dispatch interview invitation email to applicant
     if (validated.notifyApplicant !== false) {
       scheduleAfterResponse(() =>
-        sendInterviewInvitationEmail(app, {
+        sendInterviewInvitationEmail(application, {
           interviewDate: validated.interviewDate,
           interviewTime: validated.interviewTime,
           location: validated.location,
@@ -623,7 +607,7 @@ export async function recordApplicationHomeVisit(
       return { success: false, error: "Home visit date and time could not be understood." };
     }
 
-    const recorded = await recordApplicationMilestones(app.id, { homeVisitAt });
+    const recorded = await recordHomeVisitMilestone(app.id, homeVisitAt);
     if (!recorded) {
       return { success: false, error: "Failed to record the home visit." };
     }

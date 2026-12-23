@@ -37,8 +37,8 @@ const URL = "http://localhost:3000/api/upload";
 const PDF = [0x25, 0x50, 0x44, 0x46];
 const PNG = [0x89, 0x50, 0x4e, 0x47];
 
-function post(name: string, type: string, firstBytes: number[]): NextRequest {
-  const bytes = new Uint8Array(1024);
+function post(name: string, type: string, firstBytes: number[], size = 1024): NextRequest {
+  const bytes = new Uint8Array(size);
   bytes.set(firstBytes, 0);
   const body = new FormData();
   body.append("file", new File([bytes], name, { type }));
@@ -101,6 +101,7 @@ describe("DELETE /api/upload without the permission", () => {
     const response = await DELETE(new NextRequest(`${URL}?filename=pet.jpg`, { method: "DELETE" }));
 
     expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: "forbidden" });
     expect(unlink).not.toHaveBeenCalled();
     expect(fileAudits()).toEqual([]);
   });
@@ -124,9 +125,10 @@ describe("POST /api/upload with bytes that are not the type the file claims", ()
     ["a page of HTML sent as a PNG", "cat.png", "image/png", [0x3c, 0x68, 0x74, 0x6d]],
     ["a PNG sent as a PDF", "audit.pdf", "application/pdf", PNG],
     ["a PDF sent as a JPEG", "cat.jpg", "image/jpeg", PDF],
-    ["an empty file sent as a GIF", "cat.gif", "image/gif", []],
-  ])("refuses %s, and stores nothing", async (_what, name, type, firstBytes) => {
-    const response = await POST(post(name, type, firstBytes));
+    ["zero bytes sent as a GIF", "cat.gif", "image/gif", []],
+    ["an empty file sent as a GIF", "cat.gif", "image/gif", [], 0],
+  ])("refuses %s, and stores nothing", async (_what, name, type, firstBytes, size?: number) => {
+    const response = await POST(post(name, type, firstBytes, size));
 
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ code: "signature_mismatch" });

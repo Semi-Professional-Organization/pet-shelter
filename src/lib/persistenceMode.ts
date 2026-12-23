@@ -86,6 +86,38 @@ export function handlePersistenceError(
   }
 }
 
+/**
+ * What a reader does when a configured database cannot answer: `"mirror"` answers from the in-memory
+ * copy, which on a fresh process is the bundled demo records; `"refuse"` throws. Refuse where the
+ * records would be taken for the shelter's own (the staff boards), or where the answer outlives the
+ * outage (a page Next.js saves).
+ */
+export type OnOutage = "mirror" | "refuse";
+
+/**
+ * A configured database could not answer a read, and the caller asked not to be answered from the
+ * mirror. It has no `cause`: a page that throws this has it printed whole by Next.js, and a database
+ * error can quote a row. {@link handleReadFailure} logs what identifies the failure.
+ */
+export class DatabaseReadError extends Error {
+  constructor(context: string) {
+    super(`${context} could not be answered by the database`);
+    this.name = "DatabaseReadError";
+  }
+}
+
+/**
+ * The catch of a list read. Returns when the caller may answer from the mirror, throws when not.
+ * With no database configured the mirror is the whole store, so `"refuse"` does not apply.
+ */
+export function handleReadFailure(context: string, err: unknown, onOutage: OnOutage): void {
+  if (onOutage === "refuse" && isDatabasePersistent() && !isStrictPersistence()) {
+    console.error(`[Database Store] ${context} failed:`, describeFailureWithoutValues(err));
+    throw new DatabaseReadError(context);
+  }
+  handlePersistenceError(context, err, "read");
+}
+
 function isUniqueViolation(err: unknown): boolean {
   return (
     typeof err === "object" &&

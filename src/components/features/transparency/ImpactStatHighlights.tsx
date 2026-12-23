@@ -44,7 +44,7 @@ export function ImpactStatHighlights({ stats }: { stats: ImpactStatRecord[] }) {
             <span className="block font-heading text-sm font-bold leading-snug text-foreground">
               {isMs && stat.labelMs ? stat.labelMs : stat.label}
             </span>
-            <span className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <span className="block text-sm font-semibold text-muted-foreground">
               {isMs && stat.periodMs ? stat.periodMs : stat.period}
             </span>
           </dt>
