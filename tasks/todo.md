@@ -101,6 +101,140 @@ open Critical or High and every Medium fixed or deferred by the owner. If in-sco
 falling after two rounds, stop and ask. Anything outside the approved issues goes to `tasks/open/`.
 
 
+# Malay pet ages, and where the language choice lives: #49, #123 (2026-12-23)
+
+**Branch:** `fix/malay-pet-ages-49` · second of three pull requests for #187; the plan is in the
+stream "Language and site copy, #187".
+
+- [x] `petAgeLabel` beside `formatAgeString`; the card, quick view, pet page and donation picker use it.
+- [x] `tests/components/petAgeMalay.test.tsx`: eight Malay cases failed first, four English ones passed.
+- [x] #123 is settled by a decision entry, in the owner's words, with the cost of each option.
+
+**Changed from the plan: the match quiz is left out.** The plan listed it as a fifth surface. It never
+reads the language, so every word of it is English, and one Malay age there would read worse.
+Recorded in `tasks/open/the-match-quiz-is-in-english-on-the-malay-site.md`.
+
+**Not done:** admin tables and the CSV export keep English ages. The estimate flag is still not shown.
+No Malay speaker has read "tahun" and "bulan" in place; they are on the list in
+`tasks/open/malay-training-labels-are-unchecked.md`.
+
+# Language and site copy, #187: plan (2026-12-23)
+
+**Status: the owner approved the whole plan on 2026-12-23.** Three pull requests, in the order below.
+Line numbers are at `d4d42e6e`. On #123 the owner's words were "language choice should be in user
+settings": a reader's saved preference, not a separate address.
+
+## Verdicts
+
+- **#49 real, small.** Rendered in Malay, the pet card reads "2 years" and the quick view "Betina • 2
+  years". The entry's cost is out of date: `Pet.age` has not been a stored column since the
+  birth-date work. It is derived text, so no type change is needed. ROUTINE, T3.
+- **#125 code half real, small.** Typing `t` gives 19 errors in 7 files (38 in October), all dynamic
+  keys. Typing the three places those keys come from clears all 19 (checked in memory, not in the
+  tree). ROUTINE, T2. The Malay half waits on a speaker.
+- **#122 real, but its table is stale.** The five drifting navbar and footer links were nearly all
+  settled by #432 and #438. Still true: `HomeStandardsSection` repeats eight keys and six differ in
+  Malay; 95 of 370 keys have no literal reader, three of those are built by a template, so 92 are dead.
+  ROUTINE, T3.
+- **#123 real, narrower than written.** On the live site, eleven pages fetched with the Malay cookie
+  and `Accept-Language: ms` all came back in English with `lang="en"`. That label is true of the
+  served text. The gap is that no Malay page exists for a reader without JavaScript. Owner decision.
+- **#124 real, and live.** All eight animals in the live pet data have a price (RM 80 to RM 180), the
+  seed prices from before `6564c9ea` (2026-08-15) made adoption free. The application form shows
+  them. Shelter decision.
+- **#245 waits on a speaker.** The four labels are unchanged.
+
+## Measured for #123
+
+`npm run build` today: 13 static routes and 10 prerendered pet pages. With `cookies()` read in the root
+layout (throwaway edit, reverted): 36 dynamic routes, none static. A crawler sends no cookie, so that
+option costs all caching and still serves it English.
+
+## Pull requests, in order
+
+1. **Type `t` (#125, code half).** Built on `fix/language-family-187`. `LanguageProvider.tsx`, `petStatusPresentation.ts`, `petLabels.ts`,
+   `applications/track/page.tsx`. Fails first: a type-level test that an unknown key is an error.
+   Deletes `translationKeysExist.test.ts`, which the type replaces. Ceiling: no call site and no copy
+   changes. `useTypedTranslation` stays until #354 merges, because removing it edits that PR's files.
+2. **Malay ages (#49).** A label function beside `formatAgeString`, used by `PetCard`,
+   `PetDetailDialog`, `PetDetailView`, `PetChooserCarousel` and `PetMatchQuiz`. English keeps
+   `pet.age`, so server and browser markup still agree. Fails first: a Malay render of each asserts
+   the English age is absent. Ceiling: public age text only; admin and CSV stay English. Carries the
+   #123 decision entry if the owner accepts the trade.
+3. **One copy of the home standards, and a reader guard (#122).** `HomeSections.tsx` lines 383-411 read
+   the eight keys, whose Malay becomes the text on screen today, so nothing visible changes. The 92
+   dead keys go. Fails first: a test that every key has a reader, with the three template-built
+   training keys allowed by name. Ceiling: no other inline copy moves (415 language ternaries in 46
+   files).
+
+## Neighbours
+
+- #354 does not touch the age lines, the standards section or the lines PR 1 changes. It adds keys to
+  `translations.ts` two lines from one that PR 3 deletes. Check each branch with `git merge-tree`.
+- #463 merged during planning; it edits `applications/track/page.tsx`, where PR 1 changes two type
+  names and an import.
+- `fix/pet-date-faults` works on `approximateBirthDate` in `petAge.ts`; PR 2 adds a function further up.
+
+## Outside these issues, to record in `tasks/open/` in phase 2
+
+- **The live pet page and match quiz show the bundled sample animals, not the database.** The profile
+  uses the browser store's copy when the id matches (`usePetDetailViewController.ts` line 22). Seen
+  live: Bella's record says RM 150 and her page says "Free (RM 0)". A staff edit to one of those eight
+  animals does not reach their page. `the-browser-pet-store-skips-a-database-only-pet.md` names only
+  the gallery and QR.
+- The match quiz prints sex, size and energy in English on the Malay site.
+- "Meet Our Animals" has three Malay wordings across the hero, navbar, gallery and transparency page.
+
+
+# The raw-session guard reads JavaScript files again (2026-12-23)
+
+**Branch:** `test/raw-session-guard-lists-js` · no issue; follows the review of the pull request for #147 and #154, part of #192
+
+Problem: moving `verifiedSessionOnly.test.ts` onto the shared file listing dropped `.js` and `.jsx`
+from what it scans. The bundler builds and serves a JavaScript file under `src/` as it does a
+TypeScript one, so such a file reading the raw session would have passed the guard.
+
+- [x] The guard lists every kind of module under `src/` (eight extensions), with the reason beside the list
+- [x] A case that runs the same scan over a fixture folder holding one file of each kind
+- [x] Seen failing: a planted `src/lib/*.js` reading `getCurrentSession` passes the guard as it
+      stood on main (9 of 9) and fails the fixed one
+- [x] Gates, the PR, the review pass, the status post
+
+## Review
+
+- **Verified:** typecheck, lint, docs and arch checks. The unit, integration and component tiers
+  passed on the first version (232 files, 4,052 tests). On the corrected tree three full runs each
+  failed one to four unrelated tests on a ten-second hook timeout, with the machine at 100% CPU
+  from other sessions; every failed file passed alone, and so does the guard (10 of 10). CI is
+  the clean run. The timeouts are in
+  `tasks/open/a-suspended-member-test-failed-once-in-a-full-run.md`.
+- **Why a fixture folder:** `src/` holds no JavaScript file, so no committed file there can show
+  the scan reaches one. `tests/fixtures/rawSessionScan/` holds one file of each kind, and the
+  guard runs the same `scan` function over it. Narrowing the list, or dropping it from the call,
+  fails that case; a planted `src/lib/*.mjs` fails the guard itself.
+- **Changed by the review:** the first version put back `.js` and `.jsx` only and pinned the list
+  to `allowJs`. Both were wrong, see the review lines below and
+  `tasks/decisions/2026-12-23-the-raw-session-guard-scans-every-kind-of-module.md`.
+- **Not done, on purpose:** the four other loose ends from the earlier review stay in
+  `tasks/open/the-restored-upload-and-walker-tests-have-loose-ends.md`. The known limit of the
+  fixture is in the decision entry.
+- **Not verified:** the Postgres tier, which this does not touch. No `next build`: one test file
+  changed and nothing the build reads.
+- **Review, pass 1** (a fresh general-purpose agent, the code-review skill at medium, read
+  `c729325c`): one Medium and four Low. The Medium: the new case compared the list of extensions
+  with itself, so it could not fail if the scan stopped using the list. Fixed with the fixture.
+  The Lows, fixed in the same batch: the comment tied the need to `allowJs`, which governs type
+  checking and not what is served; `.mjs`, `.cjs`, `.mts` and `.cts` were not scanned; the earlier
+  decision entry had become false, now amended by a new one; and this line was a placeholder.
+- **Review, pass 2:** a second fresh agent, same skill and level, read `54a24d60`: three Low, none
+  higher. Two were in this stream and are fixed here: the problem paragraph still gave the
+  `allowJs` reason, and this line was a placeholder again. The third is a test change, not pushed
+  for a minor point: the fixture case writes out its own list of eight kinds, so a kind added to
+  the guard's list needs no fixture. It is item 5 in
+  `tasks/open/the-restored-upload-and-walker-tests-have-loose-ends.md`.
+
+---
+
 # Applications are reviewed in the dialog, and fit a phone (2026-12-23)
 
 **Branch:** `feat/applications-review-flow` · part of #419, from the UI overhaul (#422)
@@ -118,6 +252,7 @@ falling after two rounds, stop and ask. Anything outside the approved issues goe
 - **Not done, on purpose:** the other admin tables on phones; the board still returns to page one
   after a change (`tasks/open/the-applications-board-returns-to-page-one-after-a-change.md`).
 
+---
 
 # Rate-limit keys and writes: #284, #283, #285 (2026-12-23)
 

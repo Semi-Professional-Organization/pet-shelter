@@ -148,6 +148,20 @@ export function formatAgeString(
 }
 
 /**
+ * A pet's age in the reader's language. English returns the `age` the server sent, so that the
+ * browser's first render matches the served HTML. A saved Malay choice applies after that render.
+ *
+ * ceiling: on the day a pet turns a month older the two languages can differ for some hours, because
+ * the server counts in UTC and serves cached pages. Send both texts from the server if that matters.
+ */
+export function petAgeLabel(
+  pet: { age: string; birthDate?: string; intakeDate: string },
+  isMs: boolean
+): string {
+  return isMs ? formatAgeString(deriveBirthDate(pet)).ms : pet.age;
+}
+
+/**
  * Resolves the birth date to reckon from: the stored one, else one approximated from a legacy
  * age string, else the intake date. Shared by the read mapper, the persistence payload builder
  * and `withDerivedAge`, which previously carried three copies of this expression.
