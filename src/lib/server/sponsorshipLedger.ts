@@ -130,7 +130,20 @@ export async function recordSponsorshipPledge(
   if (!isLedgerPersistent()) {
     memorySerial += 1;
     const record: SponsorshipRecord = {
-      ...draft,
+      petId: draft.petId,
+      petName: draft.petName,
+      sponsorName: draft.sponsorName,
+      sponsorEmail: draft.sponsorEmail,
+      sponsorPhone: draft.sponsorPhone,
+      userId: draft.userId,
+      displayOnWall: draft.displayOnWall,
+      tierId: draft.tierId,
+      tierName: draft.tierName,
+      frequency: draft.frequency,
+      amountSen: draft.amountSen,
+      paymentMethod: draft.paymentMethod,
+      pledgeRef: draft.pledgeRef,
+      notes: draft.notes,
       id: `mem-spn-${String(memorySerial).padStart(6, "0")}`,
       status: "PENDING_PAYMENT",
       receiptNumber: null,
@@ -450,6 +463,26 @@ export async function settleSponsorship(
     }
     throw err;
   }
+}
+
+/**
+ * Of the given receipt numbers, those issued for a sponsorship. The rest are general gifts.
+ *
+ * `Donation` does not record which it is. A sponsorship's number is attached in the transaction that
+ * draws it (`settleSponsorship`), so for a receipt that has already been read this answer is final.
+ *
+ * Throws when the read fails: an empty answer would turn every sponsorship into a general gift.
+ */
+export async function sponsorshipReceiptNumbers(receiptNumbers: string[]): Promise<Set<string>> {
+  const rows = isLedgerPersistent()
+    ? await prisma.petSponsorship.findMany({
+        where: { receiptNumber: { in: receiptNumbers } },
+        select: { receiptNumber: true },
+      })
+    : memorySponsorships.filter(
+        (row) => row.receiptNumber && receiptNumbers.includes(row.receiptNumber)
+      );
+  return new Set(rows.flatMap((row) => row.receiptNumber ?? []));
 }
 
 /** The receipt a commitment earns, snapshotting what the pledge recorded. */
