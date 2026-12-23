@@ -67,7 +67,7 @@ export async function getApplications(): Promise<AdoptionApplicationRecord[]> {
   const session = await getVerifiedSession();
   assertHasPermission(session, PERMISSIONS.VIEW_APPLICATIONS);
 
-  return getServerApplicationsAsync();
+  return getServerApplicationsAsync({ onOutage: "refuse" });
 }
 
 const MAX_REFERENCE_CODE_ATTEMPTS = 5;

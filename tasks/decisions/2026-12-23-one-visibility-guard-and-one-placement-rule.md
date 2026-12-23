@@ -20,8 +20,8 @@ check the tag.
 `src/lib/server/visiblePet.ts` checks that the animal exists, has exactly the requested id and is not
 archived. It does not read the status, because the profile shows animals of every status. It returns
 the reason for a refusal, because the page, the adoption form and sponsorship checkout answer in
-different words on purpose. The reader still differs between a page and a write
-(`2026-10-27-fixture-animals-are-display-only-during-an-outage.md`), by a flag.
+different words on purpose. A flag picks the reader: the page needs the animal's history and the two
+forms do not. An outage is refused either way (`2026-12-23-a-failed-read-is-not-shown-as-records.md`).
 
 **Why not in `petRepository.ts`.** Two suites replace that whole module with a double holding only
 `findPetForWriteAsync`. A new export there would have forced edits to the guard tests that were meant

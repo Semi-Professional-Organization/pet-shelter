@@ -42,13 +42,6 @@ export async function getPublicPets(): Promise<Pet[]> {
 }
 
 /**
- * Backward-compatible alias for getPublicPets
- */
-export async function getPets(): Promise<Pet[]> {
-  return getPublicPets();
-}
-
-/**
  * Admin catalog query: includes all pets (archived and active) with linked application counts.
  *
  * Guarded because /admin/pets is a Server Component that calls this directly.
@@ -58,13 +51,16 @@ export async function getPets(): Promise<Pet[]> {
  * check an anonymous request to /admin/pets received the whole inventory,
  * archived animals and application counts included. Authorization belongs as
  * close to the data as possible; the route-level 403 is a separate concern.
+ *
+ * Throws when either list cannot be read: demo animals, or no applications for a real one, would
+ * be taken for the shelter's own records.
  */
 export async function getAdminPets(): Promise<(Pet & { applicationCount: number })[]> {
   const session = await getVerifiedSession();
   assertHasPermission(session, PERMISSIONS.MANAGE_PETS);
 
-  const allPets = await getServerPetsAsync();
-  const apps = await getServerApplicationsAsync();
+  const allPets = await getServerPetsAsync({ onOutage: "refuse" });
+  const apps = await getServerApplicationsAsync({ onOutage: "refuse" });
 
   return allPets.map((pet) => {
     const petApps = apps.filter(
@@ -89,8 +85,10 @@ export async function getAdminPets(): Promise<(Pet & { applicationCount: number 
  * mutations read with, and they must see the row they are about to write.
  */
 export async function getPetById(id: string): Promise<Pet | null> {
-  // The display reader: during an outage this page may show a fixture animal. A path that writes
-  // passes `forWrite` instead.
+  // An unreadable database throws rather than answers. Next.js saves this page, so the demo
+  // animal, or "not found" for a real one the mirror does not hold, was still served after the
+  // database recovered (#203). A render that throws is not saved, and a page saved earlier stays up
+  // (`tasks/decisions/2026-12-23-a-failed-read-is-not-shown-as-records.md`).
   return (await findVisiblePetById(id)).pet;
 }
 
