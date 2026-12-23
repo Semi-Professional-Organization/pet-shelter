@@ -1,16 +1,10 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
 import { prisma, disconnectPrisma } from "@/lib/server/prisma";
-import { signInAs, TEST_ADMIN_ACTOR } from "../../setup/authSession";
+import { signInAs, TEST_ADMIN_ACTOR, type TestIdentity } from "../../setup/authSession";
 import { ROLES } from "@/lib/security/permissions";
 import type { AdoptionApplicationRecord } from "@/types/application";
 import { requireDatabaseUrl, assertDatabaseReachable, isDatabaseReady } from "./support/database";
 
-// The signed-in coordinator is vouched for here rather than by a seeded `users` row, so this
-// file does not depend on which accounts the seed creates or suspends.
-vi.mock("@/lib/server/memberStore", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/server/memberStore")>()),
-  findMemberAuthStateById: vi.fn(),
-}));
 // No mail leaves a test; the four senders these actions reach answer at once.
 vi.mock("@/lib/email", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/email")>()),
@@ -61,6 +55,16 @@ const PET_B = `probe-2999-pet-${crypto.randomUUID()}`;
 /** Two animals share this name. Not "Milo": the seed already holds an open application for its Milo. */
 const TWIN = `Probe Twin ${RUN}`;
 const EMAIL = `probe.${RUN}@example.test`;
+/**
+ * Who reviews the applications. This file's own `users` row rather than a seeded one, so it does not
+ * depend on which accounts the seed creates or suspends.
+ */
+const COORDINATOR: TestIdentity = {
+  id: `probe-2999-staff-${RUN}`,
+  email: `coordinator.${RUN}@example.test`,
+  name: "Probe Coordinator",
+  role: ROLES.VOLUNTEER_COORDINATOR,
+};
 
 const trackedApplicationIds = new Set<string>();
 const trackedPetIds = new Set<string>([PET_A, PET_B]);
@@ -187,14 +191,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await signInAs(ROLES.VOLUNTEER_COORDINATOR);
-  const { findMemberAuthStateById } = await import("@/lib/server/memberStore");
-  vi.mocked(findMemberAuthStateById).mockResolvedValue({
-    role: ROLES.VOLUNTEER_COORDINATOR,
-    status: "ACTIVE",
-    name: "Probe Coordinator",
-    email: "coordinator@example.test",
-  });
+  await signInAs(COORDINATOR);
 });
 
 // The harness clears the set of pending audit writes before each test, so one still in flight
@@ -210,6 +207,8 @@ afterAll(async () => {
     await prisma.auditLog.deleteMany({ where: { targetId: { in: targetIds } } });
     await prisma.adoptionApplication.deleteMany({ where: { id: { in: [...trackedApplicationIds] } } });
     await prisma.pet.deleteMany({ where: { id: { in: [...trackedPetIds] } } });
+    // Its sessions go with it.
+    await prisma.user.deleteMany({ where: { id: COORDINATOR.id } });
   }
   await disconnectPrisma();
 });

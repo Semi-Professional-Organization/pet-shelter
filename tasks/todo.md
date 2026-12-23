@@ -1,3 +1,143 @@
+# Better Auth, step 3: switch sign-in (2026-12-23)
+
+**Branch:** `feat/better-auth-sign-in` · plan `docs/tasks/TARGET_BETTER_AUTH_MIGRATION.md`, claim and
+kill conditions `tasks/open/CLAIM-better-auth-migration.md`
+
+Problem: staff sessions are sealed cookies nobody can revoke, and the tables that replace them are
+empty and unread.
+Claim: sign-in, sessions and sign-out go through Better Auth behind the functions callers already use.
+
+- [x] Kill conditions committed before any check
+- [x] The cookie from a real Server Action, again, on Next 16.5.3
+- [x] The seven suites that pass only through the outage fallback
+- [x] The switch, with a test for each row of the protections table
+- [x] Seed, emergency SQL, Playwright and the docs that become false
+- [x] Gates, `/code-review`, then the PR, for the owner to merge
+
+## Review
+
+- **Verified** on the finished tree: typecheck, lint (0 errors, the same 12 warnings), docs, api and arch
+  checks; unit 2999, integration 245, components 485; `npm run test:db` 98 on PostgreSQL 17.12; Playwright
+  31; `next build`. T1 to T9 and the 155 mutations are in the claim.
+- **Found on the way:** eight suites, not seven, were authorized by the outage fallback. Pet writes and
+  uploads told an administrator "Unauthorized" in an outage. The library accepted four spellings of one
+  cookie. All fixed here.
+- **Five review rounds.** The worst find: a `NEXT_PUBLIC_APP_URL` without `https://` would have stopped every
+  sign-in. The last two rounds found no correctness bug.
+- **Changed from the plan:** the sealed-cookie code is deleted now, not in step 5.
+- **Not done, on purpose:** four admin screens that stay silent when a call fails, which are older than
+  this (`tasks/open/`); password reset (step 4); dropping `users.passwordHash` (step 5).
+- **Not verified:** anything on Vercel, Preview or production.
+
+# #186, part B: gallery filters and URL state (2026-12-23)
+
+**Branch:** `fix/gallery-filters-url-state` · #53, #54, #55, #57
+
+Problem: every filter change on `/pets` rendered the page on the server again, fast typing lost
+characters, one of two quick changes was lost, and the home page's static HTML held no animals.
+Claim: filters change in the browser alone, nothing typed is lost, and the featured animals are in the
+page as served.
+
+- [x] Tests first: component probes, action-level calls, and a Playwright spec, each seen failing
+- [x] The filters in their own hooks, one for the URL and one for local state (#54, #55)
+- [x] The home page's gallery out of `useSearchParams` and out of its Suspense boundary (#54)
+- [x] The navigation double feeds a URL write back to the hook that made it (#55)
+- [x] A status its track does not hold is dropped; an unreadable value is not carried on (#53)
+- [x] `getPublicPets` and `getPets` without a filter argument (#57)
+- [x] Two decisions, four ledger entries closed, one opened
+- [ ] Review and the pull request
+
+## Review
+
+- **`replaceState` alone was not enough.** Next updates `useSearchParams` in a transition, so a search
+  box read back from it alone still falls behind the keys. The hook shows the query it has just written
+  until the address bar and `useSearchParams` agree. Removing that turns a component test red.
+- **The home page needed two changes.** Without `useSearchParams` the animals were in the HTML, but in a
+  hidden block behind the spinner, because the Suspense boundary was large enough for React to serve its
+  fallback first. With no boundary they show with JavaScript off, and a gallery that reads the URL there
+  now fails the build (seen).
+- **Not changed, on purpose:** the tab counts (`tasks/decisions/2026-12-23-gallery-tab-counts-stay-per-track.md`);
+  `/pets` stays dynamic; `HomeGalleryLoading` has no caller left but its test, and is in a file another
+  branch may be editing; the tutorials under `docs/tutorials/` still build a `getPublicPets` with a
+  filter, in the `src/lib/serverStore.ts` this repo no longer has.
+- **Found and recorded, not fixed:** `tasks/open/gallery-age-filter-shows-translation-keys.md`.
+
+- **Reviews, 2026-12-23.** One code-review pass and one Diogenes completion review, both in fresh
+  contexts at `26c0aa8c`: no Critical, High or Medium; Diogenes accepted with reservations. The Low
+  findings are in `tasks/open/gallery-filters-without-a-round-trip-have-known-limits.md`. After
+  review only the caller list in the architecture contract was corrected; no code changed.
+- **What the change costs.** An open gallery tab no longer fetches the animals again when a filter
+  changes, so it can show a status that staff have since changed.
+
+# Pet tags and the match quiz, #243 and #246 (2026-12-23)
+
+**Branch:** `fix/pet-tags-and-match-quiz` · part of #186
+
+Problem: tags that carry meaning were folded differently by each reader, and the quiz called every
+animal with a medical note special needs.
+Claim: one key recognises a tag everywhere outside the gallery card, and only Tuah and Comel of the
+seed pets keep the special-needs caution.
+
+- [x] Tests first, red: foster spellings, search, NULL tags, combined tags, quiz scores
+- [x] `src/lib/domain/petTags.ts`, used by training, foster routing, both searches and the quiz
+- [x] The read mapper drops NULL and non-string tags
+- [x] Combined tags give each training they name, and no second chip
+- [x] The quiz reads the status and "Under Veterinary Care", and whole temperament tags
+- [x] A dash in a stored status reads as a space does
+- [x] Two decisions, two open entries deleted, one added
+- [x] Gates
+- [ ] `/code-review`, then the pull request (`Closes #243`, `Closes #246`), by the lead session
+
+## Review
+
+- **Search joins words only for a query of several words.** "house trained" finds "House-Trained", but
+  "leo" does not find "Gentle Old Boy". One word matches as text, as before, or as the whole tag.
+- **Changed as a result:** an experienced owner is no longer told about "special requirements" for an
+  animal with only a routine note, so Barnaby now shows the senior reason instead.
+- **Not done, on purpose:** the gallery card's icons, a component
+  (`tasks/open/the-pet-card-reads-tags-its-own-way.md`); a tag table or structured training fields, a
+  schema change; other separators such as "/" or "and" in a combined tag.
+- **Not checked:** which tags and notes production holds. Agents cannot read that database, so an
+  Available animal there with a real condition loses its caution until staff tag it.
+
+- **Reviews, 2026-12-23.** One code-review pass and one Diogenes completion review, both in fresh
+  contexts at `9ef72eaf`: no Critical, High or Medium; Diogenes accepted with reservations. The Low
+  findings are in `tasks/open/pet-tag-reading-has-known-limits.md`. No code was changed after review.
+- **A line the lead got wrong.** The plan said the litter box icon was no longer a cat. It is still a
+  cat outline; the thread is kept in `tasks/open/the-litter-box-icon-is-a-cat-outline.md`.
+
+# #244 and #64: the quick view's photo and the profile's price (2026-12-23)
+
+**Branch:** `fix/quick-view-photo-and-price` · part of #186
+
+Problem: every pet in the gallery's quick view showed the same stock photo, and the profile's
+structured data turned "RM 150.00" into a price of 15000.
+Claim: each pet shows its own photo, and the price is one amount from the fee text, or no offer.
+
+- [x] Tests first, red on both (the parser table run against the old expression)
+- [x] The dialog derives its photo from the pet and remembers only the source that failed
+- [x] `parseAdoptionFee`, used by the profile's JSON-LD
+- [x] Decision file, two ledger entries deleted, one opened
+- [x] Gates
+
+## Review
+
+The owner chose the price rule on 2026-12-23
+(`tasks/decisions/2026-12-23-json-ld-price-takes-the-first-amount.md`).
+
+Not done, on purpose: the "Free (RM 0)" wording in the dialog, the profile and the adoption wizard;
+whether Product is the right schema type; a structured fee field; the admin form. `PetCard` copies
+its photo into state the same way the dialog did and was not touched
+(`tasks/open/pet-card-keeps-the-photo-it-mounted-with.md`). After the fix the lead opened three pets in the quick view of a served production build, in Chrome: each showed its own photo.
+
+Why each was left: the "Free (RM 0)" wording and the schema type are copy and SEO choices outside
+#244 and #64; a structured fee field and the admin form belong to the pet form's issue family (#185).
+
+Reviews, 2026-12-23. One code-review pass in a fresh context at `cf6faf40`: no Critical or High, and
+one Medium that predates this branch, recorded in
+`tasks/open/the-quick-view-offers-adoption-for-a-foster-only-pet.md`. The Low findings are in
+`tasks/open/the-fee-parser-and-quick-view-have-known-limits.md`. No code was changed after review.
+
 # Better Auth, step 2: the tables (2026-12-23)
 
 **Branch:** `feat/better-auth-schema` · plan `docs/tasks/TARGET_BETTER_AUTH_MIGRATION.md`, claim and
@@ -10,7 +150,7 @@ verdicts `tasks/open/CLAIM-better-auth-migration.md`
 - [x] Drift check against production, at the owner's request (2026-12-23): "No drift"
 - [x] `migration.sql` on production, by the owner (2026-12-23). Read back afterwards: `verify.sql` says
       `OK`, 45 match, 0 differ; the new tables are empty; "No drift" from this branch
-- [ ] The merge
+- [x] The merge: #390, `06ba5b0a`
 
 ## Review
 

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -19,9 +19,11 @@ import {
   buildPetPersistencePayload,
   type DbPetRecord,
 } from "@/lib/server/petMappers";
+import { matchesStatusFilter } from "@/lib/presentation/petStatusPresentation";
 import { insertServerPet } from "@/lib/server/petRepository";
 import { getPublicPets, createPet, updatePet } from "@/actions/pets";
-import { signInAsAdmin, TEST_ADMIN_ACTOR } from "../setup/authSession";
+import { ROLES } from "@/lib/security/permissions";
+import { findMemberRow, signInAs, TEST_ADMIN_ACTOR } from "../setup/authSession";
 import { Pet, PetStatus } from "@/types/pet";
 
 // Mock next/cache — src/actions/pets.ts calls revalidatePath at module scope on mutation.
@@ -30,7 +32,24 @@ import { Pet, PetStatus } from "@/types/pet";
 // own `vi.mock` wins over a setup file's -- so its `cookies()` returned
 // `undefined` for everything and no test here could hold a session. That was
 // survivable only while admin mutations had a non-production bypass. Do not
-// reinstate them: `signInAsAdmin()` below writes into the harness's jar.
+// reinstate them: `signInAs()` below writes into the harness's jar.
+
+/**
+ * The member lookup `getVerifiedSession` makes on every guarded call, answered with the row of
+ * the identity the test signed in as. Everything else is the real offline client, so
+ * pets and audit entries stay in their in-memory stores.
+ */
+const memberLookup = vi.hoisted(() => ({
+  findUnique: vi.fn((args?: { where?: { id?: string } }) => findMemberRow(args)),
+}));
+
+vi.mock("@/lib/server/prisma", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/server/prisma")>();
+  const prisma = new Proxy(actual.prisma, {
+    get: (target, key) => (key === "user" ? memberLookup : Reflect.get(target, key)),
+  });
+  return { ...actual, prisma, default: prisma };
+});
 
 describe("Rehabilitation Status Lifecycle & Persistence", () => {
   const ALL_PET_STATUSES = [
@@ -48,7 +67,7 @@ describe("Rehabilitation Status Lifecycle & Persistence", () => {
     // The admin mutations exercised below authenticate for real. Signing in
     // here rather than per-test keeps the invariant statable: every test in
     // this file acts as one signed-in administrator.
-    await signInAsAdmin();
+    await signInAs(ROLES.ADMIN);
   });
 
   function threw(fn: () => void): boolean {
@@ -465,8 +484,9 @@ describe("Rehabilitation Status Lifecycle & Persistence", () => {
     it("should surface a rehabilitating pet under either status spelling", async () => {
       await insertServerPet(makeRehabPet({ id: "pet-rehab-filter-01" }), TEST_ADMIN_ACTOR);
 
-      const canonical = await getPublicPets({ status: CANONICAL_REHAB });
-      const alias = await getPublicPets({ status: ALIAS_REHAB });
+      const pets = await getPublicPets();
+      const canonical = pets.filter((p) => matchesStatusFilter(p.status, CANONICAL_REHAB));
+      const alias = pets.filter((p) => matchesStatusFilter(p.status, ALIAS_REHAB));
 
       expect(canonical.some((p) => p.id === "pet-rehab-filter-01")).toBe(true);
       expect(alias.some((p) => p.id === "pet-rehab-filter-01")).toBe(true);
@@ -476,7 +496,7 @@ describe("Rehabilitation Status Lifecycle & Persistence", () => {
     it("should exclude rehabilitating pets from the Available listing", async () => {
       await insertServerPet(makeRehabPet({ id: "pet-rehab-filter-02" }), TEST_ADMIN_ACTOR);
 
-      const available = await getPublicPets({ status: "Available" });
+      const available = (await getPublicPets()).filter((p) => matchesStatusFilter(p.status, "Available"));
       expect(available.some((p) => p.id === "pet-rehab-filter-02")).toBe(false);
       expect(available.every((p) => normalizePetStatus(p.status) === "Available")).toBe(true);
     });
@@ -484,7 +504,7 @@ describe("Rehabilitation Status Lifecycle & Persistence", () => {
     it("should retain rehabilitation progress on pets returned by the catalog", async () => {
       await insertServerPet(makeRehabPet({ id: "pet-rehab-filter-03" }), TEST_ADMIN_ACTOR);
 
-      const results = await getPublicPets({ status: CANONICAL_REHAB });
+      const results = await getPublicPets();
       const tuah = results.find((p) => p.id === "pet-rehab-filter-03");
       expect(tuah).toBeDefined();
       expect(tuah?.rehabProgressPercent).toBe(45);

@@ -402,7 +402,7 @@ export type PetFormOutput = z.output<typeof petBaseFormSchema>;
  * and size select in the gallery still hand-list their options — see those constants.
  *
  * That stopped being cosmetic when the gallery began resolving URL values against this schema
- * (`resolveFilters` in `usePetGalleryController`): a value missing from here is now silently
+ * (`resolveFilters` in `usePetGalleryFilters`): a value missing from here is now silently
  * reset to "all". So a band added to `AGE_BANDS` but not re-typed here would have rendered in the
  * age select, and choosing it would have snapped the select back with the grid unchanged and no
  * error anywhere.
@@ -416,13 +416,3 @@ export const petFilterSchema = z.object({
   search: z.string().optional().default(""),
   isArchived: z.boolean().optional(),
 });
-
-export type PetFilterInput = {
-  species?: "all" | (typeof SPECIES_VALUES)[number];
-  gender?: "all" | Gender;
-  status?: PetStatus | "all";
-  ageCategory?: "all" | (typeof AGE_BANDS)[number];
-  size?: "all" | (typeof SIZE_VALUES)[number];
-  search?: string;
-  isArchived?: boolean;
-};

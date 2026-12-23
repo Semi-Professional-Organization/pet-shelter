@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { verifyAdminSession } from "@/lib/security/adminSession";
-import { sealSession, SESSION_COOKIE_NAME } from "@/lib/security/session";
+import { ROLES } from "@/lib/security/permissions";
 import { getAuditLogs } from "@/lib/domain/auditLog";
 import {
   getPublicPets,
@@ -16,21 +16,25 @@ import { submitApplication } from "@/actions/applications";
 import { DELETE as deleteUpload, POST as postUpload } from "@/app/api/upload/route";
 import { insertServerPet } from "@/lib/server/petRepository";
 import { Pet } from "@/types/pet";
+import { findMemberRow, identityForRole, signInAs, signOut } from "../setup/authSession";
+import { mockCookieStore } from "../setup/nextMocks";
 
-// Mock next/headers cookies
-const mockCookieMap = new Map<string, { value: string }>();
-
-vi.mock("next/headers", () => ({
-  cookies: vi.fn(async () => ({
-    get: (name: string) => mockCookieMap.get(name),
-    set: (name: string, value: string) => {
-      mockCookieMap.set(name, { value });
-    },
-    delete: (name: string) => {
-      mockCookieMap.delete(name);
-    },
-  })),
+/**
+ * The member lookup the DAL makes on every guarded call, answered with the row of
+ * the identity signed in. Everything else is the real client, which has no database
+ * in this tier, so the catalogue is in-memory.
+ */
+const memberLookup = vi.hoisted(() => ({
+  findUnique: vi.fn((args?: { where?: { id?: string } }) => findMemberRow(args)),
 }));
+
+vi.mock("@/lib/server/prisma", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/server/prisma")>();
+  const prisma = new Proxy(actual.prisma, {
+    get: (target, key) => (key === "user" ? memberLookup : Reflect.get(target, key)),
+  });
+  return { ...actual, prisma, default: prisma };
+});
 
 vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
@@ -43,23 +47,15 @@ vi.mock("next/cache", () => ({
  */
 function presentRetiredAdminCookie() {
   vi.stubEnv("ADMIN_SECRET_KEY", "test_super_secret_admin_key");
-  mockCookieMap.set("admin_session", { value: "test_super_secret_admin_key" });
+  mockCookieStore.seed("admin_session", "test_super_secret_admin_key");
 }
 
-/** A real, signed-in administrator. */
-const REAL_ADMIN = {
-  id: "admin-1",
-  email: "admin@hopeforstrays.org",
-  name: "Admin User",
-  role: "ADMIN" as const,
-};
-
-const VOLUNTEER = {
-  id: "vol-1",
-  email: "vol@hopeforstrays.org",
-  name: "Volunteer User",
-  role: "VOLUNTEER" as const,
-};
+/**
+ * A real, signed-in administrator. Not `TEST_ADMIN`: that id is also a seeded demo
+ * account, which the DAL accepts outside production even when the lookup finds no
+ * row. Only the member lookup vouches for this one.
+ */
+const REAL_ADMIN = identityForRole(ROLES.ADMIN);
 
 function makeTestPet(id: string): Pet {
   return {
@@ -97,39 +93,29 @@ function makeTestPet(id: string): Pet {
 }
 
 describe("Security & Route Protection (verifyAdminSession)", () => {
-  beforeEach(() => {
-    mockCookieMap.clear();
-  });
-
   it("names the sealed ADMIN session as the principal", async () => {
-    mockCookieMap.set(SESSION_COOKIE_NAME, { value: sealSession(REAL_ADMIN) });
+    await signInAs(REAL_ADMIN);
 
     const principal = await verifyAdminSession();
     expect(principal).toMatchObject({
-      id: "admin-1",
+      id: REAL_ADMIN.id,
       email: "admin@hopeforstrays.org",
       role: "ADMIN",
     });
   });
 
   it("names the sealed COORDINATOR session as the principal", async () => {
-    const token = sealSession({
-      id: "coord-1",
-      email: "coord@hopeforstrays.org",
-      name: "Coord User",
-      role: "COORDINATOR",
-    });
-    mockCookieMap.set(SESSION_COOKIE_NAME, { value: token });
+    const coordinator = await signInAs(ROLES.COORDINATOR);
 
     const principal = await verifyAdminSession();
     expect(principal).toMatchObject({
-      id: "coord-1",
+      id: coordinator.id,
       role: "COORDINATOR",
     });
   });
 
   it("returns null for a role with no admin write capability", async () => {
-    mockCookieMap.set(SESSION_COOKIE_NAME, { value: sealSession(VOLUNTEER) });
+    await signInAs(ROLES.VOLUNTEER);
 
     const principal = await verifyAdminSession();
     expect(principal).toBeNull();
@@ -143,7 +129,6 @@ describe("Security & Route Protection (verifyAdminSession)", () => {
  */
 describe("The retired admin_session cookie authorizes nothing", () => {
   beforeEach(() => {
-    mockCookieMap.clear();
     presentRetiredAdminCookie();
   });
 
@@ -152,15 +137,15 @@ describe("The retired admin_session cookie authorizes nothing", () => {
   });
 
   it("does not lift a signed-in VOLUNTEER", async () => {
-    mockCookieMap.set(SESSION_COOKIE_NAME, { value: sealSession(VOLUNTEER) });
+    await signInAs(ROLES.VOLUNTEER);
 
     await expect(verifyAdminSession()).resolves.toBeNull();
   });
 
   it("leaves a signed-in administrator named as themselves", async () => {
-    mockCookieMap.set(SESSION_COOKIE_NAME, { value: sealSession(REAL_ADMIN) });
+    await signInAs(REAL_ADMIN);
 
-    await expect(verifyAdminSession()).resolves.toMatchObject({ id: "admin-1" });
+    await expect(verifyAdminSession()).resolves.toMatchObject({ id: REAL_ADMIN.id });
   });
 
   it("archives no pet, and writes no audit row", async () => {
@@ -172,7 +157,7 @@ describe("The retired admin_session cookie authorizes nothing", () => {
 
     expect(result.success).toBe(false);
     expect(result.error).toMatch(/unauthorized/i);
-    expect((await getPublicPets({ search: petId })).some((p) => p.id === petId)).toBe(true);
+    expect((await getPublicPets()).some((p) => p.id === petId)).toBe(true);
     expect(getAuditLogs(500).length).toBe(rowsBefore);
   });
 
@@ -191,8 +176,7 @@ describe("The retired admin_session cookie authorizes nothing", () => {
 
 describe("Audit trail names the signed-in administrator", () => {
   it("records the person whose session authorized the archive", async () => {
-    mockCookieMap.clear();
-    mockCookieMap.set(SESSION_COOKIE_NAME, { value: sealSession(REAL_ADMIN) });
+    await signInAs(REAL_ADMIN);
     const petId = `audit-pet-${Math.random().toString(36).substring(7)}`;
     // Seeded directly, so the fixture write is not the row under test.
     await insertServerPet(makeTestPet(petId), { ...REAL_ADMIN, expiresAt: Date.now() + 86400000 });
@@ -204,7 +188,7 @@ describe("Audit trail names the signed-in administrator", () => {
       (entry) => entry.action === "PET_ARCHIVED" && entry.entityId === petId
     );
     expect(row).toMatchObject({
-      actorId: "admin-1",
+      actorId: REAL_ADMIN.id,
       actorEmail: "admin@hopeforstrays.org",
       actorRole: "ADMIN",
     });
@@ -223,8 +207,7 @@ describe("Soft Deletes & Query Filtering", () => {
   let testPetId: string;
 
   beforeEach(async () => {
-    mockCookieMap.clear();
-    mockCookieMap.set(SESSION_COOKIE_NAME, { value: sealSession(REAL_ADMIN) });
+    await signInAs(REAL_ADMIN);
 
     testPetId = `test-pet-${Math.random().toString(36).substring(7)}`;
 
@@ -233,7 +216,7 @@ describe("Soft Deletes & Query Filtering", () => {
   });
 
   it("includes active pet in getPublicPets", async () => {
-    const publicPets = await getPublicPets({ search: testPetId });
+    const publicPets = await getPublicPets();
     expect(publicPets.some((p) => p.id === testPetId)).toBe(true);
   });
 
@@ -242,7 +225,7 @@ describe("Soft Deletes & Query Filtering", () => {
     expect(archiveResult.success).toBe(true);
 
     // Should NOT appear in public pets
-    const publicPets = await getPublicPets({ search: testPetId });
+    const publicPets = await getPublicPets();
     expect(publicPets.some((p) => p.id === testPetId)).toBe(false);
 
     // SHOULD appear in admin pets with isArchived: true
@@ -258,7 +241,7 @@ describe("Soft Deletes & Query Filtering", () => {
     const restoreResult = await toggleArchivePet(testPetId, false);
     expect(restoreResult.success).toBe(true);
 
-    const publicPets = await getPublicPets({ search: testPetId });
+    const publicPets = await getPublicPets();
     expect(publicPets.some((p) => p.id === testPetId)).toBe(true);
   });
 
@@ -309,9 +292,8 @@ describe("Unauthenticated pet mutations are refused", () => {
   let existingPetId: string;
 
   beforeEach(async () => {
-    // Nothing authorizes anything in this block: no signed session cookie. This is
-    // precisely the caller the bypass waved through.
-    mockCookieMap.clear();
+    // Nobody is signed in when a mutation runs in this block: the harness empties the
+    // cookie jar before every test. This is precisely the caller the bypass waved through.
 
     existingPetId = `unauth-pet-${Math.random().toString(36).substring(7)}`;
     // Seeded through the repository rather than the action, so the fixture write
@@ -353,11 +335,11 @@ describe("Unauthenticated pet mutations are refused", () => {
    * precondition exactly where it belongs: on the mutation.
    */
   async function readAdminPetsAuthorized() {
-    mockCookieMap.set(SESSION_COOKIE_NAME, { value: sealSession(REAL_ADMIN) });
+    await signInAs(REAL_ADMIN);
     try {
       return await getAdminPets();
     } finally {
-      mockCookieMap.delete(SESSION_COOKIE_NAME);
+      await signOut();
     }
   }
 
@@ -390,7 +372,7 @@ describe("Unauthenticated pet mutations are refused", () => {
     expect(result.success).toBe(false);
     expect(result.error).toMatch(REFUSED);
     expect((await readAdminPetsAuthorized()).find((p) => p.id === existingPetId)?.isArchived).toBe(false);
-    const publicPets = await getPublicPets({ search: existingPetId });
+    const publicPets = await getPublicPets();
     expect(publicPets.some((p) => p.id === existingPetId)).toBe(true);
   });
 

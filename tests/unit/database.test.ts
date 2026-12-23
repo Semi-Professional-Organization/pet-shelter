@@ -9,7 +9,7 @@ import {
   findServerApplicationByIdAsync,
 } from "@/lib/server/applicationRepository";
 import { ROLES } from "@/lib/security/rbac";
-import { findUserByEmail, listUsers } from "@/lib/server/userStore";
+import { readStaffSession, startStaffSession } from "@/lib/server/auth";
 
 describe("Database & Persistence Integration Layer", () => {
   const mockAdminActor = {
@@ -27,14 +27,16 @@ describe("Database & Persistence Integration Layer", () => {
     expect(pets.some((p) => p.name === "Bella")).toBe(true);
   });
 
-  it("retrieves seeded staff users through user store", async () => {
-    const users = await listUsers();
-    expect(users.length).toBeGreaterThanOrEqual(3);
+  it("signs a seeded staff member in, and keeps the session, with no database", async () => {
+    const started = await startStaffSession("admin@hopeforstrays.org", "admin123");
+    if (!started.ok) throw new Error(`The seeded admin was refused: ${started.reason}`);
 
-    const admin = await findUserByEmail("admin@hopeforstrays.org");
-    expect(admin).not.toBeNull();
-    expect(admin?.role).toBe("SUPER_ADMIN");
-    expect(admin?.name).toBe("Dr. Sarah Tan");
+    await expect(readStaffSession(started.cookieValue)).resolves.toMatchObject({
+      id: "usr-admin-01",
+      name: "Dr. Sarah Tan",
+      role: "SUPER_ADMIN",
+      status: "ACTIVE",
+    });
   });
 
   it("executes multi-entity atomic application approval", async () => {

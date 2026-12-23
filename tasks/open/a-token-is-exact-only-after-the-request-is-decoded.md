@@ -4,7 +4,7 @@
 
 Found in review of #286. Since that fix, the session and notification codecs accept one string
 per signed payload. But Next percent-decodes a cookie value or query parameter before the codec
-sees it, so `hope_shelter_session=<payload>%2E<signature>` (the dot written as `%2E`, or any
+sees it, so `hope_staff_session=<token>%2E<signature>` (the dot written as `%2E`, or any
 other character as `%XX`) arrives as the issued token and is accepted. Probed with `NextRequest`
 cookies and `URL.searchParams`.
 

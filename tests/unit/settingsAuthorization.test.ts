@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { updateShelterSettings, sendTestEmailAction } from "@/actions/settings";
 import { getAuditLogs } from "@/lib/domain/auditLog";
 import { ROLES } from "@/lib/security/permissions";
+import { findMemberRow, signInAs } from "../setup/authSession";
 
 /**
  * Regression guard for the privilege split found in review.
@@ -13,17 +14,22 @@ import { ROLES } from "@/lib/security/permissions";
  * pin the boundary at the action, not just at the permission matrix.
  */
 
-const currentRole = { value: ROLES.SUPER_ADMIN as string };
-
-vi.mock("@/lib/security/session", () => ({
-  getCurrentSession: vi.fn(async () => ({
-    id: "actor-1",
-    email: "actor@hopeforstrays.org",
-    name: "Test Actor",
-    role: currentRole.value,
-    expiresAt: Date.now() + 3_600_000,
-  })),
+/**
+ * The member lookup `getVerifiedSession` makes on every guarded call, answered with the row of
+ * the identity the test signed in as. Everything else is the real offline client, so
+ * settings and audit entries stay in their in-memory stores.
+ */
+const memberLookup = vi.hoisted(() => ({
+  findUnique: vi.fn((args?: { where?: { id?: string } }) => findMemberRow(args)),
 }));
+
+vi.mock("@/lib/server/prisma", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/server/prisma")>();
+  const prisma = new Proxy(actual.prisma, {
+    get: (target, key) => (key === "user" ? memberLookup : Reflect.get(target, key)),
+  });
+  return { ...actual, prisma, default: prisma };
+});
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
@@ -41,8 +47,8 @@ function validSettings(overrides: Record<string, unknown> = {}) {
 }
 
 describe("Shelter settings authorization boundary", () => {
-  beforeEach(() => {
-    currentRole.value = ROLES.SUPER_ADMIN;
+  beforeEach(async () => {
+    await signInAs(ROLES.SUPER_ADMIN);
   });
 
   describe("updateShelterSettings", () => {
@@ -52,7 +58,7 @@ describe("Shelter settings authorization boundary", () => {
     });
 
     it("refuses a VOLUNTEER_COORDINATOR", async () => {
-      currentRole.value = ROLES.VOLUNTEER_COORDINATOR;
+      await signInAs(ROLES.VOLUNTEER_COORDINATOR);
 
       const res = await updateShelterSettings(
         validSettings({ resendApiKey: "re_attacker_controlled_key" })
@@ -63,7 +69,7 @@ describe("Shelter settings authorization boundary", () => {
     });
 
     it("refuses a legacy COORDINATOR session", async () => {
-      currentRole.value = "COORDINATOR";
+      await signInAs(ROLES.COORDINATOR);
       const res = await updateShelterSettings(validSettings());
       expect(res.success).toBe(false);
     });
@@ -71,7 +77,7 @@ describe("Shelter settings authorization boundary", () => {
     it.each([ROLES.ANIMAL_MANAGER, ROLES.CONTENT_EDITOR, ROLES.STAFF])(
       "refuses a %s",
       async (role) => {
-        currentRole.value = role;
+        await signInAs(role);
         const res = await updateShelterSettings(validSettings());
         expect(res.success).toBe(false);
       }
@@ -102,7 +108,7 @@ describe("Shelter settings authorization boundary", () => {
     });
 
     it("stays available to a VOLUNTEER_COORDINATOR, as it was pre-migration", async () => {
-      currentRole.value = ROLES.VOLUNTEER_COORDINATOR;
+      await signInAs(ROLES.VOLUNTEER_COORDINATOR);
       const res = await sendTestEmailAction({ recipientEmail: "coord@hopeforstrays.org" });
       // Simulation mode when RESEND_API_KEY is unset; the point is that the
       // guard let it through rather than returning a permission error.
@@ -110,7 +116,7 @@ describe("Shelter settings authorization boundary", () => {
     });
 
     it("refuses a STAFF member", async () => {
-      currentRole.value = ROLES.STAFF;
+      await signInAs(ROLES.STAFF);
       const res = await sendTestEmailAction({ recipientEmail: "staff@hopeforstrays.org" });
       expect(res.success).toBe(false);
       expect(res.error).toContain("SEND_SHELTER_EMAIL");

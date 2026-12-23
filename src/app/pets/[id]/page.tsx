@@ -5,6 +5,7 @@ import { getPets, getPetById } from "@/actions/pets";
 import { PetDetailView } from "@/components/features/pets/PetDetailView";
 import { PetExclusiveMediaPanel } from "@/components/features/sponsors";
 import { serializeJsonLd } from "@/lib/presentation/jsonLd";
+import { parseAdoptionFee } from "@/lib/domain/adoptionFee";
 
 /**
  * One profile read per request, shared by `generateMetadata` and the page.
@@ -81,6 +82,8 @@ export default async function PetProfilePage({ params }: PetPageProps) {
     notFound();
   }
 
+  const price = parseAdoptionFee(pet.adoptionFee);
+
   // Structured Data (JSON-LD) for Google Animal Shelter & Product schema
   const jsonLd = {
     "@context": "https://schema.org",
@@ -100,9 +103,10 @@ export default async function PetProfilePage({ params }: PetPageProps) {
         addressCountry: "MY",
       },
     },
-    offers: {
+    // Left out when the fee text names no amount: a price of 0 would advertise the animal as free.
+    offers: price === null ? undefined : {
       "@type": "Offer",
-      price: pet.adoptionFee.toLowerCase().includes("free") ? "0" : (pet.adoptionFee.replace(/[^0-9]/g, "") || "0"),
+      price,
       priceCurrency: "MYR",
       availability: pet.status === "Available" ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
     },

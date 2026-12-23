@@ -22,6 +22,11 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { SHELTER_WHATSAPP_URL } from "@/lib/domain/shelterIdentity";
 import { usePetGalleryController } from "@/hooks/usePetGalleryController";
+import {
+  useLocalPetFilters,
+  useUrlPetFilters,
+  type PetFilterState,
+} from "@/hooks/usePetGalleryFilters";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { SectionHeader } from "@/components/layout/Section";
 import { AGE_BANDS, formatAgeBandRange } from "@/lib/domain/petAge";
@@ -50,16 +55,36 @@ interface PetGalleryProps {
   syncUrl?: boolean;
 }
 
-export function PetGallery({
+/**
+ * Two components rather than one hook with a flag: only the URL-synced gallery may call
+ * `useSearchParams`, because a prerendered page such as the home page has no query to render with
+ * and could not put the animals in its HTML.
+ * `syncUrl` is fixed per call site; changing it on a mounted gallery would remount it.
+ */
+export function PetGallery({ syncUrl = true, ...props }: PetGalleryProps) {
+  return syncUrl ? <UrlFilteredGallery {...props} /> : <LocallyFilteredGallery {...props} />;
+}
+
+type FilteredGalleryProps = Omit<PetGalleryProps, "syncUrl">;
+
+function UrlFilteredGallery(props: FilteredGalleryProps) {
+  return <GalleryView {...props} filterState={useUrlPetFilters()} />;
+}
+
+function LocallyFilteredGallery(props: FilteredGalleryProps) {
+  return <GalleryView {...props} filterState={useLocalPetFilters()} />;
+}
+
+function GalleryView({
   initialPets,
   featuredOnly = false,
   title,
   subtitle,
   showFilters = true,
-  syncUrl = true,
-}: PetGalleryProps) {
+  filterState,
+}: FilteredGalleryProps & { filterState: PetFilterState }) {
   const { t, isMs } = useLanguage();
-  const { state, handlers } = usePetGalleryController({ initialPets, featuredOnly, syncUrl });
+  const { state, handlers } = usePetGalleryController({ initialPets, featuredOnly, filterState });
   const {
     pets,
     filteredPets,

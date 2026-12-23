@@ -8,23 +8,34 @@ import {
 // which is a plain function rather than an HTTP endpoint.
 import { getServerSettingsAsync } from "@/lib/server/settingsRepository";
 import { getAuditLogs } from "@/lib/domain/auditLog";
+import { ROLES } from "@/lib/security/permissions";
+import { findMemberRow, signInAs } from "../setup/authSession";
 
-// Mock session to simulate authenticated admin user
-vi.mock("@/lib/security/session", () => ({
-  getCurrentSession: vi.fn().mockResolvedValue({
-    id: "admin-test-01",
-    email: "admin@hopeforstrays.org",
-    role: "ADMIN",
-  }),
+/**
+ * The member lookup `getVerifiedSession` makes on every guarded call, answered with the row of
+ * the identity the test signed in as. Everything else is the real offline client, so
+ * settings and audit entries stay in their in-memory stores.
+ */
+const memberLookup = vi.hoisted(() => ({
+  findUnique: vi.fn((args?: { where?: { id?: string } }) => findMemberRow(args)),
 }));
+
+vi.mock("@/lib/server/prisma", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/server/prisma")>();
+  const prisma = new Proxy(actual.prisma, {
+    get: (target, key) => (key === "user" ? memberLookup : Reflect.get(target, key)),
+  });
+  return { ...actual, prisma, default: prisma };
+});
 
 vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
 }));
 
 describe("Shelter Settings & Live Test Email Action", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
+    await signInAs(ROLES.ADMIN);
   });
 
   describe("Validation Schema (shelterSettingsSchema)", () => {

@@ -13,7 +13,8 @@ something that looks like success. A green deployment is not evidence that the a
 | Variable | Missing in production | Where |
 |---|---|---|
 | `SESSION_SECRET` | **Build fails.** `SecretConfigurationError` while collecting page data | `src/lib/security/crypto.ts:7` resolves it at module load; `next build` imports every route module |
-| `DATABASE_URL` | **Silent.** Serves `src/data/pets.json` fixtures | `src/lib/server/petRepository.ts` |
+| `BETTER_AUTH_SECRET` | **The site serves, and nobody can sign in at `/admin/login`.** The form says sign-in is unavailable. The boot logs one `[security/secrets]` line naming it | `src/lib/server/auth.ts` resolves it on first use |
+| `DATABASE_URL` | **Silent on the public site.** Serves `src/data/pets.json` fixtures. Staff sign-in is unavailable | `src/lib/server/petRepository.ts` |
 | `RESEND_API_KEY` | **Silent.** Emails "sent", audit row written with `simulated: true`, nothing delivered | `src/lib/email.ts:65` |
 | `EMAIL_FROM` | **Silent.** From-address stays on Resend's shared sandbox sender | `src/lib/email.ts:31` |
 | `SHELTER_NOTIFICATION_EMAIL` | **Silent.** Application notices go to a default address nobody owns | `src/lib/email.ts:30` |
@@ -22,8 +23,9 @@ something that looks like success. A green deployment is not evidence that the a
 `SESSION_SECRET` is resolved at module scope, and only module scope runs during a build:
 `next build` compiles `instrumentation.ts` but never calls `register()`. The boot checks it again
 through `assertSecretsConfigured()`. In the runtime log, search for `SecretConfigurationError` (a
-refused boot) and for `[security/secrets]` (a warning, with the site serving). On Vercel the boot is
-each function's cold start, so load a page first, then search.
+refused boot, unless its line starts with `[auth]`), for `[security/secrets]` (a warning, with the site
+serving) and for `[auth] Staff sign-in is unavailable` (a bad `BETTER_AUTH_SECRET`, or no database). On
+Vercel the boot is each function's cold start, so load a page first, then search.
 
 > `EMAIL_FROM` is the name the code reads. Do not set `SENDER_EMAIL` — nothing reads it.
 
@@ -55,29 +57,31 @@ single environment; a name may appear more than once as long as scopes do not ov
 
 ### Production
 
-All six from §1. Generate the secret with:
+All seven from §1. Generate each secret with:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-`src/lib/security/secrets.ts` enforces a minimum of 32 characters for `SESSION_SECRET`. It is also
-refused at any length when set to a value this repository has published for a secret (a development
-default, an old `.env.example` placeholder, a former hardcoded fallback), exactly in letter case and
-with or without surrounding quotes. A value made only of quote marks, backticks, whitespace or
-invisible characters (`""`, a zero-width space) counts as unset and is refused too. Any other value
-is used as typed, quotes included, with surrounding whitespace trimmed. A value equal to its
-`DEV_SECRET_DEFAULTS` entry is rejected, including with the `.env.example` quotes left on, which is
-why `.env.example` publishes that exact default — copying it verbatim into production refuses to
-boot by design.
+`src/lib/security/secrets.ts` enforces a minimum of 32 characters for `SESSION_SECRET` and
+`BETTER_AUTH_SECRET`. Each is also refused at any length when set to a value this repository has
+published for a secret (a development default, an old `.env.example` placeholder, a former hardcoded
+fallback), exactly in letter case and with or without surrounding quotes. A value made only of quote
+marks, backticks, whitespace or invisible characters (`""`, a zero-width space) counts as unset and is
+refused too. Any other value is used as typed, quotes included, with surrounding whitespace trimmed. A
+value equal to its `DEV_SECRET_DEFAULTS` entry is rejected, including with the `.env.example` quotes
+left on, which is why `.env.example` publishes that exact default — copying the file verbatim into
+production refuses to boot by design. A refused `BETTER_AUTH_SECRET` on its own does not stop the boot:
+it closes staff sign-in.
 
 ### Preview
 
-Only two, and **both different from production**:
+Only three, and **all different from production**:
 
 | Variable | Value |
 |---|---|
 | `SESSION_SECRET` | Freshly generated, distinct from production |
+| `BETTER_AUTH_SECRET` | Freshly generated, distinct from production. Without it nobody can sign in to a preview |
 | `DATABASE_URL` | A **separate Neon branch**, never the production string |
 
 Deliberately omit `RESEND_API_KEY` in Preview. Without it `src/lib/email.ts` returns
@@ -97,8 +101,8 @@ Preview URLs are per-deployment, so no fixed `NEXT_PUBLIC_APP_URL` is correct th
 ### Where the values live
 
 `.env.production.enc` (`npm run secrets:edit:prod`, needs the age private key) holds most of them.
-It does **not** carry `EMAIL_FROM`, `SHELTER_NOTIFICATION_EMAIL` or `NEXT_PUBLIC_APP_URL`, so it is
-not a complete production config on its own.
+It does **not** carry `BETTER_AUTH_SECRET`, `EMAIL_FROM`, `SHELTER_NOTIFICATION_EMAIL` or
+`NEXT_PUBLIC_APP_URL`, so it is not a complete production config on its own.
 
 > **Do not run `npm run secrets:decrypt:local`** to read them. The `decrypt-to-local` case in `scripts/secrets.mjs` is a bare
 > `fs.writeFileSync` — it overwrites `.env.local` wholesale with no merge and no backup, destroying

@@ -1,4 +1,5 @@
 import { Pet } from "@/types/pet";
+import { petTagMatchesSearch } from "@/lib/domain/petTags";
 import { matchesStatusFilter } from "@/lib/presentation/petStatusPresentation";
 
 /** The three row-level filters, as the toolbar holds them: raw `<select>` / input strings. */
@@ -58,7 +59,7 @@ export function matchesAdminPetFilters(
   return (
     pet.name.toLowerCase().includes(query) ||
     pet.breed.toLowerCase().includes(query) ||
-    pet.tags.some((tag) => tag.toLowerCase().includes(query))
+    pet.tags.some((tag) => petTagMatchesSearch(tag, query))
   );
 }
 

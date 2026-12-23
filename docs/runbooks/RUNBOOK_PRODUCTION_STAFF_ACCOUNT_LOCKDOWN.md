@@ -18,56 +18,62 @@ Confirmed by the owner, not observed from the repo:
 
 | Setting | State | Consequence here |
 |---|---|---|
-| `DATABASE_URL` | Set; the Neon production branch (`ep-broad-band-…`); working | Suspending a row ends a live session on its **next request** wherever the app checks through `getVerifiedSession()`, which re-reads status. Not everywhere — see below |
+| `DATABASE_URL` | Set; the Neon production branch (`ep-broad-band-…`); working | Suspending a row shuts that member out on their **next request**: every check re-reads the status |
 | `RESEND_API_KEY` | **Not set** | Every email is simulated and delivered to nobody — see §2 |
-| `STAFF_INVITE_SECRET` | Set (without it, production disables staff registration and logs why at boot) | "Create Account" on `/admin/login` works for anyone holding the value |
-| `SESSION_SECRET` | Not rotated — **owner's decision of 2026-09-17**, made before the gap below was known | Accepts the 24-hour window described below. **Reconsider:** rotating is the only thing that closes it |
+| `STAFF_INVITE_SECRET` | Set, and read by nothing since #322 (2026-12-16) removed sign-up by invite code | None. It can be deleted from Vercel |
+| `SESSION_SECRET` | Not rotated — **owner's decision of 2026-09-17** | **Leave it alone.** It no longer signs staff sessions, so rotating it ends none of them — see below |
 
-**What suspension and the code fix do not close.** A seeded-account cookie issued before
-suspension — an attacker's, or the one §4 step 3 gives you, which signing out deletes from your
-browser but does not revoke — stays validly signed until it expires, **24 hours after it was
-issued**. Three things still honour it:
+**Ending sessions.** A staff session is a row in `auth_sessions`, and the cookie
+(`hope_staff_session`) only names it. Delete the row and that browser is signed out on its next
+request, with no redeploy. Suspending a member in the app deletes their rows. Suspending by SQL does
+not, unless the SQL does it too, as B3 does: a suspended member is refused either way, but a row left
+behind works again if SQL reactivates the account within 24 hours of that sign-in. Reactivating in the
+app deletes the rows too.
 
-- **Cookie-only checks, until their fix deploys.** The transparency actions in
-  `src/actions/transparency.ts` (expense entries, impact stats, financial reports, and the
-  unpublished-draft snapshot), FAQ editing (`requireFaqEditor` in `src/actions/faqs.ts`) and the
-  `/admin/faqs` page authorized from `getCurrentSession()` alone and never re-read the account's
-  status. **With the database working, a suspended Super Admin's cookie could still write the public
-  financial ledger and edit FAQs.** The follow-up to this PR (branch
-  `fix/admin-actions-honour-suspension`) routes them through the DAL; once it is deployed this path
-  is closed. See `tasks/decisions/2026-09-18-content-actions-honour-suspension.md`.
-- **Every check, during a database outage.** `readVerifiedSession` in `src/lib/security/dal.ts`
-  returns the cookie's own claims when the lookup throws.
-- **Sign-in, during a database outage,** falls back to `userStore`'s in-memory copy of the seed,
-  where `admin@hopeforstrays.org` / `admin123` is an active Super Admin. The code fix (PR #46)
-  closes this one. Merge it as soon as §4 or §5 is done.
+To sign one person out (**suspend them first**, or they can sign in again):
 
-Rotating `SESSION_SECRET` invalidates every cookie at once, closing the first two immediately;
-everyone signs in again. It loses no data: `SESSION_SECRET` only signs staff sessions, sponsor
-sessions and notification-preference links (`signPayload` in `src/lib/security/crypto.ts`), and
-`encryptField`, the one thing that could encrypt data with it, has no callers. Links in emails
-already sent would stop working, and with email unset none were sent.
+```sql
+DELETE FROM "public"."auth_sessions"
+ WHERE "userId" IN (SELECT "id" FROM "public"."users" WHERE lower("email") = lower('THEIR@EMAIL.ORG'));
+```
 
-**What closes the window is Vercel:** set the new value — at least 32 random characters;
-production refuses a weak or default value at boot — in the Production environment variables, then
-redeploy. Nothing in the repo copies Vercel's values from anywhere else.
+To sign everyone out, you included. They sign in again, and nothing else is lost:
 
-The production value also lives in the committed `.env.production.enc`
-(`docs/runbooks/RUNBOOK_SOPS_SECRETS_MANAGEMENT.md` §7), but **do not edit that file now**: it
-currently cannot be decrypted, and `tasks/open/sops-encrypted-env-timestamp-crlf-breaks-decryption.md`
-says not to re-encrypt the only copy while that is diagnosed. After rotating, it holds a stale
-`SESSION_SECRET`. Note that in the SOPS entry, and update the file once the entry settles, so that
-nobody later restores the old key from it.
+```sql
+DELETE FROM "public"."auth_sessions";
+```
 
-Not rotating leaves the first two open until 24 hours after the last sign-in to a seeded account.
-Two records of sign-ins exist, and **both are best-effort**:
+If you cannot get into the database, set a new `BETTER_AUTH_SECRET` in Vercel's Production environment
+variables (at least 32 random characters) and redeploy. It signs the cookie, so every member has to
+sign in again.
+
+**Do not rotate `SESSION_SECRET` for this.** It ends no staff session. It would sign every sponsor
+out, break the links in emails already sent, reset the shared rate limits and change the field
+encryption key.
+
+**During a database outage** nobody can sign in and every admin action is refused, until the database
+is back. The seeded accounts exist in memory only outside production, with no `DATABASE_URL`.
+
+**After an Instant Rollback** to a build from before staff sessions moved to `auth_sessions`
+(December 2026), deleting rows does nothing, because that build does not read them. Suspending still
+works there.
+
+To see who is signed in now:
+
+```sql
+SELECT u."email", u."status"::text, s."createdAt" AS signed_in_utc, s."expiresAt" AS ends_utc
+  FROM "public"."auth_sessions" s JOIN "public"."users" u ON u."id" = s."userId"
+ WHERE s."expiresAt" > (now() AT TIME ZONE 'UTC')
+ ORDER BY s."createdAt" DESC;
+```
+
+To see whether a seeded account was used before, two records of sign-ins exist, and **both are
+best-effort**:
 
 - The `AUTH_LOGIN_SUCCESS` audit row is written fire-and-forget. A failed insert is silent in
   production (`recordAuditLog`, `src/lib/domain/auditLog.ts`).
 - `users."lastLoginAt"` is awaited, but `recordLogin` (`src/lib/server/memberStore.ts`) swallows its
   own failure.
-- Neither records a sign-in made during a database outage, which is exactly when `admin123` still
-  works through the in-memory seed until PR #46 deploys.
 
 ```sql
 SELECT "actorId", max("createdAt") AS last_recorded_sign_in_utc FROM "public"."audit_logs"
@@ -81,8 +87,7 @@ SELECT "id", "lastLoginAt" FROM "public"."users"
 ```
 
 Treat the latest time across both as a lower bound, not proof. An empty result does not mean
-nobody signed in. Procedure A's step 3 is itself a seeded sign-in, so after §4 the window runs at
-least until 24 hours after that step. If you cannot rule out an unrecorded sign-in, rotate.
+nobody signed in.
 
 ## 2. Email is not configured
 
@@ -146,10 +151,12 @@ Do this **before** the published-password fix deploys.
 Run in the Neon SQL editor against the production branch. Rehearsed 2026-09-17 on a throwaway local
 PostgreSQL with production's `users` and `audit_logs` shape, then again after code review: sixteen
 checks passed. B3 refuses to run while your account is missing, even when some other Super Admin
-exists, and its suspension statement run on its own suspends nothing. B1's hash verifies with the
+exists, and its suspension statement run on its own suspends nobody. B1's hash verifies with the
 app's own `verifyPassword`, keeps leading and trailing spaces, and refuses published and short
-passwords. Each suspension writes one audit row, and a re-run changes nothing. None of this has
-been run against production.
+passwords. Each suspension writes one audit row, and a re-run changes nothing. Rehearsed again
+2026-12-23 on PostgreSQL 17.12 with the sign-in tables: the account from B2 signs in through the app's
+own code, and B3, §6 and the SQL in §1 end the sessions they say they end and no others. None of this
+has been run against production.
 
 **B1. Hash your password on your own machine** (Git Bash, from anywhere with Node). The password is
 read without echo and never leaves the machine; only the hash is printed. It refuses a password
@@ -161,21 +168,30 @@ sign in, so a Super Admin created with one is a lockout.
 IFS= read -rs -p "New password: " PW && echo && PW="$PW" node -e 'const p=process.env.PW,c=require("crypto");if(p.length<12||["admin123","coord123","animal123","content123","staff123","vol123"].includes(p)){console.error("Refused: use 12+ characters, and not a password published in this repository.");process.exit(1)}const s=c.randomBytes(16).toString("hex");process.stdout.write(s+":"+c.scryptSync(p,s,64).toString("hex")+"\n")'; unset PW
 ```
 
-**B2. Create your Super Admin.** Replace the three placeholders; paste the hash from B1.
+**B2. Create your Super Admin.** Replace the three placeholders; paste the hash from B1. It is one
+statement on purpose: it writes the member and the `auth_accounts` row sign-in reads the password
+from, and a member without that row cannot sign in.
 
 ```sql
-INSERT INTO "public"."users" ("id", "email", "name", "passwordHash", "role", "status", "updatedAt")
-VALUES ('usr-owner-' || substr(md5(random()::text), 1, 12), lower('YOU@EXAMPLE.ORG'), 'Your Name',
-        'PASTE-THE-HASH-FROM-B1', 'SUPER_ADMIN', 'ACTIVE', now());
+WITH owner AS (
+  INSERT INTO "public"."users" ("id", "email", "name", "passwordHash", "role", "status", "updatedAt")
+  VALUES ('usr-owner-' || substr(md5(random()::text), 1, 12), lower('YOU@EXAMPLE.ORG'), 'Your Name',
+          'PASTE-THE-HASH-FROM-B1', 'SUPER_ADMIN', 'ACTIVE', now())
+  RETURNING "id", "passwordHash"
+)
+INSERT INTO "public"."auth_accounts" ("id", "userId", "accountId", "providerId", "password", "updatedAt")
+SELECT 'cred_' || "id", "id", "id", 'credential', "passwordHash", now() FROM owner;
 ```
 
-Sign in with it at `/admin/login` before going on. If the insert fails on `role`, stop: the
-production `Role` type is not what this runbook assumes.
+Sign in with it at `/admin/login` before going on. If the SQL fails, neither row was saved. If it
+fails on `role`, stop: the production `Role` type is not what this runbook assumes. If it fails on
+`users_email_key`, that address already has an account: use another address.
 
-**B3. Suspend the seeded accounts.** Replace every `YOU@EXAMPLE.ORG` with the email from B2. It
-refuses to run unless that account is an active Super Admin, and the suspension itself repeats the
-check, so it cannot suspend anything without your account even if an editor runs the statements one
-at a time. Writes one `MEMBER_SUSPENDED` audit row per account it suspends. Safe to re-run.
+**B3. Suspend the seeded accounts and end their sessions.** Replace every `YOU@EXAMPLE.ORG` with the
+email from B2. It refuses to run unless that account is an active Super Admin, and the suspension
+itself repeats the check, so it cannot suspend anything without your account even if an editor runs
+the statements one at a time. Writes one `MEMBER_SUSPENDED` audit row per account it suspends. Safe to
+re-run.
 
 ```sql
 BEGIN;
@@ -198,6 +214,13 @@ WITH suspended AS (
         WHERE lower(owner."email") = lower('YOU@EXAMPLE.ORG') AND owner."status" = 'ACTIVE' AND owner."role" = 'SUPER_ADMIN'
      )
   RETURNING "id", "email", "role"::text AS "role"
+), signed_out AS (
+  DELETE FROM "public"."auth_sessions"
+   WHERE "userId" IN ('usr-admin-01', 'usr-coord-01', 'usr-animal-01', 'usr-editor-01', 'usr-staff-01', 'usr-vol-01')
+     AND EXISTS (
+       SELECT 1 FROM "public"."users" AS owner
+        WHERE lower(owner."email") = lower('YOU@EXAMPLE.ORG') AND owner."status" = 'ACTIVE' AND owner."role" = 'SUPER_ADMIN'
+     )
 )
 INSERT INTO "public"."audit_logs" ("id", "action", "actorId", "actorEmail", "actorRole", "targetEntity", "targetId", "details", "metadata")
 SELECT 'aud-lockdown-' || "id" || '-' || to_char(now(), 'YYYYMMDDHH24MISS'),
@@ -208,10 +231,14 @@ SELECT 'aud-lockdown-' || "id" || '-' || to_char(now(), 'YYYYMMDDHH24MISS'),
 
 COMMIT;
 
-SELECT "id", "email", "role"::text, "status"::text FROM "public"."users"
+SELECT "id", "email", "role"::text, "status"::text,
+       (SELECT count(*) FROM "public"."auth_sessions" WHERE "userId" = "users"."id") AS sessions
+  FROM "public"."users"
  WHERE "id" IN ('usr-admin-01', 'usr-coord-01', 'usr-animal-01', 'usr-editor-01', 'usr-staff-01', 'usr-vol-01')
  ORDER BY "id";
 ```
+
+Expect `SUSPENDED` and 0 sessions on every row.
 
 **B4. Verify.**
 
@@ -225,11 +252,18 @@ Then merge the code fix, as in §4 step 6.
 ## 6. Undo
 
 Reactivating a seeded account re-opens the hole for as long as the code fix is not deployed, and
-achieves nothing once it is (its password is refused). If it is ever needed for a single account:
+achieves nothing once it is (its password is refused). If it is ever needed for a single account, this
+also ends any session left from before the suspension, which would otherwise work again:
 
 ```sql
-UPDATE "public"."users" SET "status" = 'ACTIVE', "updatedAt" = now() WHERE "id" = 'usr-…';
+WITH reactivated AS (
+  UPDATE "public"."users" SET "status" = 'ACTIVE', "updatedAt" = now() WHERE "id" = 'usr-…'
+  RETURNING "id"
+)
+DELETE FROM "public"."auth_sessions" WHERE "userId" IN (SELECT "id" FROM reactivated);
 ```
+
+It reports the sessions it deleted, so 0 is a normal result.
 
 ## 7. Related production work
 
