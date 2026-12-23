@@ -94,7 +94,7 @@ export const updateApplicationStatusSchema = z.object({
   applicantMessage: z
     .string()
     .trim()
-    .max(2000)
+    .max(2000, "The message to the applicant can be at most 2000 characters.")
     .transform((text) => dropUnstorable(text).trim())
     .optional(),
 });
