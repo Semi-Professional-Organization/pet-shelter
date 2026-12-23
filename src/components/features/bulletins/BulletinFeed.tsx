@@ -78,7 +78,7 @@ export function BulletinFeed({
         <Translated k={titleKey} />
       </h2>
       {subtitleKey && (
-        <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
+        <p className="max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
           <Translated k={subtitleKey} />
         </p>
       )}
@@ -171,7 +171,7 @@ export function BulletinFeed({
                   ground beneath it, so the section is not four identical rounded boxes. */}
               <article className="space-y-4">
                 {lead.mediaType === "video" && lead.videoEmbedUrl ? (
-                  <div className="relative aspect-16/9 w-full overflow-hidden rounded-3xl border border-border bg-black">
+                  <div className="relative aspect-16/9 w-full overflow-hidden rounded-card bg-black">
                     <iframe
                       src={lead.videoEmbedUrl}
                       title={lead.title}
@@ -181,7 +181,7 @@ export function BulletinFeed({
                     ></iframe>
                   </div>
                 ) : lead.mediaType === "image" && lead.mediaUrl ? (
-                  <div className="relative aspect-16/9 w-full overflow-hidden rounded-3xl border border-border bg-muted">
+                  <div className="relative aspect-16/9 w-full overflow-hidden rounded-card bg-primary-panel">
                     <Image src={lead.mediaUrl} alt={lead.title} fill className="object-cover" sizes="(max-width: 1024px) 100vw, 60vw" />
                   </div>
                 ) : null}
@@ -215,11 +215,11 @@ export function BulletinFeed({
                     return (
                       <article key={bulletin.id} className="flex gap-3.5 border-b border-border py-4 first:pt-0">
                         {bulletin.mediaType === "image" && bulletin.mediaUrl ? (
-                          <div className="relative size-16 shrink-0 overflow-hidden rounded-xl border border-border bg-muted">
+                          <div className="relative size-16 shrink-0 overflow-hidden rounded-sm bg-primary-panel">
                             <Image src={bulletin.mediaUrl} alt={bulletin.title} fill className="object-cover" sizes="80px" />
                           </div>
                         ) : (
-                          <div className="size-16 shrink-0 rounded-xl border border-border bg-muted" />
+                          <div className="size-16 shrink-0 rounded-sm bg-primary-panel" />
                         )}
                         <div className="min-w-0 space-y-1">
                           <span className={`tone-chip px-2 py-0.5 ${cat.toneClass}`}>
@@ -251,10 +251,8 @@ export function BulletinFeed({
             return (
               <article
                 key={bulletin.id}
-                className={`flex flex-col justify-between rounded-3xl border bg-card shadow-xs overflow-hidden transition-all ${
-                  bulletin.isPinned
-                    ? "border-foreground/60 bg-muted/20 shadow-xs"
-                    : "border-border"
+                className={`flex flex-col justify-between overflow-hidden rounded-card bg-work-panel ${
+                  bulletin.isPinned ? "ring-1 ring-primary-ink/40" : ""
                 }`}
               >
                 <div>
@@ -277,7 +275,7 @@ export function BulletinFeed({
                       ></iframe>
                     </div>
                   ) : bulletin.mediaType === "image" && bulletin.mediaUrl ? (
-                    <div className="relative aspect-16/9 w-full bg-muted overflow-hidden">
+                    <div className="relative aspect-16/9 w-full overflow-hidden bg-primary-panel">
                       <Image
                         src={bulletin.mediaUrl}
                         alt={bulletin.title}
@@ -329,7 +327,7 @@ export function BulletinFeed({
           })}
         </div>
       ) : (
-        <div className="border border-dashed border-border bg-muted/10 p-8 text-center space-y-3">
+        <div className="space-y-3 rounded-card bg-work-panel p-8 text-center">
           {/*
             Worded to be true whatever emptied the list. It used to say nothing
             had been posted, which is false during a database outage — when the

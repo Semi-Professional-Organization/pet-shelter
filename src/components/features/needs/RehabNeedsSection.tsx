@@ -15,11 +15,14 @@ import {
   ExternalLink,
   MapPin,
   Clock,
-  Sparkles,
+  Loader2,
   ShieldCheck,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { IconTile } from "@/components/ui/icon-tile";
+import { cn } from "@/lib/utils";
 import {
   ALL_CATEGORY_VALUE,
   CategoryTab,
@@ -28,11 +31,6 @@ import {
   getRehabNeedCategoryLabel,
 } from "@/lib/presentation/categoryTabs";
 
-/**
- * The one tab that is not derived from the fixture. Its wording is carried
- * over verbatim from the hardcoded list this component used to own, and is
- * deliberately not the FAQ strip's "All Topics": this list is a wishlist.
- */
 const ALL_NEEDS_TAB: CategoryTab = {
   value: ALL_CATEGORY_VALUE,
   labelEn: "All Wishlist Items",
@@ -92,23 +90,23 @@ export function RehabNeedsSection({
     const norm = level.toLowerCase();
     if (norm === "critical") {
       return (
-        <span className="inline-flex items-center gap-1 bg-danger-solid text-white text-2xs font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">
-          <AlertCircle className="size-3" />
+        <span className="tone-chip tone-chip-pill tone-danger px-2.5 py-0.5 text-2xs">
+          <AlertCircle className="size-3" aria-hidden="true" />
           {isMs ? "Kritikal" : "Critical"}
         </span>
       );
     }
     if (norm === "high") {
       return (
-        <span className="inline-flex items-center gap-1 bg-warning-solid text-white text-2xs font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">
-          <AlertCircle className="size-3" />
+        <span className="tone-chip tone-chip-pill tone-warning px-2.5 py-0.5 text-2xs">
+          <AlertCircle className="size-3" aria-hidden="true" />
           {isMs ? "Tinggi" : "High Priority"}
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 bg-success-solid text-white text-2xs font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">
-        <ShieldCheck className="size-3" />
+      <span className="tone-chip tone-chip-pill tone-success px-2.5 py-0.5 text-2xs">
+        <ShieldCheck className="size-3" aria-hidden="true" />
         {isMs ? "Biasa" : "Normal"}
       </span>
     );
@@ -116,21 +114,22 @@ export function RehabNeedsSection({
 
   return (
     <div className="w-full space-y-10">
-      {/* Category Pills & Search Filter */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-        {/* Category Tabs */}
+      <div className="flex flex-col items-stretch justify-between gap-4 md:flex-row md:items-center">
         <div className="flex flex-wrap gap-2">
           {categoryTabs.map((tab) => {
             const isActive = selectedCategory === tab.value;
             return (
               <button
                 key={tab.value}
+                type="button"
+                aria-pressed={isActive}
                 onClick={() => setSelectedCategory(tab.value)}
-                className={`px-4 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all duration-150 cursor-pointer ${
+                className={cn(
+                  "cursor-pointer rounded-control px-4 py-2 text-xs font-semibold transition-colors motion-reduce:transition-none sm:text-sm",
                   isActive
-                    ? "bg-foreground text-background shadow-sm"
-                    : "bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
-                }`}
+                    ? "bg-foreground text-background"
+                    : "bg-work-panel text-foreground hover:bg-accent-subtle-strong"
+                )}
               >
                 {isMs ? tab.labelMs : tab.labelEn}
               </button>
@@ -138,180 +137,209 @@ export function RehabNeedsSection({
           })}
         </div>
 
-        {/* Live Search Input */}
         <div className="relative w-full md:w-72">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+          <label htmlFor="needs-search" className="sr-only">
+            {isMs ? "Cari barangan keperluan" : "Search wishlist items"}
+          </label>
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
           <Input
+            id="needs-search"
             placeholder={isMs ? "Cari barangan / jenama..." : "Search items / brands..."}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10 text-xs sm:text-sm rounded-xl py-2"
+            className="py-2 pl-9 text-xs sm:text-sm"
           />
         </div>
       </div>
 
-      {/* Loading state / Items Grid */}
       {isPending && needs.length === 0 ? (
         <div className="py-16 text-center text-muted-foreground">
-          <Package className="size-10 mx-auto animate-bounce opacity-40 mb-3" />
-          <p className="text-sm font-semibold">{isMs ? "Memuatkan senarai keperluan..." : "Loading wishlist needs..."}</p>
-        </div>
-      ) : needs.length === 0 ? (
-        <div className="py-16 text-center border border-dashed border-border rounded-2xl bg-muted/20">
-          <Package className="size-10 mx-auto text-muted-foreground opacity-40 mb-3" />
-          <h3 className="font-heading text-lg font-bold text-foreground">
-            {isMs ? "Tiada barangan dijumpai" : "No wishlist items found"}
-          </h3>
-          <p className="text-sm text-muted-foreground mt-1">
-            {isMs ? "Cuba tukar kategori atau kata carian anda." : "Try switching categories or clearing your search term."}
+          <Loader2
+            className="mx-auto mb-3 size-8 animate-spin text-primary-ink motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+          <p className="text-sm font-semibold">
+            {isMs ? "Memuatkan senarai keperluan..." : "Loading wishlist needs..."}
           </p>
         </div>
+      ) : needs.length === 0 ? (
+        <Card className="text-center">
+          <CardContent className="space-y-3 py-8">
+            <Package className="mx-auto size-10 text-muted-foreground opacity-50" aria-hidden="true" />
+            <h3 className="font-heading text-lg font-bold text-foreground">
+              {isMs ? "Tiada barangan dijumpai" : "No wishlist items found"}
+            </h3>
+            <p className="text-sm text-muted-foreground">
+              {isMs
+                ? "Cuba tukar kategori atau kata carian anda."
+                : "Try switching categories or clearing your search term."}
+            </p>
+          </CardContent>
+        </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {needs.map((item) => (
-            <div
-              key={item.id}
-              className="border border-border bg-card p-6 rounded-2xl flex flex-col justify-between space-y-5 hover:border-foreground/40 transition-all shadow-xs"
-            >
-              <div className="space-y-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="eyebrow bg-muted px-2.5 py-1 rounded-md">
+            <Card key={item.id} className="justify-between">
+              <CardHeader className="gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="eyebrow rounded-sm bg-muted px-2.5 py-1">
                     {getRehabNeedCategoryLabel(item.category, isMs)}
                   </span>
                   {getUrgencyBadge(item.urgencyLevel)}
                 </div>
 
                 <div>
-                  <h3 className="font-heading text-lg font-bold text-foreground leading-snug">
+                  <CardTitle as="h3" className="text-lg leading-snug">
                     {isMs ? item.nameMs : item.name}
-                  </h3>
+                  </CardTitle>
                   {isMs && (
-                    <p className="text-xs text-muted-foreground font-medium mt-0.5 italic">
+                    <p className="mt-0.5 text-xs font-medium italic text-muted-foreground">
                       {item.name}
                     </p>
                   )}
                 </div>
 
-                <p className="text-sm text-muted-foreground leading-relaxed">
+                <CardDescription>
                   {isMs ? item.descriptionMs : item.description}
-                </p>
+                </CardDescription>
+              </CardHeader>
 
-                {/* Key Spec Badges */}
-                <div className="space-y-2 pt-1">
-                  <div className="flex items-center gap-2 text-xs">
-                    <span className="font-bold text-foreground">{isMs ? "Kuantiti Diperlukan:" : "Quantity Needed:"}</span>
-                    <span className="font-medium text-foreground/90 bg-muted/60 px-2 py-0.5 rounded-sm">
+              <CardContent className="space-y-4">
+                <div className="space-y-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-foreground">
+                      {isMs ? "Kuantiti Diperlukan:" : "Quantity Needed:"}
+                    </span>
+                    <span className="rounded-sm bg-muted/60 px-2 py-0.5 font-medium text-foreground/90">
                       {item.quantityNeeded}
                     </span>
                   </div>
 
                   {item.brand && (
-                    <div className="flex items-center gap-2 text-xs">
-                      <span className="font-bold text-foreground">{isMs ? "Cadangan Jenama:" : "Brand / Spec:"}</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-foreground">
+                        {isMs ? "Cadangan Jenama:" : "Brand / Spec:"}
+                      </span>
                       <span className="font-medium text-muted-foreground">{item.brand}</span>
                     </div>
                   )}
 
                   {item.estimatedCostMYR && (
-                    <div className="flex items-center gap-2 text-xs">
-                      <span className="font-bold text-foreground">{isMs ? "Anggaran Kos:" : "Estimated Cost:"}</span>
-                      <span className="font-mono font-bold text-success-accent ">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-foreground">
+                        {isMs ? "Anggaran Kos:" : "Estimated Cost:"}
+                      </span>
+                      <span className="font-mono font-bold text-success-text">
                         RM {item.estimatedCostMYR.toLocaleString()}
                       </span>
                     </div>
                   )}
                 </div>
-              </div>
 
-              {/* Action Buttons */}
-              <div className="pt-3 border-t border-border/80 flex items-center gap-2.5">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleCopySpec(item)}
-                  className="w-full text-xs font-semibold gap-1.5 rounded-xl cursor-pointer"
-                >
-                  {copiedId === item.id ? (
-                    <>
-                      <Check className="size-3.5 text-success-accent" />
-                      {isMs ? "Disalin!" : "Copied Spec!"}
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="size-3.5" />
-                      {isMs ? "Salin Spesifikasi" : "Copy Item Spec"}
-                    </>
-                  )}
-                </Button>
-
-                {item.shopeeLink && (
-                  <a
-                    href={item.shopeeLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center size-9 shrink-0 border border-border bg-background hover:bg-muted text-foreground rounded-xl transition-colors"
-                    title="Search on Shopee"
+                <div className="flex items-center gap-2.5 border-t border-border pt-4">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleCopySpec(item)}
+                    className="w-full cursor-pointer gap-1.5"
                   >
-                    <ExternalLink className="size-3.5" />
-                  </a>
-                )}
-              </div>
-            </div>
+                    {copiedId === item.id ? (
+                      <>
+                        <Check className="size-3.5 text-success-text" aria-hidden="true" />
+                        {isMs ? "Disalin!" : "Copied Spec!"}
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="size-3.5" aria-hidden="true" />
+                        {isMs ? "Salin Spesifikasi" : "Copy Item Spec"}
+                      </>
+                    )}
+                  </Button>
+
+                  {item.shopeeLink && (
+                    <a
+                      href={item.shopeeLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={
+                        isMs ? `Cari ${item.name} di Shopee` : `Search ${item.name} on Shopee`
+                      }
+                      className={buttonVariants({ variant: "outline", size: "icon-sm" })}
+                    >
+                      <ExternalLink className="size-3.5" aria-hidden="true" />
+                    </a>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
           ))}
         </div>
       )}
 
-      {/* Sanctuary Drop-off / Physical Delivery Guide */}
-      <div className="border border-border bg-muted/30 p-6 sm:p-8 rounded-3xl space-y-5 mt-12">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <Card className="mt-12">
+        <CardHeader className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
           <div className="space-y-1">
-            <span className="text-xs font-bold uppercase tracking-wider text-primary-ink flex items-center gap-1.5">
-              <Sparkles className="size-3.5" />
-              {isMs ? "Panduan Penghantaran & Bantuan Barangan" : "Physical Delivery & In-Kind Donation Guide"}
-            </span>
-            <h3 className="font-heading text-xl sm:text-2xl font-bold text-foreground">
-              {isMs ? "Lokasi Drop-Off & Alamat Kurier Santuari" : "Drop-off Location & Sanctuary Courier Address"}
-            </h3>
+            <p className="text-2xs font-bold uppercase tracking-wider text-primary-ink">
+              {isMs
+                ? "Panduan Penghantaran & Bantuan Barangan"
+                : "Physical Delivery & In-Kind Donation Guide"}
+            </p>
+            <CardTitle as="h3" className="text-xl sm:text-2xl">
+              {isMs
+                ? "Lokasi Drop-Off & Alamat Kurier Santuari"
+                : "Drop-off Location & Sanctuary Courier Address"}
+            </CardTitle>
           </div>
           <a
             href={`${SHELTER_WHATSAPP_URL}?text=Hi%20Hope%20for%20Strays%2C%20I%20would%20like%20to%20arrange%20a%20wishlist%20item%20drop-off.`}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 bg-foreground text-background px-5 py-2.5 text-xs font-bold uppercase tracking-wider hover:bg-foreground/85 transition-colors rounded-xl shrink-0"
+            className={buttonVariants({ variant: "contrast", size: "sm", className: "gap-2" })}
           >
-            <HeartHandshake className="size-4" />
+            <HeartHandshake className="size-4" aria-hidden="true" />
             {isMs ? "WhatsApp Meja Santuari" : "WhatsApp Shelter Desk"}
           </a>
-        </div>
+        </CardHeader>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
-          <div className="border border-border bg-background p-4 rounded-2xl flex items-start gap-3.5">
-            <MapPin className="size-5 text-primary-ink shrink-0 mt-0.5" />
-            <div className="space-y-1 text-xs sm:text-sm">
-              <p className="font-bold text-foreground">
-                {isMs ? "Pusat Santuari & Rumah Pemulihan PJ:" : "Sanctuary & Rehabilitation House:"}
-              </p>
-              <p className="text-muted-foreground leading-relaxed">
-                No. 18, Jalan SS 2/72, 47300 Petaling Jaya, Selangor, Malaysia
-              </p>
+        <CardContent>
+          <div className="grid grid-cols-1 gap-6 border-t border-border pt-5 md:grid-cols-2">
+            <div className="flex items-start gap-3.5">
+              <IconTile size="sm">
+                <MapPin aria-hidden="true" />
+              </IconTile>
+              <div className="space-y-1 text-xs sm:text-sm">
+                <p className="font-bold text-foreground">
+                  {isMs
+                    ? "Pusat Santuari & Rumah Pemulihan PJ:"
+                    : "Sanctuary & Rehabilitation House:"}
+                </p>
+                <p className="leading-relaxed text-muted-foreground">
+                  No. 18, Jalan SS 2/72, 47300 Petaling Jaya, Selangor, Malaysia
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3.5">
+              <IconTile size="sm">
+                <Clock aria-hidden="true" />
+              </IconTile>
+              <div className="space-y-1 text-xs sm:text-sm">
+                <p className="font-bold text-foreground">
+                  {isMs ? "Waktu Penerimaan Barangan:" : "Receiving Hours:"}
+                </p>
+                <p className="leading-relaxed text-muted-foreground">
+                  {isMs
+                    ? "Selasa hingga Ahad: 10:00 pagi hingga 5:00 petang (Isnin tutup untuk sanitasi mendalam)"
+                    : "Tuesday through Sunday: 10:00 AM to 5:00 PM (Closed Mondays for clinical deep clean)"}
+                </p>
+              </div>
             </div>
           </div>
-
-          <div className="border border-border bg-background p-4 rounded-2xl flex items-start gap-3.5">
-            <Clock className="size-5 text-primary-ink shrink-0 mt-0.5" />
-            <div className="space-y-1 text-xs sm:text-sm">
-              <p className="font-bold text-foreground">
-                {isMs ? "Waktu Penerimaan Barangan:" : "Receiving Hours:"}
-              </p>
-              <p className="text-muted-foreground leading-relaxed">
-                {isMs
-                  ? "Selasa hingga Ahad: 10:00 pagi – 5:00 petang (Isnin tutup untuk sanitasi mendalam)"
-                  : "Tuesday through Sunday: 10:00 AM – 5:00 PM (Closed Mondays for clinical deep clean)"}
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }
