@@ -7,12 +7,25 @@ Problem: staff sessions are sealed cookies nobody can revoke, and the tables tha
 empty and unread.
 Claim: sign-in, sessions and sign-out go through Better Auth behind the functions callers already use.
 
-- [ ] Kill conditions committed before any check
-- [ ] The cookie from a real Server Action, again, on Next 16.5.3
-- [ ] The seven suites that pass only through the outage fallback
-- [ ] The switch, with a test for each row of the protections table
-- [ ] Seed, emergency SQL, Playwright and the docs that become false
+- [x] Kill conditions committed before any check
+- [x] The cookie from a real Server Action, again, on Next 16.5.3
+- [x] The seven suites that pass only through the outage fallback
+- [x] The switch, with a test for each row of the protections table
+- [x] Seed, emergency SQL, Playwright and the docs that become false
 - [ ] Gates, `/code-review`, then the PR, for the owner to merge
+
+## Review
+
+- **Verified** on the finished tree: typecheck, lint (0 errors, the same 12 warnings), docs, api and arch
+  checks; unit 2988, integration 245, components 482; `npm run test:db` 97 on PostgreSQL 17.12; Playwright
+  31; `next build`. T1 to T9 and the 155 mutations are in the claim.
+- **Found on the way:** eight suites, not seven, were authorized by the outage fallback. Pet writes and
+  uploads told an administrator "Unauthorized" in an outage. The library accepted four spellings of one
+  cookie. All fixed here.
+- **Changed from the plan:** the sealed-cookie code is deleted now, not in step 5.
+- **Not done, on purpose:** three admin screens that stay silent when a call fails, which are older than
+  this (`tasks/open/`); password reset (step 4); dropping `users.passwordHash` (step 5).
+- **Not verified:** anything on Vercel, Preview or production.
 
 # Better Auth, step 2: the tables (2026-12-23)
 

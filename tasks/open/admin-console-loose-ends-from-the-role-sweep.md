@@ -29,7 +29,7 @@ with nothing to say they are not the shelter's. Same family as
 
 ## 8. Smaller ones
 
-- There is no `error.tsx` anywhere under `src/app`, so any uncaught error shows the framework's
-  page. The FAQ editor, which has no outage fallback by design, does this without a database.
+- The admin console has an `error.tsx` (`src/app/admin/error.tsx`); the public pages have none, and
+  there is no `global-error.tsx`, so an uncaught error there shows the framework's page.
 
 **Settles when:** each section is fixed or moved to `tasks/decisions/` as a deliberate non-fix.

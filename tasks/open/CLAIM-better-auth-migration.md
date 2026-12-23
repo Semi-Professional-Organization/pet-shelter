@@ -29,7 +29,7 @@ and two of the statuses. Plan: `docs/tasks/TARGET_BETTER_AUTH_MIGRATION.md`.
 
 # Building it, from 2026-12-23
 
-session: 4ea044fe-ad5a-4beb-b77d-eae81e1e0fd7 · phase: falsification, step 3 · paths: `src/lib/server/`,
+session: 4ea044fe-ad5a-4beb-b77d-eae81e1e0fd7 · phase: review, step 3 · paths: `src/lib/server/`,
 `src/lib/security/`, `src/actions/auth.ts`, `src/actions/members.ts`, `src/proxy.ts`, `prisma/seed.ts`,
 `tests/setup/`, `e2e/`
 
@@ -302,5 +302,77 @@ K5 to K7 above were judged on Next 16.4.6. These are for the build itself, on Ne
 - T8: after the backfill a member cannot sign in with the password they have; or, after a rollback, the
   previous build refuses a password set on the new one.
 - T9: a suspended member's session works, or works again after they are reactivated.
+
+## Build Gate — step 3, switch sign-in  ·  lane: GRAVE  ·  branch: feat/better-auth-sign-in
+## retroactive: built before this gate — the switch under `src/`. The kill conditions and the trial that settled T1 and T2 came first; writing the gate out did not.
+
+### Phase 0 — frame
+- [x] `Problem:` a staff session is a sealed cookie that nobody can revoke.
+- [x] `Claim:` Better Auth keeps the sessions behind the functions callers already use, because that
+      leaves every caller and every rule about what a member may do untouched.
+- [x] `frame-confidence:` high — the owner approved the plan and this step on 2026-12-23.
+
+### Phase 1 — stack + fences
+- [x] Stack:
+  - A1 [MEASURED] A real Server Action can set the session cookie on Next 16.5.3 — below.
+  - A2 [MEASURED] With no database, the proxy and the app see one memory store — below.
+  - A3 [MEASURED] An outage never reads as "nobody", "not allowed" or "wrong password" — T6.
+  - A4 [ASSERTED] Vercel's Production and Preview will hold `BETTER_AUTH_SECRET` before the merge. Only
+    the owner can see that; without it the site serves and nobody can sign in (T3).
+  - A5 [ASSERTED] Production's members all have an address the library accepts. The invitation form and
+    the library agreed on all 468 addresses tried; a row added by hand in SQL is the exception.
+- [x] Memory searched first: the 2026-09-08 decision on deleted members, #286 on exact tokens, the
+      2026-10-27 decision on which secret may stop the boot, and the sign-in timing entry.
+- [x] Fences. Outage fallback in the DAL: removed by the owner's decision 1. Unseeded-database login:
+      `tasks/decisions/2026-12-23-a-database-outage-closes-the-admin-area.md`. Exact cookie (#286): kept,
+      in `isExactAsIssued`. Retired cookie: cleared, so a rollback does not revive it. Sign-in naming its
+      own columns: given up, recorded in the other decision of the same date.
+
+### Phase 2 — falsification
+- [x] RAW EVIDENCE for A1 and A2, from a throwaway Next 16.5.3 production build and `next dev`:
+      ```
+      ### browser: JavaScript on, Secure cookie, http://localhost
+         after sign-in: http://localhost:3060/me <<USER super@x.test SUPER_ADMIN ACTIVE>>
+         browser jar: [{"name":"hope_staff_session","secure":true,"httpOnly":true,"sameSite":"Lax","hours":24}]
+         reload /me: <<USER super@x.test SUPER_ADMIN ACTIVE>>
+      ### no database, next dev: /admin/members through proxy
+         -> body: <<MEMBERS PAGE RENDERED>>
+         server| [proxy getSession] super@x.test SUPER_ADMIN runtime: nodejs v26.4.0
+      ```
+      **Would have shown instead, if false:** an empty jar and `<<NULL>>` on reload, as the same run did
+      print for a `Secure` cookie on a plain-http LAN address; and `<<PROXY 403>>` or `/login`.
+- [x] Kill conditions T1 to T9 were committed in `9a3ca483` before any check and not edited since.
+- [x] **Failure Truth** — a wrong secret or a database outage closes the admin area and nothing else; a
+      member without an `auth_accounts` row is told their password is wrong.
+- [x] **Reversibility** — promote the previous build. It reads `users.passwordHash`, which every write
+      still updates. Everybody signs in again.
+
+### Verdict, step 3 (2026-12-23, on the finished tree)
+
+SURVIVED: none of T1 to T9 fired.
+
+- **T1, T2:** the raw output above. In this app, the production build signs in, reads, and signs out in
+  Chromium.
+- **T3:** the build succeeds with neither `BETTER_AUTH_SECRET` nor `DATABASE_URL`. Served without the
+  secret, with its published development value, and without a database, four public pages answer 200 and
+  the form says sign-in is unavailable, for a published password too.
+- **T4:** 155 small edits, each removing one protection, were run in scratch copies: 135 against the unit,
+  component and integration suites, 20 against Postgres. 154 turned a test red. The other trims the
+  cookie after the exactness check has refused it; trimming before that check turns one red.
+- **T5:** no authorization test was weakened. Three claims went with what they were about: a sealed cookie
+  still working in an outage (inverted, decision 1), the seeded login on an unseeded database, and
+  "reads the user exactly once".
+- **T6:** Postgres stopped under the running build. The console and its tabs stayed, each section said it
+  could not be loaded, a correct password was answered "unavailable", four public pages answered 200, and
+  the same cookie worked again once Postgres did.
+- **T7:** the token was in none of 153 response bodies, nor in `localStorage`, `sessionStorage` or
+  `document.cookie`.
+- **T8:** `backfill.sql` gives a member without a sign-in row one that opens with their password. The build
+  on `main` signs in with a password chosen on this one.
+- **T9:** a suspended member is refused with the session row deleted and with it kept, and stays refused
+  after reactivation.
+
+**Not verified:** A4 and A5 above; anything on Vercel, Preview or production; `package-lock.json`, which
+this repository's settings keep agents from reading.
 
 **Settles when:** step 5 of the plan has merged, or a kill condition fires and the plan is dropped.
