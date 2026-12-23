@@ -1,3 +1,36 @@
+# #186, part B: gallery filters and URL state (2026-12-23)
+
+**Branch:** `fix/gallery-filters-url-state` · #53, #54, #55, #57
+
+Problem: every filter change on `/pets` rendered the page on the server again, fast typing lost
+characters, one of two quick changes was lost, and the home page's static HTML held no animals.
+Claim: filters change in the browser alone, nothing typed is lost, and the featured animals are in the
+page as served.
+
+- [x] Tests first: component probes, action-level calls, and a Playwright spec, each seen failing
+- [x] The filters in their own hooks, one for the URL and one for local state (#54, #55)
+- [x] The home page's gallery out of `useSearchParams` and out of its Suspense boundary (#54)
+- [x] The navigation double feeds a URL write back to the hook that made it (#55)
+- [x] A status its track does not hold is dropped; an unreadable value is not carried on (#53)
+- [x] `getPublicPets` and `getPets` without a filter argument (#57)
+- [x] Two decisions, four ledger entries closed, one opened
+- [ ] Review and the pull request
+
+## Review
+
+- **`replaceState` alone was not enough.** Next updates `useSearchParams` in a transition, so a search
+  box read back from it alone still falls behind the keys. The hook shows the query it has just written
+  until the address bar and `useSearchParams` agree. Removing that turns a component test red.
+- **The home page needed two changes.** Without `useSearchParams` the animals were in the HTML, but in a
+  hidden block behind the spinner, because the Suspense boundary was large enough for React to serve its
+  fallback first. With no boundary they show with JavaScript off, and a gallery that reads the URL there
+  now fails the build (seen).
+- **Not changed, on purpose:** the tab counts (`tasks/decisions/2026-12-23-gallery-tab-counts-stay-per-track.md`);
+  `/pets` stays dynamic; `HomeGalleryLoading` has no caller left but its test, and is in a file another
+  branch may be editing; the tutorials under `docs/tutorials/` still build a `getPublicPets` with a
+  filter, in the `src/lib/serverStore.ts` this repo no longer has.
+- **Found and recorded, not fixed:** `tasks/open/gallery-age-filter-shows-translation-keys.md`.
+
 # Better Auth, step 2: the tables (2026-12-23)
 
 **Branch:** `feat/better-auth-schema` · plan `docs/tasks/TARGET_BETTER_AUTH_MIGRATION.md`, claim and
