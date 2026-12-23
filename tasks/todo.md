@@ -43,7 +43,7 @@ the component suite beside it, and four of the other five passed on a rerun. The
 
 Pass 1, fresh context, level `high`, at `dd792e79`: 0 Critical, 0 High, 0 Medium, 2 Low. One Low was
 a wrong claim in a ledger entry of this branch, corrected there. The other was a weak reason in a code
-comment, corrected with the next change. No Diogenes review ran: the change is size S and the brief
+comment, corrected with the next change. No Diogenes review ran (size M, 155 added lines): the brief
 authorized the code-review pass.
 
 Then main gained `petAgeLabel` (pull request 477), which used `deriveBirthDate` as a string. Git
