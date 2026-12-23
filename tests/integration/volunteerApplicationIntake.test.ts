@@ -2,11 +2,14 @@ import { existsSync } from "node:fs";
 import { inspect } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mockRequestHeaders } from "../setup/nextMocks";
+import { wireTransaction } from "./support/prismaDouble";
 
 const db = vi.hoisted(() => ({
   volunteerApplication: { create: vi.fn(), deleteMany: vi.fn() },
   auditLog: { create: vi.fn() },
   $queryRaw: vi.fn(),
+  $executeRaw: vi.fn(),
+  $transaction: vi.fn(),
 }));
 vi.mock("@/lib/server/prisma", () => ({
   prisma: db,
@@ -53,7 +56,15 @@ beforeEach(() => {
     .mockImplementation(async ({ data }) => ({ id: "vol-1", createdAt: new Date(), ...data }));
   db.volunteerApplication.deleteMany.mockReset().mockResolvedValue({ count: 0 });
   db.auditLog.create.mockReset().mockResolvedValue({});
-  db.$queryRaw.mockReset().mockResolvedValue([{ count: 1, retryAfterSeconds: 60 }]);
+  // The shared budgets: the read finds nothing spent, and the upsert counts a first hit.
+  db.$queryRaw
+    .mockReset()
+    .mockImplementation(async (sql: TemplateStringsArray) =>
+      sql.join("?").includes("INSERT") ? [{ count: 1, retryAfterSeconds: 60 }] : []
+    );
+  db.$executeRaw.mockReset().mockResolvedValue(1);
+  db.$transaction.mockReset();
+  wireTransaction(db);
 });
 
 afterEach(() => {
@@ -276,7 +287,9 @@ describe("the rate limits", () => {
     mockRequestHeaders().set("x-vercel-forwarded-for", "203.0.113.7");
 
     expect((await submit()).success).toBe(true);
-    expect(db.$queryRaw).toHaveBeenCalledTimes(2);
+    // For each of the two budgets, a read that finds it unspent and then the upsert.
+    expect(db.$queryRaw.mock.calls.map(([sql]) => /INSERT/.test(sql.join("?")))).toEqual([false, true, false, true]);
+    expect(db.$transaction).toHaveBeenCalledTimes(2);
     // Each for ten minutes, bound in seconds.
     for (const [, ...bound] of db.$queryRaw.mock.calls) expect(bound).toContain(600);
   });
@@ -289,6 +302,9 @@ describe("the rate limits", () => {
     const result = await submit();
 
     expect(result).toStrictEqual({ success: false, error: expect.stringContaining("Nothing was submitted") });
+    // The read failed. A stand-in with no transaction would be refused the same way.
+    expect(db.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(db.$transaction).not.toHaveBeenCalled();
     expect(db.volunteerApplication.create).not.toHaveBeenCalled();
   });
 });

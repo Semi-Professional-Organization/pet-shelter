@@ -458,7 +458,7 @@ describe("an unreachable database refuses everybody, and calls nobody signed out
 // ---------------------------------------------------------------------------
 
 describe("requestAccessAction - an address budget the email cannot reset", () => {
-  /** What the form says to every request that clears both budgets. */
+  /** What the form says to every request that clears the budget. */
   const RECEIVED = "RECEIVED";
 
   beforeEach(async () => {
@@ -468,7 +468,7 @@ describe("requestAccessAction - an address budget the email cannot reset", () =>
     // being believed is a configuration decision, not a default.
     vi.stubEnv("TRUSTED_PROXY_HEADER", "x-real-ip");
 
-    // Every request that clears the budgets is recorded as a new one. `after` is doubled at
+    // Every request that clears the budget is recorded as a new one. `after` is doubled at
     // the top of this file, so the Super Admin alert it schedules never runs. Only `id` is
     // read off the created row.
     const store = await import("@/lib/server/memberStore");
@@ -551,15 +551,28 @@ describe("requestAccessAction - an address budget the email cannot reset", () =>
     expect(fromElsewhere).toBe(RECEIVED);
   });
 
-  it("keeps the per-email budget, so one address cannot be hammered from many", async () => {
+  it("does not refuse a person because a stranger spent five requests on their email", async () => {
+    const email = "owner@example.org";
+    mockRequestHeaders().set("x-real-ip", "203.0.113.9");
+    for (let attempt = 0; attempt < 5; attempt += 1) await requestAccess(email);
+
+    mockRequestHeaders().set("x-real-ip", "198.51.100.4");
+    const owner = await requestAccess(email);
+
+    expect(owner).not.toMatch(/too many/i);
+    expect(owner).toBe(RECEIVED);
+  });
+
+  it("refuses the eleventh request from one address, and not one before it, for a single email", async () => {
+    mockRequestHeaders().set("x-real-ip", "203.0.113.9");
+
     const outcomes: string[] = [];
-    for (let attempt = 0; attempt < 7; attempt += 1) {
-      // A different source address each time, so only the email budget can fire.
-      mockRequestHeaders().set("x-real-ip", `198.51.100.${attempt}`);
-      outcomes.push(await requestAccess("victim@hopeforstrays.org"));
+    for (let attempt = 0; attempt < 11; attempt += 1) {
+      outcomes.push(await requestAccess("owner@example.org"));
     }
 
-    expect(outcomes[6]).toMatch(/^Too many access requests/);
+    expect(outcomes.slice(0, 10)).toEqual(Array(10).fill(RECEIVED));
+    expect(outcomes[10]).toMatch(/^Too many access requests/);
   });
 
   it("reads only the configured header, ignoring one the client also sent", async () => {

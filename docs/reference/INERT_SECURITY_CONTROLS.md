@@ -60,8 +60,9 @@ described this hole in a comment, accurately, and nobody had closed it.
 twelve invite-code guesses.
 
 > **Since 2026-12-16 there is no invite code to guess.** #322 replaced staff sign-up by code with an
-> access request that a Super Admin approves; the same two `register` budgets now bound how fast
-> requests are filed. The lesson below is unchanged.
+> access request that a Super Admin approves. Since 2026-12-23 only the `register` address budget
+> bounds how fast requests are filed. The email one let anyone who knew an address spend it and have
+> the address's owner refused (#283). The lesson below is unchanged.
 
 > **Transferable:** a rate-limit key containing *any* attacker-supplied component bounds nothing,
 > and **adding a second component makes it worse, not better**. A composite key is a *narrower* key:
@@ -72,9 +73,9 @@ Five endpoints had this shape: `loginAction`, `registerAction`, `sponsorLoginAct
 `registerSponsorAction`, `acceptInvitation`. The last is the sharpest — the emailed token *is* the
 credential, and the email beside it reset the budget on every guess.
 
-The per-account key is still worth keeping. It bounds how hard *one* account is attacked. It simply
-cannot see the attack that works on a directory: one password tried once against every address in
-turn, which never spends a second attempt on any single key.
+Where there is an account to attack, the per-account key is still worth keeping. It bounds how hard
+*one* account is attacked. It simply cannot see the attack that works on a directory: one password
+tried once against every address in turn, which never spends a second attempt on any single key.
 
 ### 1.3 A session that outlived the account
 
@@ -239,13 +240,15 @@ instead of the code, on the only gate in front of applicant PII. And the first f
   `tasks/decisions/2026-09-16-neon-verifies-under-strict-tls.md`. Local connections only — what the
   Vercel deployment connects to is still unobserved.
 - **`checkRateLimit` is a per-process `Map`.** On a serverless host each warm instance counts
-  separately, so those budgets do not bound a distributed caller. Registration's two budgets moved
-  to shared state on 2026-11-05 (`checkSharedRateLimit`, #213) and fail closed when `DATABASE_URL`
-  is set; with none they fall back to the per-process `Map`. The two budgets for volunteer
-  applications (#263) work the same way. The other budgets have not moved.
+  separately, so those budgets do not bound a distributed caller. These use shared state instead
+  (`checkSharedRateLimit`, #213): staff access requests per network address, the alert those
+  requests send to Super Admins, and the two budgets for volunteer applications (#263). They fail
+  closed when `DATABASE_URL` is set; with none they fall back to the per-process `Map`. The other
+  budgets have not moved.
 - **Address budgets require configuration.** With neither `TRUSTED_PROXY_HEADER` nor Vercel's edge,
-  none of them run, and each endpoint's per-email budget is all that remains. Deliberate, pinned
-  by tests, and a real operational requirement for self-hosted deployments.
+  none of them run, and an endpoint's per-email budget is all that remains. Staff access requests
+  have none, so there only the cap of 25 waiting requests is left. Deliberate, pinned by tests, and a
+  real operational requirement for self-hosted deployments.
 
 ---
 
