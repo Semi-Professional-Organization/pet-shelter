@@ -132,7 +132,16 @@ export function planFields(config, issues) {
     const labels = [...new Set([...have.labels, ...want.labels])];
     const facts = { ...have, labels, subIssueCount: issue.subIssueCount };
     for (const { field, to } of changes) facts[field] = to;
-    const { tier, rule } = issueTier(facts);
+    let result;
+    try {
+      result = issueTier(facts);
+    } catch (error) {
+      // A new organization option may not yet have a work-tier rule.
+      const fields = VALUES.map((field) => field + "=" + (facts[field] ?? "unset"));
+      notes.push(`#${key} skipped (${fields.join(", ")}): ${error.message}`);
+      continue;
+    }
+    const { tier, rule } = result;
     if (missing.length && !(rule === 0 && tier)) notes.push(`#${key} lacks ${missing.join(", ")}.`);
     const target = tier && "tier:" + tier;
     if (target) labels.push(target);
@@ -162,8 +171,12 @@ export const formatAction = ({ number, changes }) =>
  */
 export function pull(config, issues, take = []) {
   const managed = issues.filter((issue) => !hasGroupLabel(issue.labels)).sort((a, b) => a.number - b.number);
-  const kept = (issue) => (take.includes(issue.number) ? undefined : config.issues[issue.number]);
-  return { ...config, issues: Object.fromEntries(managed.map((issue) => [issue.number, kept(issue) ?? entryOf(issue)])) };
+  const entries = managed.map((issue) => {
+    const pending = config.issues[issue.number];
+    if (!pending || take.includes(issue.number)) return [issue.number, entryOf(issue)];
+    return [issue.number, { ...pending, labels: pending.labels.filter((label) => !assignment(label)) }];
+  });
+  return { ...config, issues: Object.fromEntries(entries) };
 }
 
 /** The file in its one layout: one issue a line, so a change to one reads as one line. */

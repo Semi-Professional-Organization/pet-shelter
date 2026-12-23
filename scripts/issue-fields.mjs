@@ -147,7 +147,7 @@ export function missingLabels(plan, catalog) {
 }
 
 function report(plan) {
-  write(plan.actions.length === 0 ? "  in sync, nothing to do" : plan.actions.map(formatAction).join("\n"));
+  write(plan.actions.length === 0 ? "  no changes planned" : plan.actions.map(formatAction).join("\n"));
   for (const note of plan.notes) write(`  note: ${note}`);
   if (plan.unlisted.length > 0) {
     write(`\n${plan.unlisted.length} open issues are not in the file (--pull adds them):`);
@@ -237,7 +237,7 @@ function main(argv) {
     return;
   }
   for (const note of after.notes.filter((text) => !plan.notes.includes(text))) write(`  note: ${note}`);
-  write(`\nVerified: a fresh read of GitHub matches the file${after.notes.length > 0 ? `, apart from the ${after.notes.length} notes above` : ""}.`);
+  write(`\nVerified: a fresh read of GitHub shows no further planned changes${after.notes.length > 0 ? `, apart from the ${after.notes.length} notes above` : ""}.`);
 }
 
 if (invokedAs("scripts/issue-fields.mjs")) {

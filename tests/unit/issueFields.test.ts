@@ -23,6 +23,19 @@ const entry = { type: "Bug", priority: "High", effort: "S", labels: ["area/db"] 
 const issue = (over = {}) => ({ id: "I_1", number: 1, title: "One", subIssueCount: 0, ...entry, labels: [...entry.labels, "tier:T2", "ledger"], ...over });
 
 describe("planFields", () => {
+  it("isolates unsupported field values without blocking other issues", () => {
+    const plan = planFields({ issues: { 1: { ...entry, effort: undefined }, 2: entry } },
+      [issue({ effort: "XL" }), issue({ number: 2, labels: ["area/db"] })]);
+    expect(plan.actions.map(({ number }: { number: number }) => number)).toEqual([2]);
+    expect(plan.notes).toContainEqual(expect.stringMatching(/#1.*skipped.*XL/));
+  });
+
+  it("classifies retained effort without assigning effort to a parent", () => {
+    const plan = planFields({ issues: { 1: { ...entry, effort: undefined } } },
+      [issue({ subIssueCount: 2, effort: "M", labels: ["area/db"] })]);
+    expect(plan.actions[0].changes).toEqual([{ field: "labels", add: ["tier:T3"], remove: [] }]);
+  });
+
   it("plans nothing for an issue that matches, whatever order its labels are in", () => {
     const plan = planFields({ issues: { 1: entry } }, [issue({ labels: ["ledger", "tier:T2", "area/db"] })]);
     expect(plan).toEqual({ actions: [], notes: [], unlisted: [] });
@@ -138,6 +151,12 @@ describe("validateShape", () => {
 });
 
 describe("pull", () => {
+  it("migrates existing assignments and preserves pending clears on plain pull", () => {
+    const pending = { ...entry, priority: null, labels: ["model/opus", "tier:T3", "security"] };
+    expect(pull({ issues: { 1: pending } }, [issue()]).issues[1])
+      .toEqual({ ...pending, labels: ["security"] });
+  });
+
   it("adds new issues, drops closed ones, and keeps an edit that is not applied yet", () => {
     const edited = { ...entry, priority: "Low" };
     const next = pull({ issues: { 1: edited, 9: entry } }, [issue(), issue({ number: 2, id: "I_2" })]);
