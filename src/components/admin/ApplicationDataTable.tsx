@@ -244,24 +244,26 @@ export function ApplicationDataTable({
           </div>
         ))}
 
-      {closedNotices.map((notice) => (
-        <div
-          key={notice.id}
-          role="status"
-          className="tone-soft tone-info border p-3.5 text-xs flex items-center justify-between gap-2"
-        >
-          <span>{notice.text}</span>
-          <Button
-            variant="ghost"
-            size="xs"
-            aria-label={`Dismiss the notice about closed applications for ${notice.petName}`}
-            onClick={() => dismissClosedNotice(notice.id)}
-            className="text-xs"
+      {/* Always mounted: a screen reader announces text put into a live region it already knows. */}
+      <div role="status" className={closedNotices.length > 0 ? "space-y-3" : "sr-only"}>
+        {closedNotices.map((notice) => (
+          <div
+            key={notice.id}
+            className="tone-soft tone-info border p-3.5 text-xs flex items-center justify-between gap-2"
           >
-            Dismiss
-          </Button>
-        </div>
-      ))}
+            <span>{notice.text}</span>
+            <Button
+              variant="ghost"
+              size="xs"
+              aria-label={`Dismiss the notice about closed applications for ${notice.petName}`}
+              onClick={() => dismissClosedNotice(notice.id)}
+              className="text-xs"
+            >
+              Dismiss
+            </Button>
+          </div>
+        ))}
+      </div>
 
       {/* Top Toolbar */}
       <div className="border border-border bg-card p-4 sm:p-5 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">

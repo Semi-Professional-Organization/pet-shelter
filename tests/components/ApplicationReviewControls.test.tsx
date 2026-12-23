@@ -412,12 +412,12 @@ describe("the applicants an approval closes", () => {
     expect(notice).toHaveTextContent(/It was Sarah Tan's own, closed without an email\.$/);
   });
 
-  it("names somebody who had applied twice once", async () => {
+  it("says how many applications a repeated name stands for", async () => {
     const both = [AHMAD.id, "app-test-3"].map((id) => ({ id, applicantName: AHMAD.applicantName }));
     actions.updateApplicationStatus.mockResolvedValueOnce({ success: true, closed: { applicants: both, emailed: true } });
     twoRows();
     await change(setupUser(), "Sarah Tan", "APPROVED");
-    expect(await screen.findByText(/closed 2 other applications for Barnaby: Ahmad Razak\. /)).toBeInTheDocument();
+    expect(await screen.findByText(/closed 2 other applications for Barnaby: Ahmad Razak \(2 applications\)\. /)).toBeInTheDocument();
   });
 
   it("says when they were not emailed, and lets a save on one send it", async () => {

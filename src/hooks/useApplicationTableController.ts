@@ -54,8 +54,12 @@ function describeClosed(
 ): string {
   const total = applicants.length + ownDuplicates.length;
   const count = `${total} other application${total === 1 ? "" : "s"}`;
-  // Somebody who applied twice is named once.
-  const names = new Intl.ListFormat("en").format(new Set(applicants.map((applicant) => applicant.applicantName)));
+  // A repeated name may be one person or two, so it carries its number of applications.
+  const perName = new Map<string, number>();
+  for (const { applicantName } of applicants) perName.set(applicantName, (perName.get(applicantName) ?? 0) + 1);
+  const names = new Intl.ListFormat("en").format(
+    [...perName].map(([name, times]) => (times === 1 ? name : `${name} (${times} applications)`))
+  );
   const sentences = [
     `Approving ${approved.applicantName} closed ${count} for ${approved.petName}${names ? `: ${names}` : ""}.`,
   ];
