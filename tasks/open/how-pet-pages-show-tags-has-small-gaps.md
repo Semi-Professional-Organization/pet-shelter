@@ -1,6 +1,6 @@
 # How the pet pages show a combined or repeated tag has small gaps
 
-**Status:** open · opened 2026-12-23 · from the last two reviews of the tag work in the family "Public pet
+**Status:** open · opened 2026-12-23 · from the last three reviews of the tag work in the family "Public pet
 pages", all judged Low
 
 1. **The profile and quick view still split a list with a "no" in front.** "No cats, dogs or kids,
@@ -20,6 +20,8 @@ pages", all judged Low
 7. **A training in the middle of a combined tag joins its neighbours.** "Good with dogs, house trained, not
    yet reliable" becomes the house icon and one chip "Good with dogs, not yet reliable" on the card, so
    the caution seems to be about dogs. Staff can avoid it with separate tags.
+8. **A semicolon becomes a comma.** When the card takes a training out of a combined tag, it joins the
+   rest with ", ", so "No cats; dogs OK; house trained" shows "No cats, dogs OK".
 
 **Settles when:** the views and the card share one rule for a combined tag, which would settle points 1
 to 4 together, and the title is corrected; or each is accepted and moved to `tasks/decisions/`.

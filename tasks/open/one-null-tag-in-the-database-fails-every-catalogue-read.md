@@ -6,8 +6,11 @@ work in the family "Public pet pages"
 `pets.tags` is a `text[]`, and Postgres lets an array hold NULL elements. If one row has one, Prisma
 refuses to decode it ("Expected a string in column 'tags[1]', got object: null"), and `findMany`
 fails for every pet, not only that one. The mapper has a filter for such elements, but it never
-runs. The site then treats the read as a database outage and, with no log line, shows its in-memory
-copy of the animals.
+runs. The site then treats the read as a database outage. What that looks like depends on the page:
+
+- the public gallery and the sponsor view show the in-memory copy of the animals, with no log line;
+- the admin pet list fails, and logs `Prisma pet query failed`;
+- a build saves no profiles in advance, and that animal's own profile shows the outage page.
 
 The admin form cannot write a NULL element: its schema takes strings only. An import or a
 hand-written UPDATE can. Whether production holds such a row was not checked.

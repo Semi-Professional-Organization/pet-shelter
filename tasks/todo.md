@@ -708,7 +708,7 @@ Accepted items go to one `tasks/decisions/` entry and `ceiling:` comments. All s
   fix did not work when measured (4 of 7 rounds); the second did (0 of 27, against 3 of 12 before).
 - The second review and Diogenes found only Low points. They are in
   `tasks/open/the-gallery-search-box-can-outlive-a-quick-navigation.md` and in the entry on the profile
-  that redraws the whole page. The owner agreed on 2026-12-24 to merge with them open.
+  that redraws the whole page; both arrive with #484. The owner agreed on 2026-12-24 to merge with them open.
 - Over its limit: 84 added product lines against about 60.
 - Not seen: a real iPhone or Safari, a phone, Malay, a Vercel preview.
 
