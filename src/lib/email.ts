@@ -1441,7 +1441,7 @@ export async function sendAccessRequestAlertEmail(alert: {
   const plainText = [
     `${waiting} waiting for review in the ${SHELTER_NAME} staff portal.`,
     ``,
-    `Approve or reject them under Staff & Permissions:`,
+    `Approve or reject them on the Staff page:`,
     membersUrl,
     ``,
     `Approving sends the person an invitation link; nobody gets access until they use it.`,
