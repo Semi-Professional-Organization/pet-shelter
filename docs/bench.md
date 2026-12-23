@@ -164,6 +164,9 @@ mean measured zero. Unknown line kinds are rejected. Include the linked work iss
 missing `type`, unless bot authorship or urgency already determines the tier. To establish
 bot-only authorship supply `pullRequest.author` and every commit's author and committer
 as login strings. An absent commit list cannot establish bot-only work.
+For a linked non-tracker, missing type, priority or effort appears as an `issue.*` field
+unless bot authorship or urgency settles the rule. Treat a tier with missing inputs as
+provisional. Supply the fields and rerun before dispatch.
 
 The ordered rules live in [issueTier](../scripts/ops/work-tier.mjs) and
 [expectedPrLabels](../scripts/ci/lib/pr-facts.mjs). Run

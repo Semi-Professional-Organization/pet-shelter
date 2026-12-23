@@ -37,8 +37,12 @@ export function classify(kind, input) {
 		result = issueTier(input);
 	} else if (kind === "pr") {
 		const { model, rule } = expectedPrLabels(input);
-		result = model ? { tier: model.slice("tier:".length), rule, missing: [] }
-			: { tier: null, rule: null, missing: ["type"] };
+		const missing = model ? [] : ["type"];
+		if (input.issue && !input.issue.tracker && rule !== 1 && rule !== 2) {
+			for (const field of ["type", "priority", "effort"])
+				if (!input.issue[field]) missing.push("issue." + field);
+		}
+		result = { tier: model ? model.slice("tier:".length) : null, rule, missing };
 	} else {
 		throw new Error("Usage: node scripts/ops/work-tier.mjs <issue|pr> < input.json");
 	}

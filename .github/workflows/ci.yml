@@ -109,6 +109,8 @@ jobs:
       - run: npx prisma generate
       # Tiers 1-4. `test:all` deliberately excludes `integration-db`, so this
       # job needs no service container and no secret.
+      - name: Shared agent skill parity
+        run: node scripts/sync-agent-skills.mjs --check
       - name: Review status and work tier tests
         run: node --test scripts/ci/lib/*.test.mjs
       - name: Unit, strict-integration and component suites

@@ -125,7 +125,11 @@ post a pass.
    repost with the same `--read` and current K when the status is missing or stale.
    When reviews are required, pin the current PR head SHA and run
    `node scripts/ops/review-status.mjs check <pr> --head <pinned SHA>`. Require success and
-   passing CI for that SHA. Submit the merge with the same expected head SHA. If it moves,
+   passing CI for that SHA. Keep the reviewed target branch fixed through merge. Re-read the
+   target immediately before submission and require a fresh pass if it differs from the pinned
+   branch. Use a target guard when available. A head-only merge API cannot prevent a concurrent
+   retarget, so coordinate with maintainers to avoid retargeting during merge.
+   Submit the merge with the same expected head SHA. If it moves,
    reassess coverage and checks before retrying. Do not arm automatic merges that can accept
    later pushes without these checks. Do not assume a remote branch rule enforces this local check.
    The pull request body holds a short list "Code review passes", with one line per ended run. Give the reason for a failed run

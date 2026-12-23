@@ -42,11 +42,11 @@ for (const [input, tier, rule] of [
 	[pr("feat", { product: 401 }), "T3", 4],
 	[pr("docs", { docs: 401, fixture: 500 }), "T1", 5],
 	[pr("refactor", {}, null, { product: 1 }), "T2", 6],
-	[pr("chore", { docs: 500 }, { type: "Feature" }), "T3", 4],
-	[pr("fix", {}, { type: "Investigation", effort: "L" }), "T4", 3],
+	[pr("chore", { docs: 500 }, { type: "Feature", priority: "Medium", effort: "S" }), "T3", 4],
+	[pr("fix", {}, { type: "Investigation", effort: "L", priority: "Medium" }), "T4", 3],
 	[pr("fix", {}, { type: "Maintenance", effort: "L", priority: "Urgent" }), "T3", 2],
-	[pr("chore", {}, { type: "Bug", effort: "M" }), "T3", 4],
-	[pr("chore", {}, { type: "Task", effort: "L" }), "T3", 4],
+	[pr("chore", {}, { type: "Bug", effort: "M", priority: "Medium" }), "T3", 4],
+	[pr("chore", {}, { type: "Task", effort: "L", priority: "Medium" }), "T3", 4],
 ]) test(`PR ${JSON.stringify(input)}`, () => {
 	assert.deepEqual(classify("pr", input), { tier, rule, missing: [] });
 });
@@ -128,4 +128,11 @@ test("sensitive must be boolean when present", () => {
 			assert.throws(() => classify(kind, { ...input, sensitive }), /sensitive/);
 		assert.equal(classify(kind, { ...input, sensitive: false }).editMinimum, undefined);
 	}
+});
+
+test("a provisional PR tier lists missing linked issue inputs", () => {
+	const input = pr("fix", { product: 12 }, { type: "Bug", priority: "Medium" });
+	assert.deepEqual(classify("pr", input), { tier: "T2", rule: 6, missing: ["issue.effort"] });
+	input.issue.effort = "M";
+	assert.deepEqual(classify("pr", input), { tier: "T3", rule: 4, missing: [] });
 });
