@@ -90,7 +90,7 @@ export function SectionHeader({
   const headingBlock = (
     <div className={cn(as === "h1" ? "space-y-6" : "space-y-3", !action && className)}>
       {eyebrow ? (
-        <p className="text-2xs font-bold uppercase tracking-wider text-primary-ink">{eyebrow}</p>
+        <p className="text-xs font-semibold text-primary-ink">{eyebrow}</p>
       ) : null}
       <Heading
         className={
@@ -147,7 +147,7 @@ export function SectionGroup({ label, className, children }: SectionGroupProps) 
   return (
     <div className={cn("space-y-4", className)}>
       {label ? (
-        <p className="text-2xs font-bold uppercase tracking-wider text-primary-ink">{label}</p>
+        <p className="text-xs font-semibold text-primary-ink">{label}</p>
       ) : null}
       {children}
     </div>

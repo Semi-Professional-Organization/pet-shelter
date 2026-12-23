@@ -114,12 +114,12 @@ function AcceptInvitationForm() {
       )}
 
       <div className="space-y-1.5">
-        <Label className="text-xs font-semibold">Staff Email</Label>
-        <Input value={email} readOnly disabled className="py-2 font-mono text-sm" />
+        <Label>Staff Email</Label>
+        <Input value={email} readOnly disabled className="font-mono" />
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="invite-password" className="text-xs font-semibold">
+        <Label htmlFor="invite-password">
           Choose a Password (min 8)
         </Label>
         <Input
@@ -130,14 +130,13 @@ function AcceptInvitationForm() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="••••••••"
-          className="py-2 font-mono text-sm"
+          className="font-mono"
         />
       </div>
 
       <div className="space-y-1.5">
         <Label
           htmlFor="invite-confirm-password"
-          className="text-xs font-semibold"
         >
           Confirm Password
         </Label>
@@ -149,7 +148,7 @@ function AcceptInvitationForm() {
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}
           placeholder="••••••••"
-          className="py-2 font-mono text-sm"
+          className="font-mono"
         />
       </div>
 
@@ -181,7 +180,7 @@ export default function AcceptInvitationPage() {
             <h1 className="font-heading text-2xl font-bold leading-tight tracking-tight text-foreground">
               Hope for Strays
             </h1>
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <p className="text-sm font-semibold text-muted-foreground">
               Activate Your Staff Account
             </p>
           </div>
