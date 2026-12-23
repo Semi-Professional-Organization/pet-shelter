@@ -118,8 +118,7 @@ export default async function PetProfilePage({ params }: PetPageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
-      {/* No Suspense boundary: a large one is sent as its fallback, which hides the animal when
-          scripts are off. */}
+      {/* No Suspense boundary: a large one hides the animal when scripts are off. */}
       <PetDetailView initialPet={pet} />
 
       {/* Sponsor-exclusive media. Fetched client-side from a Route Handler so this

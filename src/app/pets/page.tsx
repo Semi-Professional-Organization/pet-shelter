@@ -44,10 +44,7 @@ export default async function PetsDirectoryPage() {
       <div className="mx-auto w-full max-w-7xl px-6 sm:px-8 lg:px-12 pt-8 sm:pt-10">
         {/* No Suspense boundary: the server sends a large one as its fallback, and the animals in a
             hidden block that only a script can show. */}
-        <PetGallery
-          initialPets={initialPets}
-          showFilters={true}
-        />
+        <PetGallery initialPets={initialPets} showFilters />
       </div>
 
     </div>
