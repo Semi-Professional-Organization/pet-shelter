@@ -43,8 +43,7 @@ Declined in #281's review, recorded here once:
 - The pledge and sponsorship emails (`src/lib/email.ts`) ask a bank-transfer donor to quote the
   reference but give no account or WhatsApp route. They gave no account before #281 either.
 - The guard also misses `_` and U+2212 as separators (beyond its ceiling).
-- The pre-filled WhatsApp text is built with `isMs` in the component, not the dictionary, and
-  `BankTransferDetails` uses the untyped `t()` rather than `useTypedTranslation`, like its callers.
+- The pre-filled WhatsApp text is built with `isMs` in the component, not the dictionary.
 - `${SHELTER_WHATSAPP_URL}?text=...` is built inline in about eight places; a
   `shelterWhatsAppLink(text)` helper is its own refactor.
 - README's donation section still promises LHDN/ROS tax receipts and exports (#238's scope).
