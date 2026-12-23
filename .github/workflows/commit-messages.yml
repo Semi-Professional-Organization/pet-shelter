@@ -34,7 +34,7 @@ jobs:
         with:
           # The default shallow clone has no base branch to diff against.
           fetch-depth: 0
-          # The audit reads local history only; nothing here needs the token.
+          # The audit reads local history only, so git keeps no token. The last step is handed its own.
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

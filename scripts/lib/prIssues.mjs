@@ -17,7 +17,8 @@
  * another branch is trusted to be retargeted: merged where it is, it closes nothing. The list of
  * what will close can lag an edit by a second or two (measured 2026-12-23), less than a CI job takes
  * to start. Accuracy is measured by the cases in `tests/unit/prIssues.test.ts`, whose HTML is
- * GitHub's, and by running the script on merged pull requests.
+ * GitHub's, and by running the script on merged pull requests. Commit messages are not read, and
+ * `Part of` is not compared with what GitHub will close; see `tasks/open/`.
  */
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
