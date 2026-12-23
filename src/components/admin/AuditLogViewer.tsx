@@ -216,9 +216,9 @@ export function AuditLogViewer() {
                       <td className="whitespace-nowrap p-3.5 font-mono text-2xs text-muted-foreground sm:p-4">
                         <div className="flex items-center gap-1.5">
                           <Clock className="size-3 text-foreground" />
-                          <span>{new Date(log.createdAt).toLocaleTimeString()}</span>
+                          <span>{new Date(log.createdAt).toLocaleTimeString("en-MY")}</span>
                         </div>
-                        <span className="text-2xs text-muted-foreground">{new Date(log.createdAt).toLocaleDateString()}</span>
+                        <span className="text-2xs text-muted-foreground">{new Date(log.createdAt).toLocaleDateString("en-MY")}</span>
                       </td>
 
                       <td className="whitespace-nowrap p-3.5 sm:p-4">

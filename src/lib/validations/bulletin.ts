@@ -40,7 +40,7 @@ const optionalText = (max: number, label: string) =>
   z
     .string()
     .trim()
-    .max(max, `${label} is too long (maximum ${max.toLocaleString()} characters)`)
+    .max(max, `${label} is too long (maximum ${max.toLocaleString("en-MY")} characters)`)
     .optional()
     .or(z.literal(""))
     .transform((v) => (v ? v : undefined));
