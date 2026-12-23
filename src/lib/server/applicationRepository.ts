@@ -19,11 +19,11 @@ class TransitionError extends Error {}
 /**
  * What staff are told when a status save failed for any reason not written for them. The error's
  * own text is never shown: Prisma's can quote the query, review notes included. A connection lost
- * after Postgres committed also lands here, so this cannot claim nothing was saved. The review dialog
- * holds what was typed only until a reload, so it says to copy that first.
+ * after Postgres committed also lands here, so this cannot claim nothing was saved. Another tab,
+ * not a reload: a reload loses what was typed in the dialog and which decision emails are still owed.
  */
 export const APPLICATION_CHANGE_UNCONFIRMED_MESSAGE =
-  "We could not confirm that this change was saved. Copy any notes you typed, then reload the page and check the application before trying again.";
+  "We could not confirm that this change was saved. Before trying again, open the applications board in another tab and check.";
 
 /**
  * A configured database refused or could not take a new application. Thrown
