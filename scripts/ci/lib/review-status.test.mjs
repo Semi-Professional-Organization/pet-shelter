@@ -172,3 +172,12 @@ test("Git binary numstat still counts UTF-16 deletions across code kinds", t => 
 	assert.equal(result.deletedByKind.product, 2);
 	assert.equal(result.deletedByKind.tooling, 1);
 });
+
+test("a UTF-16 command reorder counts as a code change", t => {
+	const { cwd, commit } = repository(t);
+	const base = commit({ "run.ps1": Buffer.from("cd first\ncd second\n", "utf16le") });
+	const head = commit({ "run.ps1": Buffer.from("cd second\ncd first\n", "utf16le") });
+	const result = measure(numstat(cwd, base, head).files);
+	assert.equal(result.addedByKind.product, 1);
+	assert.equal(result.deletedByKind.product, 1);
+});

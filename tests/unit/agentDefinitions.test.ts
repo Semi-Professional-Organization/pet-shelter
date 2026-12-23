@@ -93,7 +93,7 @@ function descriptionText(lines: string[]): string {
   const index = lines.findIndex((line) => line.startsWith("description:"));
   if (index < 0) return "";
   const value = lines[index].slice("description:".length).trim();
-  if (value !== ">" && value !== ">-") return value;
+  if (!/^[>|](?:[+-]?[1-9]?|[1-9][+-])(?:\s+#.*)?$/.test(value)) return value;
   const parts: string[] = [];
   for (const line of lines.slice(index + 1)) {
     if (line.trim() && !line.startsWith(" ")) break;
@@ -122,6 +122,9 @@ describe("agent and skill definitions", () => {
   });
 
   it("counts only description content for folded YAML", () => {
+    for (const header of [">+", ">2-", ">-2", "|2 # literal"]) {
+      expect(descriptionText([`description: ${header}`, "  content"])).toBe("content");
+    }
     expect(descriptionText(["description: >", "  first", "  second", "tools: Read"])).toBe("first second");
     expect(descriptionText(["description: >-", "tools: Read", "  unrelated"])).toBe("");
   });

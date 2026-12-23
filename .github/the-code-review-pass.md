@@ -120,8 +120,11 @@ post a pass.
    existing status. That status alone does not establish current coverage. If a new pass is required,
    run it before reporting ready or arming a merge. If the existing pass still covers the head,
    repost with the same `--read` and current K when the status is missing or stale.
-   When reviews are required, run `node scripts/ops/review-status.mjs check <pr>` before
-   arming a merge. Do not assume a remote branch rule enforces this local check.
+   When reviews are required, pin the current PR head SHA and run
+   `node scripts/ops/review-status.mjs check <pr> --head <pinned SHA>`. Require success and
+   passing CI for that SHA. Submit the merge with the same expected head SHA. If it moves,
+   reassess coverage and checks before retrying. Do not arm automatic merges that can accept
+   later pushes without these checks. Do not assume a remote branch rule enforces this local check.
    The pull request body holds a short list "Code review passes", with one line per ended run. Give the reason for a failed run
    and reference the runner's report when it is retained and accessible. Use existing runner state
    for progress. Record a run reference in the task record only when needed to resume it. Keep extra

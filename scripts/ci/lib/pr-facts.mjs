@@ -248,16 +248,28 @@ const splitLines = (text) =>
  * one line for each LINE_WIDTH characters. With no old text, every line counts.
  */
 export function countLines(text, oldText = "") {
+	const before = splitLines(oldText);
+	const after = splitLines(text);
 	const left = new Map();
-	for (const line of splitLines(oldText))
+	for (const line of before)
 		left.set(line, (left.get(line) ?? 0) + 1);
 	let count = 0;
-	for (const line of splitLines(text)) {
+	for (const line of after) {
 		const times = left.get(line) ?? 0;
 		if (times > 0) left.set(line, times - 1);
 		else
 			count +=
 				line.length > LONG_LINE ? Math.ceil(line.length / LINE_WIDTH) : 1;
+	}
+	// ceiling: occurrence counts miss moves. Preserve a nonzero lower bound
+	// for reordered code. Use an ordered diff if exact move sizes are needed.
+	if (!count) {
+		let next = 0;
+		for (const line of after) {
+			next = before.indexOf(line, next);
+			if (next < 0) return 1;
+			next++;
+		}
 	}
 	return count;
 }
