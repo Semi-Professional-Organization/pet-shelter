@@ -22,7 +22,10 @@ that browser, so on that one browser a QR later replaced or cleared from another
 offered. Before #212 the store's copy carried the QR it was seeded with, which was stale the other
 way.
 
-**Settles when:** the store's edits apply to the pets the table shows, or the table stops writing to
+A fourth: on mount the store replaces its list with the saved one as stored, so a pet saved before
+2026-10-14 loses the birthday, age and band derived for the first render (probed 2026-12-23).
+
+**Settles when:** the mount effect derives ages as the initializer does; the store's edits apply to the pets the table shows, or the table stops writing to
 the store, and a `localStorage` entry is validated (or the merge tolerates a missing nested object)
 before it reaches `mergePetEdit`; and the public profile reads the gallery and QR from the server's
 copy.
