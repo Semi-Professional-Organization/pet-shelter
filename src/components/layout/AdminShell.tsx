@@ -165,7 +165,7 @@ export function AdminShell({
             <SidebarMenuItem>
               <SidebarMenuButton
                 tooltip="Live Public Site"
-                render={<Link href="/" target="_blank" />}
+                render={<Link href="/" target="_blank" rel="noopener noreferrer" />}
               >
                 <ExternalLink aria-hidden="true" />
                 <span>Live Public Site</span>

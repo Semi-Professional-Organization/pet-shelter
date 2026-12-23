@@ -53,19 +53,19 @@ export default function AdminLayout({
   }, [isLoading, isAuthenticated, isPublicAdminRoute, router]);
 
   if (isPublicAdminRoute) {
-    return <>{children}</>;
+    return <main className="w-full flex-1">{children}</main>;
   }
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center space-y-3 bg-work-ground p-8">
+      <main className="flex min-h-screen flex-col items-center justify-center space-y-3 bg-work-ground p-8">
         <div className="flex size-10 animate-pulse items-center justify-center rounded-mark bg-primary text-primary-foreground">
           <PawPrint className="size-5" aria-hidden="true" />
         </div>
         <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Verifying Staff Session...
         </p>
-      </div>
+      </main>
     );
   }
 

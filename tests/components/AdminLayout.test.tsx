@@ -130,5 +130,39 @@ describe("admin sidebar shell", () => {
     expect(screen.getAllByRole("button", { name: "Toggle Sidebar" }).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole("navigation", { name: "Admin Tabs" })).toBeInTheDocument();
   });
+
+  it("renders a main landmark on /admin/login", () => {
+    setMockLocation("/admin/login");
+    auth.current = {
+      user: null,
+      role: null,
+      isAuthenticated: false,
+      isLoading: false,
+      logout: vi.fn(),
+    };
+
+    render(
+      <AdminLayout>
+        <p>login form</p>
+      </AdminLayout>
+    );
+
+    const main = screen.getByRole("main");
+    expect(within(main).getByText("login form")).toBeInTheDocument();
+  });
+
+  it("renders a main landmark while verifying the staff session", () => {
+    setMockLocation("/admin/pets");
+    signedInAs(ROLES.SUPER_ADMIN);
+    auth.current = { ...auth.current, isLoading: true };
+
+    render(
+      <AdminLayout>
+        <p>section</p>
+      </AdminLayout>
+    );
+
+    expect(screen.getByRole("main")).toHaveTextContent("Verifying Staff Session...");
+  });
 });
 

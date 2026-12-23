@@ -121,7 +121,7 @@ export function Navbar() {
 
   const linkClass = (active: boolean) =>
     cn(
-      "whitespace-nowrap text-sm font-semibold text-primary-foreground focus-visible:outline-primary-foreground",
+      "leading-tight text-sm font-semibold text-primary-foreground focus-visible:outline-primary-foreground xl:whitespace-nowrap",
       active && "border-b-2 border-primary-foreground pb-0.5"
     );
 
@@ -131,7 +131,7 @@ export function Navbar() {
         <div className="flex h-16 w-full items-center justify-between gap-3 px-6 sm:px-8 lg:px-6 xl:px-10">
           <Link
             href="/"
-            className="flex shrink-0 items-center gap-2.5 focus-visible:outline-primary-foreground"
+            className="flex min-w-0 items-center gap-2.5 focus-visible:outline-primary-foreground lg:shrink-0"
           >
             <div className="flex size-9 items-center justify-center overflow-hidden rounded-mark bg-brand-mark text-primary-foreground shadow-brand-sm ring-1 ring-brand-mark-ring">
               <Image
@@ -144,7 +144,7 @@ export function Navbar() {
                 priority
               />
             </div>
-            <div className="flex flex-col">
+            <div className="flex min-w-0 flex-col">
               <span className="font-heading text-base font-bold leading-tight tracking-tight text-primary-foreground sm:text-lg lg:whitespace-nowrap">
                 Hope for Strays
               </span>
@@ -155,7 +155,7 @@ export function Navbar() {
           </Link>
 
           <nav
-            className="hidden items-center gap-4 lg:flex xl:gap-6"
+            className="hidden items-center gap-3.5 lg:flex xl:gap-6"
             aria-label={t("nav.mainNavigation")}
           >
             <NavDropdown
@@ -425,7 +425,7 @@ function NavDropdown({
           onOpenChange(!open);
         }}
         className={cn(
-          "inline-flex cursor-pointer items-center gap-1 whitespace-nowrap text-sm font-semibold text-primary-foreground focus-visible:outline-primary-foreground",
+          "inline-flex cursor-pointer items-center gap-1 text-left text-sm font-semibold leading-tight text-primary-foreground focus-visible:outline-primary-foreground xl:whitespace-nowrap",
           active && "border-b-2 border-primary-foreground pb-0.5 font-bold"
         )}
       >
