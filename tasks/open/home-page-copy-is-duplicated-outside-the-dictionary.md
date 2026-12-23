@@ -1,91 +1,70 @@
-# Home page copy is duplicated outside the dictionary, and half the dictionary has no reader
+# Some page copy is still written twice, once outside the dictionary
 
-**Status:** open · opened 2026-09-22 · counted at `b90304d`
+**Status:** open · opened 2026-09-22 · recounted 2026-12-23
 
-`src/lib/i18n/translations.ts` is not the source of the home page's copy. Most sections inline
-`isMs ? "…" : "…"` ternaries, and for several of them a fully translated key already exists and is
-read by nothing. The two copies then drift, silently, because nothing compares them.
+Many components write their copy in place as `isMs ? "…" : "…"` instead of reading
+`src/lib/i18n/translations.ts`. Where a dictionary key holds the same English sentence, the two can
+drift apart and nothing compares them.
 
-## Where it stands after 2026-09-22
+## Settled on 2026-12-23
 
-`tasks/decisions/2026-09-22-home-anchors-remount-the-process-section-and-repoint-support.md` fixed
-one instance — `HomeProcessSection`'s steps, which had to be settled because remounting the section
-meant republishing its copy — and deleted eight keys orphaned by removing `HomeCommunitySection`.
-It did not fix the rest, and picking one instance out of several is why this entry exists rather
-than a claim that the problem is handled.
+- **Every key has a reader in the code.** 84 keys that nothing read were deleted, and
+  `tests/unit/translationKeysHaveReaders.test.ts` fails when a new one appears. It lists three keys by
+  name, because the code builds them from a pet's training list. The test cannot see whether the reader is
+  ever shown: `home.galleryLoading` and `common.darkMode` are read only by components no page uses today.
+- **The four standards under "Our Care Standards" on the home page read the dictionary.** The heading, the
+  introduction and the button there are still written in place. Six of the eight Malay texts differed
+  from the dictionary's. The page's wording won, so nothing changed on screen.
+- **The navbar and the footer name most links alike.** The table of five drifting links, measured on 2026-10-14, is out
+  of date. Four links still differ, and they are listed below.
 
-**Still duplicated and already diverged.** `HomeStandardsSection` (`HomeSections.tsx`), the function
-immediately below the one that was fixed, inlines copy that `home.protocol1Title`…`protocol4Desc`
-already hold in both locales, and they disagree:
+## What remains
 
-| Key | Dictionary (ms) | Rendered (ms) |
+Found by comparing the English half of every such pair in `src` with every dictionary value.
+
+**The same words in both languages: thirteen places that could read a key with no visible change.**
+
+| Where | English | Key |
 |---|---|---|
-| `protocol2Title` | "Polisi Adopsi 100% Percuma" | "Polisi Adopsi Percuma 100%" |
-| `protocol3Title` | "Bimbingan & Jaminan Sepanjang Hayat" | "Bimbingan & Jaring Keselamatan" |
+| `AdoptOrFoster.tsx`, `PetGallery.tsx` | Adopt or Foster | `nav.adoptOrFoster` |
+| `AdoptOrFoster.tsx` | Apply to Adopt | `petDetail.applyToAdopt` |
+| `AdoptOrFoster.tsx` | Apply to Foster | `petDetail.applyToFoster` |
+| `DonationWidget.tsx` | Direct Bank Transfer | `donations.bankTransferTitle` |
+| `PetChooserCarousel.tsx` | Adoptable | `pets.trackAdoptable` |
+| `GetInvolvedView.tsx`, `HomeSections.tsx` | Get Involved | `nav.getInvolved` |
+| `GetInvolvedView.tsx`, `HomeSections.tsx` | Volunteer | `nav.volunteer` |
+| `GetInvolvedView.tsx` | Corporate CSR & Partnerships | `nav.corporateCsr` |
+| `TransparencyPageView.tsx` | Where Your Money Goes | `nav.transparency` |
+| `HomeSections.tsx` | Donate | `nav.donateShort` |
 
-`protocol1Desc` differs by a whole clause. A translator editing any of these changes nothing on
-screen.
+Some of these are a heading or a button that happens to share a menu label's words. Reading the menu's
+key there would tie the two together, so each needs a look first.
 
-**Duplicated across components.** `Navbar.tsx`'s brand tagline renders the hero's `<h1>` English
-verbatim — "Coexistence through TNRM & Education" — while its Malay is a shortened form. Shortening
-the English to match was tried on 2026-09-22 and reverted: it drops "& Education", one of the three
-pillars `HomeOurWorkSection` names, which is a content decision and not a deduplication. Since
-2026-10-14 the hero's copy is a dictionary key, `hero.tnrmHeadline`; the navbar's tagline is still
-inline, so the two English strings remain identical by coincidence rather than by source.
+**The same English with different Malay: someone has to choose the wording.**
 
-**The navbar and the footer label the same links differently.** The footer reads `nav.*` keys; the
-navbar mostly inlines its own pairs. Measured on 2026-10-14 by listing every `href` literal in
-`Navbar.tsx` and `Footer.tsx` with `grep` and intersecting the two lists: they share **seven**.
-Two match, because the navbar reads the same key — `/sponsors` (`nav.sponsorWall`) and
-`/bulletins` (`nav.bulletins`). **Five drift.** Every navbar label for each is listed, as its source string — the mobile menu's
-six text links render behind an emoji ("🔍 Track Application"; its "Browse All Animals" button
-has none), so an accessible name is not always the string alone:
-
-| Link | Navbar labels (en / ms) | Footer key (en / ms) |
+| English | Malay in place | Malay in the dictionary |
 |---|---|---|
-| `/pets` | top bar "Meet Our Animals" / "Haiwan Kami"; Adoption menu "Meet Our Animals" / "Lihat Haiwan Reskue"; CTA "Adopt" / "Adopsi"; mobile "Meet Our Animals" / "Haiwan Reskue Kami"; mobile CTA "Browse All Animals" / "Semua Haiwan" | `nav.adoptablePets`: "Adoptable Pets" / "Haiwan Angkat" |
-| `/#how-it-works` | "Adoption Process & Criteria" / "Proses & Syarat Adopsi" | `nav.adoptionProcess`: "Adoption Process" / "Proses Adopsi" |
-| `/applications/track` | menu "Track Application Status" / "Semak Status Permohonan"; mobile "Track Application" / "Semak Status Permohonan" | `nav.trackApplication`: "Track Application" / "Semak Permohonan" |
-| `/get-involved#volunteer` | "Volunteer & Field Shifts" / "Sukarelawan Santuari & TNRM" | `nav.volunteerFoster`: "Volunteer & Foster" / "Sukarelawan & Asuhan" |
-| `/donate` | top bar "Donate & Sponsor" / "Taja & Sumbang"; mobile "Donate & Sponsor (LHDN)" / "Taja & Sumbang (LHDN)" | `nav.donate`: "Donate & Sponsor" / "Derma & Penajaan" |
+| Meet Our Animals | "Lihat Haiwan Reskue" (navbar menu, home page button), "Lihat Haiwan Kami" (transparency page) | `pets.title`: "Kenali Haiwan Kami" |
+| Donate & Sponsor | "Taja & Sumbang" (donate page) | `nav.donate`: "Derma & Penajaan" |
+| Coexistence through TNRM & Education | "Kewujudan Bersama melalui TNRM" (navbar tagline) | `hero.tnrmHeadline` also names education |
 
-Every Malay navbar label above differs from its key. In English, two navbar labels match the key —
-`/donate`'s top bar and `/applications/track`'s mobile entry — and the rest differ. A link counts
-as drifting here when any of its labels differs. The navbar also disagrees with itself: `/pets`
-alone has five labels — five distinct wordings in Malay, three in English.
+The navbar's Malay tagline is a shortened form. Shortening the English to match was tried on 2026-09-22
+and reverted, because education is one of the three pillars the home page names.
 
-`nav.sponsorWall` was the one link fixed in PR #104, because the footer's copy of it was a fallback
-for a key that did not exist; both halves are pinned in both languages, by
-`tests/components/navbar.test.tsx` and `tests/components/footer.test.tsx`. Picking the wording for
-the five is a copy decision, and fixing them one at a time with a one-off test each is the
-special-casing this entry argues against.
+**One Malay text says less than the English.** `home.protocol4Desc` leaves out the guidelines for landed
+and high-rise homes and the household's agreement. The page always showed this shorter text. The unread
+dictionary copy was fuller: "Kami mengesahkan kesesuaian asas kediaman (garis panduan rumah bertanah vs
+bertingkat, pagar selamat, dan persetujuan seisi rumah) demi pemadanan kekal." A Malay speaker should
+choose.
 
-**Keys with no reader.** Counted on 2026-10-14 by searching `src` for each key as a quoted literal:
+**Four links carry several names.** `/pets` is "Meet Our Animals", "Animals" and "Browse All Animals" in
+the navbar and "Adoptable Pets" in the footer. `/donate` is "Donate" in the top bar and
+"Donate & Sponsor" in the mobile menu and the footer. `/bulletins` is "Bulletins" in the navbar and
+"Shelter Bulletins" in the footer. `/transparency` is "Transparency" in the navbar and "Where Your Money
+Goes" in the footer. The last two are short and long forms read from separate keys, on purpose or not.
 
-- `home.*` — **13 of 25** have no reader: `bulletinsSubtitle`, `availableTitle`,
-  `availableSubtitle`, `protocolsTitle`, `protocolsSubtitle`, and all eight of `protocol1Title`
-  … `protocol4Desc` — which are the diverged duplicates of `HomeStandardsSection` above.
-- `bulletins.*` — **8 of 20**: `badge`, the five `filter*` keys, `urgentBadge` and
-  `contactCoordinator`. Recounted 2026-10-15 after `staffAccess` and `adminModeActive` were
-  deleted with the admin toggle #103 removed; the same eight remain.
+Most in-place pairs match no key at all. They are written once, so they cannot drift, but a translator
+who works in the dictionary never sees them.
 
-A key built at runtime would not be found by that search, so these are candidates, not proof. An
-earlier count in this entry was an estimate ("roughly 14 of 24 … 11 of 23") and named
-`home.howItWorksSubtitle` and `bulletins.noBulletins`; the first now has a reader and the second
-was deleted as a duplicate of `bulletins.noUpdates`.
-
-## Why a guard, not another sweep
-
-The 2026-09-22 deletion was hand-picked: it removed the keys whose component had just been deleted
-and left every other orphan in place. That does not prevent the next orphan, and the next sweep will
-be equally arbitrary. `tests/unit/i18n.test.ts` checks only that `en` and `ms` carry the same keys —
-it cannot see that a key has no consumer, and nothing scans JSX for literals that bypass one.
-
-The pieces for a structural guard now exist: `TranslationKey` in `src/lib/i18n/translations.ts`
-derives every leaf path from the dictionary, and `useTypedTranslation()` in `LanguageProvider`
-already enforces it at the call sites it covers. The other direction — keys that the code calls
-but the dictionary lacks — is `tasks/open/translation-keys-the-dictionary-does-not-have.md`.
-
-**Settles when:** a test asserts every dictionary leaf has a reader in `src` — with an explicit,
-justified allowlist for any key deliberately kept unused — and the copy that currently bypasses a
-key either uses it or the key is deleted. Either outcome is fine; two copies is not.
+**Settles when:** no page writes a sentence that a dictionary key also holds, or each remaining case is
+kept with a reason.
