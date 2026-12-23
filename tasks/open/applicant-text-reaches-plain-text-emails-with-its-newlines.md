@@ -8,7 +8,8 @@ Issue #311 put every value a supporter types on one line in the three donation e
 - `sendStaffApplicationAlert` prints the applicant's name, address and notes, so a newline can start
   a line such as `Phone:` in the mail that staff read.
 - `sendApplicationConfirmationEmail`, `sendApplicationStatusUpdateEmail` and
-  `sendInterviewInvitationEmail` print the applicant's name, and the first prints the phone number.
+  `sendInterviewInvitationEmail` print the applicant's name. The first two also print the phone number,
+  the second only in its "under review" text.
 - `sendCaretakerQuestionEmail` and `sendPetPhotoUpdateEmail` print the sponsor's name.
 
 An applicant's notes and a caretaker question can be several lines on purpose. Joining those lines

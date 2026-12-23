@@ -95,6 +95,12 @@ The review for issue 132 ran in a fresh context: no Critical or High, one Medium
 - **Not done, on purpose:** no migration; the reasons are in
   `tasks/decisions/2026-12-23-the-donations-export-splits-dedication-and-pet.md`. Offline, a demo
   sponsor's made-up number can match a real one, which is marked with a `ceiling:`.
+- **Third review pass,** after PR A merged as `791a1ae0` and the base became main: nothing above Low.
+  The document points are fixed. The misleading export error is in
+  `tasks/open/a-failed-sponsorship-read-is-reported-as-the-donation-ledger.md`.
+- **Not checked:** the CSV in a spreadsheet program, a real email in a mail client, and anything in
+  production. Vercel's deployment limit was reached, so the last heads have no preview
+  and PR A did not go live when it merged.
 
 # Adoption application review: the family under #371 (2026-12-23)
 

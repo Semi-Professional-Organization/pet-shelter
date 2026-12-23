@@ -28,3 +28,9 @@ receipt, so it already answers the question for every row.
 A sponsorship row that can be deleted, or can lose its receipt number: its receipt would then be
 exported as a general gift. Nothing in `src/` does either today. A third kind of receipt would also
 need its own answer.
+
+One such kind is known. A wrong row in `donations` is corrected by a new row that offsets it, with its
+own receipt number, which `pet_sponsorships` cannot hold. A correction of a sponsorship is therefore
+exported as a general gift, with the animal under `Donor's Dedication (unchecked)`. The amounts and the
+overall sum are right, but a sum by sponsored animal is not, until someone matches the two rows by
+hand. No code writes such a row, so it takes an insert by the owner.
