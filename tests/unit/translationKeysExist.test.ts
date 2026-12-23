@@ -1,8 +1,7 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { translations, type Language } from "@/lib/i18n/translations";
+import { readRepoFile, sourceFiles } from "../support/sourceTree";
 
 /**
  * `t(path, fallback)` returns the fallback, and then the path itself, when a key is in neither
@@ -14,16 +13,7 @@ import { translations, type Language } from "@/lib/i18n/translations";
  * scan; type such a record as `TranslationKey`, as `AGE_BAND_LABEL_KEYS` is, so the compiler
  * checks it. The upgrade is `t` itself taking `TranslationKey`, which makes this file redundant.
  */
-const SRC = join(process.cwd(), "src");
 const LITERAL_KEY = /\b(?:t|untypedT)\(\s*["'`]([A-Za-z]+(?:\.[A-Za-z0-9]+)+)["'`]/g;
-
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) return sourceFiles(path);
-    return /\.tsx?$/.test(entry.name) ? [path] : [];
-  });
-}
 
 function resolves(language: Language, key: string): boolean {
   let node: unknown = translations[language];
@@ -35,9 +25,8 @@ function resolves(language: Language, key: string): boolean {
 }
 
 function literalKeys(): { key: string; file: string }[] {
-  return sourceFiles(SRC).flatMap((path) => {
-    const file = relative(process.cwd(), path).replaceAll("\\", "/");
-    return [...readFileSync(path, "utf8").matchAll(LITERAL_KEY)].map((match) => ({ key: match[1], file }));
+  return sourceFiles().flatMap((file) => {
+    return [...readRepoFile(file).matchAll(LITERAL_KEY)].map((match) => ({ key: match[1], file }));
   });
 }
 

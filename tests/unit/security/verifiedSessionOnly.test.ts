@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { readRepoFile, sourceFiles } from "../../support/sourceTree";
 
 /**
  * Authorization reads the verified session, never the raw one.
@@ -15,9 +14,6 @@ import { join, relative } from "node:path";
  * `tests/unit/serverActionAuth.test.ts` cannot see this: it checks that an action calls an
  * authorization helper, not where that helper's session came from.
  */
-
-const ROOT = join(__dirname, "..", "..", "..");
-const SRC = join(ROOT, "src");
 
 /**
  * The raw readers, and `getStaffAuth`, which hands out the library and every reader in it. Matched as
@@ -64,18 +60,7 @@ const ALLOWED: Record<string, { references: Partial<Record<RawReader, number>>; 
   },
 };
 
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) return sourceFiles(path);
-    return /\.[jt]sx?$/.test(name) ? [path] : [];
-  });
-}
-
-const files = sourceFiles(SRC).map((path) => ({
-  file: relative(ROOT, path).replace(/\\/g, "/"),
-  text: readFileSync(path, "utf8"),
-}));
+const files = sourceFiles().map((file) => ({ file, text: readRepoFile(file) }));
 
 /** How often a file names each raw reader, leaving out the ones it does not. */
 function rawReadersIn(text: string): Partial<Record<RawReader, number>> {
