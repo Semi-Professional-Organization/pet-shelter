@@ -88,6 +88,20 @@ function valueOf(def: Definition, key: string): string | undefined {
   return topLevelScalars(def).find(([k]) => k === key)?.[1];
 }
 
+// Count the text of folded descriptions, stopping before the next field.
+function descriptionText(lines: string[]): string {
+  const index = lines.findIndex((line) => line.startsWith("description:"));
+  if (index < 0) return "";
+  const value = lines[index].slice("description:".length).trim();
+  if (value !== ">" && value !== ">-") return value;
+  const parts: string[] = [];
+  for (const line of lines.slice(index + 1)) {
+    if (line.trim() && !line.startsWith(" ")) break;
+    if (line.trim()) parts.push(line.trim());
+  }
+  return parts.join(" ");
+}
+
 describe("agent and skill definitions", () => {
   const definitions = collect();
 
@@ -107,9 +121,14 @@ describe("agent and skill definitions", () => {
     expect(wrong).toEqual([]);
   });
 
+  it("counts only description content for folded YAML", () => {
+    expect(descriptionText(["description: >", "  first", "  second", "tools: Read"])).toBe("first second");
+    expect(descriptionText(["description: >-", "tools: Read", "  unrelated"])).toBe("");
+  });
+
   it("gives every definition a description, since that is what routing reads", () => {
     const missing = definitions
-      .filter((d) => (valueOf(d, "description") ?? "").trim().length < 40)
+      .filter((d) => descriptionText(d.lines).length < 40)
       .map((d) => d.path);
     expect(missing).toEqual([]);
   });
