@@ -157,7 +157,7 @@ function record(petId: string, status: "SUBMITTED" | "UNDER_REVIEW"): AdoptionAp
  */
 async function warmMirrorWith(id: string): Promise<void> {
   const moved = await atomicUpdateApplicationStatus(id, "UNDER_REVIEW", undefined, TEST_ADMIN_ACTOR);
-  expect(moved).toEqual({ success: true });
+  expect(moved).toEqual({ success: true, application: expect.objectContaining({ id }) });
 }
 
 async function statusesInPostgres(ids: string[]): Promise<Record<string, string>> {
@@ -276,7 +276,7 @@ describe("an application from submission to approval, on Postgres", () => {
       "Reference call done.",
       TEST_ADMIN_ACTOR
     );
-    expect(reviewed).toEqual({ success: true });
+    expect(reviewed).toEqual({ success: true, application: expect.objectContaining({ id: app.id }) });
 
     const scheduled = await scheduleApplicationInterview({ applicationId: app.id, ...MEETING });
 
@@ -454,7 +454,7 @@ describe("approving a legacy application with no animal, on Postgres", () => {
 
     const approved = await atomicUpdateApplicationStatus(legacy, "APPROVED", "Approved.", TEST_ADMIN_ACTOR);
 
-    expect(approved).toEqual({ success: true });
+    expect(approved).toEqual({ success: true, application: expect.objectContaining({ id: legacy }) });
     expect.soft(await statusesInPostgres([legacy, otherLegacy])).toEqual({
       [legacy]: "APPROVED",
       [otherLegacy]: "UNDER_REVIEW",
