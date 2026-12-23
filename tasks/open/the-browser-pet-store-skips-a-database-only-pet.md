@@ -24,7 +24,8 @@ way.
 
 A fourth: on mount the store replaces its list with the saved one as stored, so a pet saved before
 2026-10-14 loses the birthday, age and band derived for the first render (probed 2026-12-23). The Malay site then
-reads its age text again (`petAgeLabel`), and the English site shows that text as typed.
+reads its age text again (`petAgeLabel`), and the English site shows that text as typed. The comment
+on `EARLIEST_DATE` in `src/lib/domain/petAge.ts` still names only the store's initializer as a way in.
 
 **Seen live on 2026-12-23, and wider than the gallery and QR.** With no saved copy the store holds the
 bundled `src/data/pets.json`, so for the eight animals whose ids match it, every visitor's profile page

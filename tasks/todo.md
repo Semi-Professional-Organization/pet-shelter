@@ -47,8 +47,9 @@ comment, corrected with the next change. No Diogenes review ran: the change is s
 authorized the code-review pass.
 
 Then main gained `petAgeLabel` (pull request 477), which used `deriveBirthDate` as a string. Git
-merged it without a conflict and typecheck failed. Fixed in the merge commit, so pass 2 is needed.
-The PR body holds its result.
+merged it without a conflict and typecheck failed. Fixed in the merge commit, which needed pass 2, at
+`0e217b57`: 0 Critical, 0 High, 0 Medium, 2 Low, both older than this branch. One showed that a
+decision entry here claimed too much, corrected. Both are recorded in `tasks/open/`.
 
 ## Left out on purpose
 

@@ -3,9 +3,11 @@
 **Status:** open · opened 2026-12-23 · found while settling issue 111
 
 The admin pet form (`src/components/admin/PetFormDialog.tsx`) has no control for the intake date.
-A new pet gets the day its record is created, and an edit sends the stored value back unchanged. So
+A new pet gets the day its form was opened, and an edit sends the stored value back unchanged. So
 an animal recorded a week after it arrived shows the wrong day as "Rescue Intake Date" on its public
 page, the generated medical timeline counts from that day, and nobody can correct it in the app.
+A form opened before midnight and saved after it records the day before, and refuses an animal born
+since midnight until it is closed and opened again (read from the code).
 
 A field would raise these questions:
 

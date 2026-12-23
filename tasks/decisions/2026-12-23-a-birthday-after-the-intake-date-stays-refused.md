@@ -8,10 +8,12 @@ date. The rule stays. An animal born at the shelter enters its care on the day i
 
 **What the issue missed.** The pet form has no control for the intake date and never had one
 (`git log -S'register("intakeDate")' -- src` finds nothing), so nobody can type a mother's intake
-date. A new record gets the day it is entered, which is on or after any true birthday. The one
-true birthday that was refused was today's, entered before 08:00 in Malaysia, because the default
-was the UTC day. Issue 146 fixed that, and `tests/components/adminDateDefaults.test.tsx` saves
-such an animal at 01:00.
+date. A new record gets the day its form was opened, which is almost always on or after any true
+birthday. The birthday that was refused in ordinary use was today's, entered before 08:00 in
+Malaysia, because the default was the UTC day. Issue 146 fixed that, and
+`tests/components/adminDateDefaults.test.tsx` saves such an animal at 01:00. One case is left: a form
+opened before midnight and still open after it refuses an animal born since. Closing and opening it
+again gets the new day.
 
 **No stored row is stranded.** The query in the closed entry, which covers all four rules the form
 applies to a birthday, was run on the production branch on 2026-12-23 in a read-only transaction:
