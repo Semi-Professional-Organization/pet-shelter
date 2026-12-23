@@ -17,6 +17,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLanguage } from "@/components/providers/LanguageProvider";
+import type { TranslationKey } from "@/lib/i18n/translations";
 import {
   Search,
   CheckCircle2,
@@ -49,7 +50,7 @@ import {
  */
 const MILESTONE_CARDS: Record<
   ApplicationMilestone,
-  { icon: LucideIcon; titleKey: string; titleFallback: string; subKey: string; subFallback: string }
+  { icon: LucideIcon; titleKey: TranslationKey; titleFallback: string; subKey: TranslationKey; subFallback: string }
 > = {
   RECEIVED: {
     icon: CheckCircle2,
@@ -207,7 +208,7 @@ function ApplicationTrackerContent() {
               <form onSubmit={onSubmit} className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <Label htmlFor="referenceId" className="text-xs font-semibold">
+                    <Label htmlFor="referenceId">
                       {t("tracking.refLabel", "Application Reference ID *")}
                     </Label>
                     <Input
@@ -221,7 +222,7 @@ function ApplicationTrackerContent() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="email" className="text-xs font-semibold">
+                    <Label htmlFor="email">
                       {t("tracking.emailLabel", "Applicant Email Address *")}
                     </Label>
                     <Input
@@ -293,7 +294,7 @@ function ApplicationTrackerContent() {
                           &bull; {result.petBreed}
                         </span>
                       )}
-                      <span className="tone-soft tone-success border text-3xs font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
+                      <span className="tone-soft tone-success border text-xs font-semibold px-2 py-0.5 rounded-full">
                         {t("common.freeAdoption", "100% Free Adoption")}
                       </span>
                     </div>
@@ -359,7 +360,7 @@ function ApplicationTrackerContent() {
                                   : "text-muted-foreground"
                               }`}
                             />
-                            <p className="text-xs font-bold uppercase">
+                            <p className="text-sm font-semibold">
                               {index + 1}. {t(card.titleKey, card.titleFallback)}
                             </p>
                             <p className="text-2xs text-muted-foreground">
@@ -375,7 +376,7 @@ function ApplicationTrackerContent() {
                       <div className="p-5 rounded-sm tone-soft tone-info border space-y-3 animate-in">
                         <div className="flex items-center gap-2">
                           <Calendar className="size-4 text-info-accent " />
-                          <h4 className="text-xs font-bold uppercase tracking-wider">
+                          <h4 className="text-sm font-semibold">
                             {t("tracking.meetGreetTitle", "Scheduled Meet & Greet Appointment")}
                           </h4>
                         </div>
