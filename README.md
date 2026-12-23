@@ -63,11 +63,11 @@ Comprehensive guides are organized in the [`docs/`](docs/) directory and synchro
 - **Zod-Validated Form (`AdoptionForm.tsx`)**: Comprehensive applicant vetting (housing compound, fenced yards, resident pets, experience).
 - **Public Self-Service Tracker (`/applications/track`)**: Real-time 4-step progress stepper (*Received, Review, Meet & Greet, Approved*), video meeting links, Google Maps shelter directions, and adoption-day checklists.
 
-### 5. 💳 Malaysian Giving Rail & LHDN Tax e-Receipts
+### 5. 💳 Malaysian Giving Rail
 - **Donation Portal (`/donate` & `DonationWidget.tsx`)**: Direct DuitNow QR standard (PayNet Malaysia) and direct bank transfer (account details on WhatsApp until the shelter confirms its account, #252).
-- **Automated e-Receipt Dossier**: Computes official tax receipts with statutory LHDN exemption numbers and instant printing.
-- **1-Click LHDN & ROS CSV Export Engine**: Automated CSV download for Malaysian tax filing and NGO audits in the Admin Portal.
-- **Public Transparency Ledger (`/transparency`)**: "Where Your Money Goes" — a verified expense ledger with per-category allocation shares *computed from the ledger rather than hand-written*, headline impact counters, a chronological purchase feed carrying clinic/supplier invoice references, and downloadable ROS/AGM audited statements. Editable at `/admin/transparency` by `ADMIN` and `COORDINATOR`.
+- **Numbered Acknowledgements**: A gift is recorded as a pledge. Once a coordinator has matched the transfer, the donor is emailed a numbered acknowledgement, which is not a tax receipt.
+- **Donations CSV Export**: One row per recorded donation, for the shelter's own accounts, in the Admin Portal.
+- **Public Transparency Ledger (`/transparency`)**: "Where Your Money Goes" — a verified expense ledger with per-category allocation shares *computed from the ledger rather than hand-written*, headline impact counters, a chronological purchase feed carrying clinic/supplier invoice references, and downloadable spending reports and annual statements. Editable at `/admin/transparency` by `ADMIN` and `COORDINATOR`.
 
 ### 6. 🔐 Admin Management & Role-Based Access Control (RBAC)
 - **Role Permissions**: `ADMIN`, `COORDINATOR`, `STAFF`, and `VOLUNTEER` (the four values in `prisma/schema.prisma`) with scrypt-hashed credentials, brute-force rate limiting, and sessions kept in the database, so a suspension or a sign-out applies on the next request.

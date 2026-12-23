@@ -258,7 +258,7 @@ The review for issue 132 ran in a fresh context: no Critical or High, one Medium
   interpolated donor value in the three donation emails' text bodies.
   Ceiling: `validations/donation.ts`, `actions/donations.ts` (pledge), `domain/donationPledge.ts`,
   `email.ts` (those three mails), `useSponsorshipController.ts`, tests, notes.
-- [ ] **PR B, receipt records and export (issues 310, 277, 278, 132, README part of 238).** Two CSV
+- [x] **PR B, receipt records and export (issues 310, 277, 278, 132, README part of 238).** Two CSV
   columns, the source read from `PetSponsorship.receiptNumber`; explicit fields in the three memory
   branches; one acknowledgement type; comments and a fixture for `uniqueViolation.ts`.
   Ceiling: no migration, no email change, no admin screen change.
@@ -276,6 +276,25 @@ The review for issue 132 ran in a fresh context: no Critical or High, one Medium
 - **Not done, on purpose:** the HTML halves keep the donor's text as typed, because a newline cannot
   start a row there. Gifts already in the queue keep the tier name they were recorded with. The
   donation form still sends a tier name, which the server drops: that file is on PR 354's list.
+
+## Review, PR B
+
+- **Seen failing first:** 9 cases, for the export (5), the three memory ledgers (3) and the read that
+  tells a sponsorship's receipt from a gift's (1).
+- **One type is left, not an alias:** `DonationReceiptDTO` had two importers, so it is gone.
+- **Issue 132:** the reviewer was right that the Postgres adapter reports an index name. An assertion
+  written to check it failed in CI and showed the real shape. Reading the name is the normal path, not
+  a fallback, so the module's comment, the fixture and the Postgres suite now say so. No caller got a
+  wrong answer.
+- **Not done, on purpose:** no migration; the reasons are in
+  `tasks/decisions/2026-12-23-the-donations-export-splits-dedication-and-pet.md`. Offline, a demo
+  sponsor's made-up number can match a real one, which is marked with a `ceiling:`.
+- **Third review pass,** after PR A merged as `791a1ae0` and the base became main: nothing above Low.
+  The document points are fixed. The misleading export error is in
+  `tasks/open/a-failed-sponsorship-read-is-reported-as-the-donation-ledger.md`.
+- **Not checked:** the CSV in a spreadsheet program, a real email in a mail client, and anything in
+  production. Vercel's deployment limit was reached, so the last heads have no preview
+  and PR A did not go live when it merged.
 
 # Adoption application review: the family under #371 (2026-12-23)
 
