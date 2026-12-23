@@ -67,7 +67,7 @@ describe("sponsor sign-in", () => {
 
     expect(await open("login")).toBeNull();
     // ...and says so, or the outage looks exactly like a signed-out visitor.
-    expect(logged).toHaveBeenCalledWith(expect.stringContaining("[Sponsor Sign-In]"), expect.any(Error));
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining("[Sponsor Sign-In]"), expect.objectContaining({ name: "Error" }));
     logged.mockRestore();
   });
 

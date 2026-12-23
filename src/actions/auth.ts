@@ -18,6 +18,7 @@ import {
 } from "@/lib/server/memberStore";
 import { uniqueViolationOn } from "@/lib/server/uniqueViolation";
 import { sendAccessRequestAlertEmail } from "@/lib/email";
+import { describeFailureWithoutValues } from "@/lib/failureForLog";
 import { scheduleAfterResponse } from "@/lib/scheduleAfterResponse";
 import {
   ACCESS_REQUEST_ALERT_WINDOW_MS,
@@ -338,10 +339,7 @@ export async function requestAccessAction(data: {
       }
     }
   } catch (error) {
-    console.error(
-      "[auth] Access request could not be recorded:",
-      error instanceof Error ? error.message : error
-    );
+    console.error("[auth] Access request could not be recorded:", describeFailureWithoutValues(error));
     return { success: false, error: ACCESS_REQUEST_UNAVAILABLE_MESSAGE };
   }
 
@@ -359,7 +357,7 @@ export async function requestAccessAction(data: {
     return { success: false, error: ACCESS_REQUESTS_FULL_MESSAGE };
   }
   if (outcome === "created" || outcome === "renewed") {
-    scheduleAfterResponse(() => alertSuperAdmins(now));
+    scheduleAfterResponse(() => alertSuperAdmins(now), "access-request alert");
   }
   return { success: true, message: ACCESS_REQUEST_RECEIVED_MESSAGE };
 }

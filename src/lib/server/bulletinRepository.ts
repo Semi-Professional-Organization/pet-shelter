@@ -32,6 +32,7 @@ import {
 import { recordAuditLog } from "@/lib/domain/auditLog";
 import { SessionUser } from "@/lib/security/session";
 import { prisma } from "@/lib/server/prisma";
+import { describeFailureWithoutValues } from "@/lib/failureForLog";
 import { handlePersistenceError, isDatabasePersistent, orNullIfMissing } from "@/lib/persistenceMode";
 import { registerStateReset } from "@/lib/stateResets";
 
@@ -351,7 +352,7 @@ export async function getPublicBulletins(
     if (!mayServeFixtureAfter(err)) {
       console.error(
         "[bulletins] public read failed; serving no notices rather than the launch fixture",
-        err
+        describeFailureWithoutValues(err)
       );
       return [];
     }

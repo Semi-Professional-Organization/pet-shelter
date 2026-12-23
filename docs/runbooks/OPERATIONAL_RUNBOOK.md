@@ -161,7 +161,7 @@ When a public user submits an adoption questionnaire:
 If `RESEND_API_KEY` is not defined in `.env`, the email service automatically operates in **simulation mode**:
 * Zero crashes or blocked threads.
 * Simulation logs output to terminal: `[Email Simulation] To: ... | Subject: "..."`.
-* Sent after the response through `scheduleAfterResponse`, so nobody waits on a slow provider. A send that throws is logged as `[Deferred Work] Failed after response:`.
+* Sent after the response through `scheduleAfterResponse`, so nobody waits on a slow provider. A send that throws is logged as `[Deferred Work] <job> failed after response:`.
 
 ---
 

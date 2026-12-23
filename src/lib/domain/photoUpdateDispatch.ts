@@ -7,6 +7,7 @@ import {
 } from "@/lib/server/sponsorshipLedger";
 import { partitionByConsent } from "@/lib/server/notificationPreferences";
 import { createNotificationToken } from "@/lib/notificationTokens";
+import { describeFailureWithoutValues } from "@/lib/failureForLog";
 import { withIdempotency } from "@/lib/security/idempotency";
 import { settleWithConcurrency } from "@/lib/concurrency";
 import { appUrl, warnIfAppUrlUnconfigured } from "@/lib/appUrl";
@@ -276,9 +277,12 @@ async function runDispatch(
       recipients.push(email);
     } else {
       failed += 1;
-      const reason =
-        outcome.status === "rejected" ? outcome.reason : outcome.value.error || "unknown";
-      console.error(`[Photo Update] Delivery failed for ${email}:`, reason);
+      // The address and the provider's answer are in the audit log's EMAIL_FAILED entry.
+      console.error(
+        "[Photo Update] Delivery failed:",
+        input.petId,
+        outcome.status === "rejected" ? describeFailureWithoutValues(outcome.reason) : "see EMAIL_FAILED in the audit log"
+      );
     }
   });
 

@@ -89,7 +89,9 @@ async function sendRawEmail({
 
   if (!apiKey) {
     if (process.env.NODE_ENV !== "test") {
-      console.log(`[Email Simulation] Template: [${template}] | To: ${recipientList.join(", ")} | Subject: "${subject}"`);
+      // A deployment that lost its mail key would otherwise print every recipient to the host's log.
+      const message = process.env.NODE_ENV === "production" ? "" : ` | To: ${recipientList.join(", ")} | Subject: "${subject}"`;
+      console.log(`[Email Simulation] Template: [${template}]${message}`);
     }
 
     const messageId = `sim-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -151,7 +153,8 @@ async function sendRawEmail({
 
     if (!res.ok) {
       const errText = await res.text();
-      console.error("[Email Dispatch Error]", res.status, errText);
+      // The provider's answer can quote the recipient. The audit entry below keeps it.
+      console.error("[Email Dispatch Error]", res.status, template);
 
       recordAuditLog({
         actorId: "system_mailer",

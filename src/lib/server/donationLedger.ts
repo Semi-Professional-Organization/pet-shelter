@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 import { Sen, senFromInteger } from "@/lib/domain/money";
 import type { SponsorshipTierId } from "@/types/sponsorship";
+import { describeFailureWithoutValues } from "@/lib/failureForLog";
 import { registerStateReset } from "@/lib/stateResets";
 
 /**
@@ -386,7 +387,7 @@ export async function listDonations(limit = 200): Promise<DonationRecord[]> {
   } catch (err) {
     console.warn(
       "[Donation Ledger] Receipt listing failed:",
-      err instanceof Error ? err.message : err
+      describeFailureWithoutValues(err)
     );
     return [];
   }
@@ -433,7 +434,7 @@ export async function findDonationByReceiptNumber(
   } catch (err) {
     console.warn(
       "[Donation Ledger] Receipt lookup failed:",
-      err instanceof Error ? err.message : err
+      describeFailureWithoutValues(err)
     );
     return null;
   }

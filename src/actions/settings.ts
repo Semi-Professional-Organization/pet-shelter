@@ -6,6 +6,8 @@ import { shelterSettingsSchema, ShelterSettingsInput } from "@/lib/validations/s
 import { getVerifiedSession } from "@/lib/security/dal";
 import { assertHasPermission, isAuthorizationError, PERMISSIONS } from "@/lib/security/rbac";
 import { recordAuditLog } from "@/lib/domain/auditLog";
+import { actionFailureMessage } from "@/lib/actionFailure";
+import { describeFailureWithoutValues } from "@/lib/failureForLog";
 import { EMAIL_BRAND, EMAIL_TONE } from "@/lib/presentation/emailTokens";
 import { Resend } from "resend";
 
@@ -190,7 +192,7 @@ export async function updateShelterSettings(
     if (err instanceof ZodError) {
       return { success: false, error: err.issues[0]?.message ?? "Invalid shelter settings." };
     }
-    console.error("[settings action] updateShelterSettings failed:", err);
+    console.error("[settings action] updateShelterSettings failed:", describeFailureWithoutValues(err));
     return {
       success: false,
       error: "Could not save shelter settings right now. Please try again.",
@@ -298,7 +300,6 @@ export async function sendTestEmailAction(input: {
       messageId,
     };
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Failed to dispatch test email";
-    return { success: false, error: msg };
+    return { success: false, error: actionFailureMessage(err, "Failed to dispatch test email") };
   }
 }

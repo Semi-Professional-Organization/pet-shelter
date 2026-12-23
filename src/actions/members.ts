@@ -75,8 +75,8 @@ function isUniqueConstraintError(error: unknown): boolean {
  * Only the guard errors this module raises deliberately carry their message
  * outward — they are written for the operator. Anything else (a Prisma failure,
  * a connection error) gets the caller's fallback, because those messages embed
- * schema and query detail that has no business reaching a browser. The real
- * error still goes to the server log.
+ * schema and query detail that has no business reaching a browser. The server
+ * log gets the operation and the error's codes, since the text can quote a member.
  */
 function toFailure(error: unknown, fallback: string): ActionResult<never> {
   if (isAuthorizationError(error)) {
@@ -92,7 +92,7 @@ function toFailure(error: unknown, fallback: string): ActionResult<never> {
     };
   }
 
-  console.error("[members action]", error);
+  console.error("[members action]", fallback, describeFailureWithoutValues(error));
   return { success: false, error: fallback, status: 500 };
 }
 
