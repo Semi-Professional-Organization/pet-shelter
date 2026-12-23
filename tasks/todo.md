@@ -12,16 +12,18 @@ Claim: sign-in, sessions and sign-out go through Better Auth behind the function
 - [x] The seven suites that pass only through the outage fallback
 - [x] The switch, with a test for each row of the protections table
 - [x] Seed, emergency SQL, Playwright and the docs that become false
-- [ ] Gates, `/code-review`, then the PR, for the owner to merge
+- [x] Gates, `/code-review`, then the PR, for the owner to merge
 
 ## Review
 
 - **Verified** on the finished tree: typecheck, lint (0 errors, the same 12 warnings), docs, api and arch
-  checks; unit 2988, integration 245, components 482; `npm run test:db` 97 on PostgreSQL 17.12; Playwright
+  checks; unit 2999, integration 245, components 485; `npm run test:db` 98 on PostgreSQL 17.12; Playwright
   31; `next build`. T1 to T9 and the 155 mutations are in the claim.
 - **Found on the way:** eight suites, not seven, were authorized by the outage fallback. Pet writes and
   uploads told an administrator "Unauthorized" in an outage. The library accepted four spellings of one
   cookie. All fixed here.
+- **Five review rounds.** The worst find: a `NEXT_PUBLIC_APP_URL` without `https://` would have stopped every
+  sign-in. The last two rounds found no correctness bug.
 - **Changed from the plan:** the sealed-cookie code is deleted now, not in step 5.
 - **Not done, on purpose:** four admin screens that stay silent when a call fails, which are older than
   this (`tasks/open/`); password reset (step 4); dropping `users.passwordHash` (step 5).
