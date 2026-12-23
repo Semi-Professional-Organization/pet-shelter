@@ -1,6 +1,6 @@
 # Remove the Google Form settings: #265, and what the volunteers family waits on (2026-12-23)
 
-**Branch:** `chore/remove-volunteer-google-form-265` · plan only, nothing built · lane GRAVE, because two
+**Branch:** `chore/remove-volunteer-google-form-265` · plan approved 2026-12-24, nothing built · lane GRAVE, because two
 production columns are dropped · kill conditions: `tasks/open/CLAIM-remove-volunteer-google-form-columns.md`
 
 **Verdict:** #265 is real and is the only volunteer issue an agent can build. It cannot start until PR #473
@@ -225,7 +225,7 @@ END $$;
 |---|---|---|
 | #473, volunteer form | ten files | #473, always |
 | `fix/admin-console-family-189` (#433), nothing committed yet | the Settings form, its load and save | them: it guards payment codes. I delete one section afterwards |
-| #490, fields and labels | Settings form section 4, `admin/layout.tsx`, `AdminShell.tsx` | them if ready: I delete lines they restyle |
+| #490, fields and labels | Settings form section 4, `admin/layout.tsx`, `AdminShell.tsx` | merged on 2026-12-24 |
 | #496, database errors | `settings.ts`, `settingsRepository.ts`, other lines | either |
 | #493, bulletins | `schema.prisma` and `settingsAndContent.postgres.test.ts`, other lines | either |
 | #491, outage | `persistenceMode.ts`, not the settings reads | no overlap in files |
@@ -250,7 +250,10 @@ END $$;
 **A suggestion, not planned:** once the coordinator has named the schedule, an agent could write #331's
 recovery steps and a dry run with made-up entries. #468 becomes a small code change once there is an address.
 
-## Questions for the owner
+## Questions for the owner, answered on 2026-12-24
+
+The owner agreed with every recommendation below. That approves the build once #473 is live, in a fresh thread.
+It does not approve the merge of the code, or anything run on production: each is asked for when it is due.
 
 1. **When may the build start?** Recommended: after #473 is merged and seen live, as #265 says. Going earlier
    means rebuilding on ten files that #473 changes, for no gain.

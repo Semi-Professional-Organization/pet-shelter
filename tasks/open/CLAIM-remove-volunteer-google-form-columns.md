@@ -1,6 +1,6 @@
 # Remove the Google Form links and their two columns (#265), claim and kill conditions
 
-**Status:** planned, waiting for the owner · opened 2026-12-23 · session 9c28df64-5c1f-4fd7-b87b-f89693e7eff0
+**Status:** plan approved by the owner on 2026-12-24, waiting for #473 to be live · opened 2026-12-23 · session 9c28df64-5c1f-4fd7-b87b-f89693e7eff0
 
 Branch `chore/remove-volunteer-google-form-265`. Lane GRAVE: the last step drops two production columns.
 The plan, the draft SQL and the owner's questions are in `tasks/todo.md`, stream "Remove the Google Form
