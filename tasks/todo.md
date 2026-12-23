@@ -1,6 +1,6 @@
 # Public pet pages, second round: #423, #424, #426, #427, #428, #430 (2026-12-23)
 
-**Branch:** `fix/public-pet-pages-186` · family #186 · **Status: approved by the owner on 2026-12-23, not started. No product code changed.**
+**Branch:** `fix/public-pet-pages-186` · family #186 · **Status: approved by the owner on 2026-12-23. PR 1 is #476; PR 2 follows on `fix/gallery-address-bar-430`.**
 
 Checked at `d4d42e6e` with throwaway tests (deleted), a production build with no database, Chrome and
 Playwright's WebKit 27.2.
@@ -13,7 +13,7 @@ Playwright's WebKit 27.2.
 | #428, 3 points | Fix | Three spellings and a combined tag stay chips; a NULL tag throws at `PetCard.tsx:275`. |
 | #426.1 comma splits a qualified tag | Accept | Real. The owner chose part-by-part reading on 2026-12-23. #428 brings it to the card too. |
 | #426.2 search across word boundaries | Accept | Real ("is a" finds "Disabled"). Only widens a search. |
-| #426.3 NULL tag in Postgres | Fix (test only) | Not observed: needs Postgres, so it first runs in CI. |
+| #426.3 NULL tag in Postgres | New entry | CI observed it: Prisma refuses the row, so one NULL fails the read of every pet. The guard is a migration. |
 | #426.4 plain separators in tests | Fix (test only) | En dash and zero-width space work today; no test holds them. |
 | #426.5 false comment in `PetCard.tsx` | Fix | #428 makes it true. |
 | #426, two unnumbered notes | New entry | "Friendly" preset on new pets; "Ongoing care" for any medical note. Admin and sponsor code. |
@@ -35,11 +35,11 @@ Playwright's WebKit 27.2.
 ## Pull requests
 
 **PR 1, what a card reads from a pet: #423, #428, #426, #424, #427.** ROUTINE. Tiers: #426 T3, others T2.
-- [ ] `PetCard.tsx`: photo from `pet.image`, remembering only a failed source; icons by `petTagKey`;
-      combined tags by `petTagParts`, with a tag that names nothing known shown as typed.
-- [ ] `pet-icons.ts`: the scoop, if chosen. `ceiling:` lines in `petTags.ts`, `adoptionFee.ts`,
+- [x] `PetCard.tsx`: photo from `pet.image`, remembering only a failed source; icons by `petTagKey`;
+      combined tags by `petTagParts`, split only when they name training or every part is known.
+- [x] `pet-icons.ts`: the scoop, as chosen. `ceiling:` lines in `petTags.ts`, `adoptionFee.ts`,
       `PetDetailDialog.tsx`.
-- [ ] Tests first: `PetCard.test.tsx`, `petTags.test.ts`, `adoptionFee.test.ts`, `pets.postgres.test.ts`.
+- [x] Tests first: `PetCard.test.tsx`, `petTags.test.ts`, `adoptionFee.test.ts`, `pets.postgres.test.ts`.
 - Ceiling: about 50 product lines. Out: fee policy, admin form, quiz scoring, sponsor view.
 
 **PR 2, the gallery's address bar and HTML: #430.** ROUTINE, T3.
@@ -60,6 +60,17 @@ Accepted items go to one `tasks/decisions/` entry and `ceiling:` comments. All s
 - Every item marked Accept above is accepted as a stated limit.
 - Ours go before #354, and one comment on #354 may explain the overlap. Merging still needs the owner's word.
 - The work continues in a fresh thread.
+
+## Review of PR 1
+
+- The first Postgres run turned item #426.3 round. The plan expected the mapper to drop a NULL tag; it
+  never gets the row. The test now pins the failure, two comments that said otherwise are corrected,
+  and `tasks/open/one-null-tag-in-the-database-fails-every-catalogue-read.md` holds the rest.
+- The first review pass found that splitting any combined tag with one known part turned "No cats, dogs
+  or kids" into a "no cats" icon and a chip "dogs or kids". The card now shows such a tag as typed.
+- Deliberately not done: a CHECK constraint on `pets.tags` (a production migration, for the owner).
+- Running the unit and integration suites side by side on a busy machine gave 21 timeouts in files
+  this change does not touch. CI ran both clean.
 
 ## Order with other work
 

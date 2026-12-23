@@ -7,7 +7,8 @@
 
 - A comma splits a qualified tag: "House trained, not yet reliable" counts as house trained, on the
   profile, in the quiz and now on the gallery card. It follows from
-  `2026-12-23-combined-pet-tags-are-read-part-by-part.md`.
+  `2026-12-23-combined-pet-tags-are-read-part-by-part.md`. The card splits a tag only when it names
+  training or every part has an icon, so "No cats, dogs or kids" is still shown as typed.
 - A search of several words matches across a tag's word boundaries, so "is a" finds "Disabled". It
   can only widen a search.
 
@@ -33,7 +34,7 @@
 - Two tutorials under `docs/` still show a filtered `getPublicPets`. They teach an early design, and
   their other paths are gone too.
 - The home page's build guard against reading the URL works only while nothing above the page
-  suspends. The comment in `src/app/page.tsx` is where a reader would meet it.
+  suspends. Adding `src/app/loading.tsx`, or a Suspense boundary in the layout, would remove it.
 
 **Reopen when** a visitor or a member of staff is misled by one of these, not because a review finds
 it again.
