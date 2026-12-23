@@ -71,9 +71,11 @@ Accepted items go to one `tasks/decisions/` entry and `ceiling:` comments. All s
 - The second pass found the same fault when the tag also names training. Only the training is now
   taken out. Its lesser points (two spellings, two missing `ceiling:` lines, the decision's wording)
   went in with it.
+- The third pass found six Low points and nothing above. They are in
+  `tasks/open/how-pet-pages-show-tags-has-small-gaps.md`, not fixed, so that no code changed after it.
 - Deliberately not done: a CHECK constraint on `pets.tags` (a production migration, for the owner).
 - Running the unit and integration suites side by side on a busy machine gave 21 timeouts in files
-  this change does not touch. CI ran both clean.
+  this change does not touch. One after the other they pass (3,236 and 291), as in CI.
 
 ## Order with other work
 
