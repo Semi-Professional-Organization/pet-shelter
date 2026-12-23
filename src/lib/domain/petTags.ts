@@ -25,7 +25,8 @@ export function petTagKey(tag: string): string {
  * NULL or non-string element.
  *
  * ceiling: splits on commas and semicolons only, and reads each part alone, so the second half of
- * "Not House-Trained, Leash Trained" counts even if the "not" was meant for both. Same upgrade path.
+ * "Not House-Trained, Leash Trained" counts even if the "not" was meant for both, and "House trained,
+ * not yet reliable" counts as house trained. Same upgrade path.
  */
 export function petTagParts(tag: string): string[] {
   if (typeof tag !== "string") return [];
@@ -41,6 +42,9 @@ export function hasPetTag(tags: readonly string[], names: readonly string[]): bo
 /**
  * Whether a free-text search finds this tag: by the text as typed, or by its key, so "house trained"
  * finds "House-Trained". `needle` is the trimmed, lower-cased query.
+ *
+ * ceiling: a query of several words is looked for across the tag's word boundaries, so "is a" finds
+ * "Disabled". It only widens a search. Upgrade path: match word by word.
  */
 export function petTagMatchesSearch(tag: string, needle: string): boolean {
   if (typeof tag !== "string") return false;

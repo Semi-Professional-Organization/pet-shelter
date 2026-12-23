@@ -44,6 +44,7 @@ export function PetDetailDialog({
 }: PetDetailDialogProps) {
   const { t, isMs } = useLanguage();
   // Only the failure is state: the gallery mounts this with no pet, so a copied source would stick.
+  // ceiling: remembers one failed photo, so with two broken ones each reopening asks for it again.
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   if (!pet) return null;
   const imgSrc = pet.image && pet.image !== failedSrc ? pet.image : FALLBACK_PET_IMAGE;
