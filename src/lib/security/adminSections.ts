@@ -37,6 +37,7 @@ interface AdminSectionDefinition {
 const SECTIONS = [
   { href: "/admin/pets", label: "Pets", permissions: [PERMISSIONS.MANAGE_PETS] },
   { href: "/admin/applications", label: "Applications", permissions: [PERMISSIONS.VIEW_APPLICATIONS] },
+  { href: "/admin/volunteers", label: "Volunteers", permissions: [PERMISSIONS.REVIEW_APPLICATIONS] },
   { href: "/admin/faqs", label: "FAQs", permissions: [PERMISSIONS.MANAGE_CONTENT] },
   { href: "/admin/transparency", label: "Transparency", permissions: [PERMISSIONS.MANAGE_CONTENT] },
   { href: "/admin/donations", label: "Donations", permissions: [PERMISSIONS.RECONCILE_SPONSORSHIPS] },

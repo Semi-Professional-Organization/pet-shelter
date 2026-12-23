@@ -1,40 +1,52 @@
-# What the volunteer form needs before it goes live
+# What the volunteer form needs before and after it goes live
 
-**Status:** open · opened 2026-12-23 · from #263
+**Status:** open · opened 2026-12-23 · from #263, rewritten with #264
 
-#263 stores volunteer applications, tells the staff inbox and deletes them after a month. No page sends
-one until #264 adds the form and the coordinator's list. Before those go live:
+#263 stores volunteer applications, tells the staff inbox and deletes them after a month. #264 adds the
+form, the list at `/admin/volunteers`, the privacy notice and the FAQ text. The form opens to the public
+the moment #264 is live, so the owner decides when it is merged.
 
-1. **One application has to be seen arriving.** Nothing shows that staff email works in production: the
-   mail provider has no verified domain, and whether `SHELTER_NOTIFICATION_EMAIL`, `EMAIL_FROM` and
-   `NEXT_PUBLIC_APP_URL` are set is not recorded. Without the last one, links in emails go to
-   `hopeforstrays.org`, whose certificate had expired on 2026-12-23. The test button in Settings proves
-   little, because it reads its sender from the settings table. A failed alert and a month's silence
-   delete an application nobody read, so send one real application, open the link in the email, and
-   read it with the coordinator's own account.
-2. **The deletion has to be seen running.** Once a deployment that holds `vercel.json` is live, the
-   project's Cron Jobs page in Vercel should list `/api/cron/expired-volunteer-applications`. It runs
-   between 3 and 4am in Malaysia. The free plan keeps logs for one hour and Observability for 12, so on
-   the first day look at the route in Observability before about 3pm: it should show one call and no
-   error. A run that fails is tried again only the next day, and nobody is told. The proof that does not
-   expire comes later: no row in `volunteer_applications` is ever older than 33 days.
-3. **A month can end before the next orientation.** The FAQ puts orientation on the first Saturday, and
-   those are 35 days apart about a third of the time: someone who applies on 2 January 2027 is deleted
-   by 3 February, before the orientation on 6 February. Six weeks would cover every gap. It is one
-   number, `RETENTION_MS` in `src/lib/server/volunteerApplicationRepository.ts`. For the owner.
-4. **The privacy notice.** `/privacy` names no purpose for volunteers' details and no period. To add
-   with the form: "Contacting people who apply to volunteer, and arranging when they can help." and
-   "We remove volunteer applications from our website about one month after we receive them. Emails and
-   backup copies may be kept longer. If you join us, we keep your contact details while you volunteer."
-   The page is in English only, and two law firms' guides say a notice has to be in Malay too.
-5. **Consent for someone under 18.** There is no minimum age. The same guides say Malaysia's Personal
-   Data Protection Regulations 2013, regulation 3(3), need a parent's or guardian's consent; the
-   regulation itself was not read. Beside the form: "Under 18? Please ask your parent or guardian to
-   send this form with their own contact details." On the box: "I am 18 or older, or I am the parent or
-   guardian of the person who wants to volunteer. The shelter may keep these details and contact me
-   about volunteering."
-6. **The FAQ says 13 to 17.** It has to match "no minimum age". The live text is in the database, so it
-   is changed in the FAQ editor as well as in `src/data/faqs.json`.
+**Before the merge, the owner:**
 
-**Settles when:** each point is in the form, the notice, the FAQ or a decision entry, and points
-1 and 2 have been seen to work.
+1. In Vercel's Production settings: `RESEND_API_KEY` is set, `SHELTER_NOTIFICATION_EMAIL` is the address
+   that owns the Resend account, `NEXT_PUBLIC_APP_URL` is the address the site is served from, and
+   `EMAIL_FROM` does not exist. Until a domain is verified, Resend delivers only to the address that
+   owns the account. Whether any of these is set is not recorded. Adoption alerts go to the same
+   address, with applicants' home addresses, and once a domain is verified applicants may see it too:
+   change it to a shelter inbox then (#468).
+2. One morning before 3pm, in Vercel's Observability: `/api/cron/expired-volunteer-applications` shows
+   one call and no error. It runs between 3 and 4am in Malaysia. A run that fails is tried again only
+   the next day, and nobody is told.
+3. Checks the Malay. The merge waits for the consent, under-18 and privacy sentences.
+4. Tells whoever answers the shelter's WhatsApp number that the form is live. The form, its answer and
+   `/privacy` send people there, and that person may have no account that opens the list. They pass on
+   anybody who has waited two weeks or asks to see, correct or remove their details. Act only on a
+   message from the phone number in the application. The list has no editing: to correct an application,
+   delete it and ask the person to send a new one.
+
+**The same day, after the merge, the owner:**
+
+5. Sends one application, opens the link in the email, reads it in the list and deletes it. This is the
+   first proof that staff email works in production: the test button in Settings reads its sender from
+   the settings table, and the other emails do not. If only the email fails, change nothing and open
+   the list by hand. If the form or the list fails, fix it forward. An older build has no list and still
+   deletes.
+6. Copies the new answer to "How do I sign up to volunteer" (`faq-014` in `src/data/faqs.json`) into the
+   FAQ editor, in both languages. The live text is in the database.
+
+**From then on:** the owner opens the list every Monday, email or no email, and answers people within
+two weeks. A failed alert is never sent again. An application whose "Deleted on or after" date is
+some days past means that the daily deletion has stopped.
+
+**Not answered by anybody:**
+
+- Whether orientation is still on the first Saturday and one four-hour shift a month is still asked. The
+  FAQ answer kept both, because nobody has said that they changed.
+- Whether a month is long enough. First Saturdays are 35 days apart about a third of the time: someone
+  who applies on 2 January 2027 is deleted by 3 February, before the orientation on 6 February. Answering
+  people within two weeks and keeping the details of those who are joining covers it. If that is not how
+  it goes, `RETENTION_MS` in `src/lib/server/volunteerApplicationRepository.ts` is the one number.
+- Whether `/privacy` has to be in Malay too, as two law firms' guides say. The page is in English only, and
+  the form's Malay text says so beside the link.
+
+**Settles when:** steps 1 to 6 are done, and the clean-up has been seen to delete an application.

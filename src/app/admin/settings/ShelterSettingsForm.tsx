@@ -4,7 +4,6 @@ import React, { useState, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { shelterSettingsSchema, ShelterSettingsInput } from "@/lib/validations/settings";
-import { isPlaceholderFormUrl } from "@/lib/volunteerFormUrl";
 import { DEFAULT_SHELTER_SETTINGS, useSettingsStore } from "@/lib/client/settingsStore";
 import {
   updateShelterSettings,
@@ -145,7 +144,6 @@ export function ShelterSettingsForm({
   }, [settings, reset, canManageSettings]);
 
   const currentStorageProvider = watch("storageProvider");
-  const watchedVolunteerFormUrl = watch("volunteerFormUrl");
 
   const onSubmit = async (data: ShelterSettingsInput) => {
     setSaveError(null);
@@ -459,7 +457,7 @@ export function ShelterSettingsForm({
               </div>
             </div>
 
-            {/* Volunteer intake (external Google Form) */}
+            {/* Links to the old Google Form; #265 removes them */}
             <div className="space-y-4 border-t border-border pt-4">
               <h2 className="text-sm font-bold uppercase tracking-wider text-foreground border-b border-border pb-1 flex items-center gap-1.5">
                 <ClipboardList className="size-4 text-success-text" />
@@ -467,10 +465,9 @@ export function ShelterSettingsForm({
               </h2>
 
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Volunteer applications are collected in an external Google Form. The
-                public <strong className="text-foreground">Apply to Volunteer</strong> button
-                in the volunteer section of <code className="font-mono">/get-involved</code>{" "}
-                opens the form URL below.
+                Volunteer applications now arrive under{" "}
+                <strong className="text-foreground">Volunteers</strong> in the menu. The public page no
+                longer uses these links.
               </p>
 
               <div className="space-y-1.5">
@@ -487,13 +484,6 @@ export function ShelterSettingsForm({
                 />
                 {errors.volunteerFormUrl && (
                   <p className="text-xs text-destructive">{errors.volunteerFormUrl.message}</p>
-                )}
-                {isPlaceholderFormUrl(watchedVolunteerFormUrl) && !errors.volunteerFormUrl && (
-                  <p className="text-xs text-warning-text flex items-center gap-1.5">
-                    <AlertTriangle className="size-3.5 shrink-0" />
-                    Not configured yet — the public page falls back to the WhatsApp
-                    coordinator until you paste a real form URL.
-                  </p>
                 )}
               </div>
 

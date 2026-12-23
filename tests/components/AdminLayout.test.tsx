@@ -42,6 +42,7 @@ function tabs(): string[] {
 const ALL = [
   "/admin/pets",
   "/admin/applications",
+  "/admin/volunteers",
   "/admin/faqs",
   "/admin/transparency",
   "/admin/donations",
@@ -50,7 +51,13 @@ const ALL = [
   "/admin/settings",
   "/admin/bulletins",
 ];
-const COORDINATOR_TABS = ["/admin/applications", "/admin/donations", "/admin/audit", "/admin/settings"];
+const COORDINATOR_TABS = [
+  "/admin/applications",
+  "/admin/volunteers",
+  "/admin/donations",
+  "/admin/audit",
+  "/admin/settings",
+];
 
 describe("admin nav", () => {
   beforeEach(() => {

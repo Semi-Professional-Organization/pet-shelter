@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { PageHeader, PageShell, Section } from "@/components/layout/Section";
 import { Card, CardContent } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
+import { SHELTER_WHATSAPP_DISPLAY, SHELTER_WHATSAPP_URL } from "@/lib/domain/shelterIdentity";
 
 export const metadata: Metadata = {
   title: "Privacy Notice (PDPA) | Hope for Strays",
@@ -17,7 +18,7 @@ export default function PrivacyPolicyPage() {
       <PageHeader
         width="narrow"
         title="Personal Data Protection & Privacy Notice"
-        subtitle="Last Updated: August 2026 • Hope for Strays"
+        subtitle="Last Updated: December 2026 • Hope for Strays"
         action={
           <Link
             href="/"
@@ -60,6 +61,7 @@ export default function PrivacyPolicyPage() {
                 <li>Assessing adoption and temporary foster care applications for animal welfare and premises safety.</li>
                 <li>Recording donations and sending donation confirmations.</li>
                 <li>Scheduling adoption meet-and-greets, home checks, and veterinary follow-up consultations.</li>
+                <li>Contacting people who apply to volunteer, and arranging when they can help.</li>
               </ul>
             </section>
 
@@ -73,7 +75,10 @@ export default function PrivacyPolicyPage() {
             <section className="space-y-3">
               <h2 className="font-heading text-xl font-bold text-foreground">5. Data Retention & Access Rights</h2>
               <p>
-                Under the PDPA 2010, you have the right to request access to, correct, or limit the processing of your personal data. Data access enquiries can be directed in writing to our Data Protection Officer at <a href="mailto:privacy@hopeforstrays.org" className="font-semibold text-foreground underline">privacy@hopeforstrays.org</a> or via post to No. 18, Jalan SS 2/72, 47300 Petaling Jaya, Selangor.
+                We remove volunteer applications from our website about one month after we receive them. Emails and backup copies may be kept longer. If you join us, we keep your contact details while you volunteer. You can ask us to remove your application sooner.
+              </p>
+              <p>
+                Under the PDPA 2010, you have the right to request access to, correct, or limit the processing of your personal data. Data access enquiries can be sent to us on WhatsApp at <a href={SHELTER_WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-foreground underline">{SHELTER_WHATSAPP_DISPLAY}</a> or by post to No. 18, Jalan SS 2/72, 47300 Petaling Jaya, Selangor.
               </p>
             </section>
           </CardContent>

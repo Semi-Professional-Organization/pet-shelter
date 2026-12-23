@@ -1,3 +1,54 @@
+# The volunteer form and the coordinator's list: #264 (2026-12-23)
+
+**Branch:** `feat/264-volunteer-form` · one PR. The second half of #138, in the family "Volunteers" (#374).
+
+**Scope, fixed before the code:** the form on `/get-involved` in English and Malay, `/admin/volunteers`
+with a delete, the privacy notice, the FAQ answer, the Settings text and the comments this makes false.
+**Ceiling:** no schema change, no schedule, no "contacted" mark, no reply email, no export. The Google
+Form settings and their columns stay for #265. Anything else a review finds goes to `tasks/open/`.
+
+- [x] Plan, attacked by critics, revised with the owner's five answers, attacked once more
+- [x] Tests for the form, the list and the delete
+- [x] Form, list, delete action, section table, page texts
+- [x] Nine deliberate faults, each caught by a test
+- [x] Screens looked at in both languages, at 320 and 1280 pixels
+- [x] CI green on `ce5a00e9`, Postgres and Playwright included
+- [x] Code-review pass: two, the second with nothing above Low
+- [ ] The owner's steps before and after the merge: `tasks/open/volunteer-applications-wait-on-owner-answers.md`
+
+## Review
+
+- The last critic's four points: the list no longer hides rows older than a month, the steps for the owner
+  moved out of the hand-off into the ledger, the person behind the WhatsApp number is now part of those
+  steps, and the FAQ answer lost "13 to 17" and the section that no longer exists. Orientation and the
+  four-hour shift stay in it, because nobody has said that they are wrong.
+- A test found a real fault: where focus went after a delete depended on whether the new list had
+  arrived. It now depends on whether a delete was sent.
+- The site also prints info@hopeforstrays.org, on the same domain as the address that reaches nobody.
+  It is left alone here and listed in #468.
+- **Not run on this machine:** the Postgres test and the send, read and delete journey in Playwright.
+  Building a local database needs a Prisma command that this repository denies to agents. CI runs both.
+- **Review, completion** (Diogenes, on `5db61aba`): accept with reservations, one Medium and four Low.
+- **Review, pass 1** (a fresh agent, on `5db61aba`): one Medium and ten Low. The Medium is the one the
+  completion review and CI also found: the browser journey looked for the page heading while the delete
+  dialog was still closing, found two, and failed, although the delete had worked. Four more readers then
+  took the browser tests, the Malay, accessibility and odd inputs, each checked by a second one.
+- Fixed in one batch, each with a test that fails without it unless said otherwise: the journey waits for
+  the dialog; the dialog closes with the new list, because focus had landed on the old count in three
+  deletes out of three when measured; Send waits for the page's script and says when it is sending; a
+  number such as "03-7876 5432/33" is no link; volunteer deletions stay out of the adoption tab of the
+  audit log; a delete that was not confirmed is no longer called failed; the date reads "on or after",
+  because the nightly deletion can come early on that day; the page refreshes itself every five minutes
+  (no test); keyboard focus on the list's heading is visible (seen in the browser, no test).
+- Refuted and left alone: "butiran hubungan" as wrong Malay, and a pattern for Malaysian numbers only.
+- **Review, pass 2** (a fresh agent, on `ce5a00e9`): seven Low, nothing higher, so the review stopped. They
+  are in `tasks/open/small-points-left-by-the-volunteer-form-review.md`, not fixed here.
+- Out of scope, in `tasks/open/`: the adoption form does not link its errors to its fields.
+- The journey passed on this machine against a temporary store in memory, removed afterwards. That store
+  proves the page and the test, not the database.
+
+---
+
 # Malay pet ages, and where the language choice lives: #49, #123 (2026-12-23)
 
 **Branch:** `fix/malay-pet-ages-49` · second of three pull requests for #187; the plan is in the
@@ -82,6 +133,7 @@ option costs all caching and still serves it English.
 - The match quiz prints sex, size and energy in English on the Malay site.
 - "Meet Our Animals" has three Malay wordings across the hero, navbar, gallery and transparency page.
 
+---
 
 # The raw-session guard reads JavaScript files again (2026-12-23)
 
@@ -2643,7 +2695,7 @@ Mutants are tabulated in the decision entry.
 - Quoted invite codes of 8-15 characters inside prose are not scanned by the guard; that is the
   stated ceiling.
 
-
+---
 
 # Parser fixes from PR #42's review — overflow clamp, `withDerivedAge` type
 
@@ -3144,7 +3196,7 @@ public editor could only damage the visitor's own browser. Now there is a real s
 pages, so the `requirePermission` calls in `src/actions/bulletins.ts` are the only thing standing
 between an anonymous POST and the shelter's public notices. That is where the denial tests point.
 
-
+---
 
 # Donation receipts wait for reconciliation
 

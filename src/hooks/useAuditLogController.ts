@@ -91,7 +91,7 @@ export function useAuditLogController() {
     return logs.filter(
       (log) =>
         log.entity === "AdoptionApplication" ||
-        log.action.includes("APPLICATION") ||
+        (log.action.includes("APPLICATION") && log.entity !== "VolunteerApplication") ||
         log.entity === "Pet"
     );
   }, [logs]);

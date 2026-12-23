@@ -17,6 +17,7 @@
 - Merging any step 4 pull request, SQL on Preview or production, and any Vercel setting stay the owner's.
 - Resend has no verified domain, and on 2026-12-23 the owner was not sure whether they have a domain. Step 4 can be built without one, and staff receive no reset email until one is verified.
 - `EMAIL_FROM`, `SHELTER_NOTIFICATION_EMAIL` and `NEXT_PUBLIC_APP_URL` have to be set in Vercel Production. Without them emails use the defaults in `src/lib/email.ts` and `src/lib/appUrl.ts`. Whether they are set is unknown.
+- The seeded demo accounts have to be suspended in production before any reset email can be sent. Their published passwords are refused there, but a reset link would set a new one.
 - Do not ship step 4 before the owner confirms step 13 of the owner's guide (`scratch/better-auth/owner-guide.md`). The guide says why.
 - The test email button in Settings sends from the settings table's `emailFrom`, and every other email from `EMAIL_FROM` (`src/actions/settings.ts:220`, `src/lib/email.ts:34`). So it can pass while real mail fails, or the other way round. Not filed yet: file it once in `tasks/open/`.
 - Whether step 4 should also close the invited-then-suspended dead end in `tasks/open/staff-account-flows-with-no-way-forward.md`.

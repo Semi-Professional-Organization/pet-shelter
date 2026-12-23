@@ -6,7 +6,6 @@ import {
   Cat,
   CheckCircle2,
   Dog,
-  ExternalLink,
   Hammer,
   MessageCircle,
   Paintbrush,
@@ -24,6 +23,7 @@ import { IconTile } from "@/components/ui/icon-tile";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/providers/LanguageProvider";
+import { VolunteerForm } from "./VolunteerForm";
 
 function WhatsAppLink({ text, label, testId }: { text: string; label: string; testId?: string }) {
   return (
@@ -43,8 +43,9 @@ function WhatsAppLink({ text, label, testId }: { text: string; label: string; te
   );
 }
 
-export function GetInvolvedView({ volunteerFormUrl }: { volunteerFormUrl: string }) {
+export function GetInvolvedView() {
   const { isMs } = useLanguage();
+  const apply = isMs ? "Mohon jadi sukarelawan" : "Apply to volunteer";
 
   return (
     <PageShell>
@@ -65,6 +66,11 @@ export function GetInvolvedView({ volunteerFormUrl }: { volunteerFormUrl: string
               isMs
                 ? "Bantu menjaga kucing dan anjing di santuari kami melalui sesi berkala."
                 : "Help care for the cats and dogs at our sanctuary through regular sessions."
+            }
+            action={
+              <a href="#volunteer-form" className={buttonVariants()}>
+                {apply}
+              </a>
             }
           />
 
@@ -146,49 +152,22 @@ export function GetInvolvedView({ volunteerFormUrl }: { volunteerFormUrl: string
             </div>
           </SectionGroup>
 
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-3">
-              {volunteerFormUrl ? (
-                <a
-                  href={volunteerFormUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-testid="volunteer-apply-cta"
-                  className={cn(buttonVariants(), "gap-2")}
-                >
-                  <ExternalLink className="size-4" aria-hidden="true" />
-                  {isMs
-                    ? "Mohon Jadi Sukarelawan (Google Form)"
-                    : "Apply to Volunteer (Google Form)"}
-                </a>
-              ) : (
-                <p
-                  data-testid="volunteer-form-unconfigured"
-                  className="rounded-card border border-dashed border-border bg-work-panel px-4 py-3 text-sm text-muted-foreground"
-                >
-                  {isMs
-                    ? "Borang permohonan dalam talian kami sedang disediakan. Buat sementara waktu, mesej penyelaras kami melalui WhatsApp."
-                    : "Our online application form is being set up. In the meantime, message our coordinator on WhatsApp."}
-                </p>
-              )}
-
-              <WhatsAppLink
-                text="Hi Hope for Strays, I would like to volunteer."
-                label={
-                  isMs ? "WhatsApp Penyelaras Sukarelawan" : "WhatsApp Volunteer Coordinator"
-                }
-                testId="volunteer-whatsapp-cta"
-              />
-            </div>
-
-            {volunteerFormUrl && (
-              <p className="text-xs text-muted-foreground">
-                {isMs
-                  ? "Umur minimum 18 tahun. Borang dibuka dalam tab baharu dan dihoskan di Google Forms."
-                  : "Minimum age 18. The form opens in a new tab and is hosted on Google Forms."}
-              </p>
-            )}
+          <div id="volunteer-form" className="scroll-mt-24">
+            <Card>
+              <CardHeader>
+                <CardTitle as="h3">{apply}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <VolunteerForm />
+              </CardContent>
+            </Card>
           </div>
+
+          <WhatsAppLink
+            text="Hi Hope for Strays, I would like to volunteer."
+            label={isMs ? "WhatsApp Penyelaras Sukarelawan" : "WhatsApp Volunteer Coordinator"}
+            testId="volunteer-whatsapp-cta"
+          />
         </div>
       </Section>
 

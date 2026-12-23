@@ -32,6 +32,7 @@ vi.mock("@/lib/server/memberStore", async (importOriginal) => ({
 const OPENS: Record<AdminSectionHref, Role[]> = {
   "/admin/pets": [ROLES.SUPER_ADMIN, ROLES.ANIMAL_MANAGER],
   "/admin/applications": [ROLES.SUPER_ADMIN, ROLES.ANIMAL_MANAGER, ROLES.VOLUNTEER_COORDINATOR, ROLES.STAFF],
+  "/admin/volunteers": [ROLES.SUPER_ADMIN, ROLES.VOLUNTEER_COORDINATOR],
   "/admin/faqs": [ROLES.SUPER_ADMIN, ROLES.CONTENT_EDITOR],
   "/admin/transparency": [ROLES.SUPER_ADMIN, ROLES.CONTENT_EDITOR],
   "/admin/donations": [ROLES.SUPER_ADMIN, ROLES.VOLUNTEER_COORDINATOR],
@@ -52,6 +53,7 @@ const ALIASES: [Role, Role | null][] = [
 const PAGES: Record<AdminSectionHref, () => Promise<{ default: () => unknown }>> = {
   "/admin/pets": () => import("@/app/admin/pets/page"),
   "/admin/applications": () => import("@/app/admin/applications/page"),
+  "/admin/volunteers": () => import("@/app/admin/volunteers/page"),
   "/admin/faqs": () => import("@/app/admin/faqs/page"),
   "/admin/transparency": () => import("@/app/admin/transparency/page"),
   "/admin/donations": () => import("@/app/admin/donations/page"),
