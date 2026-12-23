@@ -6,25 +6,39 @@ Problem: moving `verifiedSessionOnly.test.ts` onto the shared file listing dropp
 from what it scans. `tsconfig.json` has `allowJs` on, so a JavaScript file under `src/` that reads
 the raw session would have passed the guard.
 
-- [x] The guard lists `.ts`, `.tsx`, `.js` and `.jsx` under `src/`, with the reason beside the list
-- [x] A case that fails when the list is narrowed while `allowJs` is on
+- [x] The guard lists every kind of module under `src/` (eight extensions), with the reason beside the list
+- [x] A case that runs the same scan over a fixture folder holding one file of each kind
 - [x] Seen failing: a planted `src/lib/*.js` reading `getCurrentSession` passes the guard as it
       stood on main (9 of 9) and fails the fixed one
 - [x] Gates, the PR, the review pass, the status post
 
 ## Review
 
-- **Verified:** typecheck, lint, docs and arch checks, and the unit, integration and component
-  tiers on the finished tree. Totals are in the PR description.
-- **Why the new case reads `tsconfig.json`:** `src/` holds no JavaScript file, so no committed
-  file can show the scan reaches one. The case ties the list to the compiler option instead: it
-  fails if the two extensions go while `allowJs` stays, and says both can go together.
-- **Not done, on purpose:** `.mjs` and `.cjs`. The guard listed neither before, and this puts back
-  what was dropped and no more. The four other loose ends from the same review stay in
-  `tasks/open/the-restored-upload-and-walker-tests-have-loose-ends.md`.
+- **Verified:** typecheck, lint, docs and arch checks. The unit, integration and component tiers
+  passed on the first version (232 files, 4,052 tests). On the corrected tree three full runs each
+  failed one to four unrelated tests on a ten-second hook timeout, with the machine at 100% CPU
+  from other sessions; every failed file passed alone, and so does the guard (10 of 10). CI is
+  the clean run. The timeouts are in
+  `tasks/open/a-suspended-member-test-failed-once-in-a-full-run.md`.
+- **Why a fixture folder:** `src/` holds no JavaScript file, so no committed file there can show
+  the scan reaches one. `tests/fixtures/rawSessionScan/` holds one file of each kind, and the
+  guard runs the same `scan` function over it. Narrowing the list, or dropping it from the call,
+  fails that case; a planted `src/lib/*.mjs` fails the guard itself.
+- **Changed by the review:** the first version put back `.js` and `.jsx` only and pinned the list
+  to `allowJs`. Both were wrong, see the review lines below and
+  `tasks/decisions/2026-12-23-the-raw-session-guard-scans-every-kind-of-module.md`.
+- **Not done, on purpose:** the four other loose ends from the earlier review stay in
+  `tasks/open/the-restored-upload-and-walker-tests-have-loose-ends.md`. The known limit of the
+  fixture is in the decision entry.
 - **Not verified:** the Postgres tier, which this does not touch. No `next build`: one test file
   changed and nothing the build reads.
-- **Review:** REVIEW_LINE
+- **Review, pass 1** (a fresh general-purpose agent, the code-review skill at medium, read
+  `c729325c`): one Medium and four Low. The Medium: the new case compared the list of extensions
+  with itself, so it could not fail if the scan stopped using the list. Fixed with the fixture.
+  The Lows, fixed in the same batch: the comment tied the need to `allowJs`, which governs type
+  checking and not what is served; `.mjs`, `.cjs`, `.mts` and `.cts` were not scanned; the earlier
+  decision entry had become false, now amended by a new one; and this line was a placeholder.
+- **Review, pass 2:** PASS2_LINE
 
 ---
 

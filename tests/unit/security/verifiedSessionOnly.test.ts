@@ -61,14 +61,20 @@ const ALLOWED: Record<string, { references: Partial<Record<RawReader, number>>; 
 };
 
 /**
- * Wider than the shared default on purpose: `tsconfig.json` has `allowJs` on, so a `.js` or `.jsx`
- * file under `src/` is compiled and importable like any other, and a raw session read in one must
- * not escape this guard. `src/` holds none today, which is why the first case below pins the list
- * to the compiler option instead of to a file.
+ * Every kind of module a file under a source folder can be, wider than the shared default on
+ * purpose. The bundler builds and serves a `.js` route or a `.mjs` helper under `src/` exactly as it
+ * does a `.ts` one, whatever the type checker is told, so a raw session read in one must not escape
+ * this guard. `src/` holds only `.ts` and `.tsx` today, which is why the first case below runs the
+ * same scan over a fixture folder that holds one file of each kind.
  */
-const SCANNED_EXTENSIONS = ["ts", "tsx", "js", "jsx"];
+const SCANNED_EXTENSIONS = ["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
 
-const files = repoFiles("src", SCANNED_EXTENSIONS).map((file) => ({ file, text: readRepoFile(file) }));
+/** The one way this file lists and reads a folder. */
+function scan(root: string): { file: string; text: string }[] {
+  return repoFiles(root, SCANNED_EXTENSIONS).map((file) => ({ file, text: readRepoFile(file) }));
+}
+
+const files = scan("src");
 
 /** How often a file names each raw reader, leaving out the ones it does not. */
 function rawReadersIn(text: string): Partial<Record<RawReader, number>> {
@@ -80,11 +86,17 @@ function rawReadersIn(text: string): Partial<Record<RawReader, number>> {
 }
 
 describe("session source for authorization", () => {
-  it("scans JavaScript too while the compiler accepts it under src/", () => {
-    // Fails when someone narrows the list back to TypeScript with `allowJs` still on. If the
-    // option is ever turned off, this case and the two extensions can go together.
-    expect(readRepoFile("tsconfig.json")).toMatch(/"allowJs":\s*true/);
-    expect(SCANNED_EXTENSIONS).toEqual(expect.arrayContaining(["js", "jsx"]));
+  it("sees a raw read in every kind of module, JavaScript included", () => {
+    // ceiling: this proves `scan`, the function the real listing above is built with. It cannot see
+    // `files` being built some other way, because no committed file under src/ is JavaScript.
+    const fixture = scan("tests/fixtures/rawSessionScan");
+    const readers = fixture.filter(({ text }) => Object.keys(rawReadersIn(text)).length > 0).map(({ file }) => file);
+
+    expect(readers.sort()).toEqual(
+      ["cjs", "cts", "js", "jsx", "mjs", "mts", "ts", "tsx"].map((kind) => `tests/fixtures/rawSessionScan/reader.${kind}`)
+    );
+    // The scan read the file that names no reader, and did not report it.
+    expect(fixture.map(({ file }) => file)).toContain("tests/fixtures/rawSessionScan/clean.js");
   });
 
   it("reads the raw session only in the allowed files", () => {
