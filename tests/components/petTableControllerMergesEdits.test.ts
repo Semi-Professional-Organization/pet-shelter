@@ -7,17 +7,20 @@ import type { PetFormInput } from "@/lib/validations/pet";
  * #212, review round 1. The admin table's optimistic row was built by spreading the form over the
  * row, so the form's flat `vaccinated` landed beside a stale nested `medical`. The dialog resets
  * from the nested copy, so reopening the row and saving again wrote the old flag back. The row is
- * now built with the shared `mergePetEdit`.
+ * the server's copy (#335), which the action builds with the shared `mergePetEdit`.
  *
- * The Server Actions are doubled: this is about the row the table shows, not the write.
+ * The Server Actions are doubled, and `updatePet` answers as the real one does: this is about the
+ * row the table shows, not the write.
  */
 vi.mock("@/actions/pets", () => ({
-  createPet: vi.fn().mockResolvedValue({ success: true }),
-  updatePet: vi.fn().mockResolvedValue({ success: true }),
-  toggleArchivePet: vi.fn().mockResolvedValue({ success: true }),
-  updatePetStatus: vi.fn().mockResolvedValue({ success: true }),
+  createPet: vi.fn(),
+  updatePet: vi.fn(),
+  toggleArchivePet: vi.fn(),
+  updatePetStatus: vi.fn(),
 }));
 
+import { updatePet } from "@/actions/pets";
+import { mergePetEdit } from "@/lib/domain/petEdit";
 import { usePetTableController } from "@/hooks/usePetTableController";
 
 const row = (): Pet & { applicationCount: number } => ({
@@ -77,6 +80,9 @@ const dialogForm = (): PetFormInput => ({
 });
 
 async function saveEdit(form: PetFormInput) {
+  const stored: Pet & { applicationCount?: number } = row();
+  delete stored.applicationCount;
+  vi.mocked(updatePet).mockImplementation(async (_id, data) => ({ success: true, data: mergePetEdit(stored, data) }));
   const { result } = renderHook(() => usePetTableController([row()]));
   act(() => result.current.handlers.handleOpenEdit(result.current.state.pets[0]));
   await act(async () => {
@@ -85,7 +91,7 @@ async function saveEdit(form: PetFormInput) {
   return result.current.state.pets.find((p) => p.id === "db-only-pet")!;
 }
 
-describe("usePetTableController's optimistic row after an edit", () => {
+describe("usePetTableController's row after an edit", () => {
   it("carries an unticked medical flag in the nested medical object", async () => {
     const saved = await saveEdit({ ...dialogForm(), vaccinated: false, goodWithCats: false });
 
@@ -94,7 +100,7 @@ describe("usePetTableController's optimistic row after an edit", () => {
     // No flat form keys beside the nested ones for the dialog to disagree with.
     expect(saved).not.toHaveProperty("vaccinated");
     expect(saved).not.toHaveProperty("goodWithCats");
-    // The merge starts from the row, so the table-only count survives it.
+    // The server knows nothing of the table-only count, so the table carries it over.
     expect((saved as Pet & { applicationCount?: number }).applicationCount).toBe(3);
   });
 

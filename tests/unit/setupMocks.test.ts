@@ -367,7 +367,7 @@ describe("STRICT_PERSISTENCE off (default): graceful in-memory fallback", () => 
   });
 
   it("keeps a pet insert working against the memory store", async () => {
-    await expect(insertServerPet(makePet("pet-lenient"), actor)).resolves.toBeUndefined();
+    await expect(insertServerPet(makePet("pet-lenient"), actor)).resolves.toMatchObject({ id: "pet-lenient" });
     expect(getServerPets().some((p) => p.id === "pet-lenient")).toBe(true);
   });
 

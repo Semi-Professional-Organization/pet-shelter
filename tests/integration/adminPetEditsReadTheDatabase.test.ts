@@ -2,17 +2,20 @@ import { describe, it, expect, beforeEach, beforeAll, afterEach, vi } from "vite
 import initialPets from "@/data/pets.json";
 import {
   getPrismaDouble,
+  holdPetRow,
   makeDbPet,
   resetPrismaDouble,
+  type HeldPetRow,
   type PrismaDouble,
 } from "./support/prismaDouble";
 import { signInAs, signInAsAdmin, TEST_ADMIN_ACTOR } from "../setup/authSession";
 import { ROLES } from "@/lib/security/permissions";
-import { getPetById, updatePet, updatePetStatus } from "@/actions/pets";
+import { createPet, getPetById, toggleArchivePet, updatePet, updatePetStatus } from "@/actions/pets";
 import { findServerPetById, findServerPetByIdAsync, updateServerPet } from "@/lib/server/petRepository";
 import { dispatchPetPhotoUpdate } from "@/lib/domain/photoUpdateDispatch";
 import { getAuditLogs } from "@/lib/domain/auditLog";
 import { petFormSchema } from "@/lib/validations/pet";
+import type { Pet } from "@/types/pet";
 
 /**
  * Tier 3a — the admin pet edit and status change start from the database, write with the stored
@@ -90,6 +93,8 @@ const editForm = () => ({
 });
 
 let double: PrismaDouble;
+/** The database's one row, reset to `newerRow()` before each test. */
+let held: HeldPetRow;
 
 beforeAll(async () => {
   double = await getPrismaDouble();
@@ -99,12 +104,8 @@ beforeEach(async () => {
   resetPrismaDouble(double);
   vi.stubEnv("STRICT_PERSISTENCE", "false");
   vi.stubEnv("DATABASE_URL", "postgresql://itest/unreachable");
-  // Postgres's `=`: case-sensitive, and the repository trims before it asks.
-  double.pet.findUnique.mockImplementation(async (args: { where: { id: string } }) =>
-    args.where.id === PET_ID ? newerRow() : null
-  );
-  // One row matched, as for a status write whose row still holds the status it was read with.
-  double.pet.updateMany.mockResolvedValue({ count: 1 });
+  // Matches as Postgres's `=` does: case-sensitive, and the repository trims before it asks.
+  held = holdPetRow(double, newerRow());
   // A module mock, so neither `resetPrismaDouble` nor `restoreAllMocks` clears its calls.
   vi.mocked(dispatchPetPhotoUpdate).mockClear();
   vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -122,10 +123,10 @@ function petUpdateCall() {
   return double.pet.update.mock.calls[0][0] as { where: { id: string }; data: Record<string, unknown> };
 }
 
-/** The single `prisma.pet.updateMany` a status write makes. */
+/** The single `prisma.pet.updateManyAndReturn` a status write makes. */
 function statusWriteCall() {
-  expect(double.pet.updateMany).toHaveBeenCalledTimes(1);
-  return double.pet.updateMany.mock.calls[0][0] as {
+  expect(double.pet.updateManyAndReturn).toHaveBeenCalledTimes(1);
+  return double.pet.updateManyAndReturn.mock.calls[0][0] as {
     where: { id: string; status?: string };
     data: Record<string, unknown>;
   };
@@ -145,7 +146,7 @@ describe("when the mirror and the database disagree", () => {
   it("a status change writes the status, clears rehabilitation fields, and nothing else", async () => {
     const result = await updatePetStatus(PET_ID, "Pending");
 
-    expect(result).toEqual({ success: true });
+    expect(result.success, result.error).toBe(true);
     const { where, data } = statusWriteCall();
     // Conditional on the status it was read with, so a change in between matches no row.
     expect(where).toEqual({ id: PET_ID, status: "Available" });
@@ -168,7 +169,7 @@ describe("when the mirror and the database disagree", () => {
 
     expect(result.success).toBe(true);
     const { where, data } = petUpdateCall();
-    expect(where).toEqual({ id: PET_ID, status: "Available" });
+    expect(where).toEqual({ id: PET_ID, status: "Available", updatedAt: expect.any(Date) });
     expect(data).toMatchObject({
       description: "Submitted by this edit.",
       birthDateIsEstimate: false,
@@ -247,7 +248,7 @@ describe("an id that is not the stored id verbatim", () => {
     const result = await updatePetStatus(id, "Pending");
 
     expect(result).toEqual({ success: false, error: "Pet not found" });
-    expect(double.pet.updateMany).not.toHaveBeenCalled();
+    expect(double.pet.updateManyAndReturn).not.toHaveBeenCalled();
     expect(double.pet.update).not.toHaveBeenCalled();
   });
 
@@ -279,7 +280,7 @@ describe("a write that writes nothing", () => {
     const result = await updatePet(PET_ID, { ...editForm(), status: "Pending" as const });
 
     expect(result).toEqual({ success: false, error: CHANGED_WHILE_SAVING });
-    expect(petUpdateCall().where).toEqual({ id: PET_ID, status: "Available" });
+    expect(petUpdateCall().where).toMatchObject({ id: PET_ID, status: "Available" });
     expect(double.auditLog.create).not.toHaveBeenCalled();
     // The row may still exist, so the mirror keeps the copy as read, without the refused edit.
     expect(findServerPetById(PET_ID)).toMatchObject({
@@ -290,8 +291,8 @@ describe("a write that writes nothing", () => {
 
   it("refuses a status change when the status changed after it was read, and keeps the mirror", async () => {
     // Read as Available; by the write an approval has set Adopted, so `status = 'Available'`
-    // matches no row and `updateMany` reports `count: 0`.
-    double.pet.updateMany.mockResolvedValue({ count: 0 });
+    // matches no row and none comes back.
+    double.pet.updateManyAndReturn.mockResolvedValue([]);
 
     const result = await updatePetStatus(PET_ID, "Pending");
 
@@ -307,11 +308,11 @@ describe("a write that writes nothing", () => {
     // `fromDbPetStatus` passes an unrecognised value through, and the state machine lets staff
     // move it to a canonical one. That used to throw inside the write's `try`, where the outage
     // swallow turned it into a success that wrote nothing.
-    double.pet.findUnique.mockResolvedValue({ ...newerRow(), status: "Rehab" });
+    holdPetRow(double, { ...newerRow(), status: "Rehab" });
 
     const result = await updatePetStatus(PET_ID, "Available");
 
-    expect(result).toEqual({ success: true });
+    expect(result.success, result.error).toBe(true);
     expect(statusWriteCall()).toEqual({
       where: { id: PET_ID },
       data: { status: "Available", rehabStage: null, rehabStageMs: null, rehabProgressPercent: null },
@@ -347,7 +348,7 @@ describe("updateServerPet", () => {
     expect(findServerPetById(PET_ID)?.description).toBe(pet.description);
   });
 
-  it("audits and returns what the database saw, while the mirror keeps its own copy", async () => {
+  it("audits only what it wrote and returns the stored row, while the mirror keeps its own copy", async () => {
     const pet = (await findServerPetByIdAsync(PET_ID))!;
     // Another write on this instance, after `pet` was read: the mirror's description now differs
     // from the baseline's. (The reverse, a mirror older than the baseline, is the same mismatch.)
@@ -357,8 +358,8 @@ describe("updateServerPet", () => {
     const statusOnly = { baseline: pet, columns: "status" as const };
     const stored = await updateServerPet(PET_ID, { ...pet, status: "Pending" }, TEST_ADMIN_ACTOR, {}, statusOnly);
 
-    // The row it was conditional on, with the one column it wrote.
-    expect(stored).toMatchObject({ status: "Pending", description: pet.description });
+    // The row as stored, which holds the newer write (#335).
+    expect(stored).toMatchObject({ status: "Pending", description: "Newer, from this instance." });
     // The permanent audit row records only the change this write made: the status, and since #208
     // the rehabilitation fields `newerRow()` carries on an animal that is not under care, which a
     // status that is not rehabilitation clears.
@@ -379,7 +380,7 @@ describe("updateServerPet", () => {
     await expect(
       updateServerPet(PET_ID, pet, TEST_ADMIN_ACTOR, { updates: true }, { baseline: pet, columns: "status" })
     ).rejects.toThrow(/status-only write cannot replace history/);
-    expect(double.pet.updateMany).not.toHaveBeenCalled();
+    expect(double.pet.updateManyAndReturn).not.toHaveBeenCalled();
   });
 });
 
@@ -395,7 +396,7 @@ describe("when the database cannot be read", () => {
     expect(edit.success).toBe(false);
     expect(edit.error).toMatch(/Could not read pet/);
     expect(double.pet.update).not.toHaveBeenCalled();
-    expect(double.pet.updateMany).not.toHaveBeenCalled();
+    expect(double.pet.updateManyAndReturn).not.toHaveBeenCalled();
     expect(findServerPetById(PET_ID)?.status).toBe("Available");
   });
 });
@@ -417,7 +418,7 @@ describe("a fault in mapping the row that was read", () => {
 
     expect(result.success).toBe(false);
     expect(result.error).not.toMatch(/Could not read pet/);
-    expect(double.pet.updateMany).not.toHaveBeenCalled();
+    expect(double.pet.updateManyAndReturn).not.toHaveBeenCalled();
   });
 });
 
@@ -479,18 +480,18 @@ describe("a screen that was already stale when the admin acted (#291)", () => {
   const adopted = () => ({ ...newerRow(), status: "Adopted" as const, rehabStage: null, rehabStageMs: null, rehabProgressPercent: null });
 
   it("refuses a status change from a table that still showed Available, and writes nothing", async () => {
-    double.pet.findUnique.mockResolvedValue(adopted());
+    holdPetRow(double, adopted());
 
     const result = await updatePetStatus(PET_ID, "Available", { status: "Available" });
 
     expect(result.success).toBe(false);
     expect(result.error).toMatch(/changed to Adopted since your screen loaded it/);
-    expect(double.pet.updateMany).not.toHaveBeenCalled();
+    expect(double.pet.updateManyAndReturn).not.toHaveBeenCalled();
     expect(getAuditLogs(5).filter((e) => e.action === "PET_UPDATED")).toEqual([]);
   });
 
   it("refuses an edit from a form opened before the approval, and writes nothing", async () => {
-    double.pet.findUnique.mockResolvedValue(adopted());
+    holdPetRow(double, adopted());
 
     const result = await updatePet(PET_ID, editForm(), undefined, { status: "Available" });
 
@@ -501,22 +502,22 @@ describe("a screen that was already stale when the admin acted (#291)", () => {
   });
 
   it("accepts a screen that showed the stored status, the legacy spelling included", async () => {
-    double.pet.findUnique.mockResolvedValue({ ...newerRow(), status: "In_Rehabilitation" });
+    holdPetRow(double, { ...newerRow(), status: "In_Rehabilitation" });
 
     const result = await updatePetStatus(PET_ID, "Available", { status: "Rehabilitation" });
 
-    expect(result).toEqual({ success: true });
+    expect(result.success, result.error).toBe(true);
     expect(statusWriteCall().where).toEqual({ id: PET_ID, status: "In_Rehabilitation" });
   });
 });
 
 describe("a status change out of rehabilitation (#208)", () => {
   it("clears the rehabilitation fields in the write and the mirror, and the pet then passes the form", async () => {
-    double.pet.findUnique.mockResolvedValue({ ...newerRow(), status: "In_Rehabilitation" });
+    holdPetRow(double, { ...newerRow(), status: "In_Rehabilitation" });
 
     const result = await updatePetStatus(PET_ID, "Available", { status: "In Rehabilitation" });
 
-    expect(result).toEqual({ success: true });
+    expect(result.success, result.error).toBe(true);
     expect(statusWriteCall().data).toEqual({ status: "Available", rehabStage: null, rehabStageMs: null, rehabProgressPercent: null });
     const mirrored = findServerPetById(PET_ID)!;
     expect(mirrored).toMatchObject({ status: "Available" });
@@ -535,7 +536,7 @@ describe("a status change out of rehabilitation (#208)", () => {
   it("leaves the rehabilitation columns alone on a move into rehabilitation", async () => {
     const result = await updatePetStatus(PET_ID, "In Rehabilitation", { status: "Available" });
 
-    expect(result).toEqual({ success: true });
+    expect(result.success, result.error).toBe(true);
     expect(statusWriteCall().data).toEqual({ status: "In_Rehabilitation" });
   });
 });
@@ -544,7 +545,7 @@ describe("an edit from a stale row of an archived animal (#306, #305)", () => {
   const archivedAt = new Date("2026-11-01T10:20:30.456Z");
 
   it("leaves the animal archived whatever archive state the payload carries", async () => {
-    double.pet.findUnique.mockResolvedValue({ ...newerRow(), isArchived: true, deletedAt: archivedAt });
+    holdPetRow(double, { ...newerRow(), isArchived: true, deletedAt: archivedAt });
     // What a dialog built from a pre-archive copy of the row used to submit, and what an untrusted
     // caller can still send: a consistent "not archived" pair, then a lone flag, then a bad date.
     for (const pair of [{ isArchived: false, deletedAt: null }, { isArchived: false }, { deletedAt: "not a date" }]) {
@@ -557,5 +558,146 @@ describe("an edit from a stale row of an archived animal (#306, #305)", () => {
       expect(data).not.toHaveProperty("deletedAt");
       expect(result.data?.isArchived).toBe(true);
     }
+  });
+});
+
+describe("two admins editing one animal (#335)", () => {
+  const CHANGED_SINCE_OPENED =
+    "This animal was changed after you opened this form. Nothing was saved. Copy what you need, then close the form and open it again.";
+
+  /** The animal as an admin's table shows it: the server's copy, read when their page loaded. */
+  const screenCopy = async () => (await findServerPetByIdAsync(PET_ID))!;
+
+  /** What the edit form sends to say which copy it was opened from. */
+  const openedWith = (pet: Pet) => ({ status: pet.status, updatedAt: pet.updatedAt ?? null });
+
+  it("refuses the second edit from one starting copy, and keeps the first's field", async () => {
+    const shared = await screenCopy();
+
+    const first = await updatePet(PET_ID, { ...editForm(), description: "Typed by A." }, undefined, openedWith(shared));
+    const second = await updatePet(PET_ID, { ...editForm(), rescueStory: "Typed by B." }, undefined, openedWith(shared));
+
+    expect(first.success, first.error).toBe(true);
+    expect(second).toMatchObject({ success: false, error: CHANGED_SINCE_OPENED });
+    expect(held.read()).toMatchObject({ description: "Typed by A.", rescueStory: "Submitted rescue story." });
+    // The refusal carries the stored animal, so B's row and next form start from A's edit.
+    expect(second.current).toMatchObject({ description: "Typed by A.", updatedAt: first.data!.updatedAt });
+  });
+
+  it("refuses an edit from a form opened before an approval, naming the version and not the status", async () => {
+    const shared = await screenCopy();
+    held.write({ status: "Adopted" });
+
+    const result = await updatePet(PET_ID, editForm(), undefined, openedWith(shared));
+
+    expect(result).toMatchObject({ success: false, error: CHANGED_SINCE_OPENED, current: { status: "Adopted" } });
+    expect(held.read().status).toBe("Adopted");
+  });
+
+  it("gives a status change's row another admin's newer text, so the next edit does not erase it", async () => {
+    await screenCopy();
+    // B saves on another instance. A's row, loaded before that, still holds the old text.
+    held.write({ description: "Typed by B." });
+
+    const moved = await updatePetStatus(PET_ID, "Pending", { status: "Available" });
+
+    // The new version beside the old text would let A's next edit put the old text back.
+    expect(moved.data).toMatchObject({ status: "Pending", description: "Typed by B." });
+    expect(moved.data!.updatedAt).toBe(new Date(held.read().updatedAt!).toISOString());
+  });
+
+  it("reports the row a write landed on even when it changed after this write's own read", async () => {
+    const pet = await screenCopy();
+    held.write({ description: "Typed by B, between the read and the write." });
+
+    const stored = await updateServerPet(PET_ID, { ...pet, status: "Pending" }, TEST_ADMIN_ACTOR, {}, {
+      baseline: pet,
+      columns: "status",
+    });
+
+    expect(stored).toMatchObject({ status: "Pending", description: "Typed by B, between the read and the write." });
+    // The permanent audit row still claims only what this write changed, and no version.
+    const { before, after } = getAuditLogs(1)[0].details as Record<string, Record<string, unknown>>;
+    expect(after.description).toBe(before.description);
+    expect(before).not.toHaveProperty("updatedAt");
+    expect(after).not.toHaveProperty("updatedAt");
+  });
+
+  /** B saves right after the next read, so the write that follows meets a row changed since. */
+  const saveAfterTheNextRead = () =>
+    double.pet.findUnique.mockImplementationOnce(async () => {
+      const read = { ...held.read() };
+      held.write({ description: "Typed by B, between the read and the write." });
+      return read;
+    });
+
+  it("returns the row an archive landed on, another admin's newer text included", async () => {
+    saveAfterTheNextRead();
+
+    const archived = await toggleArchivePet(PET_ID, true);
+
+    expect(archived.data).toMatchObject({
+      isArchived: true,
+      description: "Typed by B, between the read and the write.",
+      updatedAt: new Date(held.read().updatedAt!).toISOString(),
+    });
+  });
+
+  it("refuses an edit when anything was saved between its read and its write", async () => {
+    const shared = await screenCopy();
+    saveAfterTheNextRead();
+
+    const result = await updatePet(PET_ID, editForm(), undefined, openedWith(shared));
+
+    expect(result).toMatchObject({ success: false, error: CHANGED_WHILE_SAVING });
+    expect(held.read().description).toBe("Typed by B, between the read and the write.");
+  });
+
+  it("accepts an admin's own next edit after an edit, a status change, an archive and a restore", async () => {
+    let row = await screenCopy();
+    const edit = async (description: string) => {
+      const result = await updatePet(PET_ID, { ...editForm(), status: row.status, description }, undefined, openedWith(row));
+      expect(result.success, `${description}: ${result.error}`).toBe(true);
+      return result.data!;
+    };
+
+    row = await edit("Saved first.");
+    row = await edit("After an edit.");
+    row = (await updatePetStatus(PET_ID, "Pending", { status: row.status })).data!;
+    row = await edit("After a status change.");
+    row = (await toggleArchivePet(PET_ID, true)).data!;
+    expect(row.isArchived).toBe(true);
+    row = await edit("After an archive.");
+    row = (await toggleArchivePet(PET_ID, false)).data!;
+    row = await edit("After a restore.");
+
+    expect(held.read()).toMatchObject({ description: "After a restore.", status: "Pending", isArchived: false });
+  });
+
+  it("returns a new animal with its version, so its first edit is accepted", async () => {
+    const stored = new Date("2026-12-02T09:00:00.123Z");
+    double.pet.create.mockImplementation(async ({ data }: { data: object }) => ({ ...data, updatedAt: stored }));
+
+    const created = await createPet(editForm());
+
+    expect(created.data?.updatedAt).toBe("2026-12-02T09:00:00.123Z");
+  });
+
+  // A page open during the deploy sends no `updatedAt` key. A page that showed the bundled animals
+  // in an outage had no version to send, and says so with `null`.
+  it("does not check a caller that sends no version, and refuses one that had none", async () => {
+    const without = await updatePet(PET_ID, editForm(), undefined, { status: "Available" });
+    const hadNone = await updatePet(PET_ID, editForm(), undefined, { status: "Available", updatedAt: null });
+
+    expect(without.success, without.error).toBe(true);
+    expect(hadNone).toMatchObject({ success: false, error: CHANGED_SINCE_OPENED });
+  });
+
+  it("returns the stored animal with a refused stale status change", async () => {
+    held.write({ status: "Adopted", description: "Typed by B." });
+
+    const result = await updatePetStatus(PET_ID, "Available", { status: "Available" });
+
+    expect(result).toMatchObject({ success: false, current: { status: "Adopted", description: "Typed by B." } });
   });
 });

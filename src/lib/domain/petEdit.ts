@@ -5,9 +5,9 @@ import { withDerivedAge } from "@/lib/domain/petAge";
 /**
  * How an admin pet form becomes a stored `Pet`: one rule for an edit and one for a new record.
  *
- * Both the admin table's row (`src/hooks/usePetTableController.ts`) and the Server Actions
- * (`updatePet` / `createPet` in `src/actions/pets.ts`) build their pet here. Each used to hold its
- * own copy, and the copies drifted: the browser's never copied the gallery or the donation QR, and
+ * The Server Actions (`updatePet` / `createPet` in `src/actions/pets.ts`) and the admin table's
+ * optimistic new row (`src/hooks/usePetTableController.ts`) build their pet here; the table takes
+ * an edited row from the server's answer (#335). Each used to hold its own copy, and the copies drifted: the browser's never copied the gallery or the donation QR, and
  * the server wrote its schema's defaults over stored values for every key a caller left out (#212).
  *
  * The edit rule: **an absent key keeps what is stored, and an edit never invents a default.** A
@@ -33,12 +33,24 @@ import { withDerivedAge } from "@/lib/domain/petAge";
  */
 
 /**
+ * An edit that was not confirmed as saved, with a message written for the form that sent it.
+ * `PetFormDialog` shows that message and stays open, so the typed text is not lost (#335). Any
+ * other error shows the form's own sentence instead: its text was not written for staff.
+ */
+export class PetEditRefusedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "PetEditRefusedError";
+  }
+}
+
+/**
  * The pet with a new status. A status that is not rehabilitation clears the rehabilitation
  * fields, which `petFormSchema` refuses off that status: a status change used to keep them, and
  * the edit form then failed validation on fields it hides (#208). The server's status write, the
  * admin table's row both change a status through this, so the two agree.
  */
-export function withStatus(pet: Pet, status: Pet["status"]): Pet {
+export function withStatus<T extends Pet>(pet: T, status: Pet["status"]): T {
   if (isRehabilitationStatus(status)) return { ...pet, status };
   return {
     ...pet,

@@ -171,11 +171,34 @@ async function readPetForEdit(id: string): Promise<Pet | null> {
 }
 
 /**
- * The status the admin's table or form showed when the change was made, sent back so the server
- * can tell a stale screen from a current one (#291). Optional for other callers; the admin table
- * always sends it.
+ * What the admin's table or form showed when the change was made, sent back so the server can tell
+ * a stale screen from a current one. Optional for other callers; the admin table always sends it.
+ *
+ * `status` is compared by every write that takes this (#291). `updatedAt` is the version an edit
+ * form opened with, compared by `updatePet` only (#335). `null` says the animal had none, as the
+ * bundled animals an outage shows; leaving the key out, as a page loaded before this check
+ * existed does, skips the version check.
  */
-export type ExpectedPetState = { status: Pet["status"] };
+export type ExpectedPetState = { status: Pet["status"]; updatedAt?: string | null };
+
+/**
+ * An admin write's answer. `data` is the animal as stored after the write, version included, and
+ * `current` the animal as stored now, sent with a refusal because the screen was stale: the table's
+ * row takes either whole, or the admin's next edit would start from an old copy.
+ */
+export type PetWriteResult =
+  | { success: true; data: Pet; error?: undefined; current?: undefined }
+  | { success: false; error: string; data?: undefined; current?: Pet };
+
+/** A refused edit: somebody saved the animal after this form opened (#335). */
+const PET_CHANGED_SINCE_OPENED =
+  "This animal was changed after you opened this form. Nothing was saved. Copy what you need, then close the form and open it again.";
+
+/** Whether an edit form opened from an older copy of the animal than the one stored now. */
+function openedFromOldCopy(existing: Pet, expected: ExpectedPetState | undefined): boolean {
+  if (!expected || expected.updatedAt === undefined || !existing.updatedAt) return false;
+  return expected.updatedAt !== existing.updatedAt;
+}
 
 /**
  * Why a write from a stale screen is refused, or `null` when the screen was current.
@@ -194,7 +217,7 @@ function staleScreenError(existing: Pet, expected: ExpectedPetState | undefined)
 
 export async function createPet(
   data: PetFormInput
-): Promise<{ success: boolean; data?: Pet; error?: string }> {
+): Promise<PetWriteResult> {
   try {
     const actor = await getAdminActorOrThrow();
     const validated = petFormSchema.parse(data);
@@ -206,13 +229,13 @@ export async function createPet(
     // which two creates in one millisecond shared, and the insert then refused (#297).
     const newPet = buildNewPet(`pet-${crypto.randomUUID()}`, validated);
 
-    await insertServerPet(newPet, actor);
+    const stored = await insertServerPet(newPet, actor);
 
     revalidatePath("/pets");
     revalidatePath("/admin/pets");
     revalidatePath("/");
 
-    return { success: true, data: newPet };
+    return { success: true, data: stored };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Failed to create pet record";
     return { success: false, error: msg };
@@ -237,7 +260,7 @@ export async function updatePet(
   data: PetFormInput,
   notification?: PhotoNotificationOptions,
   expected?: ExpectedPetState
-): Promise<{ success: boolean; data?: Pet; error?: string }> {
+): Promise<PetWriteResult> {
   try {
     const actor = await getAdminActorOrThrow();
     // `petEditSchema`, not `petFormSchema`: the same rules with no defaults, so a key the caller
@@ -251,9 +274,14 @@ export async function updatePet(
       return { success: false, error: "Pet not found" };
     }
 
+    // The form submits every field, so saving it over a newer copy would put old values back
+    // (#335). Checked first: an approval also moves the version, and this message fits a form.
+    if (openedFromOldCopy(existing, expected)) {
+      return { success: false, error: PET_CHANGED_SINCE_OPENED, current: existing };
+    }
     // A form opened before an approval must not write its old status over Adopted (#291).
     const stale = staleScreenError(existing, expected);
-    if (stale) return { success: false, error: stale };
+    if (stale) return { success: false, error: stale, current: existing };
 
     // Saving needs only MANAGE_PETS; mailing supporters needs SEND_SHELTER_EMAIL as well (#274).
     // Without it the option is ignored whole, not refused, so the save still goes through.
@@ -300,7 +328,7 @@ export async function updatePet(
       baseline: existing,
     });
     if (!stored) {
-      // As in `updatePetStatus`: deleted, or its status changed, between the read and the write.
+      // Deleted, or changed in any way, between the read and the write.
       return { success: false, error: PET_CHANGED_WHILE_SAVING };
     }
 
@@ -343,14 +371,14 @@ export async function updatePet(
 export async function toggleArchivePet(
   id: string,
   archive: boolean
-): Promise<{ success: boolean; error?: string }> {
+): Promise<PetWriteResult> {
   try {
     const actor = await getAdminActorOrThrow();
     // Read as the edits read: from the database, refused in an outage, and by the stored id
     // verbatim, so a padded or miscased id is "not found" rather than archived by another (#292).
     const existing = await readPetForEdit(id);
-    const ok = existing ? await archiveServerPet(existing, archive, actor) : false;
-    if (!ok) {
+    const stored = existing ? await archiveServerPet(existing, archive, actor) : null;
+    if (!stored) {
       return { success: false, error: "Pet not found" };
     }
 
@@ -359,7 +387,7 @@ export async function toggleArchivePet(
     revalidatePath("/admin/pets");
     revalidatePath("/");
 
-    return { success: true };
+    return { success: true, data: stored };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Failed to archive pet";
     return { success: false, error: msg };
@@ -369,7 +397,7 @@ export async function toggleArchivePet(
 /**
  * Soft delete (archive) pet
  */
-export async function deletePet(id: string): Promise<{ success: boolean; error?: string }> {
+export async function deletePet(id: string): Promise<PetWriteResult> {
   return toggleArchivePet(id, true);
 }
 
@@ -377,7 +405,7 @@ export async function updatePetStatus(
   id: string,
   status: Pet["status"],
   expected?: ExpectedPetState
-): Promise<{ success: boolean; error?: string }> {
+): Promise<PetWriteResult> {
   try {
     const actor = await getAdminActorOrThrow();
     const existing = await readPetForEdit(id);
@@ -387,7 +415,7 @@ export async function updatePetStatus(
 
     // A table that showed Available when an approval had already set Adopted (#291).
     const stale = staleScreenError(existing, expected);
-    if (stale) return { success: false, error: stale };
+    if (stale) return { success: false, error: stale, current: existing };
 
     // A status change replaces no history. It writes the status column, and clears the
     // rehabilitation fields when the new status is not rehabilitation (#208).
@@ -407,7 +435,7 @@ export async function updatePetStatus(
     revalidatePath("/admin/pets");
     revalidatePath("/");
 
-    return { success: true };
+    return { success: true, data: stored };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Failed to update pet status";
     return { success: false, error: msg };

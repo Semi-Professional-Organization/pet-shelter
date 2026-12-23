@@ -20,6 +20,7 @@ import {
   mapDbPetToPet,
   assertKnownPetStatus,
   toDbPetStatus,
+  versionOf,
   type PetHistoryReplacement,
 } from "./petMappers";
 import { registerStateReset } from "@/lib/stateResets";
@@ -323,22 +324,26 @@ export function markCachedPetAdopted(petId: string, petName: string): Pet | null
   return adopted;
 }
 
-export async function insertServerPet(newPet: Pet, actor: SessionUser): Promise<void> {
+/** Stores a new animal and returns it with the version the database gave it. */
+export async function insertServerPet(newPet: Pet, actor: SessionUser): Promise<Pet> {
   // Before the `try`: `handlePersistenceError` would swallow the refusal outside strict mode and
   // the mirror would take the pet anyway.
   assertKnownPetStatus(newPet.status);
   // DB first: a refused write must not leave the mirror ahead of the database.
+  let updatedAt: string | undefined;
   try {
-    await prisma.pet.create({
+    const row = await prisma.pet.create({
       data: buildPetCreatePayload(newPet),
     });
+    updatedAt = versionOf(row);
   } catch (err) {
     // Refused with a database configured, so the admin table never adopts an id the database did
     // not store. A unique violation rethrows in every mode (see persistenceMode).
     failWrite("Prisma pet creation", newPet.id, err);
   }
 
-  serverPets = [newPet, ...serverPets.filter((p) => p.id !== newPet.id)];
+  const stored: Pet = { ...newPet, updatedAt };
+  serverPets = [stored, ...serverPets.filter((p) => p.id !== newPet.id)];
 
   recordAuditLog({
     actorId: actor.id,
@@ -349,6 +354,8 @@ export async function insertServerPet(newPet: Pet, actor: SessionUser): Promise<
     entityId: newPet.id,
     details: { name: newPet.name, species: newPet.species, status: newPet.status },
   });
+
+  return stored;
 }
 
 /**
@@ -359,10 +366,14 @@ export async function insertServerPet(newPet: Pet, actor: SessionUser): Promise<
  * condition and the stored id all come from it, never from this instance's mirror. `id` must be
  * that stored id verbatim.
  *
- * Both writes match only while the row still holds `baseline`'s status. That guards the window
- * between the caller's read and this write (an approval that set Adopted in between matches no
- * row, and is reported as `null`). What an older admin table showed is checked by the actions,
- * which refuse before calling this when the client's expected status is not `baseline`'s.
+ * Both writes match only while the row still holds `baseline`'s status, and a full edit only while
+ * it also holds `baseline`'s version (#335). That guards the window between the caller's read and
+ * this write: a row changed in between matches nothing, and is reported as `null`. What an older
+ * admin screen showed is checked by the actions, which refuse before calling this.
+ *
+ * The pet returned carries the version the write left, so the caller's next edit can name it. A
+ * status write is not version-checked, so it returns the row it landed on, another admin's newer
+ * text included: a new version beside an older text would let the next edit put that text back.
  *
  * `columns: "status"` writes the status column, and clears the rehabilitation columns when the new
  * status is not rehabilitation (`withStatus`, #208). A full edit writes every column but the archive
@@ -400,23 +411,25 @@ export async function updateServerPet(
   const expectedStatus = isKnownPetStatus(previous.status) ? toDbPetStatus(previous.status) : undefined;
   // Both writes match only while the row still holds the status the transition was checked
   // against, so an approval landing between the caller's read and this write is not overwritten.
-  // An archive cannot be overwritten either way: no edit writes the archive pair.
-  // ceiling: status is the only column guarded, so two admins editing other columns of one animal
-  // is last-write-wins. Upgrade path: match on an `updatedAt` version every client write adopts —
-  // tasks/open/two-admins-editing-one-pet-is-last-write-wins.md.
   const where = { id: storedId, ...(expectedStatus ? { status: expectedStatus } : {}) };
+  // An edit writes every column, so it also matches on the version. A status write does not: it
+  // writes only its own columns, and is not refused for somebody else's edit.
+  // ceiling: the version is a clock to the millisecond, so two saves in the same one look alike.
+  // With no database a row has no version and nothing is checked. Upgrade path: a counter column.
+  const editWhere = previous.updatedAt ? { ...where, updatedAt: new Date(previous.updatedAt) } : where;
 
   // A status write's result: the baseline with the new status, rehabilitation fields cleared off a
   // rehabilitation status. Not the caller's whole object, and not the mirror (see `written` below).
   const statusWritten = withStatus(previous, updated.status);
   const clearsRehabilitation = !isRehabilitationStatus(updated.status);
 
+  let statusRow: DbPetRecord | undefined;
+  let editedVersion: string | undefined;
   try {
     if (columns === "status") {
-      // `updateMany` reports a miss as `count: 0` rather than an error, as
-      // `atomicUpdateApplicationStatus` relies on. The row may well still exist with a newer
+      // A miss is an empty list rather than an error. The row may well still exist with a newer
       // status, so the mirror is left alone.
-      const { count } = await prisma.pet.updateMany({
+      const rows = await prisma.pet.updateManyAndReturn({
         where,
         data: {
           status: toDbPetStatus(updated.status),
@@ -427,29 +440,31 @@ export async function updateServerPet(
             : {}),
         },
       });
-      if (count === 0) {
+      if (rows.length === 0) {
         console.warn(
           `[Database Store] Pet status write matched no row for ${JSON.stringify(storedId)}: deleted or changed since it was read`
         );
         return null;
       }
+      statusRow = rows[0] as unknown as DbPetRecord;
     } else {
       // A collection is cleared and rewritten only when the caller says it is replacing it. The
       // rows carry columns the domain model does not (`createdAt`, `updatedAt`), so a rewrite is
       // never a no-op. `update` with a non-unique filter raises P2025 when nothing matches, and
       // the batch rolls back, so the history deletes do not commit without the row write.
-      await prisma.$transaction([
+      const results = await prisma.$transaction([
         ...(replaceHistory.updates
           ? [prisma.petUpdate.deleteMany({ where: { petId: storedId } })]
           : []),
         ...(replaceHistory.medicalTimeline
           ? [prisma.medicalTimelineEvent.deleteMany({ where: { petId: storedId } })]
           : []),
-        prisma.pet.update({ where, data: buildPetUpdatePayload(updated, replaceHistory) }),
+        prisma.pet.update({ where: editWhere, data: buildPetUpdatePayload(updated, replaceHistory) }),
       ]);
+      editedVersion = versionOf(results.at(-1) as { updatedAt?: Date });
     }
   } catch (err) {
-    // No row matched: deleted, or its status changed, since it was read. Nothing was written, and
+    // No row matched: deleted, or changed, since it was read. Nothing was written, and
     // the caller is told so rather than handed a pet as if it had been. The mirror is left alone,
     // since the row may well still exist. Any other failure is refused with a database configured.
     if (isRecordNotFound(err)) {
@@ -476,7 +491,7 @@ export async function updateServerPet(
       ? updated.medicalTimeline
       : keptFrom.medicalTimeline,
   };
-  // What the database saw, which the returned pet and the permanent audit row report. Reached only
+  // What this write changed, which the permanent audit row reports. Reached only
   // when the write landed, or with no database configured. A status write changed the status (and
   // cleared rehabilitation) on the row it was conditional on, so that is `statusWritten`: not the
   // caller's whole object, and not the mirror, which may hold an older or a newer snapshot than the
@@ -485,16 +500,21 @@ export async function updateServerPet(
     columns === "status"
       ? statusWritten
       : { ...updated, isArchived: previous.isArchived, deletedAt: previous.deletedAt };
-  const stored: Pet = { ...written, id: storedId, ...history };
+  const audited: Pet = { ...written, id: storedId, ...history };
+  // What the caller gets: the row as the write left it, with its version.
+  const stored: Pet = statusRow
+    ? { ...mapDbPetToPet(statusRow), ...history }
+    : { ...audited, updatedAt: editedVersion };
   // The mirror, though, keeps its own current copy under a status write, so a newer write this
-  // instance made since the read is not reverted there.
+  // instance made since the read is not reverted there. It keeps that copy's version with it.
   // `keptFrom` already carries the stored id and, since a status write replaces no history, its
   // own history.
   const mirrored: Pet = columns === "status" ? withStatus(keptFrom, updated.status) : stored;
   serverPets = serverPets.map((p) => (p.id === storedId ? mirrored : p));
 
   const auditedHistory = (pet: Pet): Partial<Pet> => {
-    const { updates, medicalTimeline, ...rest } = pet;
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- a version says nothing about what changed
+    const { updates, medicalTimeline, updatedAt, ...rest } = pet;
     return {
       ...rest,
       ...(replaceHistory.updates ? { updates } : {}),
@@ -511,46 +531,49 @@ export async function updateServerPet(
     entityId: storedId,
     // History appears only when this write replaced it. A collection it did not touch is whatever
     // the mirror held, which can be older than the database, and the audit row is permanent.
-    details: { before: auditedHistory(previous), after: auditedHistory(stored) },
+    details: { before: auditedHistory(previous), after: auditedHistory(audited) },
   });
 
   return stored;
 }
 
 /**
- * Archives or restores the animal the caller read, and reports whether the database wrote it.
+ * Archives or restores the animal the caller read, and returns it as stored, or `null` when the
+ * database wrote nothing.
  *
  * `baseline` is the caller's copy, as for {@link updateServerPet}: the action reads it with
  * `readPetForEdit`, from the database and by the stored id verbatim. This used to look in the
  * mirror first, fall back to a lookup that trims, and write with the caller's raw id, so
  * `" pet-009"` was found, the write raised P2025, the miss was swallowed, and the action reported
  * the animal archived (#292). It now writes the stored id, and a row gone since the read is
- * `false`. Any other failure throws {@link PetWriteFailedError} with a database configured (#204).
+ * `null`. Any other failure throws {@link PetWriteFailedError} with a database configured (#204).
  */
-export async function archiveServerPet(baseline: Pet, archive: boolean, actor: SessionUser): Promise<boolean> {
+export async function archiveServerPet(baseline: Pet, archive: boolean, actor: SessionUser): Promise<Pet | null> {
   const storedId = baseline.id;
 
   // One timestamp for all three representations (column, mirror, audit log) —
   // calling `new Date()` per site can straddle a boundary and disagree.
   const deletedAt = archive ? new Date() : null;
 
+  let row: DbPetRecord | undefined;
   try {
-    await prisma.pet.update({
+    // The whole row back: like a status write, this one is not version-checked.
+    row = (await prisma.pet.update({
       where: { id: storedId },
       data: { isArchived: archive, deletedAt },
-    });
+      include: PET_INCLUDE,
+    })) as unknown as DbPetRecord;
   } catch (err) {
     if (isRecordNotFound(err)) {
       if (isStrictPersistence()) throw err;
       console.warn(`[Database Store] Pet archive matched no row for ${JSON.stringify(storedId)}`);
-      return false;
+      return null;
     }
     failWrite("Prisma pet archive", storedId, err);
   }
 
-  serverPets = serverPets.map((p) =>
-    p.id === storedId ? { ...p, isArchived: archive, deletedAt: deletedAt?.toISOString() ?? null } : p
-  );
+  const archivePair = { isArchived: archive, deletedAt: deletedAt?.toISOString() ?? null };
+  serverPets = serverPets.map((p) => (p.id === storedId ? { ...p, ...archivePair } : p));
 
   recordAuditLog({
     actorId: actor.id,
@@ -559,8 +582,8 @@ export async function archiveServerPet(baseline: Pet, archive: boolean, actor: S
     action: archive ? "PET_ARCHIVED" : "PET_RESTORED",
     entity: "Pet",
     entityId: storedId,
-    details: { petName: baseline.name, isArchived: archive, deletedAt: deletedAt?.toISOString() ?? null },
+    details: { petName: baseline.name, ...archivePair },
   });
 
-  return true;
+  return row ? mapDbPetToPet(row) : { ...baseline, ...archivePair };
 }

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, beforeAll, vi } from "vitest";
 import { inspect } from "node:util";
-import { getPrismaDouble, resetPrismaDouble, type PrismaDouble } from "./support/prismaDouble";
+import { getPrismaDouble, holdPetRow, makeDbPet, resetPrismaDouble, type PrismaDouble } from "./support/prismaDouble";
 
 /**
  * Tier 3a — the audit trail's fire-and-forget write, under `STRICT_PERSISTENCE=true`.
@@ -272,6 +272,7 @@ describe("audit log write flushing", () => {
       const { resetAuditLogs, flushAuditLogWrites } = await import("@/lib/domain/auditLog");
       const { archiveServerPet, findServerPetById } = await import("@/lib/server/petRepository");
       resetAuditLogs();
+      holdPetRow(prismaDouble, makeDbPet({ id: "pet-001" }));
 
       // `pet-001` is a committed fixture, so the mirror holds the baseline the
       // action would have read, without needing a database.
@@ -299,6 +300,7 @@ describe("audit log write flushing", () => {
       const { flushAuditLogWrites } = await import("@/lib/domain/auditLog");
       const { archiveServerPet, findServerPetById } = await import("@/lib/server/petRepository");
       prismaDouble.auditLog.create.mockRejectedValue(new Error("audit insert refused"));
+      holdPetRow(prismaDouble, makeDbPet({ id: "pet-002" }));
 
       await archiveServerPet(findServerPetById("pet-002")!, true, {
         id: "usr-admin-01",

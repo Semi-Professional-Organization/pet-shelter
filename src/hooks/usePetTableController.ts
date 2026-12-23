@@ -3,8 +3,8 @@
 import { useState, useMemo, useRef } from "react";
 import { Pet } from "@/types/pet";
 import { PetFormInput } from "@/lib/validations/pet";
-import type { PhotoNotificationOptions } from "@/actions/pets";
-import { buildNewPet, mergePetEdit, withStatus } from "@/lib/domain/petEdit";
+import type { PetWriteResult, PhotoNotificationOptions } from "@/actions/pets";
+import { buildNewPet, PetEditRefusedError, withStatus } from "@/lib/domain/petEdit";
 import { deleteStoredUpload, droppedStoredUploads } from "@/lib/client/storedUploads";
 import { matchesAdminPetFilters, scopeByArchiveFilter } from "@/lib/presentation/adminPetFilters";
 import { buildPetStatusFilterOptions } from "@/lib/presentation/petStatusPresentation";
@@ -17,8 +17,15 @@ import {
 } from "@/actions/pets";
 import { SortingState } from "@tanstack/react-table";
 
-export function usePetTableController(initialPets: (Pet & { applicationCount?: number })[]) {
-  const [localPets, setLocalPets] = useState<(Pet & { applicationCount?: number })[] | null>(null);
+/** A row of the table: the animal, with the count only `getAdminPets` knows. */
+type TableRow = Pet & { applicationCount?: number };
+
+/** An edit whose answer never arrived: unlike a refusal, the server may have stored it. */
+const EDIT_UNANSWERED =
+  "No answer came back from the server, so this edit may or may not have been saved. Copy what you need, then reload the page to check.";
+
+export function usePetTableController(initialPets: TableRow[]) {
+  const [localPets, setLocalPets] = useState<TableRow[] | null>(null);
   const pets = localPets || initialPets;
 
   const [globalFilter, setGlobalFilter] = useState("");
@@ -66,193 +73,205 @@ export function usePetTableController(initialPets: (Pet & { applicationCount?: n
     return { active: pets.length - archived, archived, all: pets.length };
   }, [pets]);
 
-  // Each row with writes in flight: the last copy of it the server confirmed, and the writes not
-  // yet answered, in the order they were sent. A failed write leaves the row as that confirmed
-  // copy with the others re-applied. Restoring the row its own write was sent from would bring
-  // back an earlier write's unconfirmed change: after a failed status change, the next one is
-  // refused as stale (#291), and that restore showed a status the database never held.
-  // ceiling: a pending write is re-applied to the client's copy, as the optimistic update was, so
-  // a write the server merged differently shows the client's version until a reload.
-  const inFlightRef = useRef(new Map<string, { confirmed: Pet; pending: ((pet: Pet) => Pet)[] }>());
+  // Each row with writes in flight: the last copy of it the server gave, and the writes not yet
+  // answered, in the order they were sent. Every answer that carries the stored animal replaces
+  // that copy whole, version included: the new version beside this table's older text would pass
+  // the server's check on the next edit, and put the older text back (#335). The writes still
+  // pending are then re-applied over it. An answer without one (a failure) leaves the copy as it
+  // was: restoring the row the failed write was sent from would bring back an earlier write's
+  // unconfirmed change, a status the database never held (#291).
+  //
+  // The latest answer is the newest copy, because Next.js sends one client's Server Actions one at
+  // a time. `updatedAt` does not decide it: two servers' clocks can differ.
+  const inFlightRef = useRef(new Map<string, { confirmed: TableRow; pending: ((pet: TableRow) => TableRow)[] }>());
 
-  /** Records a write to `sentFrom`'s row. Call the result once, with whether the server stored it. */
-  const trackWrite = (sentFrom: Pet, apply: (pet: Pet) => Pet) => {
+  // The rows with a write in flight, for the Edit button: such a row is not yet a stored copy, so
+  // a form opened from it would be refused.
+  const [savingIds, setSavingIds] = useState<ReadonlySet<string>>(() => new Set());
+  const setSaving = (id: string, saving: boolean) => {
+    setSavingIds((prev) => {
+      const next = new Set(prev);
+      if (saving) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  };
+
+  /** Puts `row` in the table in place of the copy it has. */
+  const showRow = (row: TableRow) => {
+    setLocalPets((prev) => (prev || pets).map((p) => (p.id === row.id ? row : p)));
+  };
+
+  /**
+   * Records a write to `sentFrom`'s row, which shows `apply` until it is answered. Call the result
+   * once, with the stored animal the answer carried, if any: it shows the row as that leaves it.
+   */
+  const trackWrite = (sentFrom: TableRow, apply: (pet: TableRow) => TableRow) => {
     const rows = inFlightRef.current;
     const entry = rows.get(sentFrom.id) ?? { confirmed: sentFrom, pending: [] };
     rows.set(sentFrom.id, entry);
     entry.pending.push(apply);
-    return (stored: boolean): Pet => {
-      // Once only: a `.catch` after a success that threw must not drop another write's entry.
-      const at = entry.pending.indexOf(apply);
-      if (at >= 0) {
-        entry.pending.splice(at, 1);
-        if (stored) entry.confirmed = apply(entry.confirmed);
+    setSaving(sentFrom.id, true);
+    setLocalPets((prev) => (prev || pets).map((p) => (p.id === sentFrom.id ? apply(p) : p)));
+
+    return (stored?: Pet) => {
+      entry.pending.splice(entry.pending.indexOf(apply), 1);
+      if (stored) entry.confirmed = { ...stored, applicationCount: entry.confirmed.applicationCount };
+      if (entry.pending.length === 0) {
+        rows.delete(sentFrom.id);
+        setSaving(sentFrom.id, false);
       }
-      if (entry.pending.length === 0 && rows.get(sentFrom.id) === entry) rows.delete(sentFrom.id);
-      return entry.pending.reduce((pet, next) => next(pet), entry.confirmed);
+      showRow(entry.pending.reduce((pet, next) => next(pet), entry.confirmed));
     };
   };
 
-  /** The row as the server holds it under the writes still pending, after one was refused. */
-  const showRow = (row: Pet) => {
-    setLocalPets((prev) => (prev || pets).map((p) => (p.id === row.id ? row : p)));
+  /** Shows a status change or an archive at once, sends it, and settles the row with the answer. */
+  const writeRow = (
+    row: TableRow,
+    apply: (pet: TableRow) => TableRow,
+    send: () => Promise<PetWriteResult>,
+    unanswered: string
+  ) => {
+    setStatusError(null);
+    const settle = trackWrite(row, apply);
+    send().then(
+      (res) => {
+        settle(res.success ? res.data : res.current);
+        if (!res.success) setStatusError(res.error);
+      },
+      (err) => {
+        console.warn("Background server pet sync:", err);
+        settle();
+        setStatusError(err instanceof Error ? err.message : unanswered);
+      }
+    );
   };
 
   const handleOpenCreate = () => {
+    setStatusError(null);
     setEditingPet(null);
     setIsFormOpen(true);
   };
 
   const handleOpenEdit = (pet: Pet) => {
+    setStatusError(null);
     setEditingPet(pet);
     setIsFormOpen(true);
   };
 
-  // `PetFormDialog` awaits this and reads a rejection as "nothing was saved", unlocking Save for
-  // another try. So once the row has changed, nothing here may reject, and nothing can: the server
-  // action returns a promise whose failure the rollback handles, and the `setLocalPets` updaters
-  // run at render, not here.
-  const handleFormSubmit = async (
-    data: PetFormInput,
-    notification?: PhotoNotificationOptions
-  ) => {
+  // `PetFormDialog` awaits this and reads a rejection as "keep the form and let them try again".
+  const handleFormSubmit = (data: PetFormInput, notification?: PhotoNotificationOptions) => {
     setStatusError(null);
-    if (editingPet) {
-      const prevPet = pets.find((p) => p.id === editingPet.id);
-      // `mergePetEdit`, the rule the server action uses, not a spread of the
-      // form. A spread put the form's flat `vaccinated`, `goodWithDogs`, ... keys on the row and
-      // left its nested `medical` / `compatibility` stale, and the dialog resets from those, so
-      // reopening the row and saving again wrote the old flags back (#212).
-      // `applicationCount` survives: the merge starts from the row it is given.
-      const apply = (pet: Pet) => mergePetEdit(pet, data);
-      const settle = prevPet ? trackWrite(prevPet, apply) : undefined;
-      setLocalPets((prev) => (prev || pets).map((p) => (p.id === editingPet.id ? apply(p) : p)));
+    return editingPet ? saveEdit(editingPet, data, notification) : addPet(data);
+  };
 
-      const rollback = (errorMessage: string) => {
-        if (settle) showRow(settle(false));
-        setStatusError(errorMessage);
-      };
+  /**
+   * Saves an edit of the animal the form opened with, and waits for the server: it refuses an edit
+   * of a copy that is no longer the stored one, and a form that had already closed would have lost
+   * the typed text (#335). The table shows the edit once it is stored.
+   *
+   * It does not close the form. The dialog closes itself, and knows if this is still its opening.
+   */
+  const saveEdit = async (opened: Pet, data: PetFormInput, notification?: PhotoNotificationOptions) => {
+    // Said on the table as well as in the form, which may have been closed while it was saving.
+    const refuse = (message: string): never => {
+      setStatusError(message);
+      throw new PetEditRefusedError(message);
+    };
+    const settle = trackWrite(pets.find((p) => p.id === opened.id) ?? opened, (pet) => pet);
 
-      // The status the form opened with, so a form opened before an approval cannot write over
-      // Adopted (#291).
-      serverUpdatePet(editingPet.id, data, notification, { status: editingPet.status })
-        .then((res) => {
-          if (res && !res.success) {
-            rollback(res.error || "Failed to update pet.");
-            return;
-          }
-          settle?.(true);
-          if (!res?.success) return;
-          // Only now, with the save confirmed, are the stored photos it dropped deleted: on
-          // "Remove image" they were only taken off the form, so a cancel or a refused save still
-          // finds them (#273). The form always submits its whole gallery.
-          for (const url of droppedStoredUploads(
-            [editingPet.image, ...(editingPet.galleryImages ?? [])],
-            [data.image, ...(data.galleryImages ?? editingPet.galleryImages ?? [])]
-          )) {
-            deleteStoredUpload(url);
-          }
-        })
-        .catch((err) => {
-          console.warn("Background server update sync:", err);
-          rollback(err instanceof Error ? err.message : "Network error updating pet.");
-        });
-    } else {
-      // A temporary id, swapped below for the one the server stores.
-      const created = buildNewPet(`pet-${Date.now()}`, data);
-      setLocalPets((prev) => [created, ...(prev || pets)]);
-
-      const rollback = (errorMessage: string) => {
-        setLocalPets((prev) => (prev ? prev.filter((p) => p.id !== created.id) : null));
-        setStatusError(errorMessage);
-      };
-
-      serverCreatePet(data)
-        .then((res) => {
-          if (res && !res.success) {
-            rollback(res.error || "Failed to create pet.");
-            return;
-          }
-          // The row takes the pet the server stored, its id included: the optimistic row's id was
-          // minted here, and an edit or archive sent with it found nothing (#304).
-          // ceiling: until this lands, the row carries the temporary id, and an edit or archive
-          // made in that window is refused as "Pet not found" and rolled back. Upgrade path: disable
-          // the row's actions while it is pending.
-          const stored = res?.data;
-          if (!stored) return;
-          setLocalPets((prev) =>
-            prev ? prev.map((p) => (p.id === created.id ? { ...stored, applicationCount: 0 } : p)) : prev
-          );
-        })
-        .catch((err) => {
-          console.warn("Background server create sync:", err);
-          rollback(err instanceof Error ? err.message : "Network error creating pet.");
-        });
+    let res: PetWriteResult;
+    try {
+      res = await serverUpdatePet(opened.id, data, notification, {
+        status: opened.status,
+        updatedAt: opened.updatedAt ?? null,
+      });
+    } catch (err) {
+      console.warn("Server pet edit had no answer:", err);
+      settle();
+      return refuse(EDIT_UNANSWERED);
     }
+    if (!res.success) {
+      settle(res.current);
+      return refuse(res.error);
+    }
+    settle(res.data);
+    // Only now, with the save confirmed, are the stored photos it dropped deleted: on
+    // "Remove image" they were only taken off the form, so a cancel or a refused save still
+    // finds them (#273).
+    for (const url of droppedStoredUploads(
+      [opened.image, ...(opened.galleryImages ?? [])],
+      [res.data.image, ...(res.data.galleryImages ?? [])]
+    )) {
+      deleteStoredUpload(url);
+    }
+  };
+
+  /**
+   * Adds a new animal. Unlike an edit it is shown, and its form closed, before the server answers:
+   * sending a new animal again after a lost answer would store it twice. So this must not reject.
+   */
+  const addPet = async (data: PetFormInput) => {
+    // A temporary id, swapped below for the one the server stores.
+    const created = buildNewPet(`pet-${Date.now()}`, data);
+    setLocalPets((prev) => [created, ...(prev || pets)]);
+    setSaving(created.id, true);
+
+    const rollback = (errorMessage: string) => {
+      setLocalPets((prev) => (prev ? prev.filter((p) => p.id !== created.id) : null));
+      setStatusError(errorMessage);
+    };
+
+    serverCreatePet(data)
+      .then((res) => {
+        if (!res.success) {
+          rollback(res.error);
+          return;
+        }
+        // The row takes the pet the server stored, its id included: the optimistic row's id was
+        // minted here, and an edit or archive sent with it found nothing (#304).
+        // ceiling: until this lands, the row carries the temporary id, and an archive or status
+        // change made in that window is refused as "Pet not found" and rolled back. Upgrade path:
+        // hold those two controls as well, as Edit is held.
+        const stored = res.data;
+        setLocalPets((prev) =>
+          prev ? prev.map((p) => (p.id === created.id ? { ...stored, applicationCount: 0 } : p)) : prev
+        );
+      })
+      .catch((err) => {
+        console.warn("Background server create sync:", err);
+        rollback(err instanceof Error ? err.message : "Network error creating pet.");
+      })
+      .finally(() => setSaving(created.id, false));
     setIsFormOpen(false);
     setEditingPet(null);
   };
 
   const handleConfirmArchive = () => {
-    if (archiveCandidate) {
-      setStatusError(null);
-      const { pet, archive } = archiveCandidate;
-      const prevPet = pets.find((p) => p.id === pet.id);
-      const deletedAt = archive ? new Date().toISOString() : null;
-      const apply = (p: Pet): Pet => ({ ...p, isArchived: archive, deletedAt });
-      const settle = prevPet ? trackWrite(prevPet, apply) : undefined;
-
-      setLocalPets((prev) => (prev || pets).map((p) => (p.id === pet.id ? apply(p) : p)));
-
-      const rollback = (errorMessage: string) => {
-        if (settle) showRow(settle(false));
-        setStatusError(errorMessage);
-      };
-
-      serverToggleArchivePet(pet.id, archive)
-        .then((res) => {
-          if (res && !res.success) {
-            rollback(res.error || "Failed to update archive status.");
-            return;
-          }
-          settle?.(true);
-        })
-        .catch((err) => {
-          console.warn("Background server archive sync:", err);
-          rollback(err instanceof Error ? err.message : "Network error updating archive status.");
-        });
-      setArchiveCandidate(null);
-    }
+    if (!archiveCandidate) return;
+    const { pet, archive } = archiveCandidate;
+    const deletedAt = archive ? new Date().toISOString() : null;
+    writeRow(
+      pets.find((p) => p.id === pet.id) ?? pet,
+      (p) => ({ ...p, isArchived: archive, deletedAt }),
+      () => serverToggleArchivePet(pet.id, archive),
+      "Network error updating archive status."
+    );
+    setArchiveCandidate(null);
   };
 
   const handleStatusChange = (id: string, newStatus: Pet["status"]) => {
-    setStatusError(null);
-    const prevPet = pets.find((p) => p.id === id);
-    // The server's rule, so a row moved out of rehabilitation opens in Edit without the fields
-    // the form refuses off that status (#208).
-    const apply = (pet: Pet) => withStatus(pet, newStatus);
-    const settle = prevPet ? trackWrite(prevPet, apply) : undefined;
-
-    setLocalPets((prev) => (prev || pets).map((p) => (p.id === id ? apply(p) : p)));
-
-    const rollback = (errorMessage: string) => {
-      if (settle) showRow(settle(false));
-      setStatusError(errorMessage);
-    };
-
-    // The status the row showed, so a table loaded before an approval cannot undo it (#291).
-    serverUpdatePetStatus(id, newStatus, prevPet ? { status: prevPet.status } : undefined)
-      .then((res) => {
-        if (res && !res.success) {
-          rollback(res.error || "Failed to update pet status.");
-          return;
-        }
-        settle?.(true);
-      })
-      .catch((err) => {
-        console.warn("Background server status sync:", err);
-        rollback(err instanceof Error ? err.message : "Network error updating pet status.");
-      });
+    const row = pets.find((p) => p.id === id);
+    if (!row) return;
+    writeRow(
+      row,
+      // The server's rule, so a row moved out of rehabilitation opens in Edit without the fields
+      // the form refuses off that status (#208).
+      (pet) => withStatus(pet, newStatus),
+      // The status the row showed, so a table loaded before an approval cannot undo it (#291).
+      () => serverUpdatePetStatus(id, newStatus, { status: row.status }),
+      "Network error updating pet status."
+    );
   };
 
   const handleExportCsv = () => {
@@ -275,6 +294,7 @@ export function usePetTableController(initialPets: (Pet & { applicationCount?: n
       editingPet,
       archiveCandidate,
       statusError,
+      savingIds,
     },
     handlers: {
       setGlobalFilter,

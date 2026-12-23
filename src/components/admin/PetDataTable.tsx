@@ -60,6 +60,7 @@ export function PetDataTable({
     editingPet,
     archiveCandidate,
     statusError,
+    savingIds,
   } = state;
   const {
     setGlobalFilter,
@@ -197,6 +198,7 @@ export function PetDataTable({
                 variant="outline"
                 size="xs"
                 onClick={() => handleOpenEdit(pet)}
+                disabled={savingIds.has(pet.id)}
                 className="text-xs"
                 title="Edit pet details"
               >
@@ -229,7 +231,7 @@ export function PetDataTable({
         },
       },
     ],
-    [handleStatusChange, handleOpenEdit, setArchiveCandidate, t]
+    [handleStatusChange, handleOpenEdit, setArchiveCandidate, savingIds, t]
   );
 
   const table = useTable({
