@@ -1,6 +1,6 @@
 # Two log tests cannot see an error's message
 
-**Status:** VERIFIED · opened 2026-12-23 · found while reviewing #263
+**Status:** open · opened 2026-12-23 · found while reviewing #263
 
 Two tests assert that a log line leaves out an error's text by searching `JSON.stringify` of the logged
 calls. An `Error` turns into JSON without its message, so neither can fail for the reason it was written.

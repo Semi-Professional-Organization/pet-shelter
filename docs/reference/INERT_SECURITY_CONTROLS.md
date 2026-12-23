@@ -241,9 +241,10 @@ instead of the code, on the only gate in front of applicant PII. And the first f
 - **`checkRateLimit` is a per-process `Map`.** On a serverless host each warm instance counts
   separately, so those budgets do not bound a distributed caller. Registration's two budgets moved
   to shared state on 2026-11-05 (`checkSharedRateLimit`, #213) and fail closed when `DATABASE_URL`
-  is set; with none they fall back to the per-process `Map`. The other budgets have not moved.
+  is set; with none they fall back to the per-process `Map`. The two budgets for volunteer
+  applications (#263) work the same way. The other budgets have not moved.
 - **Address budgets require configuration.** With neither `TRUSTED_PROXY_HEADER` nor Vercel's edge,
-  none of the five run, and each endpoint's per-email budget is all that remains. Deliberate, pinned
+  none of them run, and each endpoint's per-email budget is all that remains. Deliberate, pinned
   by tests, and a real operational requirement for self-hosted deployments.
 
 ---

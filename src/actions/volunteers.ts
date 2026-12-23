@@ -55,8 +55,7 @@ export async function submitVolunteerApplicationAction(
   const { name, email, phone, helpTypes, availableDays, notes } = parsed.data;
 
   // Two separate budgets, the same size as the adoption form's. The address is not chosen by the
-  // caller, so it is the one that bounds them
-  // (tasks/decisions/2026-09-08-rate-limit-keys-carry-no-attacker-supplied-value.md).
+  // caller, so it is the one that bounds them.
   const addressLimit = await checkAddressRateLimit("volunteer", 20, RATE_WINDOW_MS, { shared: true });
   if (addressLimit.limited) return rateLimitRefusal(addressLimit);
   const emailLimit = await checkSharedRateLimit(`volunteer:email:${email}`, 10, RATE_WINDOW_MS);

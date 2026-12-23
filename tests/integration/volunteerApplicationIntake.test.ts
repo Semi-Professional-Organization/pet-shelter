@@ -25,7 +25,8 @@ import type { VolunteerApplicationInput } from "@/lib/validations/volunteer";
 
 /**
  * The volunteer form's server half (#263): stored and emailed, or an error the applicant sees.
- * The real repository, limiter and email builder run; only Prisma and `fetch` are doubled.
+ * The real repository, limiter and email builder run. Prisma, `fetch` and the after-response
+ * scheduler are doubled.
  */
 const VALID: VolunteerApplicationInput = {
   name: "Aisyah Rahman",

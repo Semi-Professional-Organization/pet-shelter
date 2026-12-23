@@ -34,6 +34,8 @@ Before the change:
 - **Review found** no fault in what the code does. It found one false comment (one address can spend the
   mail provider's daily limit, not only many together) and five gaps in the tests. All fixed. The one
   that mattered: the "database is down" tests also passed against a fallback to memory.
+- **A sixth, fresh reviewer read the finished branch** and found four Low points, all in comments and
+  documents. Fixed. Only comments and documents changed after that review.
 - **Not done, on purpose:** a daily budget per address, because the adoption form allows as much on the
   same mail account; a retry for a failed email; a check for repeats; the form and the coordinator's
   list (#264); any table of shifts, because no source says what the shifts are.
