@@ -21,12 +21,19 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { useAuditLogController, AuditTabFilter } from "@/hooks/useAuditLogController";
+import { useAuditLogController, type AuditTabFilter, type ExportNotice } from "@/hooks/useAuditLogController";
+import { cn } from "@/lib/utils";
 import {
   auditDetails,
   isReceiptAuditRow,
   resolveAuditAmountMYR,
 } from "@/lib/domain/receiptAuditRow";
+
+const EXPORT_NOTICE_TONE: Record<ExportNotice["tone"], string> = {
+  success: "tone-success",
+  warning: "tone-warning",
+  danger: "tone-danger",
+};
 
 export function AuditLogViewer() {
   const { state, handlers } = useAuditLogController();
@@ -109,9 +116,18 @@ export function AuditLogViewer() {
       {/* Always mounted: a screen reader announces text put into a live region it already knows. */}
       <div role="status" className={exportNotice ? undefined : "sr-only"}>
         {exportNotice && (
-          <div className="tone-soft tone-success flex items-center gap-2 rounded-md border p-3 text-xs animate-in fade-in-50">
-            <CheckCircle2 className="size-4 shrink-0 text-success-accent" aria-hidden="true" />
-            <span>{exportNotice}</span>
+          <div
+            className={cn(
+              "tone-soft flex items-center gap-2 rounded-md border p-3 text-xs animate-in fade-in-50",
+              EXPORT_NOTICE_TONE[exportNotice.tone]
+            )}
+          >
+            {exportNotice.tone === "success" ? (
+              <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+            )}
+            <span>{exportNotice.text}</span>
           </div>
         )}
       </div>

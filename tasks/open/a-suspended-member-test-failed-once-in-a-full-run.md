@@ -15,5 +15,13 @@ an observation. It is the first test of its file and imports `@/actions/transpar
 test, which is the shape that failed for load in `rbacAuthorization` before its import was made
 static.
 
+**Seen again the same evening, with the error kept.** Three full runs in a row each failed one to
+four tests with `HookTimeoutError: Hook timed out in 10000ms`, always the first test of its file:
+this one, `donationEarmarkIsDonorNote`, `donationQrAudit`, `donationReconciliationBoundary` and
+`volunteerForm`. Each file passed when run alone. The machine read 100% CPU with 49 `node` and
+`claude` processes from other sessions at the time. So it is a hook, not an assertion, and it is
+not this file: it is whichever file a worker starts while the machine is saturated. Which hook, and
+what it waits on for ten seconds, is still not known.
+
 **Settles when:** it fails again with its error text kept and a cause named, or the import is
 made static and ten loaded full runs pass.

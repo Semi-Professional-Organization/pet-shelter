@@ -35,7 +35,7 @@ export default async function AdminIndexPage() {
       </h1>
       <p className="text-sm text-muted-foreground leading-relaxed">
         You are signed in, but your role does not open any part of the staff portal. Ask a
-        Super Admin to assign you a role under Staff &amp; Permissions.
+        Super Admin to assign you a role on the Staff page.
       </p>
     </div>
   );
