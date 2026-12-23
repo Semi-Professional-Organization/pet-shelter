@@ -132,6 +132,26 @@ review of the delete before it is relied on. Nothing merges until the owner says
 
 ---
 
+# Fields look like fields, and labels are readable (2026-12-23)
+
+**Branch:** `feat/readable-fields-and-labels` · part of #419, from the UI overhaul (#422)
+
+- [x] One field style for inputs, text areas and selects, with a 3:1 border in both themes
+- [x] Labels, buttons and small headings in sentence case, labels and buttons at 14px
+- [x] Both rules changed in `docs/design-system.md`, each with a guard
+- [x] The code-review passes: two, three Medium findings fixed, nothing above Low at the last
+- [ ] The owner's merge (#490)
+
+## Review
+
+- **Not done, on purpose:** the capitals in the files #354 is changing. Its pages do get the new fields,
+  labels and buttons through the shared parts.
+- **Verified:** Chromium at 320, 390 and 1280px, light and dark, English and Malay, without a database.
+  Four faults it showed are fixed: the settings footer and the pager did not fit at 320px, the close
+  button covered "WhatsApp" in the application dialog, and the date picker's icon was dark on dark.
+- **Left open:** `tasks/open/the-pets-filter-buttons-overflow-a-small-phone.md`, in a file #354 holds, and
+  `tasks/open/small-points-left-by-the-fields-and-labels-review.md`.
+
 # One home for the home page's standards, and no unread keys: #122 (2026-12-23)
 
 **Branch:** `fix/unused-copy-keys-122` · third of three pull requests for #187
@@ -293,7 +313,7 @@ TypeScript one, so such a file reading the raw session would have passed the gua
 - [x] Closing the dialog gives the focus back to the button that opened it
 - [x] The Low points left by the review of #450
 - [x] The code-review passes: three, two Medium findings fixed, nothing above Low at the last
-- [ ] The owner's merge
+- [x] Merged as `4f08a018` (#463)
 
 ## Review
 
