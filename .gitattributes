@@ -32,3 +32,8 @@
 # CR LF pairs inside a binary ciphertext someone names `.enc`.
 .env*.enc text eol=lf
 *.enc.env text eol=lf
+
+# The shared skill check compares LF bytes across runtime trees.
+.agents/skills/** text=auto eol=lf
+.claude/skills/** text=auto eol=lf
+.github/skills/** text=auto eol=lf
