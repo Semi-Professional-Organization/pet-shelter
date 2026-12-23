@@ -483,6 +483,15 @@ export async function updateApplicationStatus(
 const MEET_AND_GREET_NOTE_MARKER = "[Meet & Greet Scheduled:";
 
 /**
+ * What a reviewer is told when the save behind a meet and greet could not be confirmed (#401).
+ * The note may be saved, so the meeting looks booked, and none of the steps after it ran. The
+ * tracking page reads the latest note when an application has no interview date, so only a
+ * moved meeting shows wrongly there.
+ */
+const MEET_AND_GREET_UNCONFIRMED_MESSAGE =
+  "We could not confirm that this meet and greet was saved. Before trying again, open the application in another tab and check its review notes. If the meeting is there, nothing that follows a save was done: no invitation was sent, the audit log has no entry for it, and if the application already had a meeting, the applicant's tracking page still shows the earlier one. Scheduling it again does those steps and adds a second note for the same meeting.";
+
+/**
  * Schedules a meet and greet. Answers with the status it wrote; the board shows the rest from
  * the server's list, which `revalidatePath` refreshes. The review dialog used to follow a
  * schedule with a status save, which replaced these notes, sent a second email and reopened
@@ -515,7 +524,12 @@ export async function scheduleApplicationInterview(
     const status: ApplicationStatus = app.status === "SUBMITTED" ? "UNDER_REVIEW" : app.status;
     const written = await atomicUpdateApplicationStatus(app.id, status, { append: formattedNotes }, session);
     if (!written.success) {
-      return { success: false, error: written.error || "Failed to schedule interview" };
+      return {
+        success: false,
+        error: written.unconfirmed
+          ? MEET_AND_GREET_UNCONFIRMED_MESSAGE
+          : written.error || "Failed to schedule interview",
+      };
     }
 
     // Record the interview as structured data. The formatted note above stays

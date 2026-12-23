@@ -1,3 +1,33 @@
+# An unconfirmed save says what was skipped (2026-12-23)
+
+**Branch:** `fix/unconfirmed-save-says-what-was-skipped` · closes #401, from the notification emails family (#405)
+
+Problem: when the database connection dropped after a status save committed, the reviewer was told
+only to check whether the change was saved. One who found it saved could not know that its audit
+entries and emails were never made, or that saving again would not make them.
+
+- [x] Tests that commit the writes, fail the transaction and read the answer, seen failing
+- [x] The status save's text names the audit entries and the emails, and what saving again does
+- [x] A meet and greet has its own text: the invitation, the audit entry, a moved meeting's date
+- [x] Gates, the code-review pass, then the PR, for the owner to merge
+
+## Review
+
+- **Verified** on the finished tree: typecheck, lint, docs and arch checks, unit, components,
+  integration and `next build` with throwaway secrets. Totals are in the PR description.
+- **Changed on the way:** the issue said the tracking page does not show the interview date. It
+  does, from the meeting note, unless the application already had a meeting; the text says only
+  that. The save now answers `unconfirmed` so the scheduling action can use its own words.
+- **Not done, on purpose:** the large version, which would check the database and complete the
+  steps (`tasks/decisions/2026-12-23-an-unconfirmed-save-tells-the-reviewer-and-completes-nothing.md`).
+  The second half of #401, an answer lost between server and browser, needs the board changed and
+  is now `tasks/open/a-lost-answer-to-the-browser-shows-the-browsers-own-error.md`; the board is
+  being moved to new primitives (#420). Under strict persistence, which production does not use,
+  scheduling still shows the error's own text; that is already in
+  `tasks/open/other-log-lines-print-a-database-errors-own-text.md`.
+- **Not verified:** the Postgres-backed suite runs only in CI; it asserts nothing about this text.
+  Nothing was checked in a browser, so how the longer text sits on the board is unseen.
+
 # A decision email goes to the row the save wrote (2026-12-23)
 
 **Branch:** `fix/decision-email-from-written-row` · closes #380, from the notification emails family (#405)
