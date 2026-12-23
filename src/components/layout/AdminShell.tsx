@@ -21,6 +21,7 @@ import {
 import type { AdminSection, AdminSectionHref } from "@/lib/security/adminSections";
 import { ROLE_LABELS, type CanonicalRole } from "@/lib/security/permissions";
 import { isUsableFormUrl } from "@/lib/volunteerFormUrl";
+import { MAIN_CONTENT_ID, SkipLink } from "@/components/layout/SkipLink";
 import { Separator } from "@/components/ui/separator";
 import {
   Sidebar,
@@ -94,6 +95,7 @@ function AdminShellFrame({
 
   return (
     <>
+      <SkipLink />
       <Sidebar collapsible="icon" className="border-sidebar-border">
         <SidebarHeader className="min-h-16 justify-center border-b border-sidebar-border p-3 pr-14 md:min-h-0 md:pr-3 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-0">
           <div className="flex items-center gap-2.5 overflow-hidden">
@@ -240,7 +242,12 @@ function AdminShellFrame({
           </p>
         )}
 
-        <div className="@container/admin w-full flex-1 p-6 sm:p-8 lg:p-10">{children}</div>
+        <div
+          id={MAIN_CONTENT_ID}
+          className="@container/admin w-full flex-1 scroll-mt-14 p-6 sm:p-8 lg:p-10"
+        >
+          {children}
+        </div>
       </SidebarInset>
     </>
   );

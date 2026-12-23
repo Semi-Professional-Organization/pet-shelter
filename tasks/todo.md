@@ -1,3 +1,138 @@
+# UI overhaul, what is left of #418 to #421: plan (2026-12-23)
+
+**Branch:** `feat/ui-overhaul-422-remaining` · family #422 · lane ROUTINE
+**Status: approved by the owner on 2026-12-24, "yes to all". PR A is built; see its review below.** The tables were
+read at `558b337d`, before #490 merged (`d0cfe516`), so PR B is no longer blocked. Main has the current state.
+
+The overhaul already has a lead: the thread behind the open fields and labels pull request (#490). The
+owner's order for it is fields and labels, sidebar groups, headline options, then the pages #354 holds.
+This plan takes only what that thread and the design and accessibility thread (#373) do not have.
+
+## Done or not, bullet by bullet
+
+"Measured" is Chromium on a local server without a database: 14 public routes in English and Malay and 7
+admin sections in English, at 1280 and 320px, with 30 presses of Tab on the English pages.
+
+**#418, the adoption pages**
+
+| Bullet | State | Evidence |
+|---|---|---|
+| `/adopt`, `/applications/track` on the shared surfaces | Done | #450 (`997b0585`) |
+| `/pets`, `/pets/[id]` on the shared surfaces | Untouched | Own wrappers, `rounded-2xl border` panels in `PetGallery.tsx` and `PetDetailView.tsx`; #354, #476, #484, #491 and #492 are in these pages |
+| `@container` filter bars and cards | Untouched | No public page uses one; only the admin area does, because its sidebar changes the width |
+| Form labels, focus, announced errors | Part | Announced errors: #450. Visible fields: #490. The pets filters wait with their page |
+| Coordinate on `/pets` | Still true | Five open pull requests |
+
+**#419, the giving and sponsor pages**
+
+| Bullet | State | Evidence |
+|---|---|---|
+| `/transparency` | Done | #450 |
+| `/donate`, `/account/notifications` | Untouched, both in #354 | The second also draws a `<main>` inside `<main>` (measured) |
+| `/sponsors`, `/sponsor/login`, `/dashboard`, `/certificate` | Untouched, in #354 | #354 makes all four answer 404 while sponsorship is off, so a restyle would be seen by nobody |
+| `Card` for `rounded-3xl border shadow-xs`, wrapping buttons | Part | Buttons wrap since #432. The old panels remain in the donate and sponsor files |
+| Tables in `relative overflow-x-auto` | Done for the public tables | #450 |
+| Coordinate with #338 | Still true | Through #354 |
+
+**#420, the admin area**
+
+| Bullet | State | Evidence |
+|---|---|---|
+| Shared admin primitives | Done | #438 (`816d4e24`) |
+| `/admin/login`, `/admin/invite`, `/admin/error` | Done | #438 |
+| The twelve "conflict-free" workspaces | Done | #438, then #463 for the applications board |
+| The three leftovers of #432 | Done, all three | #438: `src/lib/utils.ts`, `sidebar.tsx`, `RehabNeedsSection.tsx` |
+| Behaviour preserved | Kept by #438 | #463 then changed the applications board on purpose |
+| The six files deferred behind #354 | Untouched | `/admin/donations` also has no `<h1>` (measured) |
+
+**#421, the audit and the docs**
+
+| Bullet | State | Evidence |
+|---|---|---|
+| Contrast, sideways scroll | Belongs to #373 | Its commit `ac87f6d4` adds a browser check for both |
+| Keyboard order | Measured | 10 stops before the content on a desktop public page, 4 on a phone, 12 or more in the admin area |
+| Skip link | Untouched | None exists |
+| Sidebar tooltips | Work | They open on hover and on Tab |
+| Touch targets | Pass where checked | Header and footer links are 16 to 22px tall; on `/`, `/pets`, `/donate`, `/faq` their spacing meets WCAG 2.5.8 |
+| Focus visible | Part | Fields change only a faint bottom rule: #490 fixes that. The pet carousel on `/donate` shows nothing: a file in #354 |
+| Loading, empty, error states | Not checked | The public error page is #275 |
+| 768 and 1024px, dark theme | Not measured here | #373 and #490 looked at dark |
+| `ring-2` in `Hero.tsx` | Untouched, free | No open pull request has the file |
+| `ring-2` in `PetCard.tsx` | Untouched, blocked | In #354, #476 and #492. The same class is in five more pet and FAQ files the issue does not name |
+| `docs/design-system.md`, `docs/page-style-guide.md` | Part | #490 does fields, labels and capitals. Still wrong after it: button focus and variants, cards, navbar, §8 of the page guide. Missing: admin density, the sidebar |
+
+## Which open pull request holds which page
+
+| Pages or files | Held by |
+|---|---|
+| `/pets`, `/pets/[id]`, `PetCard`, quick view, gallery | #354, #476, #484, #491, #492, and #373's branch |
+| `/donate`, `/sponsors`, `/sponsor/*`, `/account/notifications` | #354 (and #490 for the sponsor components) |
+| Admin tables, dialogs, settings | #490; also #473, #486, #493 and the admin console plan |
+| `AdminShell.tsx` | #490 (labels) and #473 (one icon); not the content area |
+| `globals.css`, both design docs, the guard suite | #490 and #373's branch |
+| `AppShell.tsx`, `Hero.tsx` | Nobody |
+
+## Proposed work
+
+**PR A, now: the skip link.** Part of #421. Files: `AppShell.tsx`, the content area of `AdminShell.tsx`,
+`Hero.tsx`, two dictionary keys, tests.
+
+- [x] Component tests first, seen failing: the link is the first stop, in both languages, and names a target
+      that exists on a public page and in the admin area
+- [x] A Playwright case: Tab, Enter, and the next Tab lands inside the content, not under the sticky header
+- [x] "Skip to main content", hidden until focused, in the shared button style
+- [x] The bare `focus-visible:ring-2` leaves `Hero.tsx`
+- [x] Screenshots at 320, 768, 1024 and 1280px, English and Malay, light and dark; Vitruvius; code review
+
+### Review of PR A (2026-12-24)
+
+The first Tab on a public page and in the staff console now shows "Skip to main content" ("Langkau ke
+kandungan utama"). Enter moves past the navigation, and the next Tab lands inside the content.
+
+- **Checked with real Tab presses:** `/` and `/admin/pets` at 320, 768, 1024 and 1280px, in both languages
+  and both themes, 32 states. The link fits, the content clears the sticky header by 0px, and the next
+  stop is visible.
+- **No `tabindex` on the content area.** It would send a reader who clicks some text back to the top at the
+  next Tab. The jump works without it in Chromium, Firefox and WebKit.
+- **`/admin/login` and `/admin/invite` have no link:** they draw no navigation. The "Verifying" and "could
+  not be checked" screens have none either, because their content area does not exist yet.
+- **Safari** skips every link on Tab until the reader turns that on in its settings, this one included.
+- **Not done on purpose:** the Malay wording is an agent's draft and nobody has checked it. The design docs
+  gain the link in PR B. The same `ring-2` in `PetCard.tsx` and the pet and FAQ files waits for the open
+  pull requests that hold them.
+
+**PR B, after PR A (#490 has merged): calm spinners and the docs.** Part of #421. The docs may not travel alone, so they
+ride with item 11 of the design review: one rule in `globals.css` that stops spinners for people who ask for
+reduced motion (4 of 44 animated icons respect it today).
+
+- [ ] A test for the rule, then the rule
+- [ ] Both docs brought to what the code does: buttons, cards, navbar, sidebar, admin density, skip link
+- [ ] The rest of the audit: 768 and 1024px, loading, empty and error states. Faults outside these files go
+      to `tasks/open/`
+
+**Left with the lead thread:** sidebar groups, the headline, and every page #354 holds. **Left with #373:**
+contrast, sideways scroll, neutral colours. **Offered to nobody yet:** the staff and audit tables as cards on
+phones (item 3 of the design review), after #490 and the admin console's own changes to the staff table.
+
+**Out of scope:** behaviour, new design choices, the pets and donate layouts, #275.
+
+**Ceiling for each:** the files named, plus tests and ledger. Two review rounds without falling in-scope
+findings, stop and ask.
+
+## Answered by the owner, 2026-12-24: every recommendation accepted
+
+The issue changes in 2, 3 and 4 are made.
+
+1. **PR A now, PR B after #490?** Recommended. PR A shares no changed line with an open pull request.
+2. **Issues.** None can close yet. #420 is down to the six files behind #354: retitle it to say so
+   (recommended), or leave it.
+3. **The sponsor pages in #419.** Move them to #338, to be restyled when sponsorship returns (recommended).
+4. **`@container` on the pets filters in #418.** Drop it (recommended): the page has no sidebar, so the
+   screen width already tells the layout what it needs.
+5. **`PetCard` and the other `ring-2` leftovers.** Give them to whoever restyles the pet pages (recommended).
+
+---
+
 # Test suite family, #192: plan for #344, #145, #148, #152 and #142 (2026-12-23)
 
 **Status: the owner approved every recommendation below on 2026-12-23.** Branch
