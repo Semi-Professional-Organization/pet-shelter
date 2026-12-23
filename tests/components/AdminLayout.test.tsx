@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { setMockLocation } from "../setup/nextMocks";
 import { normalizeRole, ROLES } from "@/lib/security/permissions";
 
@@ -26,7 +27,8 @@ function signedInAs(role: string): void {
     role: normalizeRole(role),
     isAuthenticated: true,
     isLoading: false,
-    logout: vi.fn(),
+    checkFailed: false,
+    logout: vi.fn().mockResolvedValue(true),
   };
 }
 
@@ -109,5 +111,152 @@ describe("volunteer form shortcut", () => {
     );
 
     expect(settings.getVolunteerFormLinks).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("admin sidebar shell", () => {
+  beforeEach(() => {
+    setMockLocation("/admin/pets");
+    settings.getVolunteerFormLinks.mockReset().mockResolvedValue({ volunteerFormResponsesUrl: "" });
+  });
+
+  it("renders a collapsible sidebar trigger beside the admin navigation", () => {
+    signedInAs(ROLES.SUPER_ADMIN);
+
+    render(
+      <AdminLayout>
+        <p>section</p>
+      </AdminLayout>
+    );
+
+    expect(screen.getAllByRole("button", { name: "Toggle Sidebar" }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole("navigation", { name: "Admin Tabs" })).toBeInTheDocument();
+  });
+
+  it("renders a main landmark on /admin/login", () => {
+    setMockLocation("/admin/login");
+    auth.current = {
+      user: null,
+      role: null,
+      isAuthenticated: false,
+      isLoading: false,
+      checkFailed: false,
+      logout: vi.fn().mockResolvedValue(true),
+    };
+
+    render(
+      <AdminLayout>
+        <p>login form</p>
+      </AdminLayout>
+    );
+
+    const main = screen.getByRole("main");
+    expect(within(main).getByText("login form")).toBeInTheDocument();
+  });
+
+  it("renders a main landmark while verifying the staff session", () => {
+    setMockLocation("/admin/pets");
+    signedInAs(ROLES.SUPER_ADMIN);
+    auth.current = { ...auth.current, isLoading: true };
+
+    render(
+      <AdminLayout>
+        <p>section</p>
+      </AdminLayout>
+    );
+
+    expect(screen.getByRole("main")).toHaveTextContent("Verifying Staff Session...");
+  });
+
+  it("renders a main landmark and alert when the session check fails with no cached user", () => {
+    setMockLocation("/admin/pets");
+    auth.current = {
+      user: null,
+      role: null,
+      isAuthenticated: false,
+      isLoading: false,
+      checkFailed: true,
+      logout: vi.fn().mockResolvedValue(true),
+    };
+
+    render(
+      <AdminLayout>
+        <p>section</p>
+      </AdminLayout>
+    );
+
+    const main = screen.getByRole("main");
+    expect(within(main).getByRole("alert")).toHaveTextContent("Your sign-in could not be checked");
+  });
+
+  it("closes the mobile sidebar sheet when a section link is clicked", async () => {
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { value: 375, configurable: true });
+    try {
+      signedInAs(ROLES.SUPER_ADMIN);
+      const user = userEvent.setup();
+
+      render(
+        <AdminLayout>
+          <p>section</p>
+        </AdminLayout>
+      );
+
+      await user.click(screen.getByRole("button", { name: "Toggle Sidebar" }));
+      const nav = await screen.findByRole("navigation", { name: "Admin Tabs" });
+      await user.click(within(nav).getByRole("link", { name: /Applications/i }));
+
+      expect(screen.queryByRole("navigation", { name: "Admin Tabs" })).not.toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { value: originalWidth, configurable: true });
+    }
+  });
+
+  it("exposes a visible Close button on the mobile sidebar drawer", async () => {
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { value: 320, configurable: true });
+    try {
+      signedInAs(ROLES.SUPER_ADMIN);
+      const user = userEvent.setup();
+
+      render(
+        <AdminLayout>
+          <p>section</p>
+        </AdminLayout>
+      );
+
+      await user.click(screen.getByRole("button", { name: "Toggle Sidebar" }));
+      const sheet = await screen.findByRole("dialog");
+      expect(sheet.className).not.toContain("[&>button]:hidden");
+      const closeBtn = within(sheet).getByRole("button", { name: "Close" });
+      await user.click(closeBtn);
+
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { value: originalWidth, configurable: true });
+    }
+  });
+
+  it("removes horizontal padding in the collapsed desktop icon rail", () => {
+    signedInAs(ROLES.SUPER_ADMIN);
+
+    const { container } = render(
+      <AdminLayout>
+        <p>section</p>
+      </AdminLayout>
+    );
+
+    const header = container.querySelector('[data-slot="sidebar-header"]');
+    const footer = container.querySelector('[data-slot="sidebar-footer"]');
+    const group = container.querySelector('[data-slot="sidebar-group"]');
+    const menus = container.querySelectorAll('[data-slot="sidebar-menu"]');
+
+    expect(header?.className).toContain("group-data-[collapsible=icon]:px-0");
+    expect(header?.className).toContain("group-data-[collapsible=icon]:items-center");
+    expect(footer?.className).toContain("group-data-[collapsible=icon]:px-0");
+    expect(group?.className).toContain("group-data-[collapsible=icon]:px-0");
+    menus.forEach((menu) => {
+      expect(menu.className).toContain("group-data-[collapsible=icon]:items-center");
+    });
   });
 });
