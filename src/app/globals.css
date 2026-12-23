@@ -108,7 +108,7 @@
                  entries, the bulletin feed's adoption updates). Reach for it last.
        neutral   adopted · archived · inert
      Slots: surface (tinted panel) · surface-strong (emphasised panel) ·
-            border · text (readable on surface) · accent (icon on page bg) ·
+            border · text (readable on surface) · accent (icon on page bg, never text) ·
             solid (filled badge) · on-solid (text on that fill).
      -------------------------------------------------------------------------- */
 
@@ -217,8 +217,6 @@
   /* Bank transfer has no third-party brand; a neutral slate keeps the tab
      legible without implying a specific institution. */
   --brand-bank-transfer: #334155;
-  --brand-whatsapp: #25d366;
-  --brand-whatsapp-hover: #20bd5a;
 
   /* ---------------------------------------------------------------------
    * Categorical palette for the expense-allocation chart.
@@ -422,8 +420,6 @@
   --color-brand-duitnow: var(--brand-duitnow);
   --color-brand-tng: var(--brand-tng);
   --color-brand-bank-transfer: var(--brand-bank-transfer);
-  --color-brand-whatsapp: var(--brand-whatsapp);
-  --color-brand-whatsapp-hover: var(--brand-whatsapp-hover);
 
   --color-frame: var(--frame);
   --color-frame-panel: var(--frame-panel);

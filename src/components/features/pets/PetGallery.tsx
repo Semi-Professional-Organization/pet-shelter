@@ -234,7 +234,7 @@ function GalleryView({
               >
                 {tab.label}
                 <span
-                  className={`font-mono text-xs ${isActive ? "opacity-80" : "opacity-70"}`}
+                  className={`font-mono text-xs ${isActive ? "opacity-80" : ""}`}
                   aria-hidden="true"
                 >
                   {tab.count}
@@ -280,7 +280,7 @@ function GalleryView({
                 <button
                   type="button"
                   onClick={() => setSelectedSpecies("all")}
-                  className={`flex-1 sm:flex-none px-4 py-2 text-sm font-bold uppercase tracking-wider transition-colors focus-visible:ring-2 rounded-lg cursor-pointer ${
+                  className={`flex-1 sm:flex-none px-2 sm:px-4 py-2 text-sm font-bold uppercase tracking-wider transition-colors focus-visible:ring-2 rounded-lg cursor-pointer ${
                     selectedSpecies === "all"
                       ? "bg-foreground text-background shadow-xs"
                       : "text-muted-foreground hover:text-foreground"
@@ -291,7 +291,7 @@ function GalleryView({
                 <button
                   type="button"
                   onClick={() => setSelectedSpecies("dog")}
-                  className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-bold uppercase tracking-wider transition-colors focus-visible:ring-2 rounded-lg cursor-pointer ${
+                  className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-2 sm:px-4 py-2 text-sm font-bold uppercase tracking-wider transition-colors focus-visible:ring-2 rounded-lg cursor-pointer ${
                     selectedSpecies === "dog"
                       ? "bg-foreground text-background shadow-xs"
                       : "text-muted-foreground hover:text-foreground"
@@ -303,7 +303,7 @@ function GalleryView({
                 <button
                   type="button"
                   onClick={() => setSelectedSpecies("cat")}
-                  className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-bold uppercase tracking-wider transition-colors focus-visible:ring-2 rounded-lg cursor-pointer ${
+                  className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-2 sm:px-4 py-2 text-sm font-bold uppercase tracking-wider transition-colors focus-visible:ring-2 rounded-lg cursor-pointer ${
                     selectedSpecies === "cat"
                       ? "bg-foreground text-background shadow-xs"
                       : "text-muted-foreground hover:text-foreground"

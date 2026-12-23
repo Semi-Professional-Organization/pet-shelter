@@ -1,3 +1,80 @@
+# Design and accessibility: #234, #235, #236 (2026-12-23)
+
+**Branch:** `fix/design-accessibility-373` · family #373 · lane ROUTINE
+
+**Status: approved with revisions, being built. Nothing merges without the owner.**
+
+## What was measured
+
+`a8cd1deb` in Chromium, no database: 28 routes, light and dark, English and Malay, at 1280 and 375px;
+page widths at 320, 375 and 414px. 17,581 text readings, then dialogs and tabs.
+
+| Issue | Item | Now |
+|---|---|---|
+| #234 | White on WhatsApp green | Gone. Nothing uses the token |
+| #234 | Prices on `/needs` | Fixed |
+| #234 | "Adoption Fee" on the pet page, the fee in the quick view on phones | **Fails**, light, 3.60:1 |
+| #234 | Blue text on pale blue washes | Fixed, 5.11:1 or better |
+| #234 | `feature/frontend` pairs; "100% Free Adoption" badge | Fixed; gone |
+| #234 | Faded counters: `/pets` tabs, `/faq` tabs | **Fail**, light, 3.58 and 3.51:1 |
+| #234 | White percentages on the `/transparency` bar | **Fail**, 2.82-4.42:1 light, 3.41-3.88:1 dark |
+| #234 | Warning on the white QR panel, dark | **Fails**, 1.45:1 |
+| #235 | `/donate`, `/transparency`, `/get-involved` | Fixed: all fit at three widths, both languages; the donate button wraps and reads in full |
+| #236 | Bulletin media borders | Fixed |
+| #236 | Peach trait chips | Mostly gone: known traits are blue icons. Peach is left for a tag with no icon |
+| #236 | Pink hairlines, rosewood body copy, grey footer, solid navbar | Unchanged |
+
+New, on no list:
+
+- "DuitNow QR" in brand pink on white, `/donate`: 4.22:1 in both themes. The pink pill for a pet's
+  own QR code is 3.57:1 by calculation; it was not seen rendered.
+- "Preferences saved." uses the same green as the fee: 3.6:1 by calculation, not seen rendered.
+- `/pets` in Malay is 358px wide at 320px: the dog and cat buttons do not fit.
+- `/admin/settings` is 347px wide at 320px. The UI overhaul has already fixed it, uncommitted.
+
+White text on pet photos in the quick view passes: 60 pieces read from pixels, lowest 6.55:1.
+
+**Not measured:** the members, FAQ, bulletin and donation admin tables with rows in them, which need a
+database; the adopt dialog at 1280px light; hover states.
+
+## Plan, revised after a critique (owner, 2026-12-23: "critique and revise then proceed")
+
+What the critique changed:
+
+- The first plan's guards read class names, so they could not see which ground a text lands on, which
+  is what #234 is about. The main guard is now a browser check with axe-core, already in the
+  lockfile. It reported the same failures as the sweep, faded counters included.
+- Pale blue chips are dropped: pale blue marks what is selected, and no peach chip shows on `/pets`.
+- The email palette mirrors `--border`, so a new hairline colour changes the emails too.
+
+PR 1, contrast and phone widths:
+
+- [ ] `e2e/specs/07_contrast_and_phone_width.spec.ts`: text contrast on the public pages in both
+      themes, and no sideways scroll at 320px in both languages
+- [ ] Unit guard: a tone's `accent` colour goes on icons, never on text
+- [ ] Unit guard: nothing on receipt paper takes a text colour that changes with the theme
+- [ ] The fixes: fee labels, "Preferences saved.", counters, QR panel, chart, Malay `/pets` buttons
+- [ ] Delete the unused WhatsApp tokens, and the settled entries for #234 and #235
+- [ ] The browser sweep again, then Vitruvius, Diogenes and the code-review pass at `high`
+
+PR 2, neutrals, a draft for the owner to look at: `--border` to sand and `--frame-footer` to cream, with
+their dark twins, `--sidebar-border` and the email mirror. The body copy and the navbar stay.
+
+## Neighbours
+
+#354, #476, #477 and the overhaul's uncommitted step (`feat/readable-fields-and-labels`) edit some of
+the same files. `button.tsx` is not touched. In `DonationQrPanel.tsx` two of our lines sit beside two
+of the overhaul's, so whoever merges second has a small conflict: keep both changes.
+
+## Out of scope
+
+The settings page overflow (the overhaul's), the `/donate` layout (#354), and every other finding, which
+goes to `tasks/open/`.
+
+**Review ceiling:** two rounds. If in-scope findings are not falling after the second, stop and ask.
+
+---
+
 # The raw-session guard reads JavaScript files again (2026-12-23)
 
 **Branch:** `test/raw-session-guard-lists-js` · no issue; follows the review of the pull request for #147 and #154, part of #192

@@ -18,8 +18,9 @@ import { categoryVar } from "./palette";
  * Colour: the five categorical slots in `EXPENSE_CATEGORIES`, validated for
  * colourblind separation and normal-vision separation in both light and dark
  * mode. Three light-mode slots fall below 3:1 against the cream surface, so the
- * relief rule applies: every share carries a visible direct label and a full
- * table view is one click away. Colour is never the only channel.
+ * relief rule applies: every share is written on its card below, and a full
+ * table view is one click away. Colour is never the only channel. The bar itself
+ * holds no numbers: no one ink reads at 4.5:1 on all five colours.
  *
  * The bar itself is presentational. It carries no focusable controls — five
  * buttons that only change a hover tint would make keyboard users tab through
@@ -31,8 +32,6 @@ interface Props {
   allocation: AllocationSlice[];
   totalSen: number;
 }
-
-const MIN_PERCENT_FOR_INLINE_LABEL = 14;
 
 export function ExpenseAllocationChart({ allocation, totalSen }: Props) {
   const { isMs } = useLanguage();
@@ -71,20 +70,12 @@ export function ExpenseAllocationChart({ allocation, totalSen }: Props) {
               width: `${slice.percent}%`,
               backgroundColor: categoryVar(slice.key),
             }}
-            className={`flex h-6 min-w-[2px] items-center justify-center transition-opacity ${
+            className={`h-6 min-w-[2px] transition-opacity ${
               idx === 0 ? "rounded-l-md" : ""
             } ${idx === allocation.length - 1 ? "rounded-r-md" : ""} ${
               activeKey && activeKey !== slice.key ? "opacity-45" : "opacity-100"
             }`}
-          >
-            {/* Inline label only where it demonstrably fits; below 14% of the
-                track it goes to the card beneath rather than being clipped. */}
-            {slice.percent >= MIN_PERCENT_FOR_INLINE_LABEL && (
-              <span className="hidden text-2xs font-bold text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.35)] sm:block">
-                {slice.percent}%
-              </span>
-            )}
-          </div>
+          />
         ))}
       </div>
 
