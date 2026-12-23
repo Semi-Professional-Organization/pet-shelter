@@ -79,7 +79,7 @@ export function TransparencyPageView({ snapshot }: { snapshot: TransparencySnaps
 
       {/* Impact highlights */}
       <Section spacing="compact">
-        <div className="space-y-8">
+        <div className="space-y-10">
           <SectionHeader
             eyebrow={isMs ? "Impak Terkini" : "Measured Impact"}
             title={isMs ? "Apa Yang Sumbangan Anda Capai" : "What Your Giving Achieved"}
@@ -90,7 +90,7 @@ export function TransparencyPageView({ snapshot }: { snapshot: TransparencySnaps
 
       {/* Expense allocation */}
       <Section id="allocation" spacing="compact">
-        <div className="space-y-8">
+        <div className="space-y-10">
           <SectionHeader
             eyebrow={isMs ? "Pecahan Perbelanjaan" : "Expense Breakdown"}
             title={
@@ -117,7 +117,7 @@ export function TransparencyPageView({ snapshot }: { snapshot: TransparencySnaps
 
       {/* Recent verified purchases */}
       <Section spacing="compact">
-        <div className="space-y-8">
+        <div className="space-y-10">
           <SectionHeader
             eyebrow={isMs ? "Lejar Awam" : "Public Ledger"}
             title={isMs ? "Perbelanjaan Terkini Yang Disahkan" : "Recent Verified Purchases"}
@@ -138,7 +138,7 @@ export function TransparencyPageView({ snapshot }: { snapshot: TransparencySnaps
 
       {/* Audit & spending reports */}
       <Section spacing="compact">
-        <div className="space-y-8">
+        <div className="space-y-10">
           <SectionHeader
             eyebrow={isMs ? "Akauntabiliti" : "Accountability"}
             title={
