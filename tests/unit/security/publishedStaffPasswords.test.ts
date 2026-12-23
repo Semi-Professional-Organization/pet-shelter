@@ -1,47 +1,37 @@
+import crypto from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { loginAction } from "@/actions/auth";
+import { describe, it, expect, afterEach, vi } from "vitest";
+import { loginAction, logoutAction } from "@/actions/auth";
 import { acceptInvitation } from "@/actions/members";
+import { getAuditLogs, resetAuditLogs } from "@/lib/domain/auditLog";
 import { hashPassword } from "@/lib/security/crypto";
+import { ROLES } from "@/lib/security/rbac";
 import { getCurrentSession } from "@/lib/security/session";
-import { findUserByEmail, type UserRecord } from "@/lib/server/userStore";
+import { getStaffAuth, STAFF_SESSION_COOKIE_NAME } from "@/lib/server/auth";
 import { isPublishedStaffPassword, PUBLISHED_STAFF_PASSWORDS } from "@/lib/security/publishedPasswords";
+import { addAccount } from "../../setup/authSession";
+import { mockCookieStore } from "../../setup/nextMocks";
 
 /**
  * A password this public repository has published for a staff account is not a
  * credential in production — whichever store vouches for the account.
  *
- * Production was seeded on 2026-08-15 with the accounts `prisma/seed.ts` defines, and
- * with no reachable database `userStore` answers from an in-memory copy of the same
- * seed. Both admitted `admin@hopeforstrays.org` / `admin123` as SUPER_ADMIN. See
+ * Production was seeded on 2026-08-15 with the accounts `prisma/seed.ts` defines, and used to
+ * answer from an in-memory copy of them when no database was reachable. Both admitted
+ * `admin@hopeforstrays.org` / `admin123` as SUPER_ADMIN. See
  * `tasks/decisions/2026-09-16-a-published-password-is-refused-not-the-account.md`.
  */
-
-vi.mock("@/lib/server/userStore", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/server/userStore")>();
-  // The real lookup by default, so the in-memory seed answers exactly as it does in
-  // production with no database; overridden per test to stand in for a Postgres row.
-  return { ...actual, findUserByEmail: vi.fn(actual.findUserByEmail) };
-});
 
 const ROOT = join(__dirname, "..", "..", "..");
 const REAL_PASSWORD = "CorrectHorseBattery1";
 
-async function databaseRow(overrides: Partial<UserRecord> & { password: string }): Promise<UserRecord> {
-  const { password, ...rest } = overrides;
-  return {
-    id: "usr-vol-01",
-    email: "volunteer@hopeforstrays.org",
-    name: "Seeded Volunteer",
-    role: "VOLUNTEER" as UserRecord["role"],
-    status: "ACTIVE",
-    createdAt: "2026-08-15T00:00:00.000Z",
-    updatedAt: "2026-08-15T00:00:00.000Z",
-    passwordHash: await hashPassword(password),
-    ...rest,
-  };
-}
+const DIRECTOR = {
+  id: "usr-real-01",
+  email: "director@hopeforstrays.org",
+  name: "Real Director",
+  role: ROLES.SUPER_ADMIN,
+};
 
 describe("isPublishedStaffPassword", () => {
   it("covers every password a staff seed in this repository publishes", () => {
@@ -84,51 +74,98 @@ describe("isPublishedStaffPassword", () => {
   });
 });
 
+/** Every session the auth store holds, whoever it belongs to. */
+async function sessionRows(): Promise<unknown[]> {
+  const { adapter } = await getStaffAuth().$context;
+  return adapter.findMany({ model: "session" });
+}
+
 describe("loginAction in production", () => {
-  beforeEach(() => {
-    vi.stubEnv("NODE_ENV", "production");
-    // Back to the real lookup with no queued row: a refused sign-in never consumes a
-    // mockResolvedValueOnce, which would otherwise answer the next test instead.
-    vi.mocked(findUserByEmail).mockReset();
-  });
-
   afterEach(() => {
-    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
   });
 
-  it("refuses the seeded Super Admin password with no database, where the in-memory seed would admit it", async () => {
-    const res = await loginAction({ email: "admin@hopeforstrays.org", password: "admin123" });
+  /**
+   * Proves the credentials open an account, so that production is all that refuses them afterwards.
+   * It also builds the auth object, which production will not build without a database: from there on
+   * the in-memory store stands in for the production one.
+   */
+  async function enterProductionAfterSigningInWith(credentials: { email: string; password: string }) {
+    expect((await loginAction(credentials)).success).toBe(true);
+    await logoutAction();
+    expect(await sessionRows()).toEqual([]);
+    resetAuditLogs();
+    vi.stubEnv("NODE_ENV", "production");
+  }
 
-    expect(res.success).toBe(false);
+  // vol123 has not been in the seed since fb61945, and production was seeded with it before that.
+  it.each([
+    ["the seeded Super Admin", { email: "admin@hopeforstrays.org", password: "admin123" }],
+    ["the retired volunteer account", { email: "volunteer@hopeforstrays.org", password: "vol123" }],
+  ])("refuses the published password of %s before it looks at the account", async (_label, credentials) => {
+    await addAccount({
+      id: "usr-vol-01",
+      email: "volunteer@hopeforstrays.org",
+      name: "Seeded Volunteer",
+      role: ROLES.VOLUNTEER,
+      passwordHash: await hashPassword("vol123"),
+    });
+    await enterProductionAfterSigningInWith(credentials);
+    const signInEmail = vi.spyOn(getStaffAuth().api, "signInEmail");
+    const scrypt = vi.spyOn(crypto, "scrypt");
+
+    const res = await loginAction(credentials);
+
     // The ordinary message: the refusal tells a caller nothing the repo does not.
-    expect(res.error).toMatch(/Invalid staff email or password/);
+    expect(res).toEqual({
+      success: false,
+      error: "Invalid staff email or password. Please check your credentials.",
+    });
+    // So the response cannot depend on whether the account exists.
+    expect(signInEmail).not.toHaveBeenCalled();
+    expect(scrypt).not.toHaveBeenCalled();
+    expect(await sessionRows()).toEqual([]);
+    expect(mockCookieStore.has(STAFF_SESSION_COOKIE_NAME)).toBe(false);
     expect(await getCurrentSession()).toBeNull();
-  });
-
-  it("refuses a published password carried by a database row, including the retired volunteer account", async () => {
-    vi.mocked(findUserByEmail).mockResolvedValueOnce(await databaseRow({ password: "vol123" }));
-
-    const res = await loginAction({ email: "volunteer@hopeforstrays.org", password: "vol123" });
-
-    expect(res.success).toBe(false);
-    expect(await getCurrentSession()).toBeNull();
-    // Refused before the lookup, so the response cannot depend on whether the account exists.
-    expect(vi.mocked(findUserByEmail)).not.toHaveBeenCalled();
+    expect(getAuditLogs()).toMatchObject([
+      {
+        actorId: "anonymous",
+        actorEmail: credentials.email,
+        action: "AUTH_LOGIN_FAILED",
+        details: { reason: "Published staff password refused in production" },
+      },
+    ]);
   });
 
   it("still admits a password that was never published", async () => {
-    vi.mocked(findUserByEmail).mockResolvedValueOnce(
-      await databaseRow({
-        id: "usr-real-01",
-        email: "director@hopeforstrays.org",
-        role: "SUPER_ADMIN" as UserRecord["role"],
-        password: REAL_PASSWORD,
-      })
-    );
+    await addAccount({ ...DIRECTOR, passwordHash: await hashPassword(REAL_PASSWORD) });
+    vi.stubEnv("NODE_ENV", "production");
 
-    const res = await loginAction({ email: "director@hopeforstrays.org", password: REAL_PASSWORD });
+    const res = await loginAction({ email: DIRECTOR.email, password: REAL_PASSWORD });
 
     expect(res.success).toBe(true);
+    expect((await getCurrentSession())?.id).toBe(DIRECTOR.id);
+  });
+
+  it("opens no in-memory account when production has no database, whatever the password", async () => {
+    await addAccount({ ...DIRECTOR, passwordHash: await hashPassword(REAL_PASSWORD) });
+    const credentials = { email: DIRECTOR.email, password: REAL_PASSWORD };
+    await enterProductionAfterSigningInWith(credentials);
+    vi.stubEnv("SESSION_SECRET", crypto.randomBytes(32).toString("hex"));
+    vi.stubEnv("BETTER_AUTH_SECRET", crypto.randomBytes(32).toString("hex"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    // A server that starts in production, over the same in-memory store.
+    vi.resetModules();
+    const production = await import("@/actions/auth");
+    const res = await production.loginAction(credentials);
+
+    expect(res.success).toBe(false);
+    expect(res.error).toMatch(/Sign-in is unavailable/);
+    expect(await sessionRows()).toEqual([]);
+    expect(mockCookieStore.has(STAFF_SESSION_COOKIE_NAME)).toBe(false);
+    expect(log).toHaveBeenCalled();
   });
 });
 

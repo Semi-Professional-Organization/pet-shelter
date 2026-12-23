@@ -110,10 +110,7 @@ export const ACCESS_REQUEST_UNAVAILABLE_MESSAGE =
  * ceiling: a known address adds no row and a new one does, so with the list one short of full,
  * the next request's reply shows whether the one before it was known. That leaks, slowly,
  * whether an address already has a row. It is recorded in
- * tasks/open/the-public-access-request-form-has-known-limits.md, for the owner to decide. It is
- * left in place because sign-in timing already reveals the same thing far faster
- * (tasks/open/sign-in-timing-reveals-which-addresses-have-accounts.md), so closing this alone
- * would hide nothing.
+ * tasks/open/the-public-access-request-form-has-known-limits.md, for the owner to decide.
  */
 export const MAX_OUTSTANDING_ACCESS_REQUESTS = 25;
 

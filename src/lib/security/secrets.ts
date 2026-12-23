@@ -59,6 +59,7 @@ export interface ResolveSecretOptions {
  */
 export const DEV_SECRET_DEFAULTS = {
   SESSION_SECRET: "dev-only-insecure-session-secret-change-me-before-deploy",
+  BETTER_AUTH_SECRET: "dev-only-insecure-better-auth-secret-change-me-before-deploy",
 } as const;
 
 /**
@@ -93,8 +94,11 @@ const PUBLISHED_DEFAULTS: readonly string[] = [
   ...PUBLISHED_PLACEHOLDERS,
 ];
 
-/** Minimum length for the HMAC key that signs every session cookie. */
+/** Minimum length for `SESSION_SECRET`, an HMAC key and the source of the field encryption key. */
 const SESSION_SECRET_MIN_LENGTH = 32;
+
+/** Better Auth's own recommended minimum. The library only warns below it. */
+const BETTER_AUTH_SECRET_MIN_LENGTH = 32;
 
 const warnedSecrets = new Set<string>();
 
@@ -264,11 +268,20 @@ export function resolveSecret(name: string, opts: ResolveSecretOptions): string 
   return value.length === 0 ? opts.devDefault : value;
 }
 
-/** HMAC key for sealing the `hope_shelter_session` cookie (and the AES field key). */
+/** HMAC key for sponsor sessions, notification links and shared rate limits, and the AES field key. */
 export function getSessionSecret(): string {
   return resolveSecret("SESSION_SECRET", {
     devDefault: DEV_SECRET_DEFAULTS.SESSION_SECRET,
     minLength: SESSION_SECRET_MIN_LENGTH,
+    published: PUBLISHED_DEFAULTS,
+  });
+}
+
+/** Signs the staff session cookie (`src/lib/server/auth.ts`). Changing it signs every member out. */
+export function getBetterAuthSecret(): string {
+  return resolveSecret("BETTER_AUTH_SECRET", {
+    devDefault: DEV_SECRET_DEFAULTS.BETTER_AUTH_SECRET,
+    minLength: BETTER_AUTH_SECRET_MIN_LENGTH,
     published: PUBLISHED_DEFAULTS,
   });
 }
@@ -287,13 +300,11 @@ interface BootCheck {
 /**
  * The secrets checked at boot.
  *
- * `SESSION_SECRET` is fatal: it signs every session cookie and keys field
- * encryption, so `crypto.ts` resolves it at module load and nothing that reads
- * a session can run without it. A secret that gates one feature takes a
- * `disables` instead: failing the boot for one of those took every public page
- * down (`tasks/decisions/2026-10-27-only-the-session-secret-can-stop-the-boot.md`).
- * None does today, and `BETTER_AUTH_SECRET` will be the next
- * (`docs/tasks/TARGET_BETTER_AUTH_MIGRATION.md`, step 3).
+ * `SESSION_SECRET` is fatal: it signs sponsor sessions and notification links and
+ * keys field encryption, so `crypto.ts` resolves it at module load. A secret that
+ * gates one feature takes a `disables` instead: failing the boot for one of those
+ * took every public page down
+ * (`tasks/decisions/2026-10-27-only-the-session-secret-can-stop-the-boot.md`).
  *
  * `STAFF_INVITE_SECRET` (#322) and `ADMIN_SECRET_KEY` (2026-12-23) used to be
  * entries. Nothing reads either now, so a deployment that still sets one is
@@ -301,6 +312,7 @@ interface BootCheck {
  */
 const BOOT_CHECKS: readonly BootCheck[] = [
   { name: "SESSION_SECRET", accessor: getSessionSecret },
+  { name: "BETTER_AUTH_SECRET", accessor: getBetterAuthSecret, disables: "staff sign-in" },
 ];
 
 /**
@@ -354,7 +366,7 @@ export function assertSecretsConfigured(checks: readonly BootCheck[] = BOOT_CHEC
 }
 
 /**
- * Clears the "warned once" bookkeeping. Test-only, mirroring `resetUserStore()`:
+ * Clears the "warned once" bookkeeping. Test-only:
  * production code has no reason to make a secret warn twice.
  */
 export function resetSecretWarnings(): void {

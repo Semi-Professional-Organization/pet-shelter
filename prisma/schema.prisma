@@ -18,9 +18,8 @@ enum Role {
   STAFF // Standard read-only operational access
 
   // --- Deprecated aliases, retained so existing rows stay readable ---
-  // Postgres cannot drop an enum value while any row references it, and live
-  // session cookies still carry these. Normalised on read by
-  // normalizeRole() in src/lib/security/permissions.ts. Do not assign.
+  // Postgres cannot drop an enum value while any row references it. Normalised on
+  // read by normalizeRole() in src/lib/security/permissions.ts. Do not assign.
   ADMIN // -> SUPER_ADMIN
   COORDINATOR // -> VOLUNTEER_COORDINATOR
   VOLUNTEER // -> STAFF
@@ -74,7 +73,7 @@ model User {
   accessRequestExpiresAt DateTime?
   accessRequestNote      String?
 
-  // Better Auth's core user fields. Nothing reads them yet; see AuthSession below.
+  // Better Auth's core user fields. It reads them with the row; the app never does.
   // Added by prisma/migrations/manual/20261223_better_auth.
   emailVerified Boolean @default(false)
   image         String?
@@ -90,10 +89,11 @@ model User {
   @@map("users")
 }
 
-// Better Auth's own tables (docs/tasks/TARGET_BETTER_AUTH_MIGRATION.md), empty and unread until
-// its step 3 switches staff sign-in to them. The library checks for every column it knows when it
-// starts, so the ones this app never fills (the OAuth tokens, `scope`) have to stay. Its `joins`
-// option must stay off with these names: it looks for relations called authsessions/authaccounts.
+// Better Auth's own tables, behind staff sign-in (src/lib/server/auth.ts). The library also reads
+// every column of `users` above, at sign-in and on every session read, so a new one has to be in
+// production before the code that adds it. It checks for every column it knows when it starts, so the
+// ones this app never fills (the OAuth tokens, `scope`) have to stay. Its `joins` option must stay off
+// with these names: it looks for relations called authsessions/authaccounts.
 // Added by prisma/migrations/manual/20261223_better_auth.
 
 /// One signed-in browser. Deleting the row signs it out on its next request.

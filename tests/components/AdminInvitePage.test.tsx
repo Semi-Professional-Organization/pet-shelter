@@ -92,4 +92,17 @@ describe("/admin/invite", () => {
     expect(mocks.enterAdminConsole).not.toHaveBeenCalled();
     expect(screen.getByText("This invitation link is not valid.")).toBeInTheDocument();
   });
+
+  it("offers the sign-in page, and caches nobody, when the account is active but nobody was signed in", async () => {
+    // The link is spent by now, so signing in is the only way on.
+    const error = "Your account is active, but we could not sign you in just now.";
+    mocks.acceptInvitation.mockResolvedValue({ success: false, error, status: 503 });
+
+    await activate();
+
+    expect(screen.getByText(error)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /sign in/i })).toHaveAttribute("href", "/admin/login");
+    expect(mocks.enterAdminConsole).not.toHaveBeenCalled();
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
 });

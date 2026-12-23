@@ -13,6 +13,7 @@ import {
   MockNavigationError,
 } from "../setup/nextMocks";
 import { takeUnexpectedRequests } from "../setup/hermeticRuntime";
+import { addAccount, signInAsAdmin } from "../setup/authSession";
 
 import {
   getServerPets,
@@ -20,7 +21,12 @@ import {
   insertServerPet,
 } from "@/lib/server/petRepository";
 import { resetRegisteredState } from "@/lib/stateResets";
-import { findUserByEmail, createUser, listUsers } from "@/lib/server/userStore";
+import {
+  STAFF_SESSION_COOKIE_NAME,
+  findOfflineMemberAuthState,
+  readStaffSession,
+  startStaffSession,
+} from "@/lib/server/auth";
 import {
   recordAuditLog,
   getAuditLogs,
@@ -108,7 +114,7 @@ afterEach(() => {
 describe("next/headers cookie mock", () => {
   it("accepts the multi-argument set(name, value, options) overload", async () => {
     const store = await cookies();
-    store.set("hope_shelter_session", "signed.payload", {
+    store.set(STAFF_SESSION_COOKIE_NAME, "token.signature", {
       httpOnly: true,
       sameSite: "lax",
       maxAge: 86_400,
@@ -117,11 +123,11 @@ describe("next/headers cookie mock", () => {
     // `cookies()` is typed as returning Next's `RequestCookie`, which exposes
     // only name and value. Options are read back through the harness's own
     // accessor, which is the same jar with the fuller type.
-    const cookie = store.get("hope_shelter_session");
-    expect(cookie?.value).toBe("signed.payload");
-    expect(cookie?.name).toBe("hope_shelter_session");
+    const cookie = store.get(STAFF_SESSION_COOKIE_NAME);
+    expect(cookie?.value).toBe("token.signature");
+    expect(cookie?.name).toBe(STAFF_SESSION_COOKIE_NAME);
 
-    const stored = mockCookieStore.get("hope_shelter_session");
+    const stored = mockCookieStore.get(STAFF_SESSION_COOKIE_NAME);
     expect(stored?.httpOnly).toBe(true);
     expect(stored?.sameSite).toBe("lax");
   });
@@ -129,15 +135,15 @@ describe("next/headers cookie mock", () => {
   it("accepts the single-object set({ name, value, ...options }) overload", async () => {
     const store = await cookies();
     store.set({
-      name: "hope_shelter_session",
+      name: STAFF_SESSION_COOKIE_NAME,
       value: "object.form",
       httpOnly: true,
       path: "/",
     });
 
-    const cookie = store.get("hope_shelter_session");
+    const cookie = store.get(STAFF_SESSION_COOKIE_NAME);
     expect(cookie?.value).toBe("object.form");
-    expect(mockCookieStore.get("hope_shelter_session")?.path).toBe("/");
+    expect(mockCookieStore.get(STAFF_SESSION_COOKIE_NAME)?.path).toBe("/");
   });
 
   it("stores both overloads identically", async () => {
@@ -179,10 +185,10 @@ describe("next/headers cookie mock", () => {
     // How the logout path clears a session. A mock that stored it would let a
     // logout test pass while leaving the session live.
     const store = await cookies();
-    store.set("hope_shelter_session", "live");
-    store.set("hope_shelter_session", "", { maxAge: 0 });
+    store.set(STAFF_SESSION_COOKIE_NAME, "live");
+    store.set(STAFF_SESSION_COOKIE_NAME, "", { maxAge: 0 });
 
-    expect(store.has("hope_shelter_session")).toBe(false);
+    expect(store.has(STAFF_SESSION_COOKIE_NAME)).toBe(false);
   });
 
   it("returns a promise, matching the Next 15+ async signature", () => {
@@ -298,6 +304,21 @@ describe("hermetic state isolation", () => {
     expect((petsFixture as Pet[])[0].name).toBe(original);
   });
 
+  it("the registered resets end every staff session and restore the seeded accounts", async () => {
+    await signInAsAdmin();
+    const cookie = mockCookieStore.get(STAFF_SESSION_COOKIE_NAME)!.value;
+    await addAccount({ id: "usr-probe", email: "probe@hopeforstrays.org", name: "Probe", role: ROLES.STAFF });
+    // TEST_ADMIN shares its id with the seeded Super Admin and signs in as an ADMIN.
+    expect(findOfflineMemberAuthState("usr-admin-01")?.role).toBe(ROLES.ADMIN);
+    expect(findOfflineMemberAuthState("usr-probe")).not.toBeNull();
+
+    await resetRegisteredState();
+
+    await expect(readStaffSession(cookie)).resolves.toBeNull();
+    expect(findOfflineMemberAuthState("usr-admin-01")?.role).toBe(ROLES.SUPER_ADMIN);
+    expect(findOfflineMemberAuthState("usr-probe")).toBeNull();
+  });
+
   it("clears the rate limiter between tests", () => {
     // Exhaust the login budget; the next test proves it did not carry over.
     for (let i = 0; i < 5; i++) checkRateLimit("setup-probe", 5, 60_000);
@@ -350,23 +371,11 @@ describe("STRICT_PERSISTENCE off (default): graceful in-memory fallback", () => 
     expect(getServerPets().some((p) => p.id === "pet-lenient")).toBe(true);
   });
 
-  it("falls back to the seeded staff accounts", async () => {
-    const admin = await findUserByEmail("admin@hopeforstrays.org");
-    expect(admin?.role).toBe(ROLES.SUPER_ADMIN);
-    // One demo account per canonical role: Super Admin, Volunteer Coordinator,
-    // Animal Manager, Content Editor, Staff.
-    expect(await listUsers()).toHaveLength(5);
-  });
-
-  it("keeps a user create working against the memory store", async () => {
-    const created = await createUser({
-      name: "Lenient Probe",
-      email: "lenient@hopeforstrays.org",
-      passwordHash: "hash",
-      role: ROLES.STAFF,
+  it("signs the seeded staff accounts in from the memory store", async () => {
+    await expect(startStaffSession("admin@hopeforstrays.org", "admin123")).resolves.toMatchObject({
+      ok: true,
+      session: { role: ROLES.SUPER_ADMIN },
     });
-    expect(created.email).toBe("lenient@hopeforstrays.org");
-    expect(await findUserByEmail("lenient@hopeforstrays.org")).not.toBeNull();
   });
 
   it("serves the audit trail from memory and drains writes without throwing", async () => {
@@ -404,36 +413,6 @@ describe("STRICT_PERSISTENCE on: database failures surface", () => {
       // The throw happens before `recordAuditLog`, so the trail cannot claim a
       // creation that failed.
       expect(getAuditLogs()).toEqual([]);
-    });
-  });
-
-  describe("userStore", () => {
-    it("throws on a failed lookup by email", async () => {
-      enableStrictPersistence();
-      await expect(findUserByEmail("admin@hopeforstrays.org")).rejects.toThrow(PRISMA_FAILURE);
-    });
-
-    it("throws on a failed user list query", async () => {
-      enableStrictPersistence();
-      await expect(listUsers()).rejects.toThrow(PRISMA_FAILURE);
-    });
-
-    it("throws on a failed create without leaving a phantom user in memory", async () => {
-      enableStrictPersistence();
-
-      await expect(
-        createUser({
-          name: "Strict Probe",
-          email: "strict@hopeforstrays.org",
-          passwordHash: "hash",
-          role: ROLES.STAFF,
-        })
-      ).rejects.toThrow(PRISMA_FAILURE);
-
-      // The user must not linger as if the write had succeeded — checked with
-      // strict mode off so the lookup itself can fall back to memory.
-      vi.unstubAllEnvs();
-      expect(await findUserByEmail("strict@hopeforstrays.org")).toBeNull();
     });
   });
 

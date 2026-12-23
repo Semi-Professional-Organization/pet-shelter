@@ -54,7 +54,9 @@ export default function AdminLayout({
 
   // No session check on those two pages: they render as they are, so the answer
   // would be a member-row read nobody uses.
-  const { user, isAuthenticated, isLoading, logout } = useAdminAuth({ syncWithServer: !isPublicAdminRoute });
+  const { user, isAuthenticated, isLoading, checkFailed, logout } = useAdminAuth({
+    syncWithServer: !isPublicAdminRoute,
+  });
   const [volunteerResponsesUrl, setVolunteerResponsesUrl] = useState("");
 
   // Volunteer intake lives in an external Google Form; whoever reviews
@@ -82,10 +84,10 @@ export default function AdminLayout({
   }, [isLoading, isAuthenticated, canOpenVolunteerResponses]);
 
   useEffect(() => {
-    if (!isLoading && !isAuthenticated && !isPublicAdminRoute) {
+    if (!isLoading && !isAuthenticated && !checkFailed && !isPublicAdminRoute) {
       router.push("/admin/login");
     }
-  }, [isLoading, isAuthenticated, isPublicAdminRoute, router]);
+  }, [isLoading, isAuthenticated, checkFailed, isPublicAdminRoute, router]);
 
   if (isPublicAdminRoute) {
     return <>{children}</>;
@@ -105,7 +107,30 @@ export default function AdminLayout({
   }
 
   if (!isAuthenticated) {
-    return null;
+    if (!checkFailed) return null;
+    // Nobody can say who this is, so there is no console to draw. Not the sign-in form: the member may
+    // still be signed in, and in an outage that form cannot work either.
+    return (
+      <div
+        role="alert"
+        className="min-h-screen bg-card flex flex-col items-center justify-center gap-4 p-8 text-center"
+      >
+        <div className="space-y-1.5 max-w-md">
+          <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
+            Your sign-in could not be checked
+          </h1>
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            You have not been signed out. Wait a few minutes, then try again.
+          </p>
+        </div>
+        <Button type="button" variant="outline" onClick={() => window.location.reload()}>
+          Try Again
+        </Button>
+        <Link href="/admin/login" className="text-xs text-muted-foreground underline hover:text-foreground">
+          Go to the sign-in page
+        </Link>
+      </div>
+    );
   }
 
   // Presentation, not enforcement: every page and action guards itself

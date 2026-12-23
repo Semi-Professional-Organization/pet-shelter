@@ -56,7 +56,7 @@ export type AdminSection = AdminSectionDefinition & { href: AdminSectionHref };
 export const ADMIN_SECTIONS: readonly AdminSection[] = SECTIONS;
 
 /**
- * Takes the role exactly as stored or sealed. `roleHasPermission` resolves the
+ * Takes the role exactly as stored. `roleHasPermission` resolves the
  * deprecated aliases itself and fails closed, which normalising first would undo:
  * `normalizeRole` folds VOLUNTEER onto STAFF, and STAFF opens a section a VOLUNTEER
  * cannot.

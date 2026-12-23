@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { shelterSettingsSchema, ShelterSettingsInput } from "@/lib/validations/settings";
 import { getVerifiedSession } from "@/lib/security/dal";
-import { assertHasPermission, ForbiddenError, PERMISSIONS, UnauthorizedError } from "@/lib/security/rbac";
+import { assertHasPermission, isAuthorizationError, PERMISSIONS } from "@/lib/security/rbac";
 import { recordAuditLog } from "@/lib/domain/auditLog";
 import { EMAIL_BRAND, EMAIL_TONE } from "@/lib/presentation/emailTokens";
 import { Resend } from "resend";
@@ -184,7 +184,7 @@ export async function updateShelterSettings(
 
     return { success: true, data: updated };
   } catch (err: unknown) {
-    if (err instanceof UnauthorizedError || err instanceof ForbiddenError) {
+    if (isAuthorizationError(err)) {
       return { success: false, error: err.message };
     }
     if (err instanceof ZodError) {

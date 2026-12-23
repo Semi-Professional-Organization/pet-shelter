@@ -1,33 +1,11 @@
-import { Role, ROLES } from "@/lib/security/rbac";
-import { USER_STATUSES, type UserStatus } from "@/lib/security/permissions";
-import { prisma } from "@/lib/server/prisma";
-import { handlePersistenceError } from "@/lib/persistenceMode";
-import { registerStateReset } from "@/lib/stateResets";
+import { ROLES, type Role } from "@/lib/security/permissions";
 
-interface DbUserRecord {
-  id: string;
-  email: string;
-  name: string;
-  passwordHash: string;
-  role: string;
-  status: string;
-  createdAt: Date | string;
-  updatedAt: Date | string;
-}
-
-export interface UserRecord {
+export interface DemoStaffUser {
   id: string;
   email: string;
   name: string;
   passwordHash: string;
   role: Role;
-  /**
-   * Account lifecycle state. Carried here so the authentication path can reject
-   * a suspended or not-yet-activated member in the same query that fetches the
-   * password hash, instead of making a second round-trip to memberStore.
-   * In-memory demo accounts are always ACTIVE.
-   */
-  status: UserStatus;
   createdAt: string;
   updatedAt: string;
 }
@@ -44,10 +22,12 @@ export interface UserRecord {
  * `tests/unit/demoSeedPasswordHashes.test.ts` holds which one each account has,
  * and fails if a hash and its password ever disagree.
  *
- * Frozen, because `seededStaff()` re-reads it on every reset: a change made
+ * They are who can sign in when there is no database (`src/lib/server/auth.ts`), never in production.
+ *
+ * Frozen, because that store is rebuilt from it on every test reset: a change made
  * through this export would otherwise outlive the reset meant to undo it.
  */
-export const INITIAL_STAFF_USERS: ReadonlyArray<Readonly<Omit<UserRecord, "status">>> =
+export const INITIAL_STAFF_USERS: ReadonlyArray<Readonly<DemoStaffUser>> =
   Object.freeze([
     {
       id: "usr-admin-01",
@@ -100,230 +80,3 @@ export const INITIAL_STAFF_USERS: ReadonlyArray<Readonly<Omit<UserRecord, "statu
       updatedAt: "2026-01-05T00:00:00.000Z",
     },
   ].map((seed) => Object.freeze(seed)));
-
-/**
- * Exactly the columns this module maps, named rather than left to Prisma.
- *
- * Without a `select`, Prisma asks for every column the schema declares, so a column added in a
- * schema change but not yet migrated breaks the query. Here that is sign-in: the failure is
- * swallowed as an outage, and every real account is answered "invalid password". These columns
- * all existed before #322 added the access-request ones, so sign-in keeps working if the code
- * deploys ahead of that migration. `tests/unit/userStore.test.ts` holds them to that.
- */
-const USER_LIST_SELECT = {
-  id: true,
-  email: true,
-  name: true,
-  role: true,
-  status: true,
-  createdAt: true,
-  updatedAt: true,
-} as const;
-
-/** What sign-in reads: the listing's columns and the password hash, which a listing never returns. */
-const USER_SELECT = { ...USER_LIST_SELECT, passwordHash: true } as const;
-
-// In-memory fallback user store
-const usersStore: Map<string, UserRecord> = new Map();
-let isInitialized = false;
-let initPromise: Promise<void> | null = null;
-
-/** The seeded staff records, as the in-memory store holds them. */
-function seededStaff(): UserRecord[] {
-  return INITIAL_STAFF_USERS.map((staff) => ({
-    id: staff.id,
-    email: staff.email.toLowerCase(),
-    name: staff.name,
-    passwordHash: staff.passwordHash,
-    role: staff.role,
-    // Demo accounts are always active; only a database row can be
-    // suspended or awaiting invitation.
-    status: USER_STATUSES.ACTIVE,
-    createdAt: staff.createdAt,
-    updatedAt: staff.updatedAt,
-  }));
-}
-
-function ensureInitialized(): Promise<void> {
-  if (isInitialized) return Promise.resolve();
-  if (!initPromise) {
-    initPromise = (async () => {
-      // A fresh record per seed, so a caller mutating a returned record cannot
-      // write back into the next reset.
-      for (const staff of seededStaff()) {
-        usersStore.set(staff.email, staff);
-      }
-      isInitialized = true;
-    })();
-  }
-  return initPromise;
-}
-
-/**
- * Finds a user by email (case-insensitive) from Prisma with memory fallback.
- */
-export async function findUserByEmail(email: string): Promise<UserRecord | null> {
-  const normalized = email.trim().toLowerCase();
-  try {
-    const dbUser = await prisma.user.findUnique({
-      where: { email: normalized },
-      select: USER_SELECT,
-    });
-    if (dbUser) {
-      return {
-        id: dbUser.id,
-        email: dbUser.email,
-        name: dbUser.name,
-        passwordHash: dbUser.passwordHash,
-        role: dbUser.role as Role,
-        status: (dbUser.status as UserStatus) ?? USER_STATUSES.ACTIVE,
-        createdAt: dbUser.createdAt.toISOString(),
-        updatedAt: dbUser.updatedAt.toISOString(),
-      };
-    }
-  } catch (err) {
-    handlePersistenceError("Prisma user lookup by email", err, "read");
-  }
-
-  await ensureInitialized();
-  return usersStore.get(normalized) || null;
-}
-
-/**
- * Finds a user by unique ID.
- */
-export async function findUserById(id: string): Promise<UserRecord | null> {
-  try {
-    const dbUser = await prisma.user.findUnique({
-      where: { id },
-      select: USER_SELECT,
-    });
-    if (dbUser) {
-      return {
-        id: dbUser.id,
-        email: dbUser.email,
-        name: dbUser.name,
-        passwordHash: dbUser.passwordHash,
-        role: dbUser.role as Role,
-        status: (dbUser.status as UserStatus) ?? USER_STATUSES.ACTIVE,
-        createdAt: dbUser.createdAt.toISOString(),
-        updatedAt: dbUser.updatedAt.toISOString(),
-      };
-    }
-  } catch (err) {
-    handlePersistenceError("Prisma user lookup by id", err, "read");
-  }
-
-  await ensureInitialized();
-  for (const user of usersStore.values()) {
-    if (user.id === id) return user;
-  }
-  return null;
-}
-
-/**
- * Creates and registers a new user in Prisma and memory store.
- */
-export async function createUser(data: {
-  name: string;
-  email: string;
-  passwordHash: string;
-  role: Role;
-}): Promise<UserRecord> {
-  const normalizedEmail = data.email.trim().toLowerCase();
-  await ensureInitialized();
-
-  if (usersStore.has(normalizedEmail)) {
-    throw new Error(`A user with email '${normalizedEmail}' already exists.`);
-  }
-
-  const now = new Date().toISOString();
-  let createdUser: UserRecord = {
-    id: `usr-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-    email: normalizedEmail,
-    name: data.name.trim(),
-    passwordHash: data.passwordHash,
-    role: data.role,
-    status: USER_STATUSES.ACTIVE,
-    createdAt: now,
-    updatedAt: now,
-  };
-
-  try {
-    const dbCreated = await prisma.user.create({
-      data: {
-        email: normalizedEmail,
-        name: data.name.trim(),
-        passwordHash: data.passwordHash,
-        role: data.role,
-      },
-      select: USER_SELECT,
-    });
-    createdUser = {
-      id: dbCreated.id,
-      email: dbCreated.email,
-      name: dbCreated.name,
-      passwordHash: dbCreated.passwordHash,
-      role: dbCreated.role as Role,
-      status: (dbCreated.status as UserStatus) ?? USER_STATUSES.ACTIVE,
-      createdAt: dbCreated.createdAt.toISOString(),
-      updatedAt: dbCreated.updatedAt.toISOString(),
-    };
-  } catch (err) {
-    // Deliberately ahead of the `usersStore.set` below: under strict persistence
-    // this rethrows, and a user that failed to reach the database must not be
-    // left behind in memory pretending the write succeeded.
-    handlePersistenceError("Prisma user creation", err, "write");
-  }
-
-  usersStore.set(normalizedEmail, createdUser);
-  return createdUser;
-}
-
-/**
- * Returns a list of all registered users (excluding sensitive password hashes).
- */
-export async function listUsers(): Promise<Omit<UserRecord, "passwordHash">[]> {
-  try {
-    const dbUsers = await prisma.user.findMany({
-      select: USER_LIST_SELECT,
-      orderBy: { createdAt: "asc" },
-    });
-    if (dbUsers && dbUsers.length > 0) {
-      return (dbUsers as unknown as DbUserRecord[]).map((u: DbUserRecord) => ({
-        id: u.id,
-        email: u.email,
-        name: u.name,
-        role: u.role as Role,
-        status: (u.status as UserStatus) ?? USER_STATUSES.ACTIVE,
-        createdAt: typeof u.createdAt === "string" ? u.createdAt : new Date(u.createdAt).toISOString(),
-        updatedAt: typeof u.updatedAt === "string" ? u.updatedAt : new Date(u.updatedAt).toISOString(),
-      }));
-    }
-  } catch (err) {
-    handlePersistenceError("Prisma user list query", err, "read");
-  }
-
-  await ensureInitialized();
-  return Array.from(usersStore.values()).map((user) => ({
-    id: user.id,
-    email: user.email,
-    name: user.name,
-    role: user.role,
-    status: user.status,
-    createdAt: user.createdAt,
-    updatedAt: user.updatedAt,
-  }));
-}
-
-/**
- * Resets the in-memory store back to initial seed state (primarily for automated testing).
- */
-export async function resetUserStore(): Promise<void> {
-  usersStore.clear();
-  isInitialized = false;
-  initPromise = null;
-  await ensureInitialized();
-}
-
-registerStateReset("userStore", resetUserStore);

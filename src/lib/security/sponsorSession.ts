@@ -5,12 +5,9 @@ import { signPayload, verifySignature } from "./crypto";
  * Sponsor sessions are deliberately a *separate* namespace from the staff session in
  * `./session`.
  *
- * Two reasons this is not just a new role on `SessionUser`:
- *  1. Sharing `hope_shelter_session` would mean a donor cookie and a staff cookie can
- *     never coexist, so a caretaker who donates gets logged out of the admin console.
- *  2. `loginAction` in `@/actions/auth` accepts the literal password "1234" for any
- *     account. Reusing that cookie or that code path would extend a development
- *     backdoor to every sponsor account. `sponsorLoginAction` verifies hashes only.
+ * Sharing the staff cookie would mean a donor cookie and a staff cookie can never coexist, so a
+ * caretaker who donates gets logged out of the admin console. A staff session is also a row
+ * Better Auth keeps for a `users` member, which a sponsor is not.
  */
 export const SPONSOR_SESSION_COOKIE_NAME = "hope_sponsor_session";
 export const SPONSOR_SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 14; // 14 days
@@ -18,10 +15,9 @@ export const SPONSOR_SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 14; // 14 days
 /**
  * Distinguishes a sponsor token from a staff one.
  *
- * Both are signed with the same HMAC key, so without a type claim a sponsor could paste
- * their own cookie into `hope_shelter_session` and `unsealSession` would accept it —
- * yielding a SessionUser with an undefined role. RBAC still refuses that user, but
- * anything testing for a session's mere presence would be fooled.
+ * Staff sessions no longer use this format or this key, so nothing in this build confuses the two.
+ * The claim stays because the build before Better Auth signed staff cookies with the same key, and
+ * a rollback to it relies on the claim to refuse a sponsor's.
  */
 export const SPONSOR_TOKEN_TYPE = "sponsor";
 

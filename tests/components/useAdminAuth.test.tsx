@@ -57,7 +57,8 @@ describe("useAdminAuth", () => {
   });
 
   it("keeps the cached user when the server cannot be reached", async () => {
-    // A thrown call is not an answer: nothing says the session ended.
+    // A thrown call is not an answer: nothing says the session ended. It is also what a
+    // database outage looks like from here.
     localStorage.setItem(STORAGE_KEY, JSON.stringify(CACHED));
     actions.getCurrentUserAction.mockRejectedValue(new Error("fetch failed"));
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -66,6 +67,9 @@ describe("useAdminAuth", () => {
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.user).toEqual(CACHED);
+    expect(result.current.isAuthenticated).toBe(true);
+    // Kept for the next page load too, which may come before the server is back.
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual(CACHED);
   });
 
   it("caches the member a sign-in returns, as the console's fallback", async () => {
