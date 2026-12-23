@@ -594,6 +594,29 @@ describe("two admins editing one animal (#335)", () => {
     expect(held.read().status).toBe("Adopted");
   });
 
+  // An email about photos goes out only from the save that adds them, so a save that stored them and
+  // dropped the email could not be put right later (#384).
+  it.each([
+    ["archived", false],
+    ["restored", true],
+  ])("refuses new photos and their email from a form opened before the animal was %s", async (_, wasArchived) => {
+    const state = (isArchived: boolean) => ({ isArchived, deletedAt: isArchived ? new Date("2026-11-01T10:20:30.456Z") : null });
+    held.write(state(wasArchived));
+    const shared = await screenCopy();
+    held.write(state(!wasArchived));
+
+    const result = await updatePet(
+      PET_ID,
+      { ...editForm(), galleryImages: [...(shared.galleryImages ?? []), "https://example.test/added.jpg"] },
+      { notifySponsors: true },
+      openedWith(shared)
+    );
+
+    expect(result).toMatchObject({ success: false, error: CHANGED_SINCE_OPENED, current: { isArchived: !wasArchived } });
+    expect(double.pet.update).not.toHaveBeenCalled();
+    expect(dispatchPetPhotoUpdate).not.toHaveBeenCalled();
+  });
+
   it("gives a status change's row another admin's newer text, so the next edit does not erase it", async () => {
     await screenCopy();
     // B saves on another instance. A's row, loaded before that, still holds the old text.

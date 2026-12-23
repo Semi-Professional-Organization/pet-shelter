@@ -106,7 +106,8 @@ below is the decision. The fees and Daisy's texts are the owner's to correct, be
 
 **What changed from the plan.**
 
-- An edit is no longer shown before it is stored, and its form waits for the answer. A refusal that
+- An edit is no longer shown before it is stored, except its status, and its form waits for the
+  answer. A refusal that
   arrives after the form has closed loses the typed text, which is the fault itself.
 - The write matches on the version too, not only the action's check before it, so a save made between
   the read and the write is refused.
@@ -115,7 +116,7 @@ below is the decision. The fees and Daisy's texts are the owner's to correct, be
 **Found on the way.**
 
 - #335 closes two of the three cases in `a-photo-email-can-be-dropped-by-an-out-of-date-screen.md`,
-  which is narrowed to the third.
+  and the third was already accepted, so the entry is deleted and #384 closes. Tested for an animal archived, and restored, since the form opened.
 - The quiz opened from the menu ends in two buttons that only close it. Confirmed by running it, and
   filed as `the-menus-match-quiz-buttons-go-nowhere.md`.
 - `npm run test:db` was not run here: port 5432 on this machine belongs to another project, so the
@@ -133,7 +134,17 @@ another admin's.** What came of each finding:
   sends; the quiz kept an old list after a failed reload; no Postgres case reached the write's own
   version match.
 - Not changed: with the database down, the menu's quiz ranks the bundled animals, because
-  `getPublicPets()` serves them. That is the 2026-10-27 decision, and #491 is editing it.
+  `getPublicPets()` serves them by the 2026-10-27 decision. The plan above promised none. #491 keeps
+  that decision for public lists, so this stays true after it merges.
+
+Diogenes checked the fixes on `1eed8c3d` and accepted them, with no new defect in the code.
+
+**Code-review pass 1 (`high`, on `1eed8c3d`): no Critical or High, one Medium, nine Low.**
+
+- Medium, fixed: the quiz now ranks published animals, and those can be adopted already. It leaves
+  them out, and says so when nothing is left to rank. Pending ones and those in rehabilitation stay.
+- Low, fixed with it: four comments or documents this change had made false, and one open entry.
+- Low, listed only: `small-points-left-by-the-pet-edit-review.md`.
 
 **Not done, on purpose.**
 

@@ -30,6 +30,13 @@ status check stays for status changes. `2026-10-20-the-pet-form-locks-save-until
 said a handler may reject only when nothing was saved; an edit whose answer never arrived now rejects
 as well, and says so, because its retry names an old version and is refused rather than repeated.
 
+**A photo email is not dropped by an old form (#384).** A form opened before the animal was archived or
+restored is refused with the rest, so its photo is not saved without the email the admin asked for.
+The third case, a member who lost the permission to email, stays accepted in
+`2026-12-23-a-photo-email-needs-the-permission-to-send-email.md`. The form of an archived animal keeps
+offering no email. The agent working on the notification emails reported the owner's agreement to both on
+2026-12-24.
+
 **Accepted limits.** A caller that sends no `updatedAt` key is not checked, so an admin page open
 during the deploy keeps working. The version is a clock to the millisecond, so two saves in one
 millisecond look alike. With no database a row has no version. Text typed after Save is pressed is
