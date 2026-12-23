@@ -1,3 +1,10 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { codeChangedSince } from "./pr-facts.mjs";
+
 import { readFileSync } from "node:fs";
 import { parseRoster, parseAgentIds } from "../../ops/agents-list.mjs";
 import assert from "node:assert/strict";
@@ -21,4 +28,53 @@ test("the specialist tables parse identically after Windows checkout", () => {
 	const lf = readFileSync(new URL("../../../docs/bench.md", import.meta.url), "utf8").replaceAll("\r\n", "\n");
 	for (const parse of [parseRoster, parseAgentIds])
 		assert.deepEqual(parse(lf.replaceAll("\n", "\r\n")), parse(lf));
+});
+function repository(t) {
+	assert.ok(!process.env.GIT_DIR && !process.env.GIT_INDEX_FILE && !process.env.GIT_WORK_TREE, "use an isolated Git environment");
+	const cwd = mkdtempSync(join(tmpdir(), "review-git-"));
+	t.after(() => rmSync(cwd, { recursive: true, force: true }));
+	const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+	git("init", "-q", "-b", "main");
+	git("config", "user.name", "Git regression test");
+	git("config", "user.email", "test@example.invalid");
+	git("config", "core.autocrlf", "false");
+	function commit(files) {
+		for (const [path, text] of Object.entries(files)) {
+			mkdirSync(dirname(join(cwd, path)), { recursive: true });
+			writeFileSync(join(cwd, path), text);
+			git("add", "--", path);
+		}
+		const sha = git("commit-tree", git("write-tree"), ...(
+			git("rev-list", "--all", "--count") === "0" ? [] : ["-p", "HEAD"]
+		));
+		git("update-ref", "HEAD", sha);
+		return sha;
+	}
+	return { cwd, git, commit };
+}
+
+test("a base rename cannot turn an unreviewed document into reviewed code", t => {
+	const { cwd, git, commit } = repository(t);
+	const original = commit({ "docs/guide.md": "base\n" });
+	git("switch", "-q", "-c", "topic");
+	const reviewed = commit({ "docs/guide.md": "edit\n", "check.js": "1\n" });
+	git("switch", "-q", "main");
+	git("mv", "docs/guide.md", "AGENTS.md");
+	const base = commit({});
+	const head = commit({ "AGENTS.md": "edit\n", "check.js": "1\n" });
+	assert.deepEqual(codeChangedSince(cwd, base, reviewed, head).changed, ["AGENTS.md"]);
+	assert.deepEqual(codeChangedSince(cwd, base, reviewed, reviewed).changed, []);
+	assert.equal(git("merge-base", base, reviewed), original);
+});
+
+test("PR attributes cannot silence a base merge conflict", t => {
+	const { cwd, git, commit } = repository(t);
+	commit({ "file.txt": "base\n" });
+	git("branch", "topic");
+	commit({ "file.txt": "main\n" });
+	git("switch", "-q", "topic");
+	commit({ "file.txt": "topic\n", ".gitattributes": "file.txt merge=union\n" });
+	const cli = fileURLToPath(new URL("../../ops/review-candidate.mjs", import.meta.url));
+	const run = spawnSync(process.execPath, [cli, "capture", "--base", "main"], { cwd, encoding: "utf8" });
+	assert.match(run.stderr, /candidate merge is not clean/);
 });

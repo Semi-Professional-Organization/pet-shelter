@@ -627,7 +627,7 @@ export function planPrLabels(currentLabels = [], expected) {
 // covers the head until a push changes a file that counts as code in the diff of the pull request
 // against its merge base." A merge of main or a rebase that keeps the change needs no new pass.
 //
-// The rule is exact: git applies the change that the pass read (from its own main to the commit)
+// First check for newly reviewable paths, then Git applies the change that the pass read (from its own main to the commit)
 // to the main that the head stands on, the way a merge of main or a rebase would. When the code
 // files of that result are the same as those of the head, every line of code at the head was
 // reviewed, or came from main. Any other change (a new line, a moved line, a changed mode, a
@@ -659,6 +659,24 @@ export const mergeBases = (repository, left, right) =>
 		.split(/\r?\n/)
 		.filter(Boolean);
 
+/** The paths of the diff, both sides of a rename, with the lines of no file read. */
+export function changedPaths(repository, fork, head) {
+	return gitText(repository, [
+		"diff",
+		"--no-relative",
+		"--name-only",
+		"-z",
+		"--no-renames",
+		"--no-ext-diff",
+		"--no-textconv",
+		"--ignore-submodules=none",
+		fork,
+		head,
+	])
+		.split("\0")
+		.filter(Boolean);
+}
+
 /**
  * The merge of the change that `reviewed` made since `reviewedFork` into `headFork`, compared
  * with the head: { changed, conflicted }, the files that count as code and differ, and those of
@@ -674,6 +692,13 @@ function compareMerge(
 	headFork,
 	head,
 ) {
+	// Replay can carry a documentation edit through a base rename into a code path.
+	if (reviewedFork !== headFork) {
+		const seen = new Set(changedPaths(repository, reviewedFork, reviewed));
+		const added = changedPaths(repository, headFork, head)
+			.filter(path => countsAsCode(path) && !seen.has(path));
+		if (added.length) return { changed: added, conflicted: [] };
+	}
 	const merge = gitRun(
 		repository,
 		[

@@ -114,6 +114,7 @@ function mergeTree(baseSha, headSha, format) {
 	let output;
 	try {
 		output = git([
+			`--attr-source=${baseSha}`,
 			"merge-tree",
 			"--write-tree",
 			"--no-messages",
@@ -139,6 +140,7 @@ function canonicalReviewPatch(baseSha, mergeTreeSha) {
 		"core.quotePath=true",
 		"-c",
 		"diff.suppressBlankEmpty=false",
+		`--attr-source=${baseSha}`,
 		"diff",
 		"--binary",
 		"--full-index",

@@ -56,7 +56,7 @@ import fs from "node:fs";
 import {
 	codeChangedSince,
 	countsAsCode,
-	gitText,
+	changedPaths,
 	hasCommit,
 	isEntryPoint,
 	mergeBases,
@@ -160,24 +160,6 @@ function ensureCommits(repository, commits, fetchFrom) {
 		if (!hasCommit(repository, commit))
 			throw new Error(`commit ${commit} is not in this clone`);
 	}
-}
-
-/** The paths of the diff, both sides of a rename, with the lines of no file read. */
-function changedPaths(repository, fork, head) {
-	return gitText(repository, [
-		"diff",
-		"--no-relative",
-		"--name-only",
-		"-z",
-		"--no-renames",
-		"--no-ext-diff",
-		"--no-textconv",
-		"--ignore-submodules=none",
-		fork,
-		head,
-	])
-		.split("\0")
-		.filter(Boolean);
 }
 
 const shortHash = (sha) => sha.slice(0, 9);
