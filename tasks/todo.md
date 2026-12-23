@@ -1,3 +1,23 @@
+# #387: email the applicants an approval closes (2026-12-23)
+
+Problem: approving one application rejects the others for that animal, and tells neither their
+applicants nor the reviewer.
+Claim: send them the ordinary rejection after the response, under the existing email box, and name
+them on the board.
+
+- [x] Tests first, red: the action and the board (10 cases)
+- [x] The fix, one decision entry, one open entry deleted and four added
+- [x] Gates and `/code-review`
+- [ ] PR (`Closes #387`), for the owner to merge
+
+## Review
+
+Not done, on purpose: showing a failed send on the board
+(`tasks/open/a-failed-decision-email-is-only-in-the-audit-log.md`), a time limit on sends, a confirm
+step on the table's status menu (`tasks/open/the-status-menu-approves-without-a-confirm-step.md`), a rejection text of its own for this case,
+wording in the email's plain-text half (`tasks/open/a-rejection-email-in-plain-text-says-only-rejected.md`),
+and scheduling's own way to approve (`tasks/open/scheduling-can-approve-again-without-telling-anyone.md`).
+
 # #295, #296, #293: decryption, refused-write logs, preference links (2026-12-23)
 
 Brief: #341. Problem: `decryptField` accepts a cut-down authentication tag, a refused write logs the

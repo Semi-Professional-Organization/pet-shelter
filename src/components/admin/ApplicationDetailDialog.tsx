@@ -178,6 +178,8 @@ export function ApplicationDetailDialog({
 
   const status = enteredStatus ?? application.status;
   const notes = enteredNotes ?? application.adminReviewNotes ?? "";
+  // An approval closes the animal's other open applications. One that names no animal closes none.
+  const approving = status === "APPROVED" && application.status !== "APPROVED" && !!application.petId;
   const hasUnsavedNotes = notes !== (application.adminReviewNotes ?? "");
 
   const trackingUrl =
@@ -566,6 +568,8 @@ export function ApplicationDetailDialog({
                 {emailOwed
                   ? "The last decision was not emailed. With this box ticked, saving will send it, with any message you write below."
                   : "Sent only when the status changes or you write a message below."}
+                {approving &&
+                  ` Approving also closes every other open application for ${application.petName}. With this box ticked, those applicants are emailed that they were not successful, without your message; unticked, nobody is emailed.`}
               </p>
 
               <div className="space-y-1.5">

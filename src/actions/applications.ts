@@ -7,6 +7,7 @@ import {
   ApplicationFormInput,
   updateApplicationStatusSchema,
   UpdateApplicationStatusInput,
+  UpdateApplicationStatusResult,
   scheduleInterviewSchema,
   ScheduleInterviewInput,
   recordHomeVisitSchema,
@@ -27,6 +28,8 @@ import { withIdempotency } from "@/lib/security/idempotency";
 import {
   getServerApplicationsAsync,
   ApplicationWriteError,
+  ClosedApplication,
+  applicantKey,
   insertServerApplication,
   atomicUpdateApplicationStatus,
   deleteServerApplication,
@@ -358,6 +361,40 @@ const DECISION_NOT_EMAILED_WARNING =
   "The decision was saved, but the applicant was not emailed, because we could not read their application at that moment. To send the email, open the application and save the decision again, with any message for them.";
 
 /**
+ * Between the starts of two emails to closed applicants: four a second, well under the ten a
+ * second Resend allows a team by default, past which it refuses the email.
+ *
+ * ceiling: about 200 applicants inside the 60 seconds `src/app/admin/applications/page.tsx` allows;
+ * any past it are cut off. Use
+ * Resend's batch endpoint if an animal ever draws that many.
+ */
+const CLOSED_EMAIL_INTERVAL_MS = 250;
+
+/**
+ * Emails the applicants an approval turned down. Each send starts on its own time and none waits
+ * for the one before, so one that fails or never answers holds up nobody else's.
+ *
+ * One letter for each person, however many times they applied.
+ */
+async function emailClosedApplicants(closed: ClosedApplication[]): Promise<void> {
+  const byPerson = new Map<string, ClosedApplication>();
+  for (const app of closed) {
+    const person = applicantKey(app);
+    if (!byPerson.has(person)) byPerson.set(person, app);
+  }
+  await Promise.all(
+    [...byPerson.values()].map(async (app, index) => {
+      await new Promise((resolve) => setTimeout(resolve, (index + 1) * CLOSED_EMAIL_INTERVAL_MS));
+      try {
+        await sendApplicationStatusUpdateEmail(app, "REJECTED");
+      } catch (err) {
+        console.error("[updateApplicationStatus] Email to a closed applicant failed", app.id, err);
+      }
+    })
+  );
+}
+
+/**
  * Saves a review decision. `warning` comes only with `success: true`: the decision stands, but the
  * email asked for with it was never sent. `nothingToEmail` says none was due.
  *
@@ -367,7 +404,7 @@ const DECISION_NOT_EMAILED_WARNING =
  */
 export async function updateApplicationStatus(
   input: UpdateApplicationStatusInput
-): Promise<{ success: boolean; error?: string; warning?: string; nothingToEmail?: true }> {
+): Promise<UpdateApplicationStatusResult> {
   try {
     const session = await getVerifiedSession();
     assertHasPermission(session, PERMISSIONS.REVIEW_APPLICATIONS);
@@ -415,6 +452,13 @@ export async function updateApplicationStatus(
       );
     }
 
+    // The applicants this approval turned down get the ordinary rejection, under the same box, and
+    // never the message above, which was written to somebody else (#387).
+    const turnedDown = result.turnedDown ?? [];
+    if (notifyApplicant && turnedDown.length > 0) {
+      scheduleAfterResponse(() => emailClosedApplicants(turnedDown));
+    }
+
     try {
       revalidatePath("/admin/applications");
       revalidatePath("/admin/pets");
@@ -424,8 +468,17 @@ export async function updateApplicationStatus(
       // Safe outside Next.js runtime
     }
 
-    if (emailSkipped) return { success: true, warning: DECISION_NOT_EMAILED_WARNING };
-    return notifyApplicant && !emailDue ? { success: true, nothingToEmail: true } : { success: true };
+    const answer: UpdateApplicationStatusResult = { success: true };
+    if (turnedDown.length > 0 || result.ownDuplicates) {
+      answer.closed = {
+        applicants: turnedDown.map(({ id, applicantName }) => ({ id, applicantName })),
+        emailed: notifyApplicant,
+        ...(result.ownDuplicates ? { ownDuplicates: result.ownDuplicates } : {}),
+      };
+    }
+    if (emailSkipped) answer.warning = DECISION_NOT_EMAILED_WARNING;
+    else if (notifyApplicant && !emailDue) answer.nothingToEmail = true;
+    return answer;
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Failed to update application status";
     return { success: false, error: msg };

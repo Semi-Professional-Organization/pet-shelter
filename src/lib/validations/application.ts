@@ -101,6 +101,23 @@ export const updateApplicationStatusSchema = z.object({
 
 export type UpdateApplicationStatusInput = z.input<typeof updateApplicationStatusSchema>;
 
+/** The other applications an approval closed, by applicant, and whether they are being emailed that. */
+export interface ApplicantsClosedByApproval {
+  applicants: Array<{ id: string; applicantName: string }>;
+  emailed: boolean;
+  /** Ids of further applications by the approved applicant, closed and never emailed. */
+  ownDuplicates?: string[];
+}
+
+/** What `updateApplicationStatus` answers. */
+export interface UpdateApplicationStatusResult {
+  success: boolean;
+  error?: string;
+  warning?: string;
+  nothingToEmail?: true;
+  closed?: ApplicantsClosedByApproval;
+}
+
 export const scheduleInterviewSchema = z.object({
   applicationId: z.string().min(1, "Application ID is required"),
   interviewDate: z.string().min(1, "Interview date is required"),

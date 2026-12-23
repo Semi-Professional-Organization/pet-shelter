@@ -3,6 +3,7 @@
 import { useState, useMemo, useOptimistic, startTransition } from "react";
 import { SortingState } from "@tanstack/react-table";
 import { AdoptionApplicationRecord, ApplicationStatus } from "@/types/application";
+import type { ApplicantsClosedByApproval, UpdateApplicationStatusResult } from "@/lib/validations/application";
 import { exportApplicationsToCsv } from "@/lib/presentation/exportCsv";
 import {
   updateApplicationStatus as serverUpdateStatus,
@@ -44,6 +45,37 @@ function applyBoardChange(
     byChange.set(change, shown);
   }
   return shown;
+}
+
+/** What the board says of the applicants an approval turned down (#387). */
+function describeClosed(
+  approved: AdoptionApplicationRecord,
+  { applicants, emailed, ownDuplicates = [] }: ApplicantsClosedByApproval
+): string {
+  const total = applicants.length + ownDuplicates.length;
+  const count = `${total} other application${total === 1 ? "" : "s"}`;
+  // A repeated name may be one person or two, so it carries its number of applications.
+  const perName = new Map<string, number>();
+  for (const { applicantName } of applicants) perName.set(applicantName, (perName.get(applicantName) ?? 0) + 1);
+  const names = new Intl.ListFormat("en").format(
+    [...perName].map(([name, times]) => (times === 1 ? name : `${name} (${times} applications)`))
+  );
+  const sentences = [
+    `Approving ${approved.applicantName} closed ${count} for ${approved.petName}${names ? `: ${names}` : ""}.`,
+  ];
+  if (names) {
+    sentences.push(
+      emailed
+        ? "Each applicant is being emailed that they were not successful. The audit log lists each email once it is sent."
+        : "They were not emailed with this approval. To email one, open their application and save it with the email box ticked."
+    );
+  }
+  if (ownDuplicates.length > 0) {
+    const several = `${ownDuplicates.length} of them were`;
+    const which = total === 1 ? "It was" : ownDuplicates.length === 1 ? "One of them was" : several;
+    sentences.push(`${which} ${approved.applicantName}'s own, closed without an email.`);
+  }
+  return sentences.join(" ");
 }
 
 /**
@@ -104,6 +136,10 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
   // clear it, so that applicant can be told twice. Record the skip on the server if either bites.
   const [emailsOwed, setEmailsOwed] = useState<Record<string, boolean>>({});
 
+  // Who each approval closed, by the approved application's id, until dismissed. Kept as text: the
+  // board's own rows change under it.
+  const [closedNotices, setClosedNotices] = useState<Array<{ id: string; petName: string; text: string }>>([]);
+
   const filteredData = useMemo(() => {
     return applications.filter((app) => {
       if (statusFilter !== "all" && app.status !== statusFilter) return false;
@@ -145,6 +181,29 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
     setEmailsOwed((current) => ({ ...current, [id]: !!warning }));
   };
 
+  /**
+   * Shows who an approval closed. One not emailed is owed the email, so saving that application
+   * sends it. One emailed is owed nothing from before, nor is a second application by the approved
+   * applicant, whom a rejection would contradict.
+   */
+  const recordClosed = (id: string, closed?: ApplicantsClosedByApproval) => {
+    const approved = initialApplications.find((app) => app.id === id);
+    if (!closed || !approved) return;
+    const notice = { id, petName: approved.petName, text: describeClosed(approved, closed) };
+    setClosedNotices((current) => [...current.filter((other) => other.id !== id), notice]);
+    const turnedDown = closed.applicants.map((applicant) => applicant.id);
+    const settled = [...(closed.emailed ? turnedDown : []), ...(closed.ownDuplicates ?? [])];
+    setEmailsOwed((current) => ({
+      ...current,
+      ...Object.fromEntries(turnedDown.map((one) => [one, true])),
+      ...Object.fromEntries(settled.map((one) => [one, false])),
+    }));
+    setEmailWarnings((current) => ({ ...current, ...Object.fromEntries(settled.map((one) => [one, undefined])) }));
+  };
+
+  const dismissClosedNotice = (id: string) =>
+    setClosedNotices((current) => current.filter((notice) => notice.id !== id));
+
   const handleQuickStatus = (id: string, nextStatus: ApplicationStatus) => {
     setStatusError(null);
     const emailOwed = emailsOwed[id] || undefined;
@@ -158,6 +217,7 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
         } else {
           recordEmail(id, serverRes?.warning);
         }
+        recordClosed(id, serverRes?.closed);
       })
       .catch((err) => {
         console.warn("Background server action sync:", err);
@@ -180,7 +240,7 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
     notes: string,
     notifyApplicant = true,
     applicantMessage?: string
-  ): Promise<{ success: boolean; error?: string; warning?: string; nothingToEmail?: true }> => {
+  ): Promise<UpdateApplicationStatusResult> => {
     setStatusError(null);
     const emailOwed = emailsOwed[id] || undefined;
     try {
@@ -192,6 +252,7 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
       }
       // A save that sent no email leaves an earlier warning standing: still nobody was told.
       if (notifyApplicant && !serverRes?.nothingToEmail) recordEmail(id, serverRes?.warning);
+      recordClosed(id, serverRes?.closed);
       return { success: true, warning: serverRes?.warning, nothingToEmail: serverRes?.nothingToEmail };
     } catch (err) {
       console.warn("Background server update sync:", err);
@@ -236,6 +297,7 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
       deleteCandidate,
       statusError,
       emailWarnings,
+      closedNotices,
     },
     handlers: {
       setGlobalFilter,
@@ -246,6 +308,7 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
       setDeleteCandidate,
       setStatusError,
       setEmailWarning,
+      dismissClosedNotice,
       handleQuickStatus,
       handleUpdateStatusWithNotes,
       confirmDelete,
