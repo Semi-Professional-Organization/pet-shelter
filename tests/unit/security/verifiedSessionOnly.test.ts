@@ -1,5 +1,7 @@
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect } from "vitest";
-import { readRepoFile, repoFiles } from "../../support/sourceTree";
+import { readRepoFile, repoFiles, REPO_ROOT } from "../../support/sourceTree";
 
 /**
  * Authorization reads the verified session, never the raw one.
@@ -89,12 +91,15 @@ describe("session source for authorization", () => {
   it("sees a raw read in every kind of module, JavaScript included", () => {
     // ceiling: this proves `scan`, the function the real listing above is built with. It cannot see
     // `files` being built some other way, because no committed file under src/ is JavaScript.
-    const fixture = scan("tests/fixtures/rawSessionScan");
+    const FIXTURE = "tests/fixtures/rawSessionScan";
+    const fixture = scan(FIXTURE);
     const readers = fixture.filter(({ text }) => Object.keys(rawReadersIn(text)).length > 0).map(({ file }) => file);
+    // What the folder holds, listed without the scan: a kind dropped from the list is missed here.
+    const onDisk = readdirSync(join(REPO_ROOT, FIXTURE)).filter((name) => name.startsWith("reader."));
 
-    expect(readers.sort()).toEqual(
-      ["cjs", "cts", "js", "jsx", "mjs", "mts", "ts", "tsx"].map((kind) => `tests/fixtures/rawSessionScan/reader.${kind}`)
-    );
+    expect(readers.sort()).toEqual(onDisk.map((name) => `${FIXTURE}/${name}`).sort());
+    // And a kind added to the list needs a file of its own.
+    expect(onDisk.sort()).toEqual(SCANNED_EXTENSIONS.map((kind) => `reader.${kind}`).sort());
     // The scan read the file that names no reader, and did not report it.
     expect(fixture.map(({ file }) => file)).toContain("tests/fixtures/rawSessionScan/clean.js");
   });
