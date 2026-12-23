@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
-import { getPrismaDouble, makeDbApplication, resetPrismaDouble, type PrismaDouble } from "./support/prismaDouble";
+import {
+  asTheNextTransactionStarts,
+  getPrismaDouble,
+  makeDbApplication,
+  resetPrismaDouble,
+  type PrismaDouble,
+} from "./support/prismaDouble";
 import { signInAs } from "../setup/authSession";
 import type { AdoptionApplication } from "@prisma/client";
 
@@ -133,14 +139,17 @@ describe("the kept copy of the message to the applicant", () => {
     });
   });
 
-  it("is kept, and emailed, when the application could not be read before the save", async () => {
-    // Outside strict persistence, which refuses the save, the action's failed read serves the
-    // mirror, here without the row; the status transaction then reads it and commits (review
-    // round 1 of #365).
+  /** Any read outside the transaction fails, and the mirror lacks the row; the transaction reads it. */
+  function onlyTheTransactionCanRead() {
     vi.stubEnv("STRICT_PERSISTENCE", "false");
     vi.stubEnv("DATABASE_URL", "postgresql://double.invalid/never-dialled");
     databaseHolds(ROW);
-    double.adoptionApplication.findUnique.mockRejectedValueOnce(new Error("connection reset"));
+    double.adoptionApplication.findUnique.mockRejectedValue(new Error("connection reset"));
+    asTheNextTransactionStarts(double, () => databaseHolds(ROW));
+  }
+
+  it("is kept, and emailed, when the application could not be read before the save", async () => {
+    onlyTheTransactionCanRead();
     await signInAs("COORDINATOR");
 
     const result = await updateApplicationStatus({
@@ -161,10 +170,7 @@ describe("the kept copy of the message to the applicant", () => {
   });
 
   it("raises no warning over an unread application when no email was asked for", async () => {
-    vi.stubEnv("STRICT_PERSISTENCE", "false");
-    vi.stubEnv("DATABASE_URL", "postgresql://double.invalid/never-dialled");
-    databaseHolds(ROW);
-    double.adoptionApplication.findUnique.mockRejectedValueOnce(new Error("connection reset"));
+    onlyTheTransactionCanRead();
     await signInAs("COORDINATOR");
 
     const result = await updateApplicationStatus({ id: ROW.id, status: "UNDER_REVIEW", notifyApplicant: false });
