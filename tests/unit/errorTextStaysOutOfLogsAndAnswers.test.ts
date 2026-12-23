@@ -192,7 +192,7 @@ describe("a failed query is logged by its codes, not its text", () => {
     ],
     [
       "a pet read before a write",
-      "[Database Store] Pet read for a write path failed",
+      "[Database Store] Pet read failed",
       () => (withDatabase(), findPetForWriteAsync(pet().id).catch(() => null)),
     ],
     [

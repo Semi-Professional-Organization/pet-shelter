@@ -6,9 +6,11 @@ import { SessionUser } from "@/lib/security/session";
 import { prisma } from "@/lib/server/prisma";
 import {
   handlePersistenceError,
+  handleReadFailure,
   isDatabasePersistent,
   isRecordNotFound,
   isStrictPersistence,
+  type OnOutage,
 } from "@/lib/persistenceMode";
 import { withDerivedAge } from "@/lib/domain/petAge";
 import { withStatus } from "@/lib/domain/petEdit";
@@ -72,9 +74,12 @@ export function getServerPets(): Pet[] {
  * An empty result is a *valid answer* — a freshly provisioned or fully archived
  * database genuinely has no pets — and is returned as `[]` rather than treated
  * as a failure. Only a thrown query error falls back, via the shared decision
- * point, to the in-memory store.
+ * point, to the in-memory store, and only for a caller that did not ask to be
+ * refused instead ({@link OnOutage}).
  */
-export async function getServerPetsAsync(): Promise<Pet[]> {
+export async function getServerPetsAsync({
+  onOutage = "mirror",
+}: { onOutage?: OnOutage } = {}): Promise<Pet[]> {
   try {
     const dbPets = await prisma.pet.findMany({
       orderBy: { createdAt: "desc" },
@@ -84,14 +89,14 @@ export async function getServerPetsAsync(): Promise<Pet[]> {
     serverPets = pets;
     return pets;
   } catch (err) {
-    handlePersistenceError("Prisma pet query", err, "read");
+    handleReadFailure("Prisma pet query", err, onOutage);
     return serverPets;
   }
 }
 
 /**
- * The database could not be asked about an animal, on a path that must not
- * answer from the mirror. Carries the underlying error as `cause`.
+ * The database could not be asked about an animal, by a caller that must not be
+ * answered from the mirror. Carries the underlying error as `cause`.
  */
 export class PetStoreUnavailableError extends Error {
   readonly cause?: unknown;
@@ -141,14 +146,14 @@ function failWrite(context: string, id: string, err: unknown): void {
 }
 
 /**
- * The outage answer for a read on a write path: log, and refuse with
- * {@link PetStoreUnavailableError} rather than answer from the mirror. Strict
+ * The outage answer for a read that must not come from the mirror: log, and
+ * refuse with {@link PetStoreUnavailableError}. Strict
  * persistence rethrows the query's own error, as `handlePersistenceError` does.
  */
-function refuseForWrite(id: string, err: unknown): never {
+function refuseUnreadable(id: string, err: unknown): never {
   if (isStrictPersistence()) throw err;
   console.error(
-    `[Database Store] Pet read for a write path failed for ${JSON.stringify(id)}:`,
+    `[Database Store] Pet read failed for ${JSON.stringify(id)}:`,
     describeFailureWithoutValues(err)
   );
   throw new PetStoreUnavailableError(id, err);
@@ -172,11 +177,13 @@ function refuseForWrite(id: string, err: unknown): never {
  *
  * **`onOutage`.** With the default `"mirror"`, a non-strict outage is answered
  * from the mirror, which is seeded from `src/data/pets.json`, so for a fixture
- * id this returns the demo animal. A profile page may show that for the length
- * of an outage. A write may not: with `"refuse"` the `catch` logs and throws
- * {@link PetStoreUnavailableError} instead, as {@link findPetForWriteAsync}
- * does. The admin edit and status change read their starting copy that way,
- * because they need the history this read joins; the public adoption and
+ * id this returns the demo animal, and for a real one often `null`. With
+ * `"refuse"` the `catch` logs and throws {@link PetStoreUnavailableError}
+ * instead, as {@link findPetForWriteAsync} does. The public profile asks for
+ * that because Next.js saves the page
+ * (`tasks/decisions/2026-12-23-a-failed-read-is-not-shown-as-records.md`), and the
+ * admin edit and status change because a write must not start from the mirror;
+ * they need the history this read joins, where the public adoption and
  * sponsorship paths use {@link findPetForWriteAsync}
  * (`tasks/decisions/2026-10-27-fixture-animals-are-display-only-during-an-outage.md`).
  * Strict persistence rethrows the query's own error under either option.
@@ -190,7 +197,7 @@ function refuseForWrite(id: string, err: unknown): never {
  */
 export async function findServerPetByIdAsync(
   id: string,
-  { onOutage = "mirror" }: { onOutage?: "mirror" | "refuse" } = {}
+  { onOutage = "mirror" }: { onOutage?: OnOutage } = {}
 ): Promise<Pet | null> {
   const norm = id.trim().toLowerCase();
   if (isDatabasePersistent()) {
@@ -206,17 +213,15 @@ export async function findServerPetByIdAsync(
         where: { id: id.trim() },
         include: PET_INCLUDE,
       });
-      // The display path maps inside the `try`, as it always has, so a row the mapper cannot read
+      // `"mirror"` maps inside the `try`, as it always has, so a row the mapper cannot read
       // falls back to the mirror like an outage does.
       if (onOutage === "mirror") return remember(row);
     } catch (err) {
-      // The admin edits read their starting copy here and must not start from the mirror, which
-      // on a cold instance is `src/data/pets.json`: they ask to be refused instead.
-      if (onOutage === "refuse") refuseForWrite(id.trim(), err);
+      if (onOutage === "refuse") refuseUnreadable(id.trim(), err);
       handlePersistenceError("Prisma pet find by id", err, "read");
       return findServerPetById(id);
     }
-    // A write path maps outside the `try`: only the query is an outage, and a mapping fault
+    // `"refuse"` maps outside the `try`: only the query is an outage, and a mapping fault
     // surfaces as itself rather than as "could not read".
     return remember(row);
   }
@@ -250,7 +255,7 @@ export async function findPetForWriteAsync(id: string): Promise<Pet | null> {
   try {
     row = await prisma.pet.findUnique({ where: { id: id.trim() } });
   } catch (err) {
-    refuseForWrite(id.trim(), err);
+    refuseUnreadable(id.trim(), err);
   }
   return row ? mapDbPetToPet(row as unknown as DbPetRecord) : null;
 }

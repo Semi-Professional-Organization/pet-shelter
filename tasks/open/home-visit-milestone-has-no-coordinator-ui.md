@@ -1,6 +1,7 @@
 # The Home Visit milestone has a coordinator control, not yet seen lighting on the live portal
 
-**Status:** open · opened 2026-09-08 · narrowed 2026-12-17, when the control shipped
+**Status:** open · opened 2026-09-08 · narrowed 2026-12-17, when the control shipped, and
+2026-12-23, when a browser test joined the two pages
 
 The public tracking portal renders five milestones, and `homeVisitAt` on `adoption_applications`
 is what lights the fourth. Until 2026-12-16 nothing called `recordApplicationHomeVisit` in
@@ -15,11 +16,12 @@ homeVisitTime })` and shows the action's error when it refuses. What has been ob
   action;
 - the action against a real PostgreSQL server, in
   `tests/integration/db/applications.postgres.test.ts`: it writes `homeVisitAt`, and the tracking
-  lookup then answers with the `HOME_VISIT` milestone.
+  lookup then answers with the `HOME_VISIT` milestone;
+- both pages in a browser, in `e2e/specs/07_home_visit_tracking.spec.ts`: a visit recorded in the
+  dialog lights the fourth step for the applicant's reference code.
 
-What has not: the fourth step lighting on the deployed `/applications/track` page for a real
-application. No test renders that page from a recorded visit, and no deployed page has been looked
-at since the control shipped.
+What has not: the same on the deployed site. No deployed page has been looked at since the control
+shipped.
 
 Related: `tasks/decisions/2026-09-08-interview-and-home-visit-are-milestones-not-statuses.md`
 explains why this is a timestamp rather than an `ApplicationStatus` member.
