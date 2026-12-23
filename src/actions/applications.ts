@@ -50,7 +50,7 @@ import {
   findPetForWriteAsync,
   findServerPetById,
 } from "@/lib/server/petRepository";
-import { getPetStatusPresentation } from "@/lib/presentation/petStatusPresentation";
+import { getPetStatusPresentation, getPlacementOptions } from "@/lib/presentation/petStatusPresentation";
 import {
   sendApplicationConfirmationEmail,
   sendStaffApplicationAlert,
@@ -237,19 +237,26 @@ export async function submitApplication(
         error: "This animal is currently archived and is no longer accepting new adoption applications.",
       };
     }
-    const presentation = getPetStatusPresentation(pet.status);
-    if (!presentation.isAdoptable) {
-      // `isAdoptable` rather than a status comparison here, so this agrees with the gallery's
-      // preselect and the detail page's button by construction. It is true for `Available`
-      // alone: `Pending` is a stage of the adoption track whose button already renders
-      // disabled, and that is the product call recorded in
+    const placement = getPlacementOptions(pet);
+    if (placement.foster) {
+      // Its own words: the status label below would read "Available" (#425).
+      return {
+        success: false,
+        error: `${pet.name} needs a foster home first, so we are not taking adoption applications for them right now. Please message us on WhatsApp to ask about fostering.`,
+      };
+    }
+    if (!placement.adopt) {
+      // `getPlacementOptions` rather than a status comparison here, so this agrees with the card,
+      // the profile and the form by construction. Only an `Available` animal is open: `Pending`
+      // is a stage of the adoption track whose button already renders disabled, and that is the
+      // product call recorded in
       // `tasks/decisions/2026-09-10-pending-is-a-stage-of-adoption-not-a-track.md`.
       //
       // A stored status the mapper did not recognise reaches here unchanged, not as Available,
       // and is refused with the label "Status unknown".
       return {
         success: false,
-        error: `${pet.name} is not currently accepting adoption applications (${presentation.labelFallback}).`,
+        error: `${pet.name} is not currently accepting adoption applications (${getPetStatusPresentation(pet.status).labelFallback}).`,
       };
     }
 

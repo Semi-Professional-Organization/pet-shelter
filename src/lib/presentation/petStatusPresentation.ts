@@ -32,7 +32,10 @@ export interface PetStatusPresentation {
   badgeClass: string;
   /** Admin-table variant — the same fill in a squarer chip. Also self-contained. */
   chipClass: string;
-  /** Only adoptable animals accept an adoption application. */
+  /**
+   * The status is open to applications. Not enough to offer adoption: ask `getPlacementOptions`,
+   * which also knows the animals open to foster only.
+   */
   isAdoptable: boolean;
   /** Under veterinary or behavioural care: sponsorship is the supported action, not adoption. */
   isInRehabilitation: boolean;
@@ -154,10 +157,13 @@ export function getPetStatusPresentation(status: PetStatus): PetStatusPresentati
   return { ...PRESENTATIONS.pending, labelKey: "common.statusUnknown", labelFallback: "Status unknown" };
 }
 
-/** Whether an animal accepts adoption applications, as the adoption form and gallery ask it.
- * `submitApplication` reads the same `isAdoptable` flag for its label alongside. */
-export function isPetAdoptable(pet: Pick<Pet, "status">): boolean {
-  return getPetStatusPresentation(pet.status).isAdoptable;
+/**
+ * Whether an animal accepts adoption applications, as the adoption form and the match quiz ask it.
+ * Not the `isAdoptable` flag: that reads the status alone, and an Available animal can be open to
+ * foster only. `submitApplication` refuses by the same rule.
+ */
+export function isPetAdoptable(pet: PlacementFields): boolean {
+  return getPlacementOptions(pet).adopt;
 }
 
 /**

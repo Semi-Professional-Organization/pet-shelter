@@ -253,6 +253,37 @@ describe("submitApplication under strict persistence", () => {
       expect(result.success).toBe(false);
       expect(prismaDouble.adoptionApplication.create).not.toHaveBeenCalled();
     });
+
+    // #425: an Available animal tagged for socialising is offered for foster only
+    // (`getPlacementOptions`), so its status alone would let this through.
+    it.each(["Needs Socialising", "needs_socializing", "Playful, Needs Socialising"])(
+      "refuses an adoption application for a foster-only animal tagged %j",
+      async (tag) => {
+        givenPersistedPet(makeDbPet({ id: "pet-001", name: "Bella", status: "Available", tags: [tag] }));
+        const { submitApplication } = await import("@/actions/applications");
+
+        const result = await submitApplication(applicationFor("pet-001"));
+
+        expect(result.success).toBe(false);
+        expect(result.error).toBe(
+          "Bella needs a foster home first, so we are not taking adoption applications for them right now. Please message us on WhatsApp to ask about fostering."
+        );
+        expect(prismaDouble.adoptionApplication.create).not.toHaveBeenCalled();
+      }
+    );
+
+    it("does not tell anyone to ask about fostering an animal that is not open to it", async () => {
+      givenPersistedPet(
+        makeDbPet({ id: "pet-001", name: "Bella", status: "Adopted", tags: ["Needs Socialising"] })
+      );
+      const { submitApplication } = await import("@/actions/applications");
+
+      const result = await submitApplication(applicationFor("pet-001"));
+
+      expect(result.success).toBe(false);
+      expect(result.error).toContain("Adopted");
+      expect(result.error).not.toMatch(/foster/i);
+    });
   });
 
   describe("an adoptable animal still goes through", () => {
