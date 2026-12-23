@@ -23,8 +23,8 @@ import { sendApplicationStatusUpdateEmail } from "@/lib/email";
  *
  * The email went out on every save with the box ticked, which it is by default, so an internal
  * note added to an application approved last month sent "Application Approved!" a second time.
- * The exception is a decision whose email was skipped (#376): its status is already stored, so
- * the retry changes nothing and must still send.
+ * A decision the action could not read beforehand is emailed from the row the save wrote (#380),
+ * so there is no skipped email to retry.
  */
 const ROW = makeDbApplication({ id: "itest-app-unchanged", status: "APPROVED", petId: null });
 
@@ -112,32 +112,34 @@ describe("a save with something to tell the applicant", () => {
   });
 });
 
-describe("the retry of a decision whose email was skipped (#376)", () => {
+describe("a decision whose application the action could not read first (#380)", () => {
   it.each([
     ["with no message", undefined],
     ["with a message", "Welcome!"],
-  ])("sends the email %s, though the status is already stored", async (_label, applicantMessage) => {
+  ])("is emailed %s from the row the save wrote, with no warning", async (_label, applicantMessage) => {
     double.adoptionApplication.findUnique.mockResolvedValue({ ...ROW, status: "UNDER_REVIEW" });
     firstReadFails();
-    expect(await save({ applicantMessage })).toEqual({
-      success: true,
-      warning: expect.stringMatching(/applicant was not emailed/),
-    });
 
-    double.adoptionApplication.findUnique.mockResolvedValue(ROW);
-    expect(await save({ applicantMessage, emailOwed: true })).toEqual({ success: true });
+    expect(await save({ applicantMessage })).toEqual({ success: true });
     expect(sendApplicationStatusUpdateEmail).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ id: ROW.id }),
+      expect.objectContaining({
+        id: ROW.id,
+        email: ROW.email,
+        applicantName: ROW.applicantName,
+        petName: ROW.petName,
+      }),
       "APPROVED",
       applicantMessage
     );
   });
 
-  it("warns again when the retry cannot read the application either", async () => {
+  it("hands the email no review notes", async () => {
+    double.adoptionApplication.findUnique.mockResolvedValue({ ...ROW, status: "UNDER_REVIEW" });
     firstReadFails();
-    expect(await save({ emailOwed: true })).toEqual({
-      success: true,
-      warning: expect.stringMatching(/applicant was not emailed/),
-    });
+
+    await save();
+
+    const [application] = vi.mocked(sendApplicationStatusUpdateEmail).mock.calls[0];
+    expect(Object.keys(application).sort()).toEqual(["applicantName", "email", "id", "petName", "phone"]);
   });
 });
