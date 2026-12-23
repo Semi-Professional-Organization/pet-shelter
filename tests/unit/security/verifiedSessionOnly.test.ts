@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { readRepoFile, sourceFiles } from "../../support/sourceTree";
+import { readRepoFile, repoFiles } from "../../support/sourceTree";
 
 /**
  * Authorization reads the verified session, never the raw one.
@@ -60,7 +60,15 @@ const ALLOWED: Record<string, { references: Partial<Record<RawReader, number>>; 
   },
 };
 
-const files = sourceFiles().map((file) => ({ file, text: readRepoFile(file) }));
+/**
+ * Wider than the shared default on purpose: `tsconfig.json` has `allowJs` on, so a `.js` or `.jsx`
+ * file under `src/` is compiled and importable like any other, and a raw session read in one must
+ * not escape this guard. `src/` holds none today, which is why the first case below pins the list
+ * to the compiler option instead of to a file.
+ */
+const SCANNED_EXTENSIONS = ["ts", "tsx", "js", "jsx"];
+
+const files = repoFiles("src", SCANNED_EXTENSIONS).map((file) => ({ file, text: readRepoFile(file) }));
 
 /** How often a file names each raw reader, leaving out the ones it does not. */
 function rawReadersIn(text: string): Partial<Record<RawReader, number>> {
@@ -72,6 +80,13 @@ function rawReadersIn(text: string): Partial<Record<RawReader, number>> {
 }
 
 describe("session source for authorization", () => {
+  it("scans JavaScript too while the compiler accepts it under src/", () => {
+    // Fails when someone narrows the list back to TypeScript with `allowJs` still on. If the
+    // option is ever turned off, this case and the two extensions can go together.
+    expect(readRepoFile("tsconfig.json")).toMatch(/"allowJs":\s*true/);
+    expect(SCANNED_EXTENSIONS).toEqual(expect.arrayContaining(["js", "jsx"]));
+  });
+
   it("reads the raw session only in the allowed files", () => {
     const readers = files.filter(({ text }) => Object.keys(rawReadersIn(text)).length > 0).map(({ file }) => file);
 

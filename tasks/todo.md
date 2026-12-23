@@ -1,3 +1,33 @@
+# The raw-session guard reads JavaScript files again (2026-12-23)
+
+**Branch:** `test/raw-session-guard-lists-js` · no issue; follows the review of the pull request for #147 and #154, part of #192
+
+Problem: moving `verifiedSessionOnly.test.ts` onto the shared file listing dropped `.js` and `.jsx`
+from what it scans. `tsconfig.json` has `allowJs` on, so a JavaScript file under `src/` that reads
+the raw session would have passed the guard.
+
+- [x] The guard lists `.ts`, `.tsx`, `.js` and `.jsx` under `src/`, with the reason beside the list
+- [x] A case that fails when the list is narrowed while `allowJs` is on
+- [x] Seen failing: a planted `src/lib/*.js` reading `getCurrentSession` passes the guard as it
+      stood on main (9 of 9) and fails the fixed one
+- [x] Gates, the PR, the review pass, the status post
+
+## Review
+
+- **Verified:** typecheck, lint, docs and arch checks, and the unit, integration and component
+  tiers on the finished tree. Totals are in the PR description.
+- **Why the new case reads `tsconfig.json`:** `src/` holds no JavaScript file, so no committed
+  file can show the scan reaches one. The case ties the list to the compiler option instead: it
+  fails if the two extensions go while `allowJs` stays, and says both can go together.
+- **Not done, on purpose:** `.mjs` and `.cjs`. The guard listed neither before, and this puts back
+  what was dropped and no more. The four other loose ends from the same review stay in
+  `tasks/open/the-restored-upload-and-walker-tests-have-loose-ends.md`.
+- **Not verified:** the Postgres tier, which this does not touch. No `next build`: one test file
+  changed and nothing the build reads.
+- **Review:** REVIEW_LINE
+
+---
+
 # Rate-limit keys and writes: #284, #283, #285 (2026-12-23)
 
 **Branch:** `fix/rate-limit-keys-and-writes` · one PR for three issues in the family "Security,
