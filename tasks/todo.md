@@ -79,12 +79,42 @@ Accepted items go to one `tasks/decisions/` entry and `ceiling:` comments. All s
 - Running the unit and integration suites side by side on a busy machine gave 21 timeouts in files
   this change does not touch. One after the other they pass (3,236 and 291), as in CI.
 
+## Review of PR 2
+
+- The first review found that a late render on a slow phone put older text back in the box. The first
+  fix did not work when measured (4 of 7 rounds); the second did (0 of 27, against 3 of 12 before).
+- The second review and Diogenes found only Low points. They are in
+  `tasks/open/the-gallery-search-box-can-outlive-a-quick-navigation.md` and in the entry on the profile
+  that redraws the whole page. The owner agreed on 2026-12-24 to merge with them open.
+- Over its limit: 84 added product lines against about 60.
+- Not seen: a real iPhone or Safari, a phone, Malay, a Vercel preview.
+
 ## Order with other work
 
 - #354 (theshueeee) already conflicts with main. Ours first: both PRs touch a few of its lines. Its
   `visiblePetTags` compares the whole tag its own way, so with sponsorship off it would miss
   "sponsor-needed" and a combined tag, which PR 1 would then draw as the sponsor icon.
 - `feat/264-volunteer-form` has an uncommitted comment edit in `src/app/pets/page.tsx`. No clash expected.
+
+# Fields look like fields, and labels are readable (2026-12-23)
+
+**Branch:** `feat/readable-fields-and-labels` · part of #419, from the UI overhaul (#422)
+
+- [x] One field style for inputs, text areas and selects, with a 3:1 border in both themes
+- [x] Labels, buttons and small headings in sentence case, labels and buttons at 14px
+- [x] Both rules changed in `docs/design-system.md`, each with a guard
+- [x] The code-review passes: two, three Medium findings fixed, nothing above Low at the last
+- [ ] The owner's merge (#490)
+
+## Review
+
+- **Not done, on purpose:** the capitals in the files #354 is changing. Its pages do get the new fields,
+  labels and buttons through the shared parts.
+- **Verified:** Chromium at 320, 390 and 1280px, light and dark, English and Malay, without a database.
+  Four faults it showed are fixed: the settings footer and the pager did not fit at 320px, the close
+  button covered "WhatsApp" in the application dialog, and the date picker's icon was dark on dark.
+- **Left open:** `tasks/open/the-pets-filter-buttons-overflow-a-small-phone.md`, in a file #354 holds, and
+  `tasks/open/small-points-left-by-the-fields-and-labels-review.md`.
 
 # One home for the home page's standards, and no unread keys: #122 (2026-12-23)
 
@@ -247,7 +277,7 @@ TypeScript one, so such a file reading the raw session would have passed the gua
 - [x] Closing the dialog gives the focus back to the button that opened it
 - [x] The Low points left by the review of #450
 - [x] The code-review passes: three, two Medium findings fixed, nothing above Low at the last
-- [ ] The owner's merge
+- [x] Merged as `4f08a018` (#463)
 
 ## Review
 

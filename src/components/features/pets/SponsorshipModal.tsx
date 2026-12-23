@@ -138,7 +138,7 @@ function SponsorshipModalCheckout(props: UseSponsorshipControllerProps) {
         {/* Header Banner */}
         <div className="bg-primary text-primary-foreground p-6 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-bold uppercase tracking-wider bg-primary-foreground/15 text-primary-foreground rounded-md">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 text-sm font-semibold bg-primary-foreground/15 text-primary-foreground rounded-md">
               <HeartHandshake className="size-3.5" />
               Rescue Giving & Sponsorship
             </span>
@@ -173,7 +173,7 @@ function SponsorshipModalCheckout(props: UseSponsorshipControllerProps) {
             <form onSubmit={handleCompleteDonation} className="space-y-7">
               {/* Frequency Toggle */}
               <div className="flex items-center justify-between flex-wrap gap-3 pb-2 border-b border-border">
-                <label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                <label className="text-sm font-semibold text-foreground">
                   1. Giving Frequency
                 </label>
                 <div className="inline-flex p-1 bg-muted rounded-lg border border-border">
@@ -206,7 +206,7 @@ function SponsorshipModalCheckout(props: UseSponsorshipControllerProps) {
               {/* 1. Select Sponsorship Tier */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold uppercase tracking-wider text-foreground block">
+                  <label className="text-sm font-semibold text-foreground block">
                     2. Choose Sponsorship Package or Custom Amount
                   </label>
                   <span className="text-xs font-semibold text-muted-foreground">
@@ -269,7 +269,7 @@ function SponsorshipModalCheckout(props: UseSponsorshipControllerProps) {
                         onChange={setIsCustomTier}
                         className="size-4.5 accent-primary"
                       />
-                      <label htmlFor="customRadio" className="text-xs font-bold uppercase tracking-wider text-foreground cursor-pointer">
+                      <label htmlFor="customRadio" className="text-sm font-semibold text-foreground cursor-pointer">
                         Custom Rescue Amount (RM)
                       </label>
                     </div>
@@ -326,7 +326,7 @@ function SponsorshipModalCheckout(props: UseSponsorshipControllerProps) {
                 <div className="flex items-center justify-between border-b border-border pb-3">
                   <div className="flex items-center gap-2">
                     <QrCode className="size-4.5 text-primary-ink" />
-                    <span className="text-xs font-bold uppercase tracking-wider text-foreground">
+                    <span className="text-sm font-semibold text-foreground">
                       3. Official Payment Rail: DuitNow National QR / Bank Transfer
                     </span>
                   </div>
@@ -414,13 +414,13 @@ function SponsorshipModalCheckout(props: UseSponsorshipControllerProps) {
 
               {/* 3. Supporter information */}
               <div className="space-y-4">
-                <label className="text-xs font-bold uppercase tracking-wider text-foreground block">
+                <label className="text-sm font-semibold text-foreground block">
                   4. Supporter Details
                 </label>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <Label htmlFor="donorName" className="text-xs font-semibold">
+                    <Label htmlFor="donorName">
                       Full Name / Corporate Entity <span className="text-destructive">*</span>
                     </Label>
                     <Input
@@ -434,7 +434,7 @@ function SponsorshipModalCheckout(props: UseSponsorshipControllerProps) {
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="donorEmail" className="text-xs font-semibold">
+                    <Label htmlFor="donorEmail">
                       Email Address (For confirmation) <span className="text-destructive">*</span>
                     </Label>
                     <Input
@@ -448,7 +448,7 @@ function SponsorshipModalCheckout(props: UseSponsorshipControllerProps) {
                   </div>
 
                   <div className="space-y-1.5 sm:col-span-2">
-                    <Label htmlFor="donorPhone" className="text-xs font-semibold">
+                    <Label htmlFor="donorPhone">
                       WhatsApp / Mobile Phone (Optional)
                     </Label>
                     <Input
@@ -461,7 +461,7 @@ function SponsorshipModalCheckout(props: UseSponsorshipControllerProps) {
                   </div>
 
                   <div className="space-y-1.5 sm:col-span-2">
-                    <Label htmlFor="notes" className="text-xs font-semibold">
+                    <Label htmlFor="notes">
                       Message of Encouragement to Sanctuary Caregivers (Optional)
                     </Label>
                     <Textarea
@@ -481,7 +481,7 @@ function SponsorshipModalCheckout(props: UseSponsorshipControllerProps) {
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                   Cancel
                 </Button>
-                <Button type="submit" disabled={isProcessing} className="gap-2 font-bold px-7">
+                <Button type="submit" disabled={isProcessing} className="gap-2 px-7">
                   {targetPet
                     ? isProcessing
                       ? "Recording Sponsorship Pledge..."
@@ -517,7 +517,7 @@ function SponsorshipModalCheckout(props: UseSponsorshipControllerProps) {
 
               <div className="tone-soft tone-warning space-y-3 rounded-xl border p-4">
                 <div>
-                  <div className="text-3xs font-bold uppercase tracking-wider">Pledge reference</div>
+                  <div className="text-xs font-semibold">Pledge reference</div>
                   <div className="mt-1 font-mono text-base font-bold text-foreground">
                     {completedPledge.pledgeRef}
                   </div>
@@ -582,7 +582,7 @@ function SponsorshipModalCheckout(props: UseSponsorshipControllerProps) {
 
               <div className="tone-soft tone-warning space-y-3 rounded-xl border p-4">
                 <div>
-                  <div className="text-3xs font-bold uppercase tracking-wider">Pledge reference</div>
+                  <div className="text-xs font-semibold">Pledge reference</div>
                   <div className="mt-1 font-mono text-base font-bold text-foreground">
                     {completedGift.pledgeRef}
                   </div>

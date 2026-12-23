@@ -138,7 +138,7 @@ export default function AdminLoginPage() {
             <h1 className="font-heading text-2xl font-bold leading-tight tracking-tight text-foreground">
               Hope for Strays
             </h1>
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <p className="text-sm font-semibold text-muted-foreground">
               Shelter Management & Staff Portal
             </p>
           </div>
@@ -148,7 +148,7 @@ export default function AdminLoginPage() {
       <div className="mt-4 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="overflow-hidden rounded-card bg-work-panel">
           {/* Tab Selector */}
-          <div className="grid grid-cols-2 border-b border-border text-xs font-bold uppercase tracking-wider">
+          <div className="grid grid-cols-2 border-b border-border text-sm font-semibold">
             <button
               type="button"
               aria-pressed={activeTab === "login"}
@@ -214,7 +214,7 @@ export default function AdminLoginPage() {
 
                 <form onSubmit={handleLoginSubmit} className="space-y-4">
                   <div className="space-y-1.5">
-                    <Label htmlFor="login-email" className="text-xs font-semibold">
+                    <Label htmlFor="login-email">
                       Staff Email
                     </Label>
                     <Input
@@ -224,12 +224,11 @@ export default function AdminLoginPage() {
                       value={loginData.email}
                       onChange={(e) => setLoginData((prev) => ({ ...prev, email: e.target.value }))}
                       placeholder="admin@hopeforstrays.org"
-                      className="py-2.5 text-sm"
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="login-password" className="text-xs font-semibold">
+                    <Label htmlFor="login-password">
                       Password
                     </Label>
                     <div className="relative">
@@ -240,7 +239,7 @@ export default function AdminLoginPage() {
                         value={loginData.password}
                         onChange={(e) => setLoginData((prev) => ({ ...prev, password: e.target.value }))}
                         placeholder="••••••••"
-                        className="py-2.5 pr-10 font-mono text-sm"
+                        className="pr-10 font-mono"
                       />
                       <button
                         type="button"
@@ -257,7 +256,7 @@ export default function AdminLoginPage() {
                   <Button
                     type="submit"
                     disabled={isSubmitting || (countdown !== null && countdown > 0)}
-                    className="mt-2 w-full gap-1.5 py-2.5"
+                    className="mt-2 w-full gap-1.5"
                   >
                     <Lock className="size-3.5" aria-hidden="true" />
                     {isSubmitting ? "Authenticating..." : "Sign In to Portal"}
@@ -290,7 +289,7 @@ export default function AdminLoginPage() {
                   className="space-y-3.5"
                 >
                   <div className="space-y-1">
-                    <Label htmlFor="request-name" className="text-xs font-semibold">
+                    <Label htmlFor="request-name">
                       Full Name
                     </Label>
                     <Input
@@ -302,12 +301,11 @@ export default function AdminLoginPage() {
                       value={requestData.name}
                       onChange={(e) => setRequestData((prev) => ({ ...prev, name: e.target.value }))}
                       placeholder="e.g. Nurul Huda"
-                      className="py-2 text-sm"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <Label htmlFor="request-email" className="text-xs font-semibold">
+                    <Label htmlFor="request-email">
                       Email Address
                     </Label>
                     <Input
@@ -319,12 +317,11 @@ export default function AdminLoginPage() {
                       value={requestData.email}
                       onChange={(e) => setRequestData((prev) => ({ ...prev, email: e.target.value }))}
                       placeholder="you@example.com"
-                      className="py-2 text-sm"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <Label htmlFor="request-note" className="text-xs font-semibold">
+                    <Label htmlFor="request-note">
                       How are you connected to the shelter?{" "}
                       <span className="font-normal normal-case tracking-normal text-muted-foreground">
                         (optional)
@@ -338,7 +335,6 @@ export default function AdminLoginPage() {
                       value={requestData.note}
                       onChange={(e) => setRequestData((prev) => ({ ...prev, note: e.target.value }))}
                       placeholder="e.g. I volunteer at the Saturday adoption drives."
-                      className="py-2 text-sm"
                     />
                     <p id="request-note-count" className="text-right text-2xs text-muted-foreground">
                       {requestData.note.length}/{ACCESS_REQUEST_NOTE_MAX_LENGTH} characters
@@ -348,7 +344,7 @@ export default function AdminLoginPage() {
                   <Button
                     type="submit"
                     disabled={isSubmitting || (countdown !== null && countdown > 0)}
-                    className="mt-3 w-full gap-1.5 py-2.5"
+                    className="mt-3 w-full gap-1.5"
                   >
                     <Send className="size-3.5" aria-hidden="true" />
                     {/* Not "Request Access": that is the view switcher's name, and a screen
