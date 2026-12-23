@@ -54,7 +54,23 @@ export class ForbiddenError extends Error {
 }
 
 /**
- * True for the two errors the guards below throw.
+ * Nobody can say who is signed in: the database is unreachable, or `BETTER_AUTH_SECRET` is unusable.
+ * Neither "signed out" nor "not allowed", so a member keeps the console and every action refuses.
+ */
+export class SessionCheckUnavailableError extends Error {
+  /** HTTP status a route handler should map this to. */
+  readonly status = 503;
+
+  constructor(
+    message = "Your sign-in cannot be checked right now, so nothing was changed. Please try again in a few minutes."
+  ) {
+    super(message);
+    this.name = "SessionCheckUnavailableError";
+  }
+}
+
+/**
+ * True for the errors a guard throws: the two denials below, and a session that cannot be checked.
  *
  * A Server Action that catches these returns the denial as a result, carrying the
  * guard's own message, instead of letting it escape — a production build masks a
@@ -63,8 +79,12 @@ export class ForbiddenError extends Error {
  */
 export function isAuthorizationError(
   error: unknown
-): error is UnauthorizedError | ForbiddenError {
-  return error instanceof UnauthorizedError || error instanceof ForbiddenError;
+): error is UnauthorizedError | ForbiddenError | SessionCheckUnavailableError {
+  return (
+    error instanceof UnauthorizedError ||
+    error instanceof ForbiddenError ||
+    error instanceof SessionCheckUnavailableError
+  );
 }
 
 /* -------------------------------------------------------------------------- */
@@ -175,6 +195,7 @@ export function assertHasAllPermissions(
 export function statusForError(error: unknown): number {
   if (error instanceof UnauthorizedError) return 401;
   if (error instanceof ForbiddenError) return 403;
+  if (error instanceof SessionCheckUnavailableError) return 503;
   return 500;
 }
 

@@ -89,8 +89,9 @@ async function main() {
 
   for (const user of staffUsers) {
     const passwordHash = hashPasswordSync(user.password);
-    await prisma.user.upsert({
+    const { id: userId } = await prisma.user.upsert({
       where: { email: user.email },
+      select: { id: true },
       update: {
         name: user.name,
         role: user.role,
@@ -105,6 +106,13 @@ async function main() {
         status: "ACTIVE" as const,
         passwordHash,
       },
+    });
+    // Sign-in reads this row, not `users`. Filed under the stored id: the upsert above matches on
+    // the address, so an existing member may have another id than the seed's.
+    await prisma.authAccount.upsert({
+      where: { providerId_accountId: { providerId: "credential", accountId: userId } },
+      update: { password: passwordHash },
+      create: { id: `cred_${userId}`, userId, accountId: userId, providerId: "credential", password: passwordHash },
     });
     console.log(`  ✓ Staff user seeded: ${user.email} (${user.role})`);
   }

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { Client } from "pg";
 import { mockRequestHeaders } from "../../setup/nextMocks";
+import { addAccount, signInAs, TEST_ADMIN, type TestIdentity } from "../../setup/authSession";
 
 /**
  * The security fixes on this branch, pinned together.
@@ -24,9 +25,9 @@ import { mockRequestHeaders } from "../../setup/nextMocks";
  *     against the first host test, which classified every IPv6 literal as
  *     internal and every private IPv4 as public. Both directions wrong, and
  *     found by review rather than by the tests written alongside the fix.
- *   - "revokes a deleted seeded administrator in production" fails without the
- *     production guard, because the in-memory seed vouches for `usr-admin-01`
- *     forever.
+ *   - "rejects a seeded administrator deleted from a reachable database" fails
+ *     when the DAL asks the in-memory accounts about a missing row, because they
+ *     vouch for `usr-admin-01` forever.
  *   - the address-budget cases on login, sponsor sign-in and invite redemption
  *     each fail with their budget deleted.
  *
@@ -48,11 +49,6 @@ vi.mock("@/lib/server/memberStore", async (importOriginal) => {
     createAccessRequest: vi.fn(actual.createAccessRequest),
   };
 });
-
-vi.mock("@/lib/server/userStore", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/server/userStore")>()),
-  findUserById: vi.fn(),
-}));
 
 vi.mock("next/server", () => ({ after: vi.fn() }));
 
@@ -202,6 +198,9 @@ describe("resolveDatabaseSsl - certificate verification is not optional", () => 
 // 2. Session revocation in the DAL
 // ---------------------------------------------------------------------------
 
+/** One of the five in-memory accounts, whose passwords this repository publishes. */
+const SEEDED = { ...TEST_ADMIN, role: "SUPER_ADMIN" as const };
+
 describe("getVerifiedSession - an account that no longer exists is not authenticated", () => {
   const DELETED = {
     id: "usr-deleted-01",
@@ -210,9 +209,18 @@ describe("getVerifiedSession - an account that no longer exists is not authentic
     role: "SUPER_ADMIN" as const,
   };
 
-  async function signIn(user: { id: string; email: string; name: string; role: "SUPER_ADMIN" }) {
-    const { setSessionCookie } = await import("@/lib/security/session");
-    await setSessionCookie(user);
+  /** What a reachable database answers for a member. Null: it holds no such row. */
+  async function liveRowIs(row: { role: string; status: string } | null, who: TestIdentity = DELETED) {
+    const { findMemberAuthStateById } = await import("@/lib/server/memberStore");
+    vi.mocked(findMemberAuthStateById).mockResolvedValue(row && { ...row, name: who.name, email: who.email });
+  }
+
+  /** Signs `who` in, and shows the DAL honours them, so a refusal after it is about what changed. */
+  async function signIn(who: TestIdentity) {
+    const { getVerifiedSession } = await import("@/lib/security/dal");
+    await signInAs(who);
+    await liveRowIs({ role: who.role, status: "ACTIVE" }, who);
+    expect((await getVerifiedSession())?.id).toBe(who.id);
   }
 
   beforeEach(() => {
@@ -224,189 +232,224 @@ describe("getVerifiedSession - an account that no longer exists is not authentic
   });
 
   it("rejects a session whose staff row was deleted from a reachable database", async () => {
-    const { findMemberAuthStateById } = await import("@/lib/server/memberStore");
-    const { findUserById } = await import("@/lib/server/userStore");
     const { getVerifiedSession } = await import("@/lib/security/dal");
 
     await signIn(DELETED);
-    // Reachable database, no row, and no in-memory account either: the member
-    // was deleted. Previously this returned the cookie's own claims, so a
-    // deleted SUPER_ADMIN kept every capability for the cookie's full 24 hours.
-    vi.mocked(findMemberAuthStateById).mockResolvedValue(null);
-    vi.mocked(findUserById).mockResolvedValue(null);
+    // Previously this returned the cookie's own claims, so a deleted SUPER_ADMIN
+    // kept every capability for the cookie's full 24 hours.
+    await liveRowIs(null);
 
     await expect(getVerifiedSession()).resolves.toBeNull();
   });
 
   it("denies the deleted administrator every permission, not merely the session", async () => {
-    const { findMemberAuthStateById } = await import("@/lib/server/memberStore");
-    const { findUserById } = await import("@/lib/server/userStore");
     const { canCurrentUser, requirePermission } = await import("@/lib/security/dal");
     const { PERMISSIONS } = await import("@/lib/security/permissions");
     const { UnauthorizedError } = await import("@/lib/security/rbac");
 
     await signIn(DELETED);
-    vi.mocked(findMemberAuthStateById).mockResolvedValue(null);
-    vi.mocked(findUserById).mockResolvedValue(null);
+    await expect(canCurrentUser(PERMISSIONS.MANAGE_MEMBERS)).resolves.toBe(true);
+    await liveRowIs(null);
 
     await expect(canCurrentUser(PERMISSIONS.MANAGE_MEMBERS)).resolves.toBe(false);
     await expect(requirePermission(PERMISSIONS.MANAGE_MEMBERS)).rejects.toBeInstanceOf(UnauthorizedError);
   });
 
-  it("keeps a seeded demo login working when the database has no row for it", async () => {
-    const { findMemberAuthStateById } = await import("@/lib/server/memberStore");
-    const { findUserById } = await import("@/lib/server/userStore");
-    const { getVerifiedSession } = await import("@/lib/security/dal");
+  // The first version of this fix asked the in-memory accounts about a missing row, and returned a
+  // full SUPER_ADMIN session for an account deleted from production: closed everywhere except the
+  // five ids that matter most.
+  it.each(["production", "development", "test"])(
+    "rejects a seeded administrator deleted from a reachable database, with NODE_ENV=%s",
+    async (mode) => {
+      const { getVerifiedSession } = await import("@/lib/security/dal");
+      const { findOfflineMemberAuthState } = await import("@/lib/server/auth");
 
-    await signIn({ ...DELETED, id: "usr-admin-01", email: "admin@hopeforstrays.org" });
-    // Reachable but unseeded database. The in-memory store still vouches for
-    // this id, which is the whole reason the null-row fallback existed and the
-    // reason it was narrowed rather than deleted.
-    vi.mocked(findMemberAuthStateById).mockResolvedValue(null);
-    vi.mocked(findUserById).mockResolvedValue({
-      id: "usr-admin-01",
-      email: "admin@hopeforstrays.org",
-      name: "Dr. Sarah Tan",
-      passwordHash: "scrypt:unused",
-      role: "SUPER_ADMIN",
-      status: "ACTIVE",
-      createdAt: "2026-01-01T00:00:00.000Z",
-      updatedAt: "2026-01-01T00:00:00.000Z",
-    });
+      await signIn(SEEDED);
+      vi.stubEnv("NODE_ENV", mode);
+      await liveRowIs(null);
 
-    const session = await getVerifiedSession();
-
-    expect(session?.id).toBe("usr-admin-01");
-    expect(session?.role).toBe("SUPER_ADMIN");
-  });
-
-  it("rejects a fallback account that is suspended rather than merely absent", async () => {
-    const { findMemberAuthStateById } = await import("@/lib/server/memberStore");
-    const { findUserById } = await import("@/lib/server/userStore");
-    const { getVerifiedSession } = await import("@/lib/security/dal");
-
-    await signIn(DELETED);
-    vi.mocked(findMemberAuthStateById).mockResolvedValue(null);
-    vi.mocked(findUserById).mockResolvedValue({
-      id: DELETED.id,
-      email: DELETED.email,
-      name: DELETED.name,
-      passwordHash: "scrypt:unused",
-      role: "SUPER_ADMIN",
-      status: "SUSPENDED",
-      createdAt: "2026-01-01T00:00:00.000Z",
-      updatedAt: "2026-01-01T00:00:00.000Z",
-    });
-
-    await expect(getVerifiedSession()).resolves.toBeNull();
-  });
+      expect(findOfflineMemberAuthState(SEEDED.id)).toMatchObject({ role: "SUPER_ADMIN", status: "ACTIVE" });
+      await expect(getVerifiedSession()).resolves.toBeNull();
+    }
+  );
 
   it("still rejects a suspended row, which was already correct and must stay so", async () => {
-    const { findMemberAuthStateById } = await import("@/lib/server/memberStore");
     const { getVerifiedSession } = await import("@/lib/security/dal");
 
     await signIn(DELETED);
-    vi.mocked(findMemberAuthStateById).mockResolvedValue({
-      role: "SUPER_ADMIN",
-      status: "SUSPENDED",
-      name: DELETED.name,
-      email: DELETED.email,
-    });
+    await liveRowIs({ role: "SUPER_ADMIN", status: "SUSPENDED" });
 
     await expect(getVerifiedSession()).resolves.toBeNull();
   });
 
-  // An access request is a users row too (#322), with the STAFF role on it. A cookie naming
+  // An access request is a users row too (#322), with the STAFF role on it. A session naming
   // that id, however it was obtained, must buy nothing: STAFF reads applicants' personal data,
   // so a gate that listed the statuses it refuses instead of the one it admits would hand that
   // to anyone who filled in the public form.
   it.each(["PENDING", "REJECTED"] as const)(
     "rejects a session whose row is an access request in status %s",
     async (status) => {
-      const { findMemberAuthStateById } = await import("@/lib/server/memberStore");
       const { getVerifiedSession, canCurrentUser } = await import("@/lib/security/dal");
       const { PERMISSIONS } = await import("@/lib/security/permissions");
 
       await signIn(DELETED);
-      vi.mocked(findMemberAuthStateById).mockResolvedValue({
-        role: "STAFF",
-        status,
-        name: "Public Requester",
-        email: "requester@example.com",
-      });
+      await liveRowIs({ role: "STAFF", status });
 
       await expect(getVerifiedSession()).resolves.toBeNull();
       await expect(canCurrentUser(PERMISSIONS.VIEW_APPLICATIONS)).resolves.toBe(false);
     }
   );
 
-  it.each(["PENDING", "REJECTED"] as const)(
-    "rejects a fallback account whose status is %s",
+  // VOLUNTEER normalises to STAFF as an identity. Authorizing on that would let it read
+  // applications, which carry applicants' personal data.
+  it("keeps a VOLUNTEER a VOLUNTEER, without the applications STAFF may read", async () => {
+    const { getVerifiedSession, canCurrentUser } = await import("@/lib/security/dal");
+    const { PERMISSIONS } = await import("@/lib/security/permissions");
+
+    await signIn(DELETED);
+    await liveRowIs({ role: "STAFF", status: "ACTIVE" });
+    await expect(canCurrentUser(PERMISSIONS.VIEW_APPLICATIONS)).resolves.toBe(true);
+    await liveRowIs({ role: "VOLUNTEER", status: "ACTIVE" });
+
+    expect((await getVerifiedSession())?.role).toBe("VOLUNTEER");
+    await expect(canCurrentUser(PERMISSIONS.VIEW_APPLICATIONS)).resolves.toBe(false);
+  });
+});
+
+describe("getVerifiedSession - with no database, the in-memory accounts answer, and only outside production", () => {
+  /** The real read against the real offline client, which refuses because no DATABASE_URL is set. */
+  beforeEach(async () => {
+    const actual = await vi.importActual<typeof import("@/lib/server/memberStore")>("@/lib/server/memberStore");
+    const { findMemberAuthStateById } = await import("@/lib/server/memberStore");
+    vi.mocked(findMemberAuthStateById).mockImplementation(actual.findMemberAuthStateById);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("serves an ACTIVE demo account in development", async () => {
+    const { getVerifiedSession } = await import("@/lib/security/dal");
+    vi.stubEnv("NODE_ENV", "development");
+
+    await signInAs(SEEDED);
+
+    expect(await getVerifiedSession()).toMatchObject({ id: SEEDED.id, role: "SUPER_ADMIN" });
+  });
+
+  it("keeps a VOLUNTEER a VOLUNTEER there too", async () => {
+    const { getVerifiedSession } = await import("@/lib/security/dal");
+
+    await signInAs("VOLUNTEER");
+
+    expect((await getVerifiedSession())?.role).toBe("VOLUNTEER");
+  });
+
+  it.each(["SUSPENDED", "INVITED", "PENDING", "REJECTED"] as const)(
+    "rejects an in-memory account whose status is %s",
     async (status) => {
-      const { findMemberAuthStateById } = await import("@/lib/server/memberStore");
-      const { findUserById } = await import("@/lib/server/userStore");
       const { getVerifiedSession } = await import("@/lib/security/dal");
 
-      await signIn(DELETED);
-      vi.mocked(findMemberAuthStateById).mockResolvedValue(null);
-      vi.mocked(findUserById).mockResolvedValue({
-        id: DELETED.id,
-        email: DELETED.email,
-        name: DELETED.name,
-        passwordHash: "scrypt:unused",
-        role: "STAFF",
-        status,
-        createdAt: "2026-01-01T00:00:00.000Z",
-        updatedAt: "2026-01-01T00:00:00.000Z",
-      });
+      await signInAs(SEEDED);
+      expect((await getVerifiedSession())?.id).toBe(SEEDED.id);
+      await addAccount({ ...SEEDED, status });
 
       await expect(getVerifiedSession()).resolves.toBeNull();
     }
   );
 
-  it("revokes a deleted seeded administrator in production, where the in-memory seed still vouches for it", async () => {
-    const { findMemberAuthStateById } = await import("@/lib/server/memberStore");
-    const { findUserById } = await import("@/lib/server/userStore");
+  it("vouches for nobody in production", async () => {
     const { getVerifiedSession } = await import("@/lib/security/dal");
+    const { SessionCheckUnavailableError } = await import("@/lib/security/rbac");
 
+    await signInAs(SEEDED);
+    expect((await getVerifiedSession())?.id).toBe(SEEDED.id);
     vi.stubEnv("NODE_ENV", "production");
-    await signIn({ ...DELETED, id: "usr-admin-01", email: "admin@hopeforstrays.org" });
-    vi.mocked(findMemberAuthStateById).mockResolvedValue(null);
-    // The real userStore answers this from its hardcoded seed, so the first
-    // version of the fix returned a full SUPER_ADMIN session for an account
-    // deleted from production — closing the hole everywhere except the five
-    // ids that matter most. Mocked to the seed's own answer to prove the
-    // production guard, not the mock, is what refuses.
-    vi.mocked(findUserById).mockResolvedValue({
-      id: "usr-admin-01",
-      email: "admin@hopeforstrays.org",
-      name: "Dr. Sarah Tan",
-      passwordHash: "scrypt:seeded",
-      role: "SUPER_ADMIN",
-      status: "ACTIVE",
-      createdAt: "2026-01-01T00:00:00.000Z",
-      updatedAt: "2026-01-01T00:00:00.000Z",
-    });
 
-    await expect(getVerifiedSession()).resolves.toBeNull();
-    // The seed is never even consulted in production.
-    expect(vi.mocked(findUserById)).not.toHaveBeenCalled();
+    await expect(getVerifiedSession()).rejects.toBeInstanceOf(SessionCheckUnavailableError);
   });
 
-  it("still falls back to the cookie when the database is unreachable", async () => {
-    const { findMemberAuthStateById } = await import("@/lib/server/memberStore");
+  it("signs nobody in with a published password in production", async () => {
+    const { startStaffSession } = await import("@/lib/server/auth");
+    await expect(startStaffSession("admin@hopeforstrays.org", "admin123")).resolves.toMatchObject({ ok: true });
+
+    // A fresh copy, because the auth object is kept once it is built. The secrets are good, so
+    // the missing database is the only reason left to refuse.
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("SESSION_SECRET", "a-session-secret-only-this-test-uses-0001");
+    vi.stubEnv("BETTER_AUTH_SECRET", "a-better-auth-secret-only-this-test-uses-0001");
+    vi.resetModules();
+    const inProduction = await import("@/lib/server/auth");
+    const { SessionCheckUnavailableError } = await import("@/lib/security/rbac");
+
+    await expect(
+      inProduction.startStaffSession("admin@hopeforstrays.org", "admin123")
+    ).rejects.toBeInstanceOf(SessionCheckUnavailableError);
+  });
+});
+
+// Decided by the owner, 2026-12-23: an outage closes the admin area and signs nobody out
+// (`tasks/decisions/2026-12-23-a-database-outage-closes-the-admin-area.md`). Until then the member kept
+// working on the cookie's own claims. "Nobody" is the wrong answer too: the console signs out on it.
+describe("an unreachable database refuses everybody, and calls nobody signed out", () => {
+  // With the code Prisma gives an outage, for a seeded id, outside production: the in-memory accounts
+  // would answer if this were mistaken for "no database configured".
+  const outage = () => Object.assign(new Error("Can't reach database server"), { code: "P1001" });
+
+  beforeEach(async () => {
     const { getVerifiedSession } = await import("@/lib/security/dal");
+    const { findMemberAuthStateById } = await import("@/lib/server/memberStore");
+    await signInAs(SEEDED);
+    vi.mocked(findMemberAuthStateById).mockResolvedValue({
+      role: SEEDED.role,
+      status: "ACTIVE",
+      name: SEEDED.name,
+      email: SEEDED.email,
+    });
+    expect((await getVerifiedSession())?.id).toBe(SEEDED.id);
+  });
 
-    await signIn(DELETED);
-    // The deliberate trade documented on readVerifiedSession: a transient
-    // outage must not sign every administrator out. Pinned so that hardening
-    // the deleted-row case above cannot quietly convert this into fail-closed
-    // without someone choosing to.
-    vi.mocked(findMemberAuthStateById).mockRejectedValue(new Error("ECONNREFUSED"));
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
-    const session = await getVerifiedSession();
+  describe.each<[string, () => Promise<void>]>([
+    [
+      "the member's row cannot be read",
+      async () => {
+        const { findMemberAuthStateById } = await import("@/lib/server/memberStore");
+        vi.mocked(findMemberAuthStateById).mockRejectedValue(outage());
+      },
+    ],
+    [
+      "the session cannot be read",
+      async () => {
+        const { getStaffAuth } = await import("@/lib/server/auth");
+        const { internalAdapter } = await getStaffAuth().$context;
+        vi.spyOn(internalAdapter, "findSession").mockRejectedValue(outage());
+      },
+    ],
+  ])("when %s", (_label, breakDatabase) => {
+    beforeEach(breakDatabase);
 
-    expect(session?.id).toBe(DELETED.id);
+    it("every guard throws, and none answers as if nobody were signed in", async () => {
+      const { canCurrentUser, getVerifiedSession, requirePermission } = await import("@/lib/security/dal");
+      const { verifyAdminSession } = await import("@/lib/security/adminSession");
+      const { PERMISSIONS } = await import("@/lib/security/permissions");
+      const { SessionCheckUnavailableError } = await import("@/lib/security/rbac");
+
+      await expect(getVerifiedSession()).rejects.toBeInstanceOf(SessionCheckUnavailableError);
+      await expect(requirePermission(PERMISSIONS.MANAGE_PETS)).rejects.toBeInstanceOf(SessionCheckUnavailableError);
+      await expect(canCurrentUser(PERMISSIONS.MANAGE_PETS)).rejects.toBeInstanceOf(SessionCheckUnavailableError);
+      await expect(verifyAdminSession()).rejects.toBeInstanceOf(SessionCheckUnavailableError);
+    });
+
+    it("getCurrentUserAction rejects, because the console signs out on { user: null }", async () => {
+      const { getCurrentUserAction } = await import("@/actions/auth");
+      const { SessionCheckUnavailableError } = await import("@/lib/security/rbac");
+
+      await expect(getCurrentUserAction()).rejects.toBeInstanceOf(SessionCheckUnavailableError);
+    });
   });
 });
 

@@ -109,7 +109,8 @@ Rejecting the alternatives, briefly:
 > because failing the boot for them took every public page down on 2026-10-17. Each accessor still
 > refuses per call. See `tasks/decisions/2026-10-27-only-the-session-secret-can-stop-the-boot.md`.
 > Since 2026-12-16 (#322) there is no `STAFF_INVITE_SECRET`, and since 2026-12-23 no
-> `ADMIN_SECRET_KEY` (§3.5), so `SESSION_SECRET` is the only secret left to check.
+> `ADMIN_SECRET_KEY` (§3.5). `BETTER_AUTH_SECRET` is the other secret checked now, and a bad one only
+> closes staff sign-in.
 
 ---
 
@@ -149,7 +150,10 @@ currently enforces it.
 > `tasks/decisions/2026-12-16-staff-sign-up-is-a-request-not-an-invite-code.md`.
 
 > **Superseded in part, 2026-12-23.** `ADMIN_SECRET_KEY` and `getAdminSecretKey()` are gone with the
-> legacy admin cookie (§3.5), so the module resolves one secret, `SESSION_SECRET`.
+> legacy admin cookie (§3.5). Staff sessions are now rows in `auth_sessions`, named by a cookie signed
+> with a new `BETTER_AUTH_SECRET`, so the module resolves that and `SESSION_SECRET`. What §1 and §6 say
+> about `SESSION_SECRET` and staff sessions no longer holds: rotating it ends sponsor sessions, not
+> staff ones ([TARGET_BETTER_AUTH_MIGRATION.md](TARGET_BETTER_AUTH_MIGRATION.md)).
 
 ### 3.2 Rewrite the invite guard — `src/actions/auth.ts`
 

@@ -34,8 +34,8 @@ import {
  * `requireFaqEditor()` first.
  */
 async function requireFaqEditor(): Promise<SessionUser> {
-  // The DAL, not the raw cookie: a suspended or deleted editor's unexpired cookie still
-  // verifies its signature, and only the DAL re-reads status.
+  // The DAL, not the session alone: only the DAL re-reads the member's status and role, and a
+  // suspension made in SQL leaves the session in place.
   //
   // MANAGE_CONTENT, the capability the FAQ tab, the bulletin and transparency editors and
   // the Content Editor's role description all name. This was a role list,

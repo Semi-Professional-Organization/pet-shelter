@@ -109,6 +109,15 @@ export function isRecordNotFound(err: unknown): boolean {
 }
 
 /**
+ * True when the query was refused because no `DATABASE_URL` is set, not because a database is down.
+ *
+ * By name, because the class lives in `src/lib/server/prisma.ts` and both cases share its P1001.
+ */
+export function isDatabaseNotConfigured(err: unknown): boolean {
+  return err instanceof Error && err.name === "DatabaseNotConfiguredError";
+}
+
+/**
  * Resolves to `null` when Prisma reports the row gone (P2025); rethrows anything else.
  *
  * Reached when a record is deleted between an editor opening it and acting on it — a stale tab, a

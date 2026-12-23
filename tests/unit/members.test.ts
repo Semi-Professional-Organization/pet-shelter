@@ -1,12 +1,16 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { revalidatePath } from "next/cache";
-import { sealSession, SESSION_COOKIE_NAME } from "@/lib/security/session";
+import { hashPassword, verifyPassword } from "@/lib/security/crypto";
+import { getCurrentSession, startSession } from "@/lib/security/session";
 import {
   CANONICAL_ROLES,
   ROLES,
   ROLE_LABELS,
   type CanonicalRole,
+  type Role,
+  type UserStatus,
 } from "@/lib/security/permissions";
+import { STAFF_SESSION_COOKIE_NAME, getStaffAuth } from "@/lib/server/auth";
 import {
   INVITE_REDEMPTION_FAILED_MESSAGE,
   createInvitedMember,
@@ -18,14 +22,20 @@ import {
   type IssuedInvite,
 } from "@/lib/server/memberStore";
 import { sendStaffInvitationEmail } from "@/lib/email";
+import { mockCookieStore } from "../setup/nextMocks";
+import { addAccount, signInAs as signInAsIdentity, signOut } from "../setup/authSession";
 
 /**
  * Integration test for the member administration guard chain.
  *
  * Only the outermost edges are mocked — cookies, Postgres, outbound email and
- * cache revalidation. The session sealing, role normalisation, permission
- * matrix, DAL status re-check and action logic all run for real, so a hole in
- * any of them surfaces here.
+ * cache revalidation. The sessions, role normalisation, permission matrix, DAL
+ * status re-check and action logic all run for real, so a hole in any of them
+ * surfaces here.
+ *
+ * Two stores, then: the fake Prisma below holds the members, and with no
+ * DATABASE_URL the sessions and sign-in passwords live in the in-memory store of
+ * `src/lib/server/auth.ts`.
  */
 
 interface FakeUser {
@@ -45,9 +55,24 @@ interface FakeUser {
   updatedAt: Date;
 }
 
+/** A row of `auth_accounts`: the password sign-in reads. */
+interface FakeAccount {
+  id: string;
+  userId: string;
+  accountId: string;
+  providerId: string;
+  password: string;
+}
+
 const h = vi.hoisted(() => ({
-  cookieStore: new Map<string, { name: string; value: string }>(),
   users: [] as FakeUser[],
+  /** The tables a nested write on `users` reaches. */
+  accounts: [] as FakeAccount[],
+  sessions: [] as { token: string; userId: string }[],
+  /** The arguments of every `user.update` that changed a row, in order. */
+  updates: [] as { where: Record<string, unknown>; data: Record<string, unknown> }[],
+  /** Runs once, as the next `user.update` arrives: someone else's write that landed just before it. */
+  beforeNextUpdate: { value: null as (() => void) | null },
   auditLogs: [] as Record<string, unknown>[],
   sentInvites: [] as { email: string; token: string; roleLabel: string }[],
   emailShouldFail: { value: false },
@@ -55,17 +80,6 @@ const h = vi.hoisted(() => ({
   dbError: { value: null as unknown },
   /** When set, every read of the member projection (MEMBER_SELECT) fails; the DAL's own read still works. */
   failMemberReads: { value: false },
-}));
-
-vi.mock("next/headers", () => ({
-  cookies: async () => ({
-    get: (name: string) => h.cookieStore.get(name),
-    set: (name: string, value: string, options: Record<string, unknown>) => {
-      if (options?.maxAge === 0) h.cookieStore.delete(name);
-      else h.cookieStore.set(name, { name, value });
-    },
-    delete: (name: string) => h.cookieStore.delete(name),
-  }),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -107,7 +121,14 @@ vi.mock("@/lib/server/prisma", () => {
 
   // A clause this fake does not understand throws rather than matching everything: a silently
   // ignored condition would make a conditional write look unconditional.
-  const SUPPORTED_WHERE_KEYS = new Set(["id", "email", "status", "role", "accessRequestExpiresAt"]);
+  const SUPPORTED_WHERE_KEYS = new Set([
+    "id",
+    "email",
+    "status",
+    "role",
+    "accessRequestExpiresAt",
+    "inviteTokenHash",
+  ]);
 
   function matchesStatus(clause: unknown, status: string): boolean {
     if (typeof clause === "string") return status === clause;
@@ -145,6 +166,12 @@ vi.mock("@/lib/server/prisma", () => {
     if (where.id !== undefined && user.id !== where.id) return false;
     if (where.email !== undefined && user.email !== where.email) return false;
     if (where.status !== undefined && !matchesStatus(where.status, user.status)) return false;
+    if (where.inviteTokenHash !== undefined) {
+      if (typeof where.inviteTokenHash !== "string") {
+        throw new Error(`fake prisma: unsupported token clause ${JSON.stringify(where.inviteTokenHash)}`);
+      }
+      if (user.inviteTokenHash !== where.inviteTokenHash) return false;
+    }
     if (
       where.accessRequestExpiresAt !== undefined &&
       !matchesExpiry(where.accessRequestExpiresAt, user.accessRequestExpiresAt)
@@ -160,6 +187,47 @@ vi.mock("@/lib/server/prisma", () => {
       }
     }
     return true;
+  }
+
+  interface NestedWrites {
+    accounts?: {
+      upsert?: {
+        where: { providerId_accountId: { providerId: string; accountId: string } };
+        update: Partial<FakeAccount>;
+        create: Omit<FakeAccount, "userId">;
+      };
+    };
+    sessions?: { deleteMany?: Record<string, never> };
+  }
+
+  /**
+   * Writes `data` as one statement: the columns on the row, and the nested writes this app uses on
+   * the tables they name. Any other nested write throws, as an unknown clause above does.
+   */
+  function write(user: FakeUser, data: Record<string, unknown>) {
+    const { accounts, sessions, ...columns } = data as NestedWrites & Record<string, unknown>;
+    const unsupported = [
+      ...Object.entries(columns).filter(([, v]) => v !== null && typeof v === "object" && !(v instanceof Date)),
+      ...Object.entries(accounts ?? {}).filter(([operation]) => operation !== "upsert"),
+      ...Object.entries(sessions ?? {}).filter(([o, v]) => o !== "deleteMany" || Object.keys(v).length > 0),
+    ];
+    if (unsupported.length > 0) throw new Error(`fake prisma: unsupported write ${JSON.stringify(unsupported)}`);
+
+    Object.assign(user, columns, { updatedAt: new Date() });
+
+    if (sessions?.deleteMany) {
+      const others = h.sessions.filter((session) => session.userId !== user.id);
+      h.sessions.splice(0, h.sessions.length, ...others);
+    }
+    if (accounts?.upsert) {
+      const { where, update, create } = accounts.upsert;
+      const { providerId, accountId } = where.providerId_accountId;
+      const existing = h.accounts.find(
+        (row) => row.userId === user.id && row.providerId === providerId && row.accountId === accountId
+      );
+      if (existing) Object.assign(existing, update);
+      else h.accounts.push({ ...create, userId: user.id });
+    }
   }
 
   return {
@@ -220,7 +288,7 @@ vi.mock("@/lib/server/prisma", () => {
         }) => {
           if (h.dbError.value) throw h.dbError.value;
           const hits = h.users.filter((u) => match(where, u));
-          for (const user of hits) Object.assign(user, data, { updatedAt: new Date() });
+          for (const user of hits) write(user, data);
           return { count: hits.length };
         },
         update: async ({
@@ -230,13 +298,18 @@ vi.mock("@/lib/server/prisma", () => {
           where: Record<string, unknown>;
           data: Record<string, unknown>;
         }) => {
+          const race = h.beforeNextUpdate.value;
+          h.beforeNextUpdate.value = null;
+          race?.();
+
           // Like Prisma's `update`, which accepts filters beside the unique id and raises P2025
           // when the row they describe does not exist.
           const user = h.users.find((u) => match(where, u));
           if (!user) {
             throw Object.assign(new Error("No record was found for an update."), { code: "P2025" });
           }
-          Object.assign(user, data, { updatedAt: new Date() });
+          write(user, data);
+          h.updates.push({ where, data });
           return project(user);
         },
       },
@@ -327,14 +400,39 @@ function resetSpies() {
   vi.mocked(revalidatePath).mockClear();
 }
 
+/** Who a member row is, to the store that keeps the sessions. */
+function identityOf({ id, email, name, role }: FakeUser) {
+  return { id, email, name, role: role as Role };
+}
+
 async function signInAs(user: FakeUser) {
-  const token = sealSession({
-    id: user.id,
-    email: user.email,
-    name: user.name,
-    role: user.role as CanonicalRole,
-  });
-  h.cookieStore.set(SESSION_COOKIE_NAME, { name: SESSION_COOKIE_NAME, value: token });
+  await signInAsIdentity(identityOf(user));
+}
+
+/** The password every invitee here chooses. */
+const PASSWORD = "MyStrongPassword1";
+
+/**
+ * Lets PASSWORD sign this invitee in. Accepting an invitation writes the password through the fake
+ * Prisma above, which the in-memory store that sign-in reads never sees, so it has to be there first.
+ */
+async function letPasswordSignIn(user: FakeUser, status?: UserStatus) {
+  await addAccount({ ...identityOf(user), status, passwordHash: await hashPassword(PASSWORD) });
+}
+
+/** What the invitation page sends. */
+function redemption(user: FakeUser, token: string) {
+  return { email: user.email, token, password: PASSWORD, confirmPassword: PASSWORD };
+}
+
+/**
+ * The one answer to every link that does not redeem. Asserted whole: a link that did redeem, and only
+ * failed to sign the member in, answers `success: false` too.
+ */
+const LINK_REFUSED = { success: false, error: INVITE_REDEMPTION_FAILED_MESSAGE, status: 400 };
+
+function sessionCookie(): string | undefined {
+  return mockCookieStore.get(STAFF_SESSION_COOKIE_NAME)?.value;
 }
 
 // inviteMember() is rate limited per actor id and the limiter store is
@@ -355,8 +453,11 @@ describe("Member administration actions", () => {
   let superAdmin: FakeUser;
 
   beforeEach(() => {
-    h.cookieStore.clear();
     h.users.length = 0;
+    h.accounts.length = 0;
+    h.sessions.length = 0;
+    h.updates.length = 0;
+    h.beforeNextUpdate.value = null;
     h.auditLogs.length = 0;
     h.sentInvites.length = 0;
     h.emailShouldFail.value = false;
@@ -424,17 +525,18 @@ describe("Member administration actions", () => {
       expect(res.success).toBe(true);
     });
 
-    it("rejects a suspended member holding a still-valid session cookie", async () => {
+    it("rejects a suspended member whose session is still there", async () => {
       await signInAs(superAdmin);
-      // The cookie stays valid for 24h; the database is the authority.
+      // Suspended by hand in SQL, which deletes no session: the member's row is the authority.
       superAdmin.status = "SUSPENDED";
+      await expect(getCurrentSession()).resolves.toMatchObject({ id: superAdmin.id });
 
       const res = await listMembers();
       expect(res.success).toBe(false);
       expect(res.status).toBe(401);
     });
 
-    it("applies a role downgrade made after the cookie was issued", async () => {
+    it("applies a role downgrade made after signing in", async () => {
       await signInAs(superAdmin);
       superAdmin.role = ROLES.STAFF;
 
@@ -526,7 +628,7 @@ describe("Member administration actions", () => {
 
     it("still reports authorization failures verbatim", async () => {
       // Guard errors are written for the operator and must survive.
-      h.cookieStore.clear();
+      await signOut();
       const res = await listMembers();
 
       expect(res.status).toBe(401);
@@ -573,6 +675,8 @@ describe("Member administration actions", () => {
       const created = h.users.find((u) => u.email === "nurul@hopeforstrays.org");
       expect(created?.passwordHash).toBeTruthy();
       expect(created?.status).toBe("INVITED");
+      // Nor any password sign-in reads.
+      expect(h.accounts).toEqual([]);
     });
 
     it("normalises the email and rejects a duplicate", async () => {
@@ -633,14 +737,12 @@ describe("Member administration actions", () => {
       expect(h.sentInvites[1].token).not.toBe(firstToken);
       expect(invited.inviteTokenHash).not.toBe(firstHash);
 
-      // The superseded link must no longer redeem.
-      const stale = await acceptInvitation({
-        email: invited.email,
-        token: firstToken,
-        password: "BrandNewPassword123",
-        confirmPassword: "BrandNewPassword123",
-      });
-      expect(stale.success).toBe(false);
+      // The superseded link must no longer redeem, and the new one must.
+      await letPasswordSignIn(invited);
+      await expect(acceptInvitation(redemption(invited, firstToken))).resolves.toEqual(LINK_REFUSED);
+      expect(invited.status).toBe("INVITED");
+      const fresh = await acceptInvitation(redemption(invited, h.sentInvites[1].token));
+      expect(fresh.success).toBe(true);
     });
 
     it("refuses to re-invite an already active member", async () => {
@@ -729,6 +831,43 @@ describe("Member administration actions", () => {
       expect(h.auditLogs.some((l) => l.action === "MEMBER_REACTIVATED")).toBe(true);
     });
 
+    // Somebody else changed it after this administrator's page was loaded.
+    it("changes nothing when it reactivates a member who is already active", async () => {
+      const target = addUser({ id: "usr-s4", email: "s4@hopeforstrays.org", status: "ACTIVE" });
+      const session = { token: "laptop", userId: target.id };
+      h.sessions.push(session);
+
+      const res = await toggleMemberStatus(target.id, "ACTIVE");
+
+      expect(res).toMatchObject({ success: true, data: { id: target.id, status: "ACTIVE" } });
+      expect(h.sessions).toEqual([session]);
+      expect(h.updates).toEqual([]);
+      expect(h.auditLogs).toEqual([]);
+    });
+
+    // Reactivating too: a sign-in that raced the suspension may have left a session behind it.
+    it.each([
+      { from: "ACTIVE", to: "SUSPENDED" },
+      { from: "SUSPENDED", to: "ACTIVE" },
+      // A suspension made by hand in SQL can leave a session behind it.
+      { from: "SUSPENDED", to: "SUSPENDED" },
+    ] as const)("ends every session with the write that makes a member $to who was $from", async ({ from, to }) => {
+      const target = addUser({ id: "usr-s3", email: "s3@hopeforstrays.org", status: from });
+      const bystander = { token: "someone-else", userId: superAdmin.id };
+      h.sessions.push({ token: "laptop", userId: target.id }, bystander, { token: "phone", userId: target.id });
+
+      const res = await toggleMemberStatus(target.id, to);
+
+      expect(res).toMatchObject({ success: true, data: { status: to } });
+      expect(h.sessions).toEqual([bystander]);
+      // One write, so a failure cannot leave the status changed and a session alive.
+      expect(h.updates).toHaveLength(1);
+      expect(h.updates[0]).toMatchObject({
+        where: { id: target.id },
+        data: { status: to, sessions: { deleteMany: {} } },
+      });
+    });
+
     it("blocks self-suspension", async () => {
       const res = await toggleMemberStatus(superAdmin.id, "SUSPENDED");
       expect(res.success).toBe(false);
@@ -760,13 +899,9 @@ describe("Member administration actions", () => {
       await toggleMemberStatus(invited.id, "SUSPENDED");
       expect(invited.inviteTokenHash).toBeNull();
 
-      const redeem = await acceptInvitation({
-        email: invited.email,
-        token,
-        password: "SomePassword123",
-        confirmPassword: "SomePassword123",
-      });
-      expect(redeem.success).toBe(false);
+      await letPasswordSignIn(invited);
+      await expect(acceptInvitation(redemption(invited, token))).resolves.toEqual(LINK_REFUSED);
+      expect(invited.status).toBe("SUSPENDED");
     });
 
     it("refuses to activate someone who never redeemed their invitation", async () => {
@@ -797,81 +932,194 @@ describe("Member administration actions", () => {
     async function issueInvite(email = `nurul${(inviteeCounter += 1)}@hopeforstrays.org`) {
       await signInAs(superAdmin);
       await inviteMember(email, "Nurul Aina", ROLES.ANIMAL_MANAGER);
-      h.cookieStore.clear();
+      await signOut();
       const invited = h.users.find((u) => u.email === email)!;
       const sent = h.sentInvites[h.sentInvites.length - 1];
       expect(sent, "invitation email was not dispatched").toBeDefined();
+      expect(sessionCookie(), "the administrator is still signed in").toBeUndefined();
+      h.updates.length = 0;
+      h.auditLogs.length = 0;
       return { invited, token: sent.token };
     }
 
     it("activates the account, signs the member in and audits it", async () => {
       const { invited, token } = await issueInvite();
+      await letPasswordSignIn(invited);
 
-      const res = await acceptInvitation({
-        email: invited.email,
-        token,
-        password: "MyStrongPassword1",
-        confirmPassword: "MyStrongPassword1",
+      const res = await acceptInvitation(redemption(invited, token));
+
+      // Whole, so nothing else about the session can be in it.
+      expect(res).toEqual({
+        success: true,
+        status: 200,
+        data: {
+          id: invited.id,
+          email: invited.email,
+          name: "Nurul Aina",
+          role: ROLES.ANIMAL_MANAGER,
+          expiresAt: expect.any(Number),
+        },
       });
-
-      expect(res.success).toBe(true);
       expect(invited.status).toBe("ACTIVE");
       expect(invited.inviteTokenHash).toBeNull();
       expect(invited.lastLoginAt).not.toBeNull();
-      expect(h.cookieStore.get(SESSION_COOKIE_NAME)).toBeDefined();
-      expect(h.auditLogs.some((l) => l.action === "MEMBER_INVITE_ACCEPTED")).toBe(true);
+      await expect(getCurrentSession()).resolves.toMatchObject({ id: invited.id });
+      expect(h.auditLogs).toEqual([
+        expect.objectContaining({ action: "MEMBER_INVITE_ACCEPTED", targetId: invited.id }),
+      ]);
+    });
+
+    it("never returns the raw session token", async () => {
+      const { invited, token } = await issueInvite();
+      await letPasswordSignIn(invited);
+
+      const res = await acceptInvitation(redemption(invited, token));
+
+      const sessionToken = sessionCookie()!.split(".")[0];
+      const { internalAdapter } = await getStaffAuth().$context;
+      const stored = await internalAdapter.findSession(sessionToken);
+      expect(stored?.user.id, "that part of the cookie is the session's token").toBe(invited.id);
+      expect(JSON.stringify(res)).not.toContain(sessionToken);
+    });
+
+    it.each([
+      ["with no sign-in row yet", []],
+      ["whose sign-in row is already there", ["salt:an-older-password"]],
+    ])("saves the password for a member %s, in the one write that activates them", async (_label, older) => {
+      const { invited, token } = await issueInvite();
+      const row = { id: `cred_${invited.id}`, userId: invited.id, accountId: invited.id, providerId: "credential" };
+      h.accounts.push(...older.map((password) => ({ ...row, password })));
+      const checkedTokenHash = invited.inviteTokenHash;
+
+      await acceptInvitation(redemption(invited, token));
+
+      // One write, so neither store can hold a password the other does not.
+      expect(h.updates).toHaveLength(1);
+      expect(h.updates[0].where).toEqual({
+        id: invited.id,
+        status: "INVITED",
+        inviteTokenHash: checkedTokenHash,
+      });
+      expect(invited.status).toBe("ACTIVE");
+      await expect(verifyPassword(PASSWORD, invited.passwordHash)).resolves.toBe(true);
+      expect(h.accounts).toEqual([{ ...row, password: invited.passwordHash }]);
+    });
+
+    // Each lands after the link was checked and before the account is activated.
+    it.each([
+      ["was suspended", { status: "SUSPENDED", inviteTokenHash: null, inviteTokenExpiresAt: null }],
+      ["was suspended by hand in SQL, which leaves the link,", { status: "SUSPENDED" }],
+      [
+        "already redeemed the link in another tab",
+        { status: "ACTIVE", inviteTokenHash: null, inviteTokenExpiresAt: null, passwordHash: "salt:the-other-tab" },
+      ],
+      ["was sent a newer link", { inviteTokenHash: "salt:the-newer-link" }],
+    ])("changes nothing when the member %s while the invitation was being accepted", async (_label, change) => {
+      const { invited, token } = await issueInvite();
+      // So that carrying on past the refusal would start a session.
+      await letPasswordSignIn(invited);
+      const before = { ...invited };
+      h.beforeNextUpdate.value = () => Object.assign(invited, change);
+
+      const res = await acceptInvitation(redemption(invited, token));
+
+      expect(res).toEqual(LINK_REFUSED);
+      expect(invited).toEqual({ ...before, ...change });
+      expect(h.accounts).toEqual([]);
+      expect(sessionCookie()).toBeUndefined();
+      expect(h.auditLogs).toEqual([
+        expect.objectContaining({
+          action: "MEMBER_INVITE_REJECTED",
+          targetId: invited.email,
+          metadata: { reason: expect.stringMatching(/while it was being accepted/) },
+        }),
+      ]);
+
+      // With that change undone the same link works, so it alone was the reason.
+      Object.assign(invited, before);
+      await expect(acceptInvitation(redemption(invited, token))).resolves.toMatchObject({ success: true });
+    });
+
+    /** The account is theirs and the link is spent, so the answer must send them to sign in. */
+    function expectActiveButSignedOut(res: Awaited<ReturnType<typeof acceptInvitation>>, invited: FakeUser) {
+      // No member in it: that is how the page knows nobody was signed in.
+      expect(res).toEqual({ success: true, status: 200 });
+      expect(invited).toMatchObject({ status: "ACTIVE", inviteTokenHash: null });
+      expect(h.auditLogs).toEqual([
+        expect.objectContaining({ action: "MEMBER_INVITE_ACCEPTED", targetId: invited.id }),
+      ]);
+      expect(sessionCookie()).toBeUndefined();
+    }
+
+    it("says the account is active when the database goes away before the session starts", async () => {
+      const { invited, token } = await issueInvite();
+      await letPasswordSignIn(invited);
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      const signIn = vi
+        .spyOn(getStaffAuth().api, "signInEmail")
+        .mockRejectedValueOnce(new Error("Connection terminated unexpectedly"));
+
+      const res = await acceptInvitation(redemption(invited, token));
+
+      expectActiveButSignedOut(res, invited);
+      expect(signIn).toHaveBeenCalledOnce();
+      signIn.mockRestore();
+      log.mockRestore();
+      // What the answer tells them to do works.
+      await expect(startSession(invited.email, PASSWORD)).resolves.toMatchObject({ ok: true });
+    });
+
+    it("says the account is active when the member may not sign in by the time the session starts", async () => {
+      const { invited, token } = await issueInvite();
+      await letPasswordSignIn(invited, "SUSPENDED");
+
+      const res = await acceptInvitation(redemption(invited, token));
+
+      expectActiveButSignedOut(res, invited);
+      await letPasswordSignIn(invited, "ACTIVE");
+      await expect(startSession(invited.email, PASSWORD)).resolves.toMatchObject({ ok: true });
     });
 
     it("burns the token so it cannot be redeemed twice", async () => {
       const { invited, token } = await issueInvite();
-      await acceptInvitation({
-        email: invited.email,
-        token,
-        password: "MyStrongPassword1",
-        confirmPassword: "MyStrongPassword1",
-      });
+      await letPasswordSignIn(invited);
+      const first = await acceptInvitation(redemption(invited, token));
+      expect(first.success).toBe(true);
+      await signOut();
+      const redeemed = { ...invited };
 
-      const replay = await acceptInvitation({
-        email: invited.email,
-        token,
-        password: "AnotherPassword1",
-        confirmPassword: "AnotherPassword1",
-      });
-      expect(replay.success).toBe(false);
+      await expect(acceptInvitation(redemption(invited, token))).resolves.toEqual(LINK_REFUSED);
+
+      expect(invited).toEqual(redeemed);
+      expect(sessionCookie()).toBeUndefined();
     });
 
     it("rejects a wrong token, an expired token and a mismatched password", async () => {
       const { invited, token } = await issueInvite();
+      await letPasswordSignIn(invited);
 
-      const wrong = await acceptInvitation({
-        email: invited.email,
-        token: "definitely-not-the-token",
-        password: "MyStrongPassword1",
-        confirmPassword: "MyStrongPassword1",
-      });
-      expect(wrong.success).toBe(false);
-      expect(invited.status).toBe("INVITED");
+      // All redemption failures share one message so the endpoint cannot be
+      // used to tell an expired invite from a non-existent account.
+      await expect(acceptInvitation(redemption(invited, "definitely-not-the-token"))).resolves.toEqual(
+        LINK_REFUSED
+      );
 
       const mismatch = await acceptInvitation({
-        email: invited.email,
-        token,
-        password: "MyStrongPassword1",
+        ...redemption(invited, token),
         confirmPassword: "DifferentPassword1",
       });
       expect(mismatch.success).toBe(false);
       expect(mismatch.status).toBe(400);
 
+      const expiresAt = invited.inviteTokenExpiresAt;
       invited.inviteTokenExpiresAt = new Date(Date.now() - 1000);
-      const expired = await acceptInvitation({
-        email: invited.email,
-        token,
-        password: "MyStrongPassword1",
-        confirmPassword: "MyStrongPassword1",
-      });
-      expect(expired.success).toBe(false);
-      // All redemption failures share one message so the endpoint cannot be
-      // used to tell an expired invite from a non-existent account.
-      expect(expired.error).toBe(wrong.error);
+      await expect(acceptInvitation(redemption(invited, token))).resolves.toEqual(LINK_REFUSED);
+
+      expect(invited.status).toBe("INVITED");
+      expect(sessionCookie()).toBeUndefined();
+
+      invited.inviteTokenExpiresAt = expiresAt;
+      await expect(acceptInvitation(redemption(invited, token))).resolves.toMatchObject({ success: true });
     });
 
     it("rejects a password below the minimum length", async () => {
@@ -894,8 +1142,7 @@ describe("Member administration actions", () => {
         password: "MyStrongPassword1",
         confirmPassword: "MyStrongPassword1",
       });
-      expect(res.success).toBe(false);
-      expect(res.error).toBe(INVITE_REDEMPTION_FAILED_MESSAGE);
+      expect(res).toEqual(LINK_REFUSED);
     });
   });
 
@@ -1045,18 +1292,14 @@ describe("Member administration actions", () => {
       await signInAs(superAdmin);
       await approveAccessRequest(request.id, ROLES.VOLUNTEER_COORDINATOR, seenExpiry(request));
       expect(h.sentInvites).toHaveLength(1);
-      h.cookieStore.clear();
+      await signOut();
+      await letPasswordSignIn(request);
 
-      const redeemed = await acceptInvitation({
-        email: request.email,
-        token: h.sentInvites[0].token,
-        password: "MyStrongPassword1",
-        confirmPassword: "MyStrongPassword1",
-      });
+      const redeemed = await acceptInvitation(redemption(request, h.sentInvites[0].token));
 
       expect(redeemed.success).toBe(true);
       expect(request).toMatchObject({ status: "ACTIVE", role: ROLES.VOLUNTEER_COORDINATOR });
-      expect(h.cookieStore.get(SESSION_COOKIE_NAME)).toBeDefined();
+      await expect(getCurrentSession()).resolves.toMatchObject({ id: request.id });
     });
 
     it("refuses a request that lapsed while the page was open: 409, no email, no audit, page refreshed", async () => {

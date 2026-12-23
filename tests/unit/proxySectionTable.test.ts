@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { sealSession, SESSION_COOKIE_NAME } from "@/lib/security/sessionToken";
+import { mockCookieStore } from "../setup/nextMocks";
+import { signInAs } from "../setup/authSession";
+import { STAFF_SESSION_COOKIE_NAME } from "@/lib/server/auth";
 import { ROLES, type Role } from "@/lib/security/permissions";
 
 /**
@@ -23,22 +25,24 @@ vi.mock("@/lib/security/adminSections", async (importOriginal) => {
 
 import { proxy } from "@/proxy";
 
-function request(role: Role): NextRequest {
-  const token = sealSession({ id: `usr-${role}`, email: "member@hopeforstrays.org", name: "Member", role }, 3600);
+async function requestFrom(role: Role): Promise<NextRequest> {
+  await signInAs(role);
+  const cookie = mockCookieStore.get(STAFF_SESSION_COOKIE_NAME)!.value;
   return new NextRequest("http://localhost:3000/admin/members", {
-    headers: { cookie: `${SESSION_COOKIE_NAME}=${token}` },
+    headers: { cookie: `${STAFF_SESSION_COOKIE_NAME}=${encodeURIComponent(cookie)}` },
   });
 }
 
 describe("proxy and the section table", () => {
-  it("admits whoever the table opens the section to", () => {
-    const res = proxy(request(ROLES.STAFF));
+  it("admits whoever the table opens the section to", async () => {
+    const res = await proxy(await requestFrom(ROLES.STAFF));
 
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBeNull();
   });
 
-  it("refuses whoever the table does not", () => {
-    expect(proxy(request(ROLES.CONTENT_EDITOR)).status).toBe(403);
+  it("refuses whoever the table does not", async () => {
+    // Also what shows the request above carried a session the proxy reads.
+    expect((await proxy(await requestFrom(ROLES.CONTENT_EDITOR))).status).toBe(403);
   });
 });

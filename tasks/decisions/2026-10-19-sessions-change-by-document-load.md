@@ -33,7 +33,9 @@ Two separate things were wrong with signing in:
   bring that member straight back with no reason given. The proxy, which can read only the
   cookie, sends any page request without a valid one (none, expired, tampered with) to the
   sign-in form too, where it used to answer 401 "Your session has ended"; its tests that pinned
-  the 401 now pin the redirect. It lets a Server Action through to answer for itself through
+  the 401 now pin the redirect. (2026-12-23: the proxy
+  now redirects only a request with no cookie. A cookie nobody will honour goes to the page, which
+  answers 401.) It lets a Server Action through to answer for itself through
   the DAL: a redirect had the browser re-POST to the sign-in page, which answered "Server Action
   not found". Its 403 document takes its words from `FORBIDDEN_COPY`, which the in-app 403 page
   shares, plus one line for a role changed since sign-in.

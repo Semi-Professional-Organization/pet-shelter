@@ -1,3 +1,34 @@
+# Better Auth, step 3: switch sign-in (2026-12-23)
+
+**Branch:** `feat/better-auth-sign-in` · plan `docs/tasks/TARGET_BETTER_AUTH_MIGRATION.md`, claim and
+kill conditions `tasks/open/CLAIM-better-auth-migration.md`
+
+Problem: staff sessions are sealed cookies nobody can revoke, and the tables that replace them are
+empty and unread.
+Claim: sign-in, sessions and sign-out go through Better Auth behind the functions callers already use.
+
+- [x] Kill conditions committed before any check
+- [x] The cookie from a real Server Action, again, on Next 16.5.3
+- [x] The seven suites that pass only through the outage fallback
+- [x] The switch, with a test for each row of the protections table
+- [x] Seed, emergency SQL, Playwright and the docs that become false
+- [x] Gates, `/code-review`, then the PR, for the owner to merge
+
+## Review
+
+- **Verified** on the finished tree: typecheck, lint (0 errors, the same 12 warnings), docs, api and arch
+  checks; unit 2999, integration 245, components 485; `npm run test:db` 98 on PostgreSQL 17.12; Playwright
+  31; `next build`. T1 to T9 and the 155 mutations are in the claim.
+- **Found on the way:** eight suites, not seven, were authorized by the outage fallback. Pet writes and
+  uploads told an administrator "Unauthorized" in an outage. The library accepted four spellings of one
+  cookie. All fixed here.
+- **Five review rounds.** The worst find: a `NEXT_PUBLIC_APP_URL` without `https://` would have stopped every
+  sign-in. The last two rounds found no correctness bug.
+- **Changed from the plan:** the sealed-cookie code is deleted now, not in step 5.
+- **Not done, on purpose:** four admin screens that stay silent when a call fails, which are older than
+  this (`tasks/open/`); password reset (step 4); dropping `users.passwordHash` (step 5).
+- **Not verified:** anything on Vercel, Preview or production.
+
 # #186, part B: gallery filters and URL state (2026-12-23)
 
 **Branch:** `fix/gallery-filters-url-state` · #53, #54, #55, #57
@@ -119,7 +150,7 @@ verdicts `tasks/open/CLAIM-better-auth-migration.md`
 - [x] Drift check against production, at the owner's request (2026-12-23): "No drift"
 - [x] `migration.sql` on production, by the owner (2026-12-23). Read back afterwards: `verify.sql` says
       `OK`, 45 match, 0 differ; the new tables are empty; "No drift" from this branch
-- [ ] The merge
+- [x] The merge: #390, `06ba5b0a`
 
 ## Review
 

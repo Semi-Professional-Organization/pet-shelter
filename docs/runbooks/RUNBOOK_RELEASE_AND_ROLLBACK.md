@@ -45,6 +45,11 @@ Vercel → Project → production deployment tile → **Instant Rollback** → c
 - **Going back to a build from before #377 brings back a way in.** Those builds accept the retired
   `admin_session` cookie, with the key they were built with. Go forward again as soon as you can
   ([RUNBOOK_VERCEL_DEPLOY_VERIFICATION.md §1](RUNBOOK_VERCEL_DEPLOY_VERIFICATION.md#1-which-failures-are-loud-and-which-are-silent)).
+- **Going back to a build from before staff sessions moved to `auth_sessions`** (December 2026) signs
+  the staff out once. They sign in again with the same password. Before going forward again, run
+  `DELETE FROM "public"."auth_sessions";` or somebody who signed out on the old build is signed in
+  again. Then run `prisma/migrations/manual/20261223_better_auth/backfill.sql`, and once more when the
+  new build is live; its header says why.
 - **Auto-deploy pauses after a rollback.** New merges to `main` build but do not go live until
   someone clicks **Undo Rollback** on the same tile (or runs `vercel promote <url>`). Undo it as
   soon as the fix is merged, or the next several merges silently never reach users.
@@ -71,6 +76,11 @@ order below is what keeps §2 safe.
    live, to catch rows the new code wrote in between. `20261216_staff_access_requests` (#322:
    `PENDING` and `REJECTED` on `UserStatus`) is the worked example; its `rollback.sql` header
    names what breaks.
+
+   **A new `users` column has to be in production before the code that adds it** to
+   `prisma/schema.prisma`, even if nothing uses the column yet. Staff sign-in and every session check
+   read all the `users` columns that file lists. If the code goes first, nobody can sign in and the
+   admin area closes until the column is there.
 2. **Rehearse** where a `rehearse.mjs` exists (embedded Postgres, never production).
 3. **Try it on real data.** Neon Console → Branches → **Create branch** from `production`, at the
    current point in time. Run `migration.sql` in the SQL Editor on that branch, check the result,

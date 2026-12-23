@@ -3,20 +3,20 @@
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/security/dal";
 import {
-  ForbiddenError,
   PERMISSIONS,
   ROLE_DESCRIPTIONS,
   ROLE_LABELS,
-  UnauthorizedError,
   USER_STATUSES,
+  isAuthorizationError,
   statusForError,
 } from "@/lib/security/rbac";
 import { hashPassword } from "@/lib/security/crypto";
+import { describeFailureWithoutValues } from "@/lib/failureForLog";
 import { checkRateLimit } from "@/lib/security/rateLimit";
 import { checkAddressRateLimit } from "@/lib/security/clientAddress";
 import { recordAuditLog } from "@/lib/domain/auditLog";
 import { sendStaffInvitationEmail } from "@/lib/email";
-import { setSessionCookie, type SessionUser } from "@/lib/security/session";
+import { startSession, type SessionUser } from "@/lib/security/session";
 import {
   INVITE_REDEMPTION_FAILED_MESSAGE,
   countActiveSuperAdmins,
@@ -79,7 +79,7 @@ function isUniqueConstraintError(error: unknown): boolean {
  * error still goes to the server log.
  */
 function toFailure(error: unknown, fallback: string): ActionResult<never> {
-  if (error instanceof UnauthorizedError || error instanceof ForbiddenError) {
+  if (isAuthorizationError(error)) {
     return { success: false, error: error.message, status: statusForError(error) };
   }
 
@@ -413,9 +413,8 @@ export async function updateMemberRole(
 /**
  * Activates or suspends a member.
  *
- * Suspension takes effect on the suspended member's very next request, because
- * `getVerifiedSession()` re-reads status from the database rather than trusting
- * the 24-hour session cookie.
+ * Suspension takes effect on the suspended member's very next request: the same write deletes their
+ * sessions, and `getVerifiedSession()` re-reads their status in any case.
  */
 export async function toggleMemberStatus(
   userId: string,
@@ -440,6 +439,12 @@ export async function toggleMemberStatus(
     }
     const requestRefusal = refuseAccessRequestTarget(target);
     if (requestRefusal) return requestRefusal;
+
+    // Somebody else reactivated them first. Writing it again would end a session they have started since.
+    if (nextStatus === USER_STATUSES.ACTIVE && target.status === USER_STATUSES.ACTIVE) {
+      revalidatePath(MEMBERS_PATH);
+      return { success: true, data: target, status: 200 };
+    }
 
     if (target.id === actor.id && nextStatus === USER_STATUSES.SUSPENDED) {
       return {
@@ -714,11 +719,10 @@ export async function acceptInvitation(input: {
       };
     }
 
-    const verification = await verifyInviteToken(parsed.data.email, parsed.data.token);
-    if (!verification.ok) {
-      // The specific cause goes to the audit log; the caller gets one
-      // indistinguishable message so this endpoint cannot be used to probe
-      // which addresses have staff accounts or pending invitations.
+    // The specific cause goes to the audit log; the caller gets one
+    // indistinguishable message so this endpoint cannot be used to probe
+    // which addresses have staff accounts or pending invitations.
+    const refuse = (reason: string): ActionResult<never> => {
       recordAuditLog({
         actorId: "anonymous",
         actorEmail: parsed.data.email,
@@ -726,20 +730,20 @@ export async function acceptInvitation(input: {
         action: "MEMBER_INVITE_REJECTED",
         entity: "User",
         entityId: parsed.data.email,
-        details: { reason: verification.reason },
+        details: { reason },
       });
       return { success: false, error: INVITE_REDEMPTION_FAILED_MESSAGE, status: 400 };
-    }
+    };
 
-    const passwordHash = await hashPassword(parsed.data.password);
-    const member = await activateInvitedMember(verification.member.id, passwordHash);
+    const verification = await verifyInviteToken(parsed.data.email, parsed.data.token);
+    if (!verification.ok) return refuse(verification.reason);
 
-    const session = await setSessionCookie({
-      id: member.id,
-      email: member.email,
-      name: member.name,
-      role: member.role,
+    const member = await activateInvitedMember({
+      userId: verification.member.id,
+      inviteTokenHash: verification.inviteTokenHash,
+      passwordHash: await hashPassword(parsed.data.password),
     });
+    if (!member) return refuse("The invitation was used, replaced or withdrawn while it was being accepted.");
 
     recordAuditLog({
       actorId: member.id,
@@ -752,9 +756,18 @@ export async function acceptInvitation(input: {
     });
 
     revalidatePath(MEMBERS_PATH);
-    // The session it sealed, as sign-in returns its own: the browser caches it as the
+
+    // The account is active and the link is spent, whatever happens now. A session that cannot be
+    // started is a success without a member in it, and the page then offers the sign-in form.
+    const started = await startSession(member.email, parsed.data.password).catch((error: unknown) => {
+      if (!isAuthorizationError(error)) console.error("[members action]", describeFailureWithoutValues(error));
+      return null;
+    });
+    if (!started?.ok) return { success: true, status: 200 };
+
+    // The session, as sign-in returns its own: the browser caches it as the
     // console's fallback should its first session check fail.
-    return { success: true, data: session, status: 200 };
+    return { success: true, data: { ...started.user, role: member.role }, status: 200 };
   } catch (error) {
     return toFailure(error, "Failed to activate your staff account.");
   }

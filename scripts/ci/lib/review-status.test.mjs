@@ -115,8 +115,10 @@ test("same-head approval expires when the base rewinds", t => {
 	post(7, report, options);
 	assert.equal(check(7, options).exitCode, 0);
 	post(7, { ...report, open: 1 }, options);
+	assert.equal(check(7, options).exitCode, 1);
 	assert.throws(() => waive(7, { reason: "offline", open: 0 }, options), /blockers/);
 	post(7, report, options);
+	assert.equal(check(7, options).exitCode, 0);
 	pull.base = initial;
 	assert.equal(check(7, options).exitCode, 1);
 	assert.throws(() => post(7, report, options), /merge base/);

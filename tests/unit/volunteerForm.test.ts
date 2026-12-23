@@ -7,6 +7,7 @@ import {
   DEFAULT_VOLUNTEER_FORM_URL,
   DEFAULT_VOLUNTEER_FORM_RESPONSES_URL,
 } from "@/lib/volunteerFormUrl";
+import { findMemberRow, signInAs, signOut } from "../setup/authSession";
 
 /**
  * The volunteer application link is admin-configurable and rendered straight into an
@@ -18,20 +19,22 @@ import {
  * verified against a running server instead.
  */
 
-const sessionState = vi.hoisted(() => ({
-  id: "user-test-01",
-  email: "coordinator@hopeforstrays.org",
-  role: "ADMIN" as string,
-  signedOut: false,
+/**
+ * The member lookup `getVerifiedSession` makes on every guarded call, answered with the row of
+ * the identity the test signed in as. Everything else is the real offline client, so
+ * settings and audit entries stay in their in-memory stores.
+ */
+const memberLookup = vi.hoisted(() => ({
+  findUnique: vi.fn((args?: { where?: { id?: string } }) => findMemberRow(args)),
 }));
 
-vi.mock("@/lib/security/session", () => ({
-  getCurrentSession: vi.fn(async () =>
-    sessionState.signedOut
-      ? null
-      : { id: sessionState.id, email: sessionState.email, role: sessionState.role }
-  ),
-}));
+vi.mock("@/lib/server/prisma", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/server/prisma")>();
+  const prisma = new Proxy(actual.prisma, {
+    get: (target, key) => (key === "user" ? memberLookup : Reflect.get(target, key)),
+  });
+  return { ...actual, prisma, default: prisma };
+});
 
 const BASE_SETTINGS = {
   shelterName: "Hope for Strays",
@@ -45,10 +48,9 @@ const BASE_SETTINGS = {
 
 const REAL_FORM_URL = "https://forms.gle/HopeForStraysVolunteer2026";
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks();
-  sessionState.role = "ADMIN";
-  sessionState.signedOut = false;
+  await signInAs("ADMIN");
 });
 
 describe("volunteer form URL validation", () => {
@@ -165,7 +167,7 @@ describe("settings repository round trip", () => {
 describe("getVolunteerFormLinks", () => {
   it("returns only the two links, never the credentials beside them", async () => {
     const { getVolunteerFormLinks } = await import("@/actions/settings");
-    sessionState.role = "COORDINATOR";
+    await signInAs("COORDINATOR");
 
     const links = await getVolunteerFormLinks();
 
@@ -179,8 +181,8 @@ describe("getVolunteerFormLinks", () => {
   it("serves ADMIN and COORDINATOR", async () => {
     const { getVolunteerFormLinks } = await import("@/actions/settings");
 
-    for (const role of ["ADMIN", "COORDINATOR"]) {
-      sessionState.role = role;
+    for (const role of ["ADMIN", "COORDINATOR"] as const) {
+      await signInAs(role);
       await expect(getVolunteerFormLinks()).resolves.toHaveProperty("volunteerFormUrl");
     }
   });
@@ -188,12 +190,12 @@ describe("getVolunteerFormLinks", () => {
   it("refuses STAFF, VOLUNTEER and anonymous callers", async () => {
     const { getVolunteerFormLinks } = await import("@/actions/settings");
 
-    for (const role of ["STAFF", "VOLUNTEER"]) {
-      sessionState.role = role;
+    for (const role of ["STAFF", "VOLUNTEER"] as const) {
+      await signInAs(role);
       await expect(getVolunteerFormLinks()).rejects.toThrow(/not authorized/i);
     }
 
-    sessionState.signedOut = true;
+    await signOut();
     await expect(getVolunteerFormLinks()).rejects.toThrow(/Authentication required/i);
   });
 
@@ -207,7 +209,7 @@ describe("getVolunteerFormLinks", () => {
       volunteerFormResponsesUrl: sheet,
     });
 
-    sessionState.role = "ADMIN";
+    await signInAs("ADMIN");
     await expect(getVolunteerFormLinks()).resolves.toMatchObject({
       volunteerFormResponsesUrl: sheet,
     });

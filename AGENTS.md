@@ -48,6 +48,11 @@ cannot classify. Moving the invariants out of `CLAUDE.md` left these behind, so 
 2026-09-08 the triage invariant above named an order whose tests were defined in no file on
 `master`, while `.claude/skills/midwife/SKILL.md` still cited `CLAUDE.md` for both.
 
+For ROUTINE and GRAVE work, use the Midwife instructions for the active tool.
+[Codex and Antigravity](.agents/skills/midwife/SKILL.md), [Claude Code](.claude/skills/midwife/SKILL.md)
+and [Copilot](.github/skills/midwife/SKILL.md) each have their own version. Keep those
+versions separate. Check shared skills with `node scripts/sync-agent-skills.mjs --check`.
+
 ## Obsidian Vault Integration
 
 The workspace is connected to an active Obsidian vault via the Local REST API and MCP server:

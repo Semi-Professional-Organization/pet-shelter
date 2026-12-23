@@ -24,7 +24,7 @@ This runbook documents the secrets management workflow for the `pet-shelter` rep
 
 ### Core Security Invariants
 1. **Zero Plaintext Secrets in Git**: Plaintext `.env` and `.env.local` files are gitignored.
-2. **Strict Boot Validation**: Secrets loaded into production must satisfy the entropy and policy checks in `src/lib/security/secrets.ts`, which `assertSecretsConfigured()` runs at boot. A bad `SESSION_SECRET` stops the boot.
+2. **Strict Boot Validation**: Secrets loaded into production must satisfy the entropy and policy checks in `src/lib/security/secrets.ts`, which `assertSecretsConfigured()` runs at boot. A bad `SESSION_SECRET` stops the boot. A bad `BETTER_AUTH_SECRET` closes staff sign-in and is logged; `.env.production.enc` does not carry that one yet.
    `.env.production.enc` still carries a `STAFF_INVITE_SECRET` line and an `ADMIN_SECRET_KEY` line: nothing reads the first since #322 removed sign-up by invite code, or the second since the legacy `admin_session` cookie was removed (2026-12-23). Both can be dropped the next time the file is re-encrypted.
 3. **Decentralized Access**: Multiple team members and CI/CD runners can have distinct `age` keys listed in `.sops.yaml`.
 
@@ -178,7 +178,7 @@ To enable GitHub Actions to decrypt secrets during testing or deployment:
 
 ### Q: How do I rotate a compromised secret?
 1. Open the encrypted file: `npm run secrets:edit:prod`
-2. Change the secret (e.g. `SESSION_SECRET` or `DATABASE_URL`).
+2. Change the secret (e.g. `RESEND_API_KEY` or `DATABASE_URL`). To end staff sessions, do not rotate anything: see [RUNBOOK_PRODUCTION_STAFF_ACCOUNT_LOCKDOWN.md](RUNBOOK_PRODUCTION_STAFF_ACCOUNT_LOCKDOWN.md), "Ending sessions".
 3. Save and commit `.env.production.enc`.
 4. Deploy the updated build to production.
 
