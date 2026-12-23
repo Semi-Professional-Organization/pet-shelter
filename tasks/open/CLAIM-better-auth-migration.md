@@ -1,7 +1,7 @@
 # Better Auth migration (staff), claim and kill conditions
 
-**Status:** building, step 1 of 5 · opened 2026-12-23 · planned by session
-f8e3529a-1a55-43aa-8ec8-22696c3ff8e8, built by the session named under "Building it"
+**Status:** building, step 2 of 5 (step 1 is PR #377) · opened 2026-12-23 · planned by session
+f8e3529a-1a55-43aa-8ec8-22696c3ff8e8, built by the sessions named under "Building it"
 
 Problem: staff authentication is hand-rolled and lacks password reset, revocable sessions and a
 path to MFA.
@@ -29,8 +29,10 @@ and two of the statuses. Plan: `docs/tasks/TARGET_BETTER_AUTH_MIGRATION.md`.
 
 # Building it, from 2026-12-23
 
-session: 2eccf618-2eb1-47ee-8d91-e58cdaaa3a63 · phase: build, step 1 · paths: the plan's step 1 list
-(`src/lib/security/{adminSession,secrets}.ts`, their tests, the docs that name the cookie or its key)
+session: b5fc3b75-dfbd-48e8-9013-5898f006919c · phase: build, step 2 · paths: `prisma/schema.prisma`,
+`prisma/migrations/manual/20261223_better_auth/`
+
+Step 1 was built by session 2eccf618-2eb1-47ee-8d91-e58cdaaa3a63 (PR #377).
 
 The owner approved the plan and its three decisions on 2026-12-23 ("yes to all three, continue in a
 fresh thread"). Not covered: merging a pull request, or writing to the production database.
@@ -142,6 +144,133 @@ Next 16.5.3, which the spike did not run.
   out while the database is down clears the browser's cookie but leaves the row, so a copy of that
   cookie works again until it expires.
 
-What the spike and the code maps add to the plan is in its section "What steps 2 to 4 must also do".
+What the spike and the code maps add to the plan is in its section "What steps 2 to 5 must also do".
+
+# Step 2, expand the schema
+
+The owner approved starting it on 2026-12-23 ("Sure please do so thoroughly"). Not covered: merging a
+pull request, or running anything against the production or Preview databases.
+
+## Kill conditions, step 2 (registered before any check ran; do not edit)
+
+- E1: on a real PostgreSQL, `migration.sql` applied to the schema before step 2 leaves
+  `prisma migrate diff` (what `db:check-drift` reads) any statement to run, or leaves a column, type,
+  default, index name or constraint name that differs from Prisma's own DDL for the new schema.
+- E2: it changes an existing `users` value, or an existing object other than by adding the two columns;
+  or a second run raises, or changes anything.
+- E3: the code from before step 2 cannot do something on the migrated database that it can do on the
+  old one, so applying the file before the merge would itself break production.
+- E4: deployed before the migration is applied, the step 2 build breaks sign-in, an existing session,
+  or anything else beyond inviting a member and filing an access request.
+- E5: `better-auth@1.7.31` with email and password, database sessions and password reset needs a
+  column, type or uniqueness these models lack, so step 3 would need a second production migration.
+- E6: the backfill, run before the switch and again after it, leaves an `ACTIVE` or `SUSPENDED` member
+  without an account row, replaces a newer account password, or gives an `INVITED`, `PENDING` or
+  `REJECTED` person a row.
+- E7: `rollback.sql` does not bring back the old schema exactly, names included.
+- E8: an existing test passes only by being weakened.
+
+## Build Gate — step 2, expand the schema  ·  lane: GRAVE  ·  branch: feat/better-auth-schema
+
+Written after five testers attacked a draft of the SQL on throwaway databases and before any file of
+this step existed in the repository.
+
+### Phase 0 — frame
+- [x] `Problem:` Better Auth keeps sessions, password hashes and reset tokens in tables this database
+      does not have, and `main` deploys on merge, so step 3 cannot ship before they exist.
+- [x] `Claim:` add three tables and two `users` columns by hand-written SQL that matches Prisma's own
+      DDL, because adding only is what keeps a code rollback safe.
+- [x] `frame-confidence:` high — plan step 2, approved by the owner on 2026-12-23.
+
+### Phase 1 — stack + fences
+- [x] Stack, ordered by which I would rather not be wrong about:
+      A1 [UNKNOWN] how the Neon SQL editor sends a pasted file: as one transaction, or statement by
+      statement — invalidates the design if the file is only safe one way.
+      A2 [ASSERTED] production's `users` table is the one in `main`'s schema — cheap check: the owner's
+      `db:check-drift`, before applying.
+      A3 [MEASURED] `better-auth@1.7.31` needs nothing these models lack (E5, below).
+      A4 [MEASURED] today's code works on the migrated database (E3, below).
+      A5 [MEASURED] deployed first, the new build breaks only the two known actions (E4, below).
+- [x] Memory searched: `20261216_staff_access_requests` and `20261105_drop_receipt_tax_columns`,
+      `lessons/2026-09-03-a-backfill-is-a-deploy-ordered-step-not-a-migration-detail.md`,
+      `lessons/2026-09-11-a-rehearsal-that-resolves-its-target-from-config-rehearses-nothing.md`,
+      `lessons/2026-12-23-sql-that-worked-in-a-spike-is-not-yet-a-migration.md`.
+- [x] Fence sweep: n/a, nothing removed. Two conventions are departed from on purpose: no
+      `BEGIN`/`COMMIT` around the file (A1), and the rollback order is the reverse of #322's.
+
+### Phase 2 — falsification
+- [x] RAW EVIDENCE for A1. It cannot be observed from here, so the design must not depend on it. One
+      `DO` block, with the lock timeout and the advisory lock inside it, sent four ways to PostgreSQL
+      17.12: whole; one session; a new session per statement; inside an outer transaction.
+      Output:
+      ```
+      top-level statements: 1
+      [whole] apply/again/rollback/again errors [0,0,0,0], differences after apply 0, after rollback 0
+      [stmtSession] apply/again/rollback/again errors [0,0,0,0], differences after apply 0, after rollback 0
+      [stmtStateless] apply/again/rollback/again errors [0,0,0,0], differences after apply 0, after rollback 0
+      [wrapped] apply/again/rollback/again errors [0,0,0,0], differences after apply 0, after rollback 0
+      another session keeps the advisory lock for 8 s: 5167 ms ["55P03 canceling statement due to lock timeout"]
+      whole file, lock timeout, then pasted again in the same session: 1st ["55P03 ..."], 2nd [], session usable
+      migration and rollback at once, a new session per statement, 15 pairs: {"old schema":11,"new schema":4}
+      ```
+      **Would have shown instead, if false:** what the usual `BEGIN … COMMIT` form printed in the same
+      run: `still waiting, no error`, `25P02 current transaction is aborted` on the retry, and 8 of 15
+      pairs left `MIXED`, the tables without the columns.
+- [x] Every other invalidating assumption: A3, the library's own migration planner has nothing left to
+      run after the draft, and 40 members (every role and status) signed in or were refused as they
+      should be. A4, `npm run test:db` with the old client on the migrated database: 75 passed. A5, the
+      real modules ran against an unmigrated database: only inviting a new address and filing a new
+      access request failed (P2022).
+- [x] Kill conditions E1 to E8 registered in `23472679`, before any check. None fired on the draft.
+      Judged again on the finished files, below.
+- [x] **Failure Truth** — merged before it is applied: invitations fail, and the public request form
+      answers differently for an address that already has a row.
+- [x] **Reversibility** — roll the code back and leave the tables; `rollback.sql` drops them.
+
+### Hygiene
+- [x] No ride-alongs — two ledger entries came out of the falsification itself: one new
+      (whether production still had #276's receipt tax columns; settled and deleted, see below), one corrected
+      (`staff-account-flows-with-no-way-forward.md` §3). Nothing under `src/` changed.
+- [x] Ledger — `decisions/2026-12-23-the-better-auth-tables-ship-empty.md`, a lesson, the entries above.
+
+**Not verified:** A1 and A2. Agents do not read production.
+
+### Verdict, step 2 (2026-12-23, on the finished files)
+
+None of E1 to E8 fired. All on throwaway databases. "The rehearsal" is `rehearse.mjs`, 40 of 40.
+
+- E1: on PostgreSQL 17.12, `npm run db:check-drift` listed 11 additive statements before the file and
+  "No drift" after it had run twice. The rehearsal compares 62 facts with Prisma's own DDL, names
+  included; 14.25, 15.20, 16.16 and 18.7 gave the same result.
+- E2: every value in 40 users rows, and every existing column, index and constraint on every table, was
+  unchanged; a second run changed nothing.
+- E3: `main`'s code and client passed all 75 database tests, and its seed ran, on the migrated database.
+- E4: this branch's client on the unmigrated database failed the 11 access-request tests, each on the
+  insert (P2022), and passed the other 64. Applied, it passed all 75. The real modules showed the same:
+  sign-in, sessions and every update work; only the two inserts fail. `npm run db:seed:local` also
+  needs the columns, which matters only for a local database.
+- E5: `better-auth@1.7.31` found nothing left to create after the file. Sign-in, sessions, reset and
+  password change all worked. So did 1.8.0-beta.13, whose core tables are the same.
+- E6: in the rehearsal, and on 14 to 18. A person suspended before ever accepting gets a row holding
+  their placeholder, which opens nothing.
+- E7: the rollback matched the old schema exactly, twice, and the file applied again after it. It refuses
+  to run while `auth_accounts` holds a password that `users` does not. With two connections on 17.12, a
+  password saved while it was running was lost at first; it now locks before it looks, and refuses.
+- E8: no test changed. 3399 passed and 7 skipped, as before this step.
+
+Again after merging #382, #383 and #385, on a database whose new tables came from `migration.sql`:
+"No drift", `verify.sql` OK, the seed ran, 76 database tests passed; 3425 other tests passed. The same
+after merging #391, #393, #395 and #400, with 78 database tests and 3540 others.
+
+### Left open by step 2
+
+- [x] Drift check against production, run on 2026-12-23 at the owner's request: "No drift" from `main`
+      at `b3e50263`. So production has what `migration.sql` starts from, and #276's receipt tax columns
+      are gone; that entry is deleted.
+- [x] `migration.sql` on production, applied by the owner on 2026-12-23. Read back afterwards in a
+      read-only transaction: `verify.sql` says `OK`, 45 match, 0 differ, the three tables are empty,
+      and `db:check-drift` from this branch says "No drift".
+- [ ] Whether the Preview database has it too was not checked. Step 3's preview needs it, and
+      `backfill.sql` after it.
 
 **Settles when:** step 5 of the plan has merged, or a kill condition fires and the plan is dropped.

@@ -74,12 +74,78 @@ model User {
   accessRequestExpiresAt DateTime?
   accessRequestNote      String?
 
+  // Better Auth's core user fields. Nothing reads them yet; see AuthSession below.
+  // Added by prisma/migrations/manual/20261223_better_auth.
+  emailVerified Boolean @default(false)
+  image         String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  sessions AuthSession[]
+  accounts AuthAccount[]
 
   @@index([status])
   @@index([role])
   @@map("users")
+}
+
+// Better Auth's own tables (docs/tasks/TARGET_BETTER_AUTH_MIGRATION.md), empty and unread until
+// its step 3 switches staff sign-in to them. The library checks for every column it knows when it
+// starts, so the ones this app never fills (the OAuth tokens, `scope`) have to stay. Its `joins`
+// option must stay off with these names: it looks for relations called authsessions/authaccounts.
+// Added by prisma/migrations/manual/20261223_better_auth.
+
+/// One signed-in browser. Deleting the row signs it out on its next request.
+model AuthSession {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("auth_sessions")
+}
+
+/// One way a member can sign in. For a password, `providerId` is "credential", `accountId` is the
+/// member's own id, and `password` holds the same scrypt hash as `User.passwordHash`.
+model AuthAccount {
+  id                    String    @id @default(cuid())
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId             String
+  providerId            String
+  password              String?
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+  @@map("auth_accounts")
+}
+
+/// A single-use token with an expiry, such as a password reset link.
+model AuthVerification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("auth_verifications")
 }
 
 model Pet {
