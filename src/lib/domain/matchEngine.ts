@@ -1,6 +1,29 @@
 import { Pet } from "@/types/pet";
 import { QuizAnswers, PetMatchResult, MatchScoreBreakdown } from "@/types/match";
-import { isToiletTraining, trainingKindFor } from "@/lib/domain/petTraining";
+import { hasPetTag } from "@/lib/domain/petTags";
+import { isToiletTraining, trainingKindsIn } from "@/lib/domain/petTraining";
+import { normalizePetStatus } from "@/lib/domain/stateMachine";
+
+/**
+ * Whether the quiz should warn a first-time owner about care needs: the animal is in
+ * rehabilitation, or staff tagged it as under a vet's care. The medical note is not read, because
+ * routine notes ("Healthy. Vaccinations up to date.") fill the same field as real conditions.
+ * `tasks/decisions/2026-12-23-match-quiz-reads-status-and-tag-not-the-medical-note.md`.
+ *
+ * ceiling: an Available animal with a real condition gets no caution until staff tag it. Upgrade
+ * path: a structured special-needs field that staff set, beside the note.
+ */
+function isUnderSpecialCare(pet: Pet): boolean {
+  return (
+    normalizePetStatus(pet.status) === "In Rehabilitation" || hasPetTag(pet.tags, ["Under Veterinary Care"])
+  );
+}
+
+/**
+ * The tags that say an animal is easy to live with. Whole tags, so "Unfriendly", "Not gentle" and
+ * "Apartment Friendly" (which describes a home, not a temperament) earn nothing.
+ */
+const EASY_TEMPERAMENT_TAGS = ["Gentle", "Friendly", "Easy-going", "Easy"];
 
 /**
  * Evaluates compatibility between a prospective adopter's lifestyle and a rescue pet.
@@ -156,20 +179,16 @@ export function calculatePetMatchScore(pet: Pet, answers: QuizAnswers): MatchSco
 
   // 3. Experience Match (Weight: 25 pts)
   let experienceScore = 18;
-  const isSpecialNeeds = !!pet.medical.specialNeeds;
+  const isSpecialNeeds = isUnderSpecialCare(pet);
   const isSenior = pet.ageCategory === "senior";
 
   if (answers.experience === "first_time") {
-    // ceiling: the temperament words are a substring test, so a negative tag such as
-    // "Unfriendly" or "Uneasy" also counts. No seed pet carries one; production tags were not
-    // checked. Upgrade path: match temperament through tag keys the way trainingKindFor does.
     // Toilet training (house or litter box, either species; the owner's call on 2026-10-30)
-    // goes through trainingKindFor, the same matcher as the Training row, so the two agree.
+    // goes through trainingKindsIn, which the Training row reads, so the two agree.
     // Leash training is not what makes a pet easy for a first-time owner.
-    // The training reason wins: it comes from an exact tag match, the temperament one from a
-    // substring test that also matches "Unfriendly".
-    const hasEasyTemperament = pet.tags.some((t) => /gentle|friendly|easy/i.test(t));
-    const toiletTraining = pet.tags.map(trainingKindFor).find(isToiletTraining);
+    // The training reason wins: it names a recorded skill, the more specific of the two.
+    const hasEasyTemperament = hasPetTag(pet.tags, EASY_TEMPERAMENT_TAGS);
+    const toiletTraining = trainingKindsIn(pet.tags).find(isToiletTraining);
     if ((hasEasyTemperament || toiletTraining) && !isSpecialNeeds) {
       experienceScore = 25;
       reasons.push(
