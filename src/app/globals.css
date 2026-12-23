@@ -86,6 +86,16 @@
   --control-track-border: oklch(87.1% 0.006 286.286);
   --control-thumb: #ffffff;
 
+  /* --- Sidebar surface: white panel beside the cream work ground --- */
+  --sidebar: #ffffff;
+  --sidebar-foreground: #4a2c20;
+  --sidebar-primary: #9bcfe5;
+  --sidebar-primary-foreground: #4a2c20;
+  --sidebar-accent: #eaf5fb;
+  --sidebar-accent-foreground: #1f6a8f;
+  --sidebar-border: #ecd7d0;
+  --sidebar-ring: #1f6a8f;
+
   /* --- Semantic tones -------------------------------------------------------
      Seven meanings, seven slots each. Pick by MEANING, never by hue:
        success   verified · available · approved · payment received
@@ -276,6 +286,15 @@
   --control-track: oklch(27.4% 0.006 286.033);
   --control-track-border: oklch(37% 0.013 285.805);
   --control-thumb: oklch(21% 0.006 285.885);
+
+  --sidebar: #1f2937;
+  --sidebar-foreground: #f8efe9;
+  --sidebar-primary: #9bcfe5;
+  --sidebar-primary-foreground: #4a2c20;
+  --sidebar-accent: #223139;
+  --sidebar-accent-foreground: #9bcfe5;
+  --sidebar-border: #4a3c3c;
+  --sidebar-ring: #9bcfe5;
 
   /* success — emerald */
   --tone-success-surface: oklch(26.2% 0.051 172.552 / 0.45);

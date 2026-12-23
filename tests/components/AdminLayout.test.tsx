@@ -111,3 +111,24 @@ describe("volunteer form shortcut", () => {
     expect(settings.getVolunteerFormLinks).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("admin sidebar shell", () => {
+  beforeEach(() => {
+    setMockLocation("/admin/pets");
+    settings.getVolunteerFormLinks.mockReset().mockResolvedValue({ volunteerFormResponsesUrl: "" });
+  });
+
+  it("renders a collapsible sidebar trigger beside the admin navigation", () => {
+    signedInAs(ROLES.SUPER_ADMIN);
+
+    render(
+      <AdminLayout>
+        <p>section</p>
+      </AdminLayout>
+    );
+
+    expect(screen.getAllByRole("button", { name: "Toggle Sidebar" }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole("navigation", { name: "Admin Tabs" })).toBeInTheDocument();
+  });
+});
+

@@ -519,6 +519,16 @@ describe("design system guards", () => {
       ["--destructive-foreground", "--destructive"],
       ["--destructive", "--background"],
       ["--destructive", "--card"],
+      ["--sidebar-foreground", "--sidebar"],
+      ["--sidebar-primary-foreground", "--sidebar-primary"],
+      ["--sidebar-accent-foreground", "--sidebar-accent"],
+      ["--sidebar-ring", "--sidebar"],
+      ["--foreground", "--work-ground"],
+      ["--foreground", "--work-panel"],
+      ["--muted-foreground", "--work-ground"],
+      ["--muted-foreground", "--work-panel"],
+      ["--background", "--foreground"],
+      ["--foreground", "--accent-subtle-strong"],
     ];
 
     /** Slot pairings the tone vocabulary promises: `text` reads on a surface, `on-solid` on `solid`. */
@@ -665,7 +675,7 @@ describe("design system guards", () => {
       "g"
     );
     const tonePattern = new RegExp(
-      `(?:^|[^a-zA-Z0-9_-])(?:[a-z][a-z0-9-]*:)*(?:${COLOUR_PREFIXES})-([a-z][a-z0-9]*)-(?:surface-strong|surface|on-solid|solid|accent)(?![a-zA-Z0-9_-])`,
+      `(?:^|[^a-zA-Z0-9_-])(?:[a-z][a-z0-9-]*:)*(?:${COLOUR_PREFIXES})-([a-z][a-z0-9]*)-(surface-strong|surface|on-solid|solid|accent)(?![a-zA-Z0-9_-])`,
       "g"
     );
 
@@ -684,7 +694,10 @@ describe("design system guards", () => {
 
       tonePattern.lastIndex = 0;
       while ((match = tonePattern.exec(source))) {
-        if (!(TONES as readonly string[]).includes(match[1])) {
+        const isDeclaredNonToneToken = new RegExp(
+          `--color-${match[1]}-${match[2]}\\s*:`
+        ).test(themeBlock);
+        if (!(TONES as readonly string[]).includes(match[1]) && !isDeclaredNonToneToken) {
           offenders.push(
             `${file}:${lineAt(source, match.index)}  ${match[1]} is not a tone`
           );

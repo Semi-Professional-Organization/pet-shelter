@@ -1,20 +1,47 @@
 import * as React from "react"
+import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
 
+// Radius lives in each variant because tailwind-merge does not treat custom
+// --radius-card and rounded-sm as conflicting utilities.
+const cardVariants = cva(
+  "group/card flex flex-col gap-(--card-spacing) overflow-hidden py-(--card-spacing) text-sm text-card-foreground",
+  {
+    variants: {
+      variant: {
+        flat: "rounded-card bg-work-panel",
+        interactive:
+          "rounded-card bg-work-panel transition-colors duration-200 hover:bg-accent-subtle-strong",
+        outlined: "rounded-card bg-work-panel ring-1 ring-border",
+        inset: "rounded-sm bg-background ring-1 ring-border",
+        muted: "rounded-sm bg-muted/30",
+      },
+      size: {
+        default: "[--card-spacing:--spacing(6)] sm:[--card-spacing:--spacing(7)]",
+        sm: "[--card-spacing:--spacing(4)] sm:[--card-spacing:--spacing(5)]",
+        none: "[--card-spacing:0px] gap-0 py-0",
+      },
+    },
+    defaultVariants: {
+      variant: "flat",
+      size: "default",
+    },
+  }
+)
+
 function Card({
   className,
-  size = "default",
+  variant,
+  size,
   ...props
-}: React.ComponentProps<"div"> & { size?: "default" | "sm" }) {
+}: React.ComponentProps<"div"> & VariantProps<typeof cardVariants>) {
   return (
     <div
       data-slot="card"
-      data-size={size}
-      className={cn(
-        "group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-card bg-card py-(--card-spacing) text-sm text-card-foreground shadow-brand-lg ring-1 ring-border [--card-spacing:--spacing(8)] has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(5)] *:[img:first-child]:rounded-lg *:[img:last-child]:rounded-lg",
-        className
-      )}
+      data-variant={variant ?? "flat"}
+      data-size={size ?? "default"}
+      className={cn(cardVariants({ variant, size }), className)}
       {...props}
     />
   )
@@ -25,7 +52,7 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card-header"
       className={cn(
-        "group/card-header @container/card-header grid auto-rows-min items-start gap-1.5 rounded-mark px-(--card-spacing) has-data-[slot=card-action]:grid-cols-[1fr_auto] has-data-[slot=card-description]:grid-rows-[auto_auto] [.border-b]:pb-(--card-spacing)",
+        "group/card-header @container/card-header grid auto-rows-min items-start gap-2 px-(--card-spacing) has-data-[slot=card-action]:grid-cols-[1fr_auto] has-data-[slot=card-description]:grid-rows-[auto_auto] [.border-b]:pb-(--card-spacing)",
         className
       )}
       {...props}
@@ -33,12 +60,17 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
+function CardTitle({
+  className,
+  as = "div",
+  ...props
+}: React.ComponentProps<"div"> & { as?: "div" | "h2" | "h3" | "h4" }) {
+  const Tag = as
   return (
-    <div
+    <Tag
       data-slot="card-title"
       className={cn(
-        "font-heading text-lg font-semibold tracking-wider uppercase",
+        "font-heading text-xl font-bold tracking-tight text-foreground",
         className
       )}
       {...props}
@@ -94,6 +126,7 @@ function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
 
 export {
   Card,
+  cardVariants,
   CardHeader,
   CardFooter,
   CardTitle,
