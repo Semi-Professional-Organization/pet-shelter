@@ -43,13 +43,22 @@ export class GalleryPage {
     return this.page.getByRole("heading", { level: 3, name: petName, exact: true });
   }
 
-  /** Counts the server renders of `/pets` the browser asks for from now on. */
-  countServerRenders(): () => number {
+  /**
+   * Counts the server renders of `/pets` the browser asks for from now on. The count is read after a
+   * quiet half second, because a filter change reaches the address bar before a request it caused.
+   *
+   * ceiling: a request sent later than that is missed, and a link prefetch of `/pets` would count.
+   * These specs run on `next dev`, which does not prefetch.
+   */
+  countServerRenders(): () => Promise<number> {
     let count = 0;
     this.page.on("request", (request) => {
       const url = new URL(request.url());
       if (url.pathname === "/pets" && url.searchParams.has("_rsc")) count += 1;
     });
-    return () => count;
+    return async () => {
+      await this.page.waitForTimeout(500);
+      return count;
+    };
   }
 }

@@ -1,4 +1,4 @@
-import { afterEach, describe, it, expect, vi } from "vitest";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import type { Pet } from "@/types/pet";
 import { routerMock, setMockLocation } from "../setup/nextMocks";
@@ -68,7 +68,13 @@ const addressQuery = () => new URLSearchParams(window.location.search);
 
 /** Counts writes to the address bar from here on; arranging a location is not one of them. */
 const spyOnWrites = () => vi.spyOn(window.history, "replaceState");
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+/** Lets a change that is waiting its turn reach the address bar. Needs fake timers. */
+const letWritesLand = () => act(() => vi.advanceTimersByTime(250));
 
 const idsOf = (pets: readonly Pet[]) => pets.map((pet) => pet.id);
 
@@ -155,6 +161,7 @@ describe("usePetGalleryController", () => {
     });
 
     it("applies two changes made in the same tick, in the URL and on screen", () => {
+      vi.useFakeTimers();
       const { result } = renderController();
 
       // Both handlers come from one render. Each used to build its URL from that render's query,
@@ -163,6 +170,8 @@ describe("usePetGalleryController", () => {
         result.current.handlers.setSelectedGender("Female");
         result.current.handlers.setSelectedSpecies("dog");
       });
+      expect(result.current.state).toMatchObject({ selectedGender: "Female", selectedSpecies: "dog" });
+      letWritesLand();
 
       expect(addressQuery().get("gender")).toBe("Female");
       expect(addressQuery().get("species")).toBe("dog");
@@ -191,6 +200,117 @@ describe("usePetGalleryController", () => {
       // filter change would silently break campaign attribution.
       expect(addressQuery().get("utm_source")).toBe("poster");
       expect(addressQuery().get("size")).toBe("Large");
+    });
+  });
+
+  // WebKit refuses the 101st history call in ten seconds and replaces the page with an error. Next
+  // makes a second call for each of ours.
+  describe("how often the address bar is written", () => {
+    beforeEach(() => void vi.useFakeTimers());
+
+    it("shows every key at once, writes at most four times a second, and lands the last value", () => {
+      const { result } = renderController();
+      const writes = spyOnWrites();
+      const typed = "golden retriever";
+
+      for (let end = 1; end <= typed.length; end += 1) {
+        act(() => result.current.handlers.setSearchQuery(typed.slice(0, end)));
+        expect(result.current.state.searchQuery).toBe(typed.slice(0, end));
+        act(() => vi.advanceTimersByTime(50));
+      }
+      letWritesLand();
+
+      expect(addressQuery().get("search")).toBe(typed);
+      expect(result.current.state.searchQuery).toBe(typed);
+      // 800 ms of typing: the first key, one write per 250 ms, and the last value.
+      expect(writes.mock.calls.length).toBeLessThanOrEqual(5);
+    });
+
+    it("keeps a letter deleted while the write of it is still on its way to the hook", () => {
+      const { result } = renderController();
+
+      act(() => {
+        result.current.handlers.setSearchQuery("m");
+        result.current.handlers.setSearchQuery("");
+      });
+      expect(result.current.state.searchQuery).toBe("");
+      letWritesLand();
+
+      expect(addressBar()).toBe("/pets");
+      expect(result.current.state.searchQuery).toBe("");
+    });
+
+    it("follows a navigation made before the hook has seen the last write", () => {
+      const { result } = renderController();
+
+      act(() => {
+        result.current.handlers.setSelectedSpecies("cat");
+        setMockLocation(PATHNAME, "track=alumni");
+      });
+
+      expect(result.current.state).toMatchObject({ selectedSpecies: "all", selectedTrack: "alumni" });
+    });
+
+    it("drops a change that is still waiting when the visitor navigates", () => {
+      const { result } = renderController();
+      act(() => result.current.handlers.setSelectedSpecies("cat"));
+      act(() => result.current.handlers.setSearchQuery("Lu"));
+
+      act(() => setMockLocation(PATHNAME, "gender=Male"));
+      expect(result.current.state).toMatchObject({ ...NEUTRAL_FILTER_STATE, selectedGender: "Male" });
+      letWritesLand();
+
+      expect(addressBar()).toBe("/pets?gender=Male");
+      expect(result.current.state).toMatchObject({ ...NEUTRAL_FILTER_STATE, selectedGender: "Male" });
+    });
+
+    it("drops a waiting change when the navigation returns to the query the hook still has", () => {
+      const { result } = renderController();
+
+      act(() => {
+        result.current.handlers.setSelectedSpecies("cat");
+        result.current.handlers.setSearchQuery("Lu");
+        setMockLocation(PATHNAME);
+      });
+      letWritesLand();
+
+      expect(addressBar()).toBe("/pets");
+      expect(result.current.state).toMatchObject(NEUTRAL_FILTER_STATE);
+    });
+
+    it("writes a waiting change before a link is followed, so going back finds it", () => {
+      const { result } = renderController();
+      const link = document.body.appendChild(document.createElement("a"));
+      link.href = "#elsewhere";
+      act(() => {
+        result.current.handlers.setSelectedSpecies("cat");
+        result.current.handlers.setSelectedGender("Male");
+      });
+      expect(addressBar()).toBe("/pets?species=cat");
+
+      const seen: string[] = [];
+      link.addEventListener("click", (event) => {
+        event.preventDefault();
+        seen.push(addressBar());
+      });
+      act(() => link.click());
+      link.remove();
+
+      expect(seen).toEqual(["/pets?species=cat&gender=Male"]);
+    });
+
+    it("writes nothing after the gallery is gone", () => {
+      const { result, unmount } = renderController();
+      act(() => {
+        result.current.handlers.setSelectedSpecies("cat");
+        result.current.handlers.setSelectedGender("Male");
+      });
+      const writes = spyOnWrites();
+
+      unmount();
+      vi.advanceTimersByTime(1_000);
+
+      expect(writes).not.toHaveBeenCalled();
     });
   });
 
