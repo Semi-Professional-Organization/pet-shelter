@@ -25,6 +25,15 @@ export interface TranslationDictionary {
     browsePets: string;
     transparency: string;
     sponsorWall: string;
+    sponsorPortal: string;
+    animals: string;
+    needs: string;
+    bulletinsShort: string;
+    transparencyShort: string;
+    getInvolved: string;
+    faq: string;
+    corporateCsr: string;
+    donateShort: string;
     mainNavigation: string;
     openMenu: string;
   };
@@ -398,6 +407,15 @@ export const translations: Record<Language, TranslationDictionary> = {
       browsePets: "Browse Pets",
       transparency: "Where Your Money Goes",
       sponsorWall: "Public Sponsor Wall",
+      sponsorPortal: "Sponsor Portal",
+      animals: "Animals",
+      needs: "Needs",
+      bulletinsShort: "Bulletins",
+      transparencyShort: "Transparency",
+      getInvolved: "Get Involved",
+      faq: "FAQ",
+      corporateCsr: "Corporate CSR & Partnerships",
+      donateShort: "Donate",
       mainNavigation: "Main navigation",
       openMenu: "Open navigation menu",
     },
@@ -773,6 +791,15 @@ export const translations: Record<Language, TranslationDictionary> = {
       browsePets: "Lihat Haiwan",
       transparency: "Ke Mana Wang Anda Pergi",
       sponsorWall: "Dinding Penaja Awam",
+      sponsorPortal: "Portal Penaja",
+      animals: "Haiwan",
+      needs: "Keperluan",
+      bulletinsShort: "Buletin",
+      transparencyShort: "Ketelusan",
+      getInvolved: "Sertai Kami",
+      faq: "Soalan Lazim",
+      corporateCsr: "CSR Korporat & Kerjasama",
+      donateShort: "Derma",
       mainNavigation: "Navigasi utama",
       openMenu: "Buka menu navigasi",
     },

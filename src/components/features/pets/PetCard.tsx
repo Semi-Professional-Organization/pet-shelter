@@ -172,7 +172,11 @@ export function PetCard({ pet, onSelectPet, onAdoptPet, onSponsorPet }: PetCardP
   const rehabProgress = status.isInRehabilitation ? getRehabProgressPercent(pet) : undefined;
 
   return (
-    <Card className="group flex h-full flex-col justify-between gap-0 py-0 ring-0 overflow-hidden bg-work-panel transition-colors duration-200 hover:bg-accent-subtle-strong">
+    <Card
+      variant="interactive"
+      size="none"
+      className="group flex h-full flex-col justify-between"
+    >
       <div>
         {/* Pet Image Container */}
         <div className="relative aspect-4/3 w-full overflow-hidden bg-work-ground">
