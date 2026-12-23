@@ -6,6 +6,7 @@ import { SessionUser } from "@/lib/security/session";
 import { prisma } from "@/lib/server/prisma";
 import { handlePersistenceError, isDatabasePersistent } from "@/lib/persistenceMode";
 import { markCachedPetAdopted } from "./petRepository";
+import { normalizeEmail } from "@/lib/notificationTokens";
 import { registerStateReset } from "@/lib/stateResets";
 
 /**
@@ -389,6 +390,28 @@ function autoRejectionNote(petName: string, day: string): string {
  */
 const STATUS_TRANSACTION = { timeout: 15_000 } as const;
 
+/** An application an approval closed: enough to tell its applicant, and nothing reviewers wrote. */
+export type ClosedApplication = Pick<
+  AdoptionApplicationRecord,
+  "id" | "petName" | "applicantName" | "email" | "phone"
+>;
+
+function toClosedApplication({ id, petName, applicantName, email, phone }: ClosedApplication): ClosedApplication {
+  return { id, petName, applicantName, email, phone };
+}
+
+/**
+ * Who an application is from, for telling when one person applied twice. Nothing stops that.
+ *
+ * ceiling: an address and a name, ignoring case and spacing. Two spellings of one name count as two
+ * people, so the approved applicant can get a rejection for an application under another spelling.
+ * The alternative, the address alone, would leave a housemate untold. Pinned by the tests, not
+ * measured on real applications.
+ */
+export function applicantKey({ email, applicantName }: Pick<ClosedApplication, "email" | "applicantName">): string {
+  return JSON.stringify([normalizeEmail(email), applicantName.trim().replace(/\s+/g, " ").toLowerCase()]);
+}
+
 /**
  * Atomic status update with FSM enforcement, a single ACID Prisma transaction,
  * and audit trail.
@@ -414,6 +437,11 @@ const STATUS_TRANSACTION = { timeout: 15_000 } as const;
  *
  * `statusUnchanged` is set when the application already had `targetStatus`, by the same pre-state
  * the transition was checked against: the caller's own earlier read may be older.
+ *
+ * `turnedDown` are the other applications this approval closed, from the rows the transaction
+ * changed, so the caller can tell their applicants (#387). Absent when there are none. Another
+ * application by the approved applicant, whom a rejection would only contradict, has its id in
+ * `ownDuplicates` instead.
  */
 export async function atomicUpdateApplicationStatus(
   applicationId: string,
@@ -421,7 +449,13 @@ export async function atomicUpdateApplicationStatus(
   notes: ReviewNotesChange,
   actor: SessionUser,
   applicantMessage?: string
-): Promise<{ success: boolean; error?: string; statusUnchanged?: true }> {
+): Promise<{
+  success: boolean;
+  error?: string;
+  statusUnchanged?: true;
+  turnedDown?: ClosedApplication[];
+  ownDuplicates?: string[];
+}> {
   let appIndex = serverApplications.findIndex((a) => a.id === applicationId);
   if (appIndex === -1 && isDatabasePersistent()) {
     const fetched = await findServerApplicationByIdAsync(applicationId);
@@ -470,7 +504,7 @@ export async function atomicUpdateApplicationStatus(
   // the transaction's own `RETURNING` when there is a database, so the mirror and the audit log
   // name exactly the rows Postgres changed (#215), never a row matched by pet name or by a shared
   // empty `petId`, and every row it changed, including ones this instance's mirror never held.
-  let closedSiblings: Array<{ id: string; adminReviewNotes: string | null }> = [];
+  let closedSiblings: Array<ClosedApplication & { adminReviewNotes: string | null }> = [];
   let closedForPetId: string | null = null;
 
   if (isDatabasePersistent()) {
@@ -519,7 +553,14 @@ export async function atomicUpdateApplicationStatus(
               status: { in: ["SUBMITTED", "UNDER_REVIEW"] },
             },
             data: { status: "REJECTED" },
-            select: { id: true, adminReviewNotes: true },
+            select: {
+              id: true,
+              petName: true,
+              applicantName: true,
+              email: true,
+              phone: true,
+              adminReviewNotes: true,
+            },
           });
           // Each row keeps its own notes, with the closing note after them (#360). The statement
           // above locked the rows and returned the notes they hold, so nothing can change them
@@ -527,7 +568,7 @@ export async function atomicUpdateApplicationStatus(
           // have no notes yet.
           const append = autoRejectionNote(current.petName, today);
           closedSiblings = closed.map((row) => ({
-            id: row.id,
+            ...toClosedApplication(row),
             adminReviewNotes: applyReviewNotesChange(row.adminReviewNotes, { append }),
           }));
           for (const text of new Set(closedSiblings.map((row) => row.adminReviewNotes))) {
@@ -548,7 +589,9 @@ export async function atomicUpdateApplicationStatus(
     }
   }
 
-  // Synchronize the in-memory mirror cache after the transaction commits.
+  // Synchronize the in-memory mirror cache after the transaction commits. Found again by id: an
+  // application inserted or deleted while the transaction ran moves every index.
+  appIndex = serverApplications.findIndex((a) => a.id === applicationId);
   // If appIndex was -1 (record existed in DB but wasn't in cache), reconstruct it from the DB read.
   if (appIndex === -1 && currentDbApp) {
     const freshRecord = mapDbApplicationToRecord(currentDbApp);
@@ -599,7 +642,7 @@ export async function atomicUpdateApplicationStatus(
             (otherApp.status === "SUBMITTED" || otherApp.status === "UNDER_REVIEW")
         )
         .map((otherApp) => ({
-          id: otherApp.id,
+          ...toClosedApplication(otherApp),
           adminReviewNotes: applyReviewNotesChange(otherApp.adminReviewNotes, { append }),
         }));
       closedForPetId = currentApp.petId;
@@ -659,7 +702,16 @@ export async function atomicUpdateApplicationStatus(
     },
   });
 
-  return { success: true, statusUnchanged: statusUnchanged || undefined };
+  const approvedKey = applicantKey(currentApp);
+  const closed = closedSiblings.map(toClosedApplication);
+  const turnedDown = closed.filter((app) => applicantKey(app) !== approvedKey);
+  const ownDuplicates = closed.filter((app) => applicantKey(app) === approvedKey).map((app) => app.id);
+  return {
+    success: true,
+    statusUnchanged: statusUnchanged || undefined,
+    turnedDown: turnedDown.length > 0 ? turnedDown : undefined,
+    ownDuplicates: ownDuplicates.length > 0 ? ownDuplicates : undefined,
+  };
 }
 
 export async function deleteServerApplication(id: string, actor: SessionUser): Promise<boolean> {

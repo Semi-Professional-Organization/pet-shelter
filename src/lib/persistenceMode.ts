@@ -1,3 +1,5 @@
+import { describeFailureWithoutValues } from "@/lib/failureForLog";
+
 /**
  * Strict-persistence switch for the repository layer.
  *
@@ -60,6 +62,10 @@ const PRISMA_UNIQUE_VIOLATION = "P2002";
  *   conflicts, not transient outages; silently serving the fixture copy would
  *   mask a real data conflict.
  *
+ * The log line leaves out the error's own text, which for a refused write can quote the row: an
+ * applicant's NRIC, phone and address (#296). That goes for every error, not only Prisma's, since
+ * telling them apart would log an unrecognised one whole; `context` says which operation raised it.
+ *
  * @param context Human-readable label for the failing operation, used in the warning.
  * @param err     The caught value.
  * @param kind    Reporting level for non-strict mode. See {@link PersistenceFailureKind}.
@@ -75,7 +81,7 @@ export function handlePersistenceError(
   if (kind === "write" || process.env.NODE_ENV === "development") {
     console.warn(
       `[Database Store] ${context} fallback notice:`,
-      err instanceof Error ? err.message : err
+      describeFailureWithoutValues(err)
     );
   }
 }

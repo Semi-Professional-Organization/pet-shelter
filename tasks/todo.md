@@ -23,6 +23,73 @@ verdicts `tasks/open/CLAIM-better-auth-migration.md`
   backfill (step 3); the hidden error in the member dialogs (`tasks/open/`); the schema-auditor agent's
   model count, wrong long before this.
 
+# #387: email the applicants an approval closes (2026-12-23)
+
+Problem: approving one application rejects the others for that animal, and tells neither their
+applicants nor the reviewer.
+Claim: send them the ordinary rejection after the response, under the existing email box, and name
+them on the board.
+
+- [x] Tests first, red: the action and the board (10 cases)
+- [x] The fix, one decision entry, one open entry deleted and four added
+- [x] Gates and `/code-review`
+- [ ] PR (`Closes #387`), for the owner to merge
+
+## Review
+
+Not done, on purpose: showing a failed send on the board
+(`tasks/open/a-failed-decision-email-is-only-in-the-audit-log.md`), a time limit on sends, a confirm
+step on the table's status menu (`tasks/open/the-status-menu-approves-without-a-confirm-step.md`), a rejection text of its own for this case,
+wording in the email's plain-text half (`tasks/open/a-rejection-email-in-plain-text-says-only-rejected.md`),
+and scheduling's own way to approve (`tasks/open/scheduling-can-approve-again-without-telling-anyone.md`).
+
+# #295, #296, #293: decryption, refused-write logs, preference links (2026-12-23)
+
+Brief: #341. Problem: `decryptField` accepts a cut-down authentication tag, a refused write logs the
+row it refused, and a preference link that picked up a `)` is refused.
+Claim: match the exact payload format before decoding; log what identifies the failure, not its text;
+trim the token at the two preference actions only.
+
+- [x] Tests first, red: 22 of the new ones on Node 26, and the shortened-tag ones on Node 24
+- [x] The three fixes, one decision entry, three open entries deleted, one opened
+- [x] Gates
+- [x] `/code-review`, then the PR, for the owner to merge
+
+## Review
+
+What the brief got wrong or did not know: `describeFailureWithoutValues` already existed (#376), so
+#296 reuses it instead of adding a formatter; Node 26 refuses a short tag by itself, so that red run
+needed Node 24; and #293 needed no change to the page or its client component.
+
+Not done, on purpose:
+- Other catch blocks that log a database error's text for themselves
+  (`tasks/open/other-log-lines-print-a-database-errors-own-text.md`).
+- `verifyPassword`'s hex decode, as the brief says.
+
+# A pull request declares the issues it names (2026-12-23)
+
+- [x] `scripts/check-pr-issues.mjs`, run by the required `Commit messages` job
+- [x] Unit tests; dry run on eight real pull requests
+- [x] One line in `AGENTS.md`, "Commits"
+
+## Review
+
+#330 and #377, which left #273 and #270 open, now fail. #376, #378 and #383 pass.
+
+The first version parsed Markdown itself, and four review rounds each found an input that fooled
+it. It now reads GitHub's rendering and GitHub's own list of what a merge closes. That list was
+timed on a throwaway draft pull request (#386): current 83 ms after opening, and within about two
+seconds of an edit.
+
+A later round found two false failures, both fixed: `Closes` on a stacked pull request was
+rejected, so the keyword is now read from the text for a non-default base; and a `Refs` or `Part of`
+list ended at a pull request number.
+
+Not done, on purpose:
+- Nothing closes an issue itself. GitHub does that from the keyword.
+- No PR template, and no audit of open issues against the code.
+- A wrong `No issue` passes; the check reads declarations, not the diff.
+
 # #360, #361, #362: review notes and repeat emails (2026-12-23)
 
 Problem: a note-only save re-sends the decision, an approval wipes the notes of the applications it

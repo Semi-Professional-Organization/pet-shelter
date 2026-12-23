@@ -3,6 +3,12 @@ import { getApplications } from "@/actions/applications";
 import { requireAdminSection } from "@/lib/security/adminSectionGate";
 import { hasPermission, PERMISSIONS } from "@/lib/security/rbac";
 
+/**
+ * An approval emails every applicant it turns down via `after()`, which runs inside this route's
+ * budget, a quarter of a second apart. A short platform default would drop the last ones silently.
+ */
+export const maxDuration = 60;
+
 export default async function AdminApplicationsPage() {
   // Refuses a role without VIEW_APPLICATIONS with the 403 page. The data load
   // below used to be the only check, and its refusal was swallowed, so such a role

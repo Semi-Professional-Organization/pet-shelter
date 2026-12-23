@@ -86,3 +86,62 @@ describe("Preference actions — token scoping", () => {
     expect(result.error).toContain("expired");
   });
 });
+
+/**
+ * #293: the link ends in its token, so a chat app or mail client that takes the punctuation after a
+ * link as part of it changes the token. The other half of the rule is that nothing else is
+ * forgiven: `verifySignature` stays exact (#286).
+ */
+describe("Preference actions — punctuation picked up after the link (#293)", () => {
+  const EMAIL = "pasted@example.com";
+  const manage = () => createNotificationToken(EMAIL, "manage");
+
+  it.each([")", ">", ",", ".", ";", "]", "'", '"', " ", "\n", ">.", ").  "])(
+    "opens and saves with a trailing %j",
+    async (suffix) => {
+      const token = `${manage()}${suffix}`;
+
+      expect((await getNotificationPreferencesAction(token)).success).toBe(true);
+      expect((await updateNotificationPreferencesAction(token, { photoUpdates: false })).success).toBe(true);
+      expect((await getNotificationPreference(EMAIL)).photoUpdates).toBe(false);
+    }
+  );
+
+  const tamper = (token: string) => `${token.slice(0, -1)}${token.endsWith("a") ? "b" : "a"}`;
+
+  it.each<[string, (token: string) => string]>([
+    ["a tampered signature", tamper],
+    ["a tampered signature and a trailing )", (token) => `${tamper(token)})`],
+    ["a ) before the signature", (token) => token.replace(".", ").")],
+    ["a ) inside the signature", (token) => `${token.slice(0, -8)})${token.slice(-8)}`],
+    ["a ) and then more text", (token) => `${token})0`],
+    ["a leading <", (token) => `<${token}`],
+    ["a trailing 0", (token) => `${token}0`],
+    ["nothing but punctuation", () => ")>."],
+  ])("still refuses %s", async (_label, alter) => {
+    const token = alter(manage());
+
+    expect((await getNotificationPreferencesAction(token)).success).toBe(false);
+    expect((await updateNotificationPreferencesAction(token, { photoUpdates: false })).success).toBe(false);
+    expect((await getNotificationPreference(EMAIL)).photoUpdates).toBe(true);
+  });
+
+  it("does not let trailing punctuation widen an unsubscribe link", async () => {
+    const token = `${createNotificationToken(EMAIL, "unsubscribe")})`;
+
+    expect((await getNotificationPreferencesAction(token)).canEnable).toBe(false);
+    expect((await updateNotificationPreferencesAction(token, { newsletter: true })).success).toBe(false);
+  });
+
+  it("refuses a token that is not a string", async () => {
+    const token = { length: 1 } as unknown as string;
+    expect((await getNotificationPreferencesAction(token)).success).toBe(false);
+  });
+
+  // The token is the caller's, so its length is too. A backtracking /[...]+$/ is quadratic here.
+  it("answers a very long run of punctuation promptly", async () => {
+    const started = performance.now();
+    expect((await getNotificationPreferencesAction(`${")".repeat(500_000)}0`)).success).toBe(false);
+    expect(performance.now() - started).toBeLessThan(2_000);
+  });
+});

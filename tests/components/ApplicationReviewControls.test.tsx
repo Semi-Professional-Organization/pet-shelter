@@ -343,6 +343,107 @@ describe("applications review dialog", () => {
   });
 });
 
+/** #387: an approval rejected the animal's other open applications, and no reviewer was told. */
+describe("the applicants an approval closes", () => {
+  const AHMAD = { ...APPLICATION, id: "app-test-2", applicantName: "Ahmad Razak" };
+  const closed = (emailed: boolean) => ({
+    success: true,
+    closed: { applicants: [{ id: AHMAD.id, applicantName: AHMAD.applicantName }], emailed },
+  });
+
+  beforeEach(() => {
+    actions.updateApplicationStatus.mockReset().mockResolvedValue({ success: true });
+  });
+
+  const twoRows = () =>
+    render(<ApplicationDataTable initialApplications={[APPLICATION, AHMAD]} canReview={true} canDelete={false} />);
+  const change = (user: ReturnType<typeof setupUser>, applicant: string, status: string) =>
+    user.selectOptions(
+      screen.getByRole("combobox", { name: `Change status for application from ${applicant}` }),
+      status
+    );
+
+  it("says before the save that the box covers them too", async () => {
+    twoRows();
+    const user = setupUser();
+    await user.click(screen.getAllByRole("button", { name: /View/i })[0]);
+    const dialog = screen.getByRole("dialog");
+    const box = within(dialog).getByLabelText(/Dispatch automated status update email/i);
+    expect(box).not.toHaveAccessibleDescription(/other open application/i);
+
+    await user.click(within(dialog).getByRole("button", { name: "Approve" }));
+    expect(box).toHaveAccessibleDescription(
+      /closes every other open application for Barnaby.*box ticked.*without your message/i
+    );
+  });
+
+  it("names them after the save, until dismissed", async () => {
+    actions.updateApplicationStatus.mockResolvedValueOnce(closed(true));
+    twoRows();
+    const user = setupUser();
+    await user.click(screen.getAllByRole("button", { name: /View/i })[0]);
+    const dialog = screen.getByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Approve" }));
+    await user.click(within(dialog).getByRole("button", { name: /Save Decision/i }));
+
+    const notice = await screen.findByText(/Approving Sarah Tan closed 1 other application for Barnaby: Ahmad Razak\./);
+    expect(notice).toHaveTextContent(/being emailed/);
+    expect(notice).not.toHaveTextContent(/own/);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(screen.getByRole("button", { name: "Dismiss the notice about closed applications for Barnaby" }));
+    expect(screen.queryByText(/closed 1 other application/)).toBeNull();
+  });
+
+  it("says when the approved applicant's own second application was closed too", async () => {
+    // An email it was owed from before would now contradict the approval.
+    actions.updateApplicationStatus.mockResolvedValueOnce({ success: true, warning: "Not emailed." });
+    actions.updateApplicationStatus.mockResolvedValueOnce({
+      success: true,
+      closed: { applicants: [], emailed: true, ownDuplicates: [AHMAD.id] },
+    });
+    twoRows();
+    const user = setupUser();
+    await change(user, "Ahmad Razak", "UNDER_REVIEW");
+    await screen.findByText("Ahmad Razak: Not emailed.");
+    await change(user, "Sarah Tan", "APPROVED");
+
+    const notice = await screen.findByText(/Approving Sarah Tan closed 1 other application for Barnaby\./);
+    expect(screen.queryByText("Ahmad Razak: Not emailed.")).toBeNull();
+    expect(notice).toHaveTextContent(/It was Sarah Tan's own, closed without an email\.$/);
+  });
+
+  it("says how many applications a repeated name stands for", async () => {
+    const both = [AHMAD.id, "app-test-3"].map((id) => ({ id, applicantName: AHMAD.applicantName }));
+    actions.updateApplicationStatus.mockResolvedValueOnce({ success: true, closed: { applicants: both, emailed: true } });
+    twoRows();
+    await change(setupUser(), "Sarah Tan", "APPROVED");
+    expect(await screen.findByText(/closed 2 other applications for Barnaby: Ahmad Razak \(2 applications\)\. /)).toBeInTheDocument();
+  });
+
+  it("says when they were not emailed, and lets a save on one send it", async () => {
+    actions.updateApplicationStatus.mockResolvedValueOnce(closed(false));
+    twoRows();
+    const user = setupUser();
+    await change(user, "Sarah Tan", "APPROVED");
+    expect(await screen.findByText(/closed 1 other application/)).toHaveTextContent(/not emailed/);
+
+    await change(user, "Ahmad Razak", "REJECTED");
+    expect(actions.updateApplicationStatus.mock.calls[1][0]).toMatchObject({ id: AHMAD.id, emailOwed: true });
+  });
+
+  it("takes down an earlier warning for one it has now emailed", async () => {
+    actions.updateApplicationStatus
+      .mockResolvedValueOnce({ success: true, warning: "Not emailed." })
+      .mockResolvedValueOnce(closed(true));
+    twoRows();
+    const user = setupUser();
+    await change(user, "Ahmad Razak", "UNDER_REVIEW");
+    await screen.findByText("Ahmad Razak: Not emailed.");
+    await change(user, "Sarah Tan", "APPROVED");
+    await waitFor(() => expect(screen.queryByText("Ahmad Razak: Not emailed.")).toBeNull());
+  });
+});
+
 /**
  * Review notes stay with the reviewers (the owner's decision on PR #334, 2026-12-18).
  *

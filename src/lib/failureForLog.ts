@@ -13,6 +13,7 @@ const CONNECTION_FAILURES = new Set<unknown>([
 interface AdapterCause {
   originalCode?: unknown;
   constraint?: { fields?: unknown; index?: unknown };
+  column?: unknown;
 }
 
 /**
@@ -52,5 +53,7 @@ export function describeFailureWithoutValues(err: unknown): Record<string, unkno
     // (#201) from a reference-code one.
     fields: cause?.constraint?.fields ?? meta?.target,
     constraint: cause?.constraint?.index,
+    // The column a deploy ahead of its migration is missing.
+    column: cause?.column,
   };
 }

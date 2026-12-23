@@ -420,11 +420,17 @@ ${APP_BASE_URL}/admin/applications
   });
 }
 
+/** What a status email reads of an application: never its review notes. */
+export type StatusEmailApplication = Pick<
+  AdoptionApplicationRecord,
+  "id" | "petName" | "applicantName" | "email" | "phone"
+>;
+
 /**
  * 3. Sends status update email to the applicant (Approved, Under Review, or Rejected).
  */
 export async function sendApplicationStatusUpdateEmail(
-  app: AdoptionApplicationRecord,
+  app: StatusEmailApplication,
   newStatus: ApplicationStatus,
   notes?: string
 ): Promise<EmailResult> {
