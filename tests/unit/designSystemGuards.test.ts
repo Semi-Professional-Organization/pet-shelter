@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync, readdirSync, statSync } from "fs";
-import { join, relative, resolve } from "path";
+import { readFileSync } from "fs";
+import { join, resolve } from "path";
 import { fileURLToPath } from "url";
+import { readRepoFile, sourceFiles } from "../support/sourceTree";
 import {
   compositeOver,
   contrastRatio,
@@ -32,7 +33,6 @@ import {
  */
 
 const ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
-const SRC = join(ROOT, "src");
 const GLOBALS = "src/app/globals.css";
 
 /**
@@ -89,19 +89,6 @@ const HEX_ALLOWED = new Set([
 // Source loading
 // ---------------------------------------------------------------------------
 
-function walk(dir: string, out: string[] = []): string[] {
-  for (const entry of readdirSync(dir)) {
-    const full = join(dir, entry);
-    if (statSync(full).isDirectory()) walk(full, out);
-    else if (/\.tsx?$/.test(full)) out.push(toRepoPath(full));
-  }
-  return out;
-}
-
-function toRepoPath(abs: string): string {
-  return relative(ROOT, abs).replace(/\\/g, "/");
-}
-
 /**
  * Blanks block and line comments, preserving line and column offsets so the
  * failure messages below can still report a real `file:line`.
@@ -122,10 +109,10 @@ function lineAt(source: string, index: number): number {
   return source.slice(0, index).split("\n").length;
 }
 
-const files = walk(SRC);
+const files = sourceFiles();
 /** Repo path → comment-stripped source. Everything below reads this. */
 const sources = new Map<string, string>(
-  files.map((file) => [file, stripComments(readFileSync(join(ROOT, file), "utf8"))])
+  files.map((file) => [file, stripComments(readRepoFile(file))])
 );
 const css = readFileSync(join(ROOT, GLOBALS), "utf8");
 
@@ -251,7 +238,7 @@ describe("design system guards", () => {
     // Guards the guard: a broken walk, a mangled comment stripper or a literal
     // scanner that matches nothing would make every assertion below pass
     // vacuously — green, and enforcing nothing.
-    expect(files.length, "walk(src) found almost nothing").toBeGreaterThan(100);
+    expect(files.length, "sourceFiles() found almost nothing").toBeGreaterThan(100);
     expect(
       declaredClasses.size,
       `@layer components in ${GLOBALS} parsed to almost no classes`
