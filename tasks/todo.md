@@ -49,12 +49,12 @@ What the critique changed:
 
 PR 1, contrast and phone widths:
 
-- [ ] `e2e/specs/07_contrast_and_phone_width.spec.ts`: text contrast on the public pages in both
+- [x] `e2e/specs/07_contrast_and_phone_width.spec.ts`: text contrast on the public pages in both
       themes, and no sideways scroll at 320px in both languages
-- [ ] Unit guard: a tone's `accent` colour goes on icons, never on text
-- [ ] Unit guard: nothing on receipt paper takes a text colour that changes with the theme
-- [ ] The fixes: fee labels, "Preferences saved.", counters, QR panel, chart, Malay `/pets` buttons
-- [ ] Delete the unused WhatsApp tokens, and the settled entries for #234 and #235
+- [x] Unit guard: a tone's `accent` colour goes on icons, never on text
+- [x] Unit guard: nothing on receipt paper takes a text colour that changes with the theme
+- [x] The fixes: fee labels, "Preferences saved.", counters, QR panel, chart, Malay `/pets` buttons
+- [x] Delete the unused WhatsApp tokens, and the settled entries for #234 and #235
 - [ ] The browser sweep again, then Vitruvius, Diogenes and the code-review pass at `high`
 
 PR 2, neutrals, a draft for the owner to look at: `--border` to sand and `--frame-footer` to cream, with
@@ -62,7 +62,7 @@ their dark twins, `--sidebar-border` and the email mirror. The body copy and the
 
 ## Neighbours
 
-#354, #476, #477 and the overhaul's uncommitted step (`feat/readable-fields-and-labels`) edit some of
+#354, #476, #477 and the overhaul's #490 edit some of
 the same files. `button.tsx` is not touched. In `DonationQrPanel.tsx` two of our lines sit beside two
 of the overhaul's, so whoever merges second has a small conflict: keep both changes.
 
@@ -70,6 +70,19 @@ of the overhaul's, so whoever merges second has a small conflict: keep both chan
 
 The settings page overflow (the overhaul's), the `/donate` layout (#354), and every other finding, which
 goes to `tasks/open/`.
+
+## Review (PR 1)
+
+- **Verified:** the new checks were seen failing first: 9 browser cases and 2 source rules, each on a
+  measured item. After the merge with main: typecheck, lint, docs and arch checks, unit (3,223),
+  components (564) and integration (291) pass.
+- **Found by looking, not by the test:** in Malay at 320px the page no longer scrolled, but the word
+  "Kucing" still hung out of its frame. The test now measures the frame too.
+- **Two unit files timed out** in setup in a run beside the other suites, and passed alone (28 of 28).
+- **Not done, on purpose:** hover states and the admin tables with rows
+  (`tasks/open/text-contrast-behind-a-click-is-not-checked.md`); the Postgres tier, which this does
+  not touch; the settings page overflow, which #490 fixes.
+- **Not done yet:** Vitruvius, Diogenes, the code-review pass, and PR 2 (the neutrals, #236).
 
 **Review ceiling:** two rounds. If in-scope findings are not falling after the second, stop and ask.
 
