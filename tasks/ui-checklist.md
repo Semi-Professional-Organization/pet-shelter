@@ -148,7 +148,7 @@ Taken from the new sections in `HomeSections.tsx` ("Our work", the audience card
 ## Out of scope (separate tasks)
 
 - Birth-date field in `PetFormDialog`: `tasks/open/pet-form-has-no-birth-date-field.md`
-- Pet ages in the visitor's language: `tasks/open/ages-render-in-english-on-malay-site.md`
+- Pet ages in the visitor's language: done 2026-12-23 (#49)
 
 ## Blocker: the hero images are not in the repo
 

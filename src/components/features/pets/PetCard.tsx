@@ -31,6 +31,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Pet } from "@/types/pet";
+import { petAgeLabel } from "@/lib/domain/petAge";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -240,7 +241,7 @@ export function PetCard({ pet, onSelectPet, onAdoptPet, onSponsorPet }: PetCardP
               {pet.name}
             </h3>
             <span className="shrink-0 text-sm font-semibold text-muted-foreground">
-              {pet.age}
+              {petAgeLabel(pet, isMs)}
             </span>
           </div>
           <p className="text-sm font-medium text-muted-foreground mt-0.5">
