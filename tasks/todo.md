@@ -20,6 +20,9 @@ production branch and the rule that blocks `master` (#240), `npm run secrets:che
 files. `ledger-issues.yml` runs on its own when this merges, because a push that changes that file
 triggers it, so nobody has to start it by hand; read that run after the merge. Not done here: the
 comment about Node in `ci.yml` is out of date too, and changes with #156.
+
+---
+
 # The raw-session guard reads JavaScript files again (2026-12-23)
 
 **Branch:** `test/raw-session-guard-lists-js` · no issue; follows the review of the pull request for #147 and #154, part of #192
