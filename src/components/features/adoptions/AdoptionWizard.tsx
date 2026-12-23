@@ -116,7 +116,7 @@ export function AdoptionWizard({ standalone = false, ...controllerProps }: Adopt
         </div>
 
         {referenceCode && (
-          <div className="mx-auto max-w-md tone-soft tone-panel-strong tone-success border p-5 rounded-md space-y-2">
+          <div className="mx-auto max-w-md tone-soft tone-panel-strong tone-success border p-5 rounded-sm space-y-2">
             <p className="text-xs font-bold uppercase tracking-wider">
               {t("adoptionForm.referenceCodeLabel", "Your reference code")}
             </p>
@@ -146,7 +146,7 @@ export function AdoptionWizard({ standalone = false, ...controllerProps }: Adopt
           </div>
         )}
 
-        <div className="mx-auto max-w-md space-y-2 rounded-md bg-muted/40 p-5 text-left text-sm leading-relaxed text-foreground/90">
+        <div className="mx-auto max-w-md space-y-2 rounded-sm bg-muted/40 p-5 text-left text-sm leading-relaxed text-foreground/90">
           <p className="font-bold text-foreground text-sm">
             {t("adoptionForm.nextStepsTitle", "What happens next?")}
           </p>
@@ -184,7 +184,7 @@ export function AdoptionWizard({ standalone = false, ...controllerProps }: Adopt
   return (
     <div>
       {submissionError && (
-        <div role="alert" className="mb-6 flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-4 text-sm font-medium text-destructive">
+        <div role="alert" className="mb-6 flex items-center gap-2 rounded-sm border border-destructive/30 bg-destructive/10 p-4 text-sm font-medium text-destructive">
           <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
           <span>{submissionError}</span>
         </div>
@@ -205,7 +205,7 @@ export function AdoptionWizard({ standalone = false, ...controllerProps }: Adopt
               id="petId"
               label={t("adoptionForm.selectedPetLabel", "Selected Rescue Animal")}
               error={errors.petId?.message}
-              className="rounded-md bg-muted/40 p-4"
+              className="rounded-sm bg-muted/40 p-4"
             >
               {unavailableSelection && (
                 <p role="status" className="mb-2 text-sm text-muted-foreground">
