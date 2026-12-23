@@ -214,21 +214,21 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
    * server's: the dialog waits for it, so a refused transition is reported where it was
    * made rather than after the dialog has said it worked.
    *
-   * `notes` are the reviewers' own and are stored; `applicantMessage` is what the decision
+   * `notes` are the reviewers' own and are stored, or kept as the server has them when undefined; `applicantMessage` is what the decision
    * email tells the applicant, kept only in the audit log. A `warning` comes with a decision
    * that was saved but not emailed, `nothingToEmail` with one that had nothing to tell them.
    */
   const handleUpdateStatusWithNotes = async (
     id: string,
     status: ApplicationStatus,
-    notes: string,
+    notes: string | undefined,
     notifyApplicant = true,
     applicantMessage?: string
   ): Promise<UpdateApplicationStatusResult> => {
     setStatusError(null);
     const emailOwed = emailsOwed[id] || undefined;
     try {
-      const serverRes = await runChange({ id, patch: { status, adminReviewNotes: notes } }, () =>
+      const serverRes = await runChange({ id, patch: { status, ...(notes === undefined ? {} : { adminReviewNotes: notes }) } }, () =>
         serverUpdateStatus({ id, status, adminReviewNotes: notes, notifyApplicant, applicantMessage, emailOwed })
       );
       if (serverRes && !serverRes.success) {

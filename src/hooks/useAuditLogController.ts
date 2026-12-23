@@ -9,6 +9,9 @@ import { exportReceiptsToCsv, exportAuditLogsToCsv } from "@/lib/presentation/ex
 
 export type AuditTabFilter = "all" | "receipts" | "adoptions" | "system";
 
+/** How many of the newest entries the viewer loads, and so the most an audit trail export holds. */
+const AUDIT_ENTRIES_LOADED = 250;
+
 /** What an export did. `warning` covers a file that is incomplete, and nothing to export. */
 export interface ExportNotice {
   tone: "success" | "warning" | "danger";
@@ -28,7 +31,7 @@ export function useAuditLogController() {
     try {
       setIsLoading(true);
       setError(null);
-      const res = await fetchAuditLogsAction(250);
+      const res = await fetchAuditLogsAction(AUDIT_ENTRIES_LOADED);
       if (res.success && res.data) {
         setLogs(res.data);
       } else {
@@ -46,7 +49,7 @@ export function useAuditLogController() {
     let ignore = false;
     async function init() {
       try {
-        const res = await fetchAuditLogsAction(250);
+        const res = await fetchAuditLogsAction(AUDIT_ENTRIES_LOADED);
         if (!ignore) {
           if (res.success && res.data) {
             setLogs(res.data);
@@ -225,6 +228,17 @@ export function useAuditLogController() {
       return;
     }
     exportAuditLogsToCsv(targetLogs);
+    // ceiling: a log of exactly this many entries gets the warning too. Have the action report
+    // whether it left any out if that ever misleads.
+    if (logs.length >= AUDIT_ENTRIES_LOADED) {
+      setExportNotice({
+        tone: "warning",
+        text:
+          `Exported ${targetLogs.length} audit log record(s), taken from the ${AUDIT_ENTRIES_LOADED} most recent. ` +
+          `Older entries may be missing. Do not treat this as the full audit trail.`,
+      });
+      return;
+    }
     setExportNotice({
       tone: "success",
       text: `Exported ${targetLogs.length} audit log record(s) to CSV.`,

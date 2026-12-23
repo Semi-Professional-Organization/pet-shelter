@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useRef } from "react";
 import { flexRender, useTable } from "@tanstack/react-table";
 import { adminTableFeatures, type AdminColumnDef } from "./adminTableFeatures";
 import type { AdoptionApplicationRecord } from "@/types/application";
@@ -95,6 +95,13 @@ export function ApplicationDataTable({
     handleExportCsv,
   } = handlers;
 
+  // The button that opened a dialog takes the focus back. When its row has gone (deleted, filtered
+  // out, or on a page the board has left), the list's heading takes it, not another applicant's
+  // button. Not the list itself: Base UI would pass the focus on to its first button.
+  const openerRef = useRef<HTMLElement | null>(null);
+  const listHeadingRef = useRef<HTMLHeadingElement>(null);
+  const returnFocus = () => (openerRef.current?.isConnected ? openerRef.current : listHeadingRef.current);
+
   const columns = useMemo<AdminColumnDef<AdoptionApplicationRecord>[]>(
     () => [
       {
@@ -103,7 +110,7 @@ export function ApplicationDataTable({
         cell: ({ row }) => {
           const app = row.original;
           return (
-            <div className="wrap-break-word">
+            <div className="wrap-anywhere @4xl/admin:min-w-42">
               <p className="font-heading text-base font-bold text-foreground">{app.applicantName}</p>
               <p className="text-xs text-muted-foreground">{app.email}</p>
               <p className="text-xs font-mono text-muted-foreground">{app.phone}</p>
@@ -173,8 +180,11 @@ export function ApplicationDataTable({
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => openApplication(app)}
-                aria-label={`${canReview ? "Review" : "View"} application from ${app.applicantName}`}
+                onClick={(event) => {
+                  openerRef.current = event.currentTarget;
+                  openApplication(app);
+                }}
+                aria-label={`${canReview ? "Review" : "View"} application from ${app.applicantName} for ${app.petName}`}
                 className="@max-4xl/admin:min-h-11 @max-lg/admin:flex-1"
               >
                 <Eye aria-hidden="true" /> {canReview ? "Review" : "View"}
@@ -184,10 +194,13 @@ export function ApplicationDataTable({
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  onClick={() => setDeleteCandidate(app)}
+                  onClick={(event) => {
+                    openerRef.current = event.currentTarget;
+                    setDeleteCandidate(app);
+                  }}
                   className="text-destructive hover:text-destructive @max-4xl/admin:size-11"
                   title="Archive / Delete application"
-                  aria-label={`Delete application from ${app.applicantName}`}
+                  aria-label={`Delete application from ${app.applicantName} for ${app.petName}`}
                 >
                   <Trash2 aria-hidden="true" />
                 </Button>
@@ -204,6 +217,8 @@ export function ApplicationDataTable({
     features: adminTableFeatures,
     data: filteredData,
     columns,
+    // By application, not position: a row that moves up must not inherit the last one's buttons.
+    getRowId: (app) => app.id,
     state: { sorting },
     onSortingChange: setSorting,
     initialState: {
@@ -333,6 +348,9 @@ export function ApplicationDataTable({
 
       {/* TanStack Table Container */}
       <Card size="none">
+        <h2 ref={listHeadingRef} tabIndex={-1} className="sr-only">
+          Applications list
+        </h2>
         <div className="relative overflow-x-auto">
           <table role="table" className="w-full border-collapse text-left text-sm @max-4xl/admin:block">
             <thead
@@ -408,11 +426,12 @@ export function ApplicationDataTable({
         onOpenChange={setIsDetailOpen}
         onUpdateStatus={handleUpdateStatusWithNotes}
         canReview={canReview}
+        finalFocus={returnFocus}
       />
 
       {/* Delete / Archive Confirmation */}
       <Dialog open={!!deleteCandidate} onOpenChange={(o) => !o && setDeleteCandidate(null)}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md" finalFocus={returnFocus}>
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-destructive">
               Delete Adoption Application
@@ -425,7 +444,11 @@ export function ApplicationDataTable({
             <Button variant="outline" size="sm" onClick={() => setDeleteCandidate(null)} className="text-xs">
               Cancel
             </Button>
-            <Button variant="destructive" size="sm" onClick={confirmDelete} className="text-xs font-semibold">
+            <Button variant="destructive" size="sm" onClick={() => {
+                // The row goes with this click, and its button with it.
+                openerRef.current = null;
+                confirmDelete();
+              }} className="text-xs font-semibold">
               Yes, Remove Record
             </Button>
           </DialogFooter>

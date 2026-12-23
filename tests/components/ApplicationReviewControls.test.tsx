@@ -55,7 +55,7 @@ function board(canReview: boolean, canDelete: boolean) {
 const row = (applicant: string) =>
   screen.getAllByRole("row", { hidden: true }).find((one) => within(one).queryByText(applicant))!;
 const reviewButton = (applicant: string) =>
-  within(row(applicant)).getByRole("button", { name: `Review application from ${applicant}` });
+  within(row(applicant)).getByRole("button", { name: `Review application from ${applicant} for Barnaby` });
 
 /** Decides one application the way a reviewer does: open it, pick a status, save. */
 async function decide(user: ReturnType<typeof setupUser>, applicant: string, status: string) {
@@ -92,7 +92,7 @@ describe("applications board controls", () => {
   it("offers a member who may only read (STAFF, Animal Manager) no decision and no delete", async () => {
     board(false, false);
 
-    expect(screen.getByRole("button", { name: "View application from Sarah Tan" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "View application from Sarah Tan for Barnaby" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Review/ })).toBeNull();
     expect(deleteButton()).toBeNull();
 
@@ -122,7 +122,7 @@ describe("applications board controls", () => {
     board(true, true);
 
     expect(reviewButton("Sarah Tan")).toBeInTheDocument();
-    expect(deleteButton()).toHaveAccessibleName("Delete application from Sarah Tan");
+    expect(deleteButton()).toHaveAccessibleName("Delete application from Sarah Tan for Barnaby");
   });
 
   /** A menu in the row saved, and emailed the applicant, as soon as its value changed. */
@@ -508,10 +508,30 @@ describe("the decision dialog keeps review notes internal", () => {
     expect(actions.updateApplicationStatus).toHaveBeenCalledWith({
       id: NOTED.id,
       status: "UNDER_REVIEW",
-      adminReviewNotes: "Landlord sounded hesitant",
       notifyApplicant: true,
       applicantMessage: "See you on Saturday",
     });
+  });
+
+  /** Review pass 1 of #463: from a stale board, the shown copy overwrote a colleague's newer note. */
+  it("leaves the stored notes alone when the reviewer did not change them", async () => {
+    render(<ApplicationDataTable initialApplications={[NOTED]} canReview={true} canDelete={false} />);
+
+    await decide(setupUser(), "Sarah Tan", "Under Review");
+
+    await waitFor(() => expect(actions.updateApplicationStatus).toHaveBeenCalledTimes(1));
+    expect(actions.updateApplicationStatus.mock.calls[0][0].adminReviewNotes).toBeUndefined();
+  });
+
+  it("sends an emptied notes box, so the reviewer can clear them", async () => {
+    render(<ApplicationDataTable initialApplications={[NOTED]} canReview={true} canDelete={false} />);
+
+    const user = setupUser();
+    const dialog = await openDetail();
+    await user.clear(within(dialog).getByLabelText(/Internal Review Notes/i));
+    await user.click(within(dialog).getByRole("button", { name: /Save Decision/i }));
+
+    expect(actions.updateApplicationStatus.mock.calls[0][0].adminReviewNotes).toBe("");
   });
 
   it("offers no message to write when the applicant is not being emailed", async () => {
@@ -550,7 +570,7 @@ describe("the board after a change", () => {
 
   /** Deletes a row, which leaves the board usable while the server has not answered. */
   async function remove(user: ReturnType<typeof setupUser>, applicant: string) {
-    await user.click(screen.getByRole("button", { name: `Delete application from ${applicant}` }));
+    await user.click(screen.getByRole("button", { name: `Delete application from ${applicant} for Barnaby` }));
     await user.click(screen.getByRole("button", { name: /Yes, Remove Record/i }));
     await dialogClosed();
   }
@@ -633,7 +653,7 @@ describe("the board after a change", () => {
     await user.click(screen.getByRole("button", { name: /Save Decision/i }));
 
     expect(actions.updateApplicationStatus).toHaveBeenCalledWith(
-      expect.objectContaining({ status: "REJECTED", adminReviewNotes: "Automatically closed." })
+      expect.objectContaining({ status: "REJECTED", adminReviewNotes: undefined })
     );
   });
 
@@ -679,6 +699,33 @@ describe("the board after a change", () => {
     expect(within(screen.getByRole("dialog")).getByText("Refused by the server.")).toBeInTheDocument();
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  const list = () => screen.getByRole("heading", { name: "Applications list" });
+
+  /** Review pass 1 of #463: the focus landed on the delete button of whoever moved up. */
+  it("gives the focus to the board, not to another applicant, when the row is deleted", async () => {
+    actions.deleteApplication.mockReset().mockResolvedValue({ success: true });
+    const view = render(boardOf([APPLICATION, SIBLING]));
+    await remove(setupUser(), "Sarah Tan");
+    view.rerender(boardOf([SIBLING]));
+
+    await waitFor(() => expect(list()).toHaveFocus());
+  });
+
+  it("gives the focus to the board when a save takes the row off the shown page", async () => {
+    const many = Array.from({ length: 9 }, (_, index) => ({
+      ...APPLICATION,
+      id: `app-many-${index}`,
+      applicantName: `Person ${index + 1}`,
+    }));
+    render(boardOf(many));
+    const user = setupUser();
+    await user.click(screen.getByRole("button", { name: /Next/ }));
+    await decide(user, "Person 9", "Under Review");
+    await dialogClosed();
+
+    await waitFor(() => expect(list()).toHaveFocus());
   });
 
   it("does not close a dialog opened after the one that was saved", async () => {
