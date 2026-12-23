@@ -64,7 +64,7 @@ describe("atomicUpdateApplicationStatus with a database", () => {
     expect(result).toEqual({ success: true, application: expect.objectContaining({ id: expect.any(String) }) });
     expect(double.adoptionApplication.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: APPLICATION.id, status: "UNDER_REVIEW" },
+        where: { id: APPLICATION.id, status: "UNDER_REVIEW", adminReviewNotes: "" },
         data: expect.objectContaining({ status: "APPROVED" }),
       })
     );
