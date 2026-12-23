@@ -86,6 +86,10 @@ repository, their tests.
 - [ ] A visit later than now in Malaysia is refused in the form and the action, and the form's default is
       never in the future. The Postgres suite records a visit in 2999 and changes with this
 - [ ] The `warning` nothing sends goes, with its comments
+- [ ] An approval is refused while another application for the animal is approved (owner, 2026-12-24):
+      `tasks/open/a-second-application-can-be-approved-for-an-adopted-animal.md`
+- [ ] The small points in `tasks/open/small-points-left-by-the-save-transaction.md`, and the date helper in
+      `tasks/open/the-interview-date-helper-reads-some-times-it-should-refuse.md`
 
 Tests first: a list refresh by recording a visit while notes are typed; a retry after a lost answer; a
 row deleted during a schedule. Out of scope: #335.

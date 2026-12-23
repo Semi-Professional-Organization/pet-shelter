@@ -13,5 +13,8 @@ second is refused.
 A count of 0 is right in one case, an approval taken back and given again while the animal stayed
 Adopted, so refusing on it alone would be wrong.
 
-**Settles when:** an approval is refused, or staff are warned, while another application for the animal
-is approved, with a test; or a decision says staff may do this.
+The owner decided on 2026-12-24 that such an approval is refused. It is built with the review dialog's
+next change, batch C of the plan for #371 in `tasks/todo.md`.
+
+**Settles when:** an approval is refused while another application for the animal is approved, the
+reviewer is told why, and a test covers it and the approval given again.
