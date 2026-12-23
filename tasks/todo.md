@@ -12,6 +12,10 @@
 Malay in place and in the dictionary. The first group needs a look at each, the second a person's choice.
 Both are listed in `tasks/open/home-page-copy-is-duplicated-outside-the-dictionary.md`, so #122 stays open.
 
+**Review:** one counted pass, six Low findings. Five were ledger wording and are fixed; the sixth is in
+`tasks/open/loose-ends-from-the-translation-and-pet-age-reviews.md`. All gates pass. One unrelated unit
+file timed out in the full run and passed alone.
+
 # The raw-session guard reads JavaScript files again (2026-12-23)
 
 **Branch:** `test/raw-session-guard-lists-js` · no issue; follows the review of the pull request for #147 and #154, part of #192
