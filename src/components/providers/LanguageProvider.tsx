@@ -189,8 +189,8 @@ export function useLanguage(): LanguageContextValue {
  * Why a second hook rather than typing `t` itself: typing `t` was tried and
  * produced 38 errors in nine files when measured. Twenty were dynamic keys
  * that need threading through as `TranslationKey`; the rest were keys that
- * exist in neither dictionary, and so render English on the Malay site. The
- * live list, not a count to keep in step here, is
+ * existed in neither dictionary, and so rendered English on the Malay site
+ * until they were added (#125). The record, and what is still open, is
  * `tasks/open/translation-keys-the-dictionary-does-not-have.md`. Components
  * move to this hook one at a time; once nothing still needs the untyped form,
  * `t` itself should take `TranslationKey` and this hook should go.

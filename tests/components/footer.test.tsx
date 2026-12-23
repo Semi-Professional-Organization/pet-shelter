@@ -15,10 +15,8 @@ import { renderWithLanguage } from "./support/render";
  * dead: `nav.sponsorWall` and `nav.sponsorPortal` existed in neither
  * dictionary, so their fallback WAS the shipped text, and removing it would
  * have rendered the literal path. That distinction was established by checking
- * each key, not by reading the call. `nav.sponsorWall` has since become a real
- * key — the navbar already shipped Malay for the same link — leaving
- * `nav.sponsorPortal` as the one still tracked in
- * `tasks/open/translation-keys-the-dictionary-does-not-have.md`.
+ * each key, not by reading the call. Both are real keys now (#125), and
+ * `tests/unit/translationKeysExist.test.ts` checks every literal key in `src`.
  *
  * The registration line is the reason this file exists: its call changed
  * shape, with the interpolation params moving from the third argument to the
@@ -39,15 +37,16 @@ describe("Footer", () => {
     expect(screen.queryByText(/No\. ROS/)).not.toBeInTheDocument();
   });
 
-  it("renders the link whose key the dictionary lacks as words, not a path", () => {
-    // `nav.sponsorPortal` keeps its fallback because it is the only text it
-    // has. If the fallback were dropped, `t()` would return the path itself.
-    renderWithLanguage(<Footer />);
+  it.each(["en", "ms"] as const)("names the sponsor portal link in %s", (language) => {
+    // `nav.sponsorPortal` was in neither dictionary, so the Malay footer showed
+    // its English fallback (#125).
+    const other = language === "en" ? "ms" : "en";
+    renderWithLanguage(<Footer />, { language });
 
-    expect(screen.getByRole("link", { name: "Sponsor Portal" })).toHaveAttribute(
-      "href",
-      "/sponsor/dashboard",
-    );
+    expect(
+      screen.getByRole("link", { name: translations[language].nav.sponsorPortal }),
+    ).toHaveAttribute("href", "/sponsor/dashboard");
+    expect(screen.queryByText(translations[other].nav.sponsorPortal)).not.toBeInTheDocument();
     expect(screen.queryByText(/^nav\./)).not.toBeInTheDocument();
   });
 

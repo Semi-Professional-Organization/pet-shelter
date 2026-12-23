@@ -6,16 +6,10 @@ import { PawPrint, MapPin, Phone, Mail, Clock, MessageCircle } from "lucide-reac
 // Dark mode is off for the alpha release; restore with the toggle below.
 // import { ThemeToggle } from "@/components/providers/ThemeToggle";
 import { LanguageToggle } from "@/components/providers/LanguageToggle";
-import { useLanguage, useTypedTranslation } from "@/components/providers/LanguageProvider";
+import { useTypedTranslation } from "@/components/providers/LanguageProvider";
 
 export function Footer() {
   const { t, isMs } = useTypedTranslation();
-  // Untyped, for the one link whose key exists in no dictionary. Its English
-  // fallback is the only text it has, so it cannot use the typed `t` until the
-  // key is added — tasks/open/translation-keys-the-dictionary-does-not-have.md.
-  // (`nav.sponsorWall` was the other; the navbar already shipped Malay for
-  // the same link, so the key now exists and both read it.)
-  const { t: untypedT } = useLanguage();
 
   return (
     <footer className="border-t border-border bg-frame-footer text-foreground">
@@ -84,7 +78,7 @@ export function Footer() {
               </li>
               <li>
                 <Link href="/sponsor/dashboard" className="text-muted-foreground hover:text-foreground hover:underline transition-colors font-medium">
-                  {untypedT("nav.sponsorPortal", "Sponsor Portal")}
+                  {t("nav.sponsorPortal")}
                 </Link>
               </li>
             </ul>
