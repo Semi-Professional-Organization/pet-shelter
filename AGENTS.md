@@ -96,6 +96,10 @@ authorized, choose expertise from [the bench](docs/bench.md) and give the worker
 assignment and its specialist contract. A cheaper lookup never authorizes a sensitive edit.
 No automatic provider substitution or additional review stage.
 
+When the owner requests independent review of a consequential decision (architecture,
+security boundary or irreversible change), use Diogenes before relying on that decision.
+Combine overlapping questions in one review. Routine edits need no decision review.
+
 ## Commits
 
 - The standard is `docs/reference/COMMIT_MESSAGES.md` — Chris Beams' seven rules over this repo's

@@ -147,6 +147,7 @@ test("waivers expire with the merge base and cannot hide a higher pass", t => {
 	pull.base = fork;
 	post(7, { read: head, pass: 3, open: 0, fork }, options);
 	waive(7, { reason: "offline" }, options);
+	assert.match(statuses[0].description, /pass 3/);
 	pull.base = initial;
 	waive(7, { reason: "offline" }, options);
 	pull.base = fork;
@@ -182,4 +183,17 @@ test("a UTF-16 command reorder counts as a code change", t => {
 	const result = measure(numstat(cwd, base, head).files);
 	assert.equal(result.addedByKind.product, 1);
 	assert.equal(result.deletedByKind.product, 1);
+});
+
+test("later main attributes cannot erase a conflict at the rebase point", t => {
+	const { cwd, git, commit } = repository(t);
+	const fork = commit({ "file.js": "base\n" });
+	git("switch", "-q", "-c", "topic");
+	const reviewed = commit({ "file.js": "topic\n" });
+	git("switch", "-q", "main");
+	const rebasePoint = commit({ "file.js": "main\n" });
+	const base = commit({ ".gitattributes": "file.js merge=union\n" });
+	git("switch", "-q", "-c", "rebased", rebasePoint);
+	const head = commit({ "file.js": "topic\nmain\n" });
+	assert.deepEqual(codeChangedSince(cwd, base, reviewed, head, fork).conflicted, ["file.js"]);
 });

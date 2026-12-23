@@ -184,7 +184,9 @@ export function selectStatus(statuses, number, fork) {
 		if (pass === null) continue;
 		if (!selected || pass > passOf(selected)) selected = status;
 	}
-	return selected && selected.state !== "success" ? selected : waiver ?? selected;
+	if (selected && (selected.state !== "success" || (fork && selected.description.includes(`, fork ${fork},`))))
+		return selected;
+	return waiver ?? selected;
 }
 
 export function ownStatus(api, sha, number) {
@@ -331,7 +333,9 @@ export function waive(number, { reason }, { api, repository = process.cwd() }) {
 	const [fork, other] = mergeBases(repository, base, head);
 	if (!fork || other) throw new Error("Cannot establish a single merge base for waiver.");
 	const description = fits(`${prefix(number)}${WAIVER_PREFIX}fork ${fork}, ${reason}`);
-	const previous = ownStatus(api, head, number);
+	const previous = selectStatus(api.statuses(head), number, fork);
+	if (passOf(previous) !== null && previous.state === "success" && previous.description.includes(`, fork ${fork},`))
+		return { exitCode: 0, message: "A counted pass already covers this head and merge base." };
 	if (previous && previous.state !== "success")
 		throw new Error("A waiver cannot clear open blockers. Reconcile the counted pass first.");
 	api.post(head, { state: "success", description });

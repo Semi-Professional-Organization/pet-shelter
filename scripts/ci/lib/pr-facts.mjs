@@ -713,7 +713,6 @@ export function changedPaths(repository, fork, head) {
  */
 function compareMerge(
 	repository,
-	base,
 	reviewed,
 	reviewedFork,
 	headFork,
@@ -729,7 +728,7 @@ function compareMerge(
 	const merge = gitRun(
 		repository,
 		[
-			`--attr-source=${base}`,
+			`--attr-source=${headFork}`,
 			"merge-tree",
 			"--write-tree",
 			"-z",
@@ -757,7 +756,7 @@ function compareMerge(
 		}
 	}
 	const differ = gitText(repository, [
-		`--attr-source=${base}`,
+		`--attr-source=${headFork}`,
 		"diff",
 		"--no-relative",
 		"--name-only",
@@ -784,7 +783,7 @@ export function codeChangedSince(repository, base, reviewed, head, reviewedFork)
 	const forks = mergeBases(repository, head, base);
 	if (forks.length !== 1 || !mergeBases(repository, reviewed, reviewedFork).includes(reviewedFork))
 		throw new Error("Cannot establish review ancestry. Run a fresh pass at the head.");
-	return compareMerge(repository, base, reviewed, reviewedFork, forks[0], head);
+	return compareMerge(repository, reviewed, reviewedFork, forks[0], head);
 }
 
 /**
