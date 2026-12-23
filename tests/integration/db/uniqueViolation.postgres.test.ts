@@ -76,10 +76,22 @@ describe("uniqueViolationOn reads the error PostgreSQL really raises", () => {
     expect(uniqueViolationOn(err, "pledgeRef")).toBe(true);
     // The guard that was dead code for two commits: it must tell these apart.
     expect(uniqueViolationOn(err, "receiptNumber")).toBe(false);
-    // By column list, which is exact. Matching by constraint name is the weaker fallback: see the
-    // `ceiling:` in `uniqueViolation.ts`, which has to change if this does.
+    // The shape `uniqueViolation.ts` describes and `CAPTURED` in its unit test copies. The older
+    // cases here pass for a column list too, so an adapter upgrade changed it unnoticed.
     expect(err).toMatchObject({
-      meta: { driverAdapterError: { cause: { constraint: { fields: ['"pledgeRef"'] } } } },
+      meta: {
+        modelName: "DonationPledge",
+        driverAdapterError: {
+          name: "DriverAdapterError",
+          cause: {
+            originalCode: "23505",
+            originalMessage:
+              'duplicate key value violates unique constraint "donation_pledges_pledgeRef_key"',
+            kind: "UniqueConstraintViolation",
+            constraint: { index: "donation_pledges_pledgeRef_key" },
+          },
+        },
+      },
     });
   });
 

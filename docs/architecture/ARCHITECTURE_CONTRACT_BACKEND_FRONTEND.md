@@ -85,8 +85,7 @@ export interface Pet {
     tierId: string; // the server names the tier from this
     amountMYR: number;
     frequency: 'one_time' | 'monthly';
-    targetPetId?: string;
-    targetPetName?: string;
+    targetPetName?: string; // the donor's own note, checked against no animal
     notes?: string;
     paymentMethod: 'duitnow_qr' | 'online_banking' | 'card';
   }
@@ -95,7 +94,7 @@ export interface Pet {
   ```typescript
   type ServerActionResult = {
     success: true;
-    data: DonationReceipt;
+    data: DonationPledgeDTO; // a claim reference; the receipt number follows reconciliation
   } | {
     success: false;
     error: string;

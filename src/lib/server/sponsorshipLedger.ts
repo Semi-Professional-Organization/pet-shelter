@@ -472,6 +472,9 @@ export async function settleSponsorship(
  * draws it (`settleSponsorship`), so for a receipt that has already been read this answer is final.
  *
  * Throws when the read fails: an empty answer would turn every sponsorship into a general gift.
+ *
+ * ceiling: with no database, the demo sponsors (`sponsorDemoSeed.ts`) carry numbers that were never
+ * drawn, so a gift given the same number offline reads as a sponsorship. Draw them if it matters.
  */
 export async function sponsorshipReceiptNumbers(receiptNumbers: string[]): Promise<Set<string>> {
   const rows = isLedgerPersistent()

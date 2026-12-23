@@ -205,7 +205,7 @@ export function generateReceiptsCsvString(
     "Frequency",
     // `targetPetName` fills one of these two. On a general gift it is the donor's own
     // dedication, checked against no animal
-    // (tasks/decisions/2026-11-11-a-donation-earmark-is-the-donors-note.md); on a
+    // (tasks/decisions/2026-12-23-the-donations-export-splits-dedication-and-pet.md); on a
     // sponsorship it is the sponsored pet's name, verified by id at checkout
     // (`receiptDraftFor` in src/lib/server/sponsorshipLedger.ts). Not "Donor's Note",
     // which would collide with the separate `notes` field.

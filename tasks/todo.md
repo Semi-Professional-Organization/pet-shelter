@@ -40,11 +40,13 @@ The review for issue 132 ran in a fresh context: no Critical or High, one Medium
 - **Seen failing first:** 9 cases, for the export (5), the three memory ledgers (3) and the read that
   tells a sponsorship's receipt from a gift's (1).
 - **One type is left, not an alias:** `DonationReceiptDTO` had two importers, so it is gone.
-- **Issue 132:** the reviewer read the Postgres adapter as sometimes reporting an index name. That was
-  not confirmed. The comment no longer claims that the fallback is never reached, and the Postgres
-  suite now asserts the column list that it relies on.
-- **Not done, on purpose:** `Donation` still does not say which lane it came from. That would need a
-  migration, and the sponsorship table answers it.
+- **Issue 132:** the reviewer was right that the Postgres adapter reports an index name. An assertion
+  written to check it failed in CI and showed the real shape. Reading the name is the normal path, not
+  a fallback, so the module's comment, the fixture and the Postgres suite now say so. No caller got a
+  wrong answer.
+- **Not done, on purpose:** no migration; the reasons are in
+  `tasks/decisions/2026-12-23-the-donations-export-splits-dedication-and-pet.md`. Offline, a demo
+  sponsor's made-up number can match a real one, which is marked with a `ceiling:`.
 
 # The raw-session guard reads JavaScript files again (2026-12-23)
 

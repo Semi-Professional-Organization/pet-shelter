@@ -12,7 +12,7 @@
  *
  * ## The shape, measured
  *
- * Captured on 2026-10-13 from a real duplicate insert against PostgreSQL 18, not
+ * From a real duplicate insert against PostgreSQL, observed on 2026-12-23, not
  * transcribed from `node_modules`:
  *
  *     { code: "P2002",
@@ -22,14 +22,16 @@
  *                 originalMessage: 'duplicate key value violates unique constraint
  *                                   "donation_pledges_pledgeRef_key"',
  *                 kind: "UniqueConstraintViolation",
- *                 constraint: { fields: ['"pledgeRef"'] } } } } }
+ *                 constraint: { index: "donation_pledges_pledgeRef_key" } } } } }
  *
- * Three things follow. There is no `target`. The field keeps the double quotes
- * Postgres prints around a mixed-case identifier, so they are stripped before an
- * exact comparison.
- * And the constraint's own name is in `originalMessage`, which is a second,
- * independent source when the adapter could not parse a detail line — it leaves
- * `constraint` undefined in that case.
+ * Two things follow. There is no `target`. And the violation is named by its
+ * constraint, not by its columns, so the answer is read out of that name.
+ * `originalMessage` holds the same name, for an error that has no `constraint`.
+ *
+ * Until an adapter upgrade, the same insert gave a column list instead, captured on
+ * 2026-10-13: `constraint: { fields: ['"pledgeRef"'] }`. It is still read, and
+ * preferred, because it is exact. Postgres prints double quotes around a mixed-case
+ * identifier, so they are stripped before the comparison.
  *
  * `tests/integration/db/uniqueViolation.postgres.test.ts` re-captures this against
  * a live server, so a client upgrade that moves the columns again fails there
@@ -105,14 +107,12 @@ function namesFrom(meta: unknown): ViolationNames {
  * compared exactly: a field must *equal* `column` once its quotes are off, so
  * `originalPledgeRef` is not `pledgeRef` and `petId` is not `id`.
  *
- * ceiling: only when there is no column list does this fall back to constraint
- * names, and there it can only match by the `_<column>_key` suffix, because the
- * table name is not known here. A compound unique ending in the column asked
- * about (`t_petId_pledgeRef_key` for `pledgeRef`) therefore reads as `true` on
- * that path. The violation captured above carries the column list, and the Postgres
- * suite asserts that it still does. That is one error, not a promise about every
- * other, so before a table gains such a compound unique, pass the full constraint
- * name instead of trusting the suffix.
+ * ceiling: without a column list, which is how this stack reports today, it can only
+ * match by the `_<column>_key` suffix, because the table name is not known here. A
+ * compound unique ending in the column asked about (`t_petId_pledgeRef_key` for
+ * `pledgeRef`) would therefore read as `true`. No unique in `prisma/schema.prisma`
+ * ends that way for a column a caller asks about. Before one does, pass the full
+ * constraint name instead of trusting the suffix.
  */
 export function uniqueViolationOn(err: unknown, column: string): boolean | "unnamed" {
   if (typeof err !== "object" || err === null) return false;
