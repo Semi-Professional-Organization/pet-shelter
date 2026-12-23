@@ -1,6 +1,6 @@
 # Better Auth migration (staff), claim and kill conditions
 
-**Status:** building, step 2 of 5 (step 1 is PR #377) · opened 2026-12-23 · planned by session
+**Status:** building, step 3 of 5 (steps 1 and 2 merged as #377 and #390) · opened 2026-12-23 · planned by session
 f8e3529a-1a55-43aa-8ec8-22696c3ff8e8, built by the sessions named under "Building it"
 
 Problem: staff authentication is hand-rolled and lacks password reset, revocable sessions and a
@@ -29,10 +29,12 @@ and two of the statuses. Plan: `docs/tasks/TARGET_BETTER_AUTH_MIGRATION.md`.
 
 # Building it, from 2026-12-23
 
-session: b5fc3b75-dfbd-48e8-9013-5898f006919c · phase: build, step 2 · paths: `prisma/schema.prisma`,
-`prisma/migrations/manual/20261223_better_auth/`
+session: 4ea044fe-ad5a-4beb-b77d-eae81e1e0fd7 · phase: falsification, step 3 · paths: `src/lib/server/`,
+`src/lib/security/`, `src/actions/auth.ts`, `src/actions/members.ts`, `src/proxy.ts`, `prisma/seed.ts`,
+`tests/setup/`, `e2e/`
 
-Step 1 was built by session 2eccf618-2eb1-47ee-8d91-e58cdaaa3a63 (PR #377).
+Step 1 was built by session 2eccf618-2eb1-47ee-8d91-e58cdaaa3a63 (PR #377), step 2 by session
+b5fc3b75-dfbd-48e8-9013-5898f006919c (PR #390).
 
 The owner approved the plan and its three decisions on 2026-12-23 ("yes to all three, continue in a
 fresh thread"). Not covered: merging a pull request, or writing to the production database.
@@ -264,6 +266,7 @@ after merging #391, #393, #395 and #400, with 78 database tests and 3540 others.
 
 ### Left open by step 2
 
+- [x] The merge: #390 is `06ba5b0a` on `main`, 2026-12-23.
 - [x] Drift check against production, run on 2026-12-23 at the owner's request: "No drift" from `main`
       at `b3e50263`. So production has what `migration.sql` starts from, and #276's receipt tax columns
       are gone; that entry is deleted.
@@ -272,5 +275,32 @@ after merging #391, #393, #395 and #400, with 78 database tests and 3540 others.
       and `db:check-drift` from this branch says "No drift".
 - [ ] Whether the Preview database has it too was not checked. Step 3's preview needs it, and
       `backfill.sql` after it.
+
+# Step 3, switch sign-in
+
+The owner approved starting it on 2026-12-23: "yes to both, start step 3 once #390 is merged", then
+"merge it once checks pass, then start step 3". The same answer settled the screen for a database
+outage: signed-in staff keep the console, every action is refused, and the login form says sign-in is
+unavailable. Not covered: merging the pull request, running the backfill, or changing Vercel.
+
+## Kill conditions, step 3 build (registered before any check ran; do not edit)
+
+K5 to K7 above were judged on Next 16.4.6. These are for the build itself, on Next 16.5.3.
+
+- T1: neither `nextCookies()` nor `returnHeaders: true` with our own `cookies().set` puts the session
+  cookie on a real Server Action's response, or the next request does not read the member from it.
+- T2: with no database, under `next dev`, a session made by a Server Action is not seen by a page or by
+  `proxy.ts`, so offline development cannot open `/admin/members`.
+- T3: a production build without `BETTER_AUTH_SECRET`, or without `DATABASE_URL`, does not build, boot
+  or serve a public page; or it signs somebody in.
+- T4: a row of the plan's "Existing protections that must survive" cannot be kept, or has no test that
+  fails when the protection is taken out.
+- T5: an existing authorization test passes only by being weakened.
+- T6: with the database unreachable, a request with a session cookie is let through anywhere, or signs
+  the member out of the console, or a correct password is answered as a wrong one.
+- T7: the session token reaches page scripts: in an action's result, a page's payload or `localStorage`.
+- T8: after the backfill a member cannot sign in with the password they have; or, after a rollback, the
+  previous build refuses a password set on the new one.
+- T9: a suspended member's session works, or works again after they are reactivated.
 
 **Settles when:** step 5 of the plan has merged, or a kill condition fires and the plan is dropped.

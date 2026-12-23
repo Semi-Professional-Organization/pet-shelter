@@ -1,3 +1,19 @@
+# Better Auth, step 3: switch sign-in (2026-12-23)
+
+**Branch:** `feat/better-auth-sign-in` · plan `docs/tasks/TARGET_BETTER_AUTH_MIGRATION.md`, claim and
+kill conditions `tasks/open/CLAIM-better-auth-migration.md`
+
+Problem: staff sessions are sealed cookies nobody can revoke, and the tables that replace them are
+empty and unread.
+Claim: sign-in, sessions and sign-out go through Better Auth behind the functions callers already use.
+
+- [ ] Kill conditions committed before any check
+- [ ] The cookie from a real Server Action, again, on Next 16.5.3
+- [ ] The seven suites that pass only through the outage fallback
+- [ ] The switch, with a test for each row of the protections table
+- [ ] Seed, emergency SQL, Playwright and the docs that become false
+- [ ] Gates, `/code-review`, then the PR, for the owner to merge
+
 # Better Auth, step 2: the tables (2026-12-23)
 
 **Branch:** `feat/better-auth-schema` · plan `docs/tasks/TARGET_BETTER_AUTH_MIGRATION.md`, claim and
@@ -10,7 +26,7 @@ verdicts `tasks/open/CLAIM-better-auth-migration.md`
 - [x] Drift check against production, at the owner's request (2026-12-23): "No drift"
 - [x] `migration.sql` on production, by the owner (2026-12-23). Read back afterwards: `verify.sql` says
       `OK`, 45 match, 0 differ; the new tables are empty; "No drift" from this branch
-- [ ] The merge
+- [x] The merge: #390, `06ba5b0a`
 
 ## Review
 
