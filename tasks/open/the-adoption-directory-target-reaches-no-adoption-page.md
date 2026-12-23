@@ -8,7 +8,8 @@ directory, `/pets`, stopped showing notices on 2026-10-29 (`0b542f5c`, #226). An
 that option reaches `/bulletins` only, and nothing says so. "Every feed" has the same gap: it reaches
 the home page and `/bulletins`.
 
-Comments still say there are three public feeds, among them `BULLETIN_PATHS` in
+The intro on `/admin/bulletins` (`src/app/admin/bulletins/page.tsx`) also tells editors that notices show
+there. Comments still say there are three public feeds, among them `BULLETIN_PATHS` in
 `src/actions/bulletins.ts`, the header of `src/components/features/bulletins/BulletinFeed.tsx` and
 the index note on the `Bulletin` model in `prisma/schema.prisma`.
 

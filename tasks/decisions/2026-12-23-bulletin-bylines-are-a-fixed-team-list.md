@@ -10,7 +10,8 @@ nobody could sign as a team.
 ## What was decided
 
 - A new notice is signed "Shelter Team" unless the editor chooses otherwise. A personal name goes on
-  a public page only when the person posting picks "My name".
+  a public page only when the person posting picks "My name". A blank name, or one with an "@" in it,
+  is signed "Shelter Team", so an email address is never published.
 - The teams are the four already on the site: Shelter Team, Veterinary Team, Foster Coordinator and
   Adoption Coordinator.
 - Anyone who can post may sign as any of them. The audit log records the person and the byline.

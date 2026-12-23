@@ -479,6 +479,8 @@ export async function insertServerBulletin(
       isPinned: record.isPinned,
       // Beside `actorId`: the public byline may be a team, so this is what
       // links the name on the page to the person who posted it.
+      // ceiling: fire-and-forget like every content audit here, so a lost write
+      // leaves a team's notice with no record of its poster; see the delete below.
       authorName: record.authorName,
     },
   });

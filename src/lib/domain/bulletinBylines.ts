@@ -28,13 +28,20 @@ export const BULLETIN_TEAMS = Object.keys(BULLETIN_TEAM_BYLINES) as [BulletinTea
  *
  * No choice means the shelter: a personal name goes on a public page only when
  * its owner asks for that. A member with no display name is signed the same way,
- * never with their email address, which the page would publish.
+ * and so is one whose name is an email address, which the page would publish. The
+ * access-request and invite forms take any text as a name.
+ *
+ * ceiling: "contains an @" stands in for "is an email address". Refuse addresses
+ * where names are entered if one ever needs an @.
  */
 export function bylineForNewNotice(
   byline: BulletinByline | undefined,
   actorName: string | null | undefined
 ): string {
-  if (byline === "self") return actorName?.trim() || BULLETIN_TEAM_BYLINES.shelter;
+  if (byline === "self") {
+    const name = actorName?.trim();
+    return name && !name.includes("@") ? name : BULLETIN_TEAM_BYLINES.shelter;
+  }
   return BULLETIN_TEAM_BYLINES[byline ?? "shelter"];
 }
 

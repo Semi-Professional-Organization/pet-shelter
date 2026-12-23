@@ -39,7 +39,7 @@
     {
       "key": "bulletins",
       "title": "Bulletins",
-      "summary": "Bulletin bylines, the seeded launch notices, and the stored Malay text nothing shows.",
+      "summary": "Bulletin bylines, the seeded launch notices, and the Malay text staff write.",
       "parent": 188,
       "issues": [115, 116, 120]
     },

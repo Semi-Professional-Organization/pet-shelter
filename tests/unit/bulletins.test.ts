@@ -1662,9 +1662,12 @@ describe("corrections from the fifth review", () => {
     });
   });
 
-  it("never publishes an editor's email address as the byline", async () => {
-    // The byline is rendered on three public, cached, crawlable pages.
-    sessionMock.getCurrentSession.mockResolvedValue({ ...CONTENT_EDITOR, name: "   " });
+  it.each([
+    ["has no name", "   "],
+    ["typed their address as their name", CONTENT_EDITOR.email],
+  ])("never publishes an email address for an editor who %s", async (_label, name) => {
+    // The byline is rendered on public, cached, crawlable pages.
+    sessionMock.getCurrentSession.mockResolvedValue({ ...CONTENT_EDITOR, name });
     const { createBulletinAction } = await import("@/actions/bulletins");
 
     await createBulletinAction(formInput({ byline: "self" }));
