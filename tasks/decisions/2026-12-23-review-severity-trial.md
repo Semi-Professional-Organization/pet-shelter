@@ -9,3 +9,15 @@ useful repairs or repeatedly reopen minor issues. Compare pass counts and post-m
 escapes before making this permanent. The CLI receives a human-computed count.
 Local project rules, task ledger, authorization, verification and deployment controls remain.
 No PR or post-merge observation was supplied for this installation.
+
+## Trial follow-up
+
+Use the next ten normal PRs reviewed under the updated rule. Never open a PR to
+fill the sample. Keep the observations in each PR using point 9, including why
+review stopped. Preserve the rule revision and any changes during the trial.
+
+After ten PRs, write `midwife-trial-report.md` with the PR table and passes per
+PR compared with the preceding ten PRs. Say "no baseline" if pass counts were
+not recorded and "not measured" for missing observations. Include successes,
+failures, underrated findings, the exact final rule and changes during the trial.
+Recommend adopt, adjust or drop. Omit secrets, customer data and private code.

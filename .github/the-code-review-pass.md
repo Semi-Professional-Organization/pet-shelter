@@ -58,8 +58,10 @@ post a pass.
    to the older head that it read (point 9), and the command refuses when code changed. Otherwise it gets no number: write
    "older head" in its line of the list "Code review passes". Run it again at the new head, and give its findings their results with those of
    that pass.
-4. The reviewer assigns severity using the concrete failure example. The owner may change it.
-   Keep the original rating, record each change and use the current rating for decisions.
+4. For each finding the reviewer gives a severity and a concrete example showing the
+   situation, expected behaviour and actual failure. The owner may change the severity.
+   Preserve the original rating, record each change and its reason, and use the current
+   rating for decisions. If the owner gives no reason, record "not measured".
 
    - **Critical** — data loss, security or tenant leak, wrong money or patient records.
    - **High** — a main task fails or gives wrong results with no reasonable workaround.
@@ -89,7 +91,7 @@ post a pass.
    Medium fixed or deferred by the owner. Apply points 7 and 8 first. Record the evidence and
    remaining Low items. Readiness still requires all other applicable checks and merging
    requires owner authorization.
-7. There is no fixed pass limit. At the first Critical, High or Medium finding, inspect the
+7. At the first Critical, High or Medium finding, inspect the
    whole affected area for related faults before fixing. Walk relevant inputs, callers and
    failure paths. Record related findings under point 4 and fix the in-scope faults together
    in one batch. Repeat for newly affected areas. Exclude (c) and (d) from repair obligations.
@@ -99,13 +101,17 @@ post a pass.
      Without a fix or that decision it stays open. Apply point 5 to any code push.
    - List Low findings. They never trigger another pass alone. Do not push a Low-only fix
      as part of this loop. A later independent change still follows point 5.
+
+   There is no fixed pass limit. Apply the owner stop in point 8 even if all new
+   Critical and High defects have since been fixed.
 8. Stop and ask the owner before further fixes or merge when two consecutive fix rounds
    each introduce at least one new Critical or High defect. List the rounds, defects and open
    items. Wait for the answer even in an unattended session. On permission to continue,
    restart the streak. Permission cannot clear a blocker.
    Compare each batch with its pre-fix revision. Count only defects caused by that batch,
    not repeats or newly discovered older faults. A round with no new Critical or High breaks
-   the streak. Count rounds, not runs or individual defects. Reassess after owner rerating.
+   the streak. Two defects in one batch count as one round. A new Critical in one round
+   followed by a new High in the next triggers the stop. Reassess after owner rerating.
 9. After each counted pass, run
    `node scripts/ops/review-status.mjs post <pr> --read <the commit that the pass read> --pass <N> --open <K> --fork <mergeBase>`.
    Always use
@@ -143,13 +149,15 @@ post a pass.
    changes only files that do not count as code needs no pass and writes "no pass needed" in the list.
 
    Use this trial record on every PR, including zero-pass PRs. Preserve per-pass counts as
-   reported. Record reratings separately. Never infer zero from missing observations.
+   reported. Record reratings separately. Write "not measured" for missing observations.
 
+       Change: <type, size S/M/L and added code lines using the PR work-tier rules>
        Counted passes: <total>
        Pass <N> | read <SHA> | mergeBase <SHA> | runtime / launch | Critical <n>, High <n>, Medium <n>, Low <n> | open <K>
        Findings: <ID, location, failure example, evidence (a)-(d), disposition>
-       Owner changes: <ID, old -> new, decision reference or none>
+       Owner changes: <ID, old -> new, reason and decision reference or none>
        Fix round <ID>: <before -> after, defects introduced with IDs and severities or none>
+       Review stopped because: <reason, including any required owner decision>
        Post-merge Critical / High: <pending until merged, then IDs, severity, links and observation date>
 
    Update the same PR record on discovery of a post-merge Critical or High. Distinguish
