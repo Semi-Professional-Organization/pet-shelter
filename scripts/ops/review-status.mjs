@@ -3,7 +3,7 @@
  * The code-review status of a pull request: one commit status, context `Code review`, on the head
  * of the pull request (AGENTS.md, "The code-review pass").
  *
- *   node scripts/ops/review-status.mjs post <pr> --read <the commit that the pass read> --pass <N> --open <K>
+ *   node scripts/ops/review-status.mjs post <pr> --read <the commit that the pass read> --pass <N> --open <K> [--fork <reviewed merge-base SHA>]
  *     Posts the status of counted pass N on the head of the pull request, which it takes from the
  *     API. When the commit that the pass read is not the head, post compares the two first: it
  *     applies the change that the pass read to the base that the head stands on, and refuses when
@@ -237,7 +237,7 @@ export function check(
 		};
 
 	// b. The status of the head for this pull request, and of no other commit.
-	const command = `node scripts/ops/review-status.mjs post ${number} --read <the commit that your last counted pass read> --pass <N> --open <K>`;
+	const command = `node scripts/ops/review-status.mjs post ${number} --read <the commit that your last counted pass read> --pass <N> --open <K> [--fork <reviewed merge-base SHA>]`;
 	const status = ownStatus(api, head, number);
 	if (!status)
 		return {
@@ -264,7 +264,7 @@ export function check(
  */
 export function post(
 	number,
-	{ read, pass, open },
+	{ read, pass, open, fork },
 	{ api, repository = process.cwd(), fetchFrom = "origin" },
 ) {
 	const pull = api.pull(number);
@@ -279,15 +279,18 @@ export function post(
 		);
 	ensureCommits(repository, [commit, head], fetchFrom);
 	if (commit !== head) {
+		if (!/^[0-9a-f]{40}$/.test(fork ?? ""))
+			throw new Error("For an older pass supply --fork with its full mergeBase SHA or review the head.");
 		const base = pull.base;
 		if (!base)
 			throw new Error(`the API gave no base commit for pull request ${number}`);
-		ensureCommits(repository, [base], fetchFrom);
+		ensureCommits(repository, [base, fork], fetchFrom);
 		const { changed, conflicted } = codeChangedSince(
 			repository,
 			base,
 			commit,
 			head,
+			fork,
 		);
 		if (changed.length > 0)
 			throw new Error(
@@ -331,7 +334,7 @@ export function waive(number, { reason }, { api }) {
 
 const USAGE = [
 	"Usage:",
-	"  review-status.mjs post <pr> --read <the commit that the pass read> --pass <N> --open <K> [--fetch-from <remote>]",
+	"  review-status.mjs post <pr> --read <the commit that the pass read> --pass <N> --open <K> [--fork <reviewed merge-base SHA>] [--fetch-from <remote>]",
 	"      Posts on the head. It refuses when a file that counts as code differs between --read and the head.",
 	"      K counts open Critical and High findings plus Mediums neither fixed nor owner-deferred. Include carryovers once. Exclude Low and evidence results (c) and (d).",
 	"      See point 9 of .github/the-code-review-pass.md for counting K and reconciling the status after a push or finding disposition.",
@@ -343,7 +346,7 @@ const USAGE = [
 ].join("\n");
 
 const COMMANDS = {
-	post: ["--read", "--sha", "--pass", "--open", "--fetch-from"],
+	post: ["--fork", "--read", "--sha", "--pass", "--open", "--fetch-from"],
 	waive: ["--reason"],
 	check: ["--head", "--base", "--fetch-from"],
 };

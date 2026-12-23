@@ -62,8 +62,8 @@ test("a base rename cannot turn an unreviewed document into reviewed code", t =>
 	git("mv", "docs/guide.md", "AGENTS.md");
 	const base = commit({});
 	const head = commit({ "AGENTS.md": "edit\n", "check.js": "1\n" });
-	assert.deepEqual(codeChangedSince(cwd, base, reviewed, head).changed, ["AGENTS.md"]);
-	assert.deepEqual(codeChangedSince(cwd, base, reviewed, reviewed).changed, []);
+	assert.deepEqual(codeChangedSince(cwd, base, reviewed, head, original).changed, ["AGENTS.md"]);
+	assert.deepEqual(codeChangedSince(cwd, base, reviewed, reviewed, original).changed, []);
 	assert.equal(git("merge-base", base, reviewed), original);
 });
 
@@ -77,4 +77,14 @@ test("PR attributes cannot silence a base merge conflict", t => {
 	const cli = fileURLToPath(new URL("../../ops/review-candidate.mjs", import.meta.url));
 	const run = spawnSync(process.execPath, [cli, "capture", "--base", "main"], { cwd, encoding: "utf8" });
 	assert.match(run.stderr, /candidate merge is not clean/);
+});
+
+test("a base rewind cannot grant review to previously upstream code", t => {
+	const { cwd, commit } = repository(t);
+	const rewound = commit({ "README.md": "initial\n" });
+	const reviewedFork = commit({ "policy.js": "1\n" });
+	const reviewed = commit({ "check.js": "2\n" });
+	const head = commit({ "README.md": "updated\n" });
+	assert.deepEqual(codeChangedSince(cwd, rewound, reviewed, head, reviewedFork).changed, ["policy.js"]);
+	assert.deepEqual(codeChangedSince(cwd, reviewedFork, reviewed, head, reviewedFork).changed, []);
 });

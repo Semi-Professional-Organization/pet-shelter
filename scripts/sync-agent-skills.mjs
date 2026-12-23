@@ -101,7 +101,9 @@ function digestTree(root, rels) {
 	for (const rel of rels) {
 		let bytes;
 		try {
-			bytes = readFileSync(abs(root, rel));
+			const file = abs(root, rel);
+			if (!lstatSync(file).isFile()) throw new Error(`Expected a regular skill file: ${file}`);
+			bytes = readFileSync(file);
 		} catch (error) {
 			// Missing paths belong in the divergence report instead of aborting the gate.
 			if (error.code === "ENOENT" || error.code === "EISDIR") {

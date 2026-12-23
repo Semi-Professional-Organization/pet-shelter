@@ -102,8 +102,7 @@ const CONFIG_NAME =
 /**
  * PR size counts product, test, tooling and harness lines. A SQL migration is product: it
  * holds reviewed security code. The order of the tests decides a path that fits two kinds. A file
- * that the base marks `linguist-generated` or `linguist-vendored` is generated too, such as the
- * synced skill copies (numstat reads the mark).
+ * that the base marks `linguist-generated` or `linguist-vendored` is generated too (numstat reads the mark).
  */
 export function kindOf(file) {
 	const segments = file.split("/");
@@ -751,34 +750,13 @@ function compareMerge(
 	};
 }
 
-/**
- * { changed, conflicted } for the change that `reviewed` read and the head. Each side's main is
- * its merge base with the base of the run. When a criss-cross history gives more than one, the
- * head is covered when any pair of them shows no change.
- */
-export function codeChangedSince(repository, base, reviewed, head) {
-	let first = null;
-	for (const headFork of mergeBases(repository, head, base).slice(0, 3))
-		for (const reviewedFork of mergeBases(repository, reviewed, base).slice(
-			0,
-			3,
-		)) {
-			const result = compareMerge(
-				repository,
-				base,
-				reviewed,
-				reviewedFork,
-				headFork,
-				head,
-			);
-			if (result.changed.length === 0) return result;
-			first ??= result;
-		}
-	if (!first)
-		throw new Error(
-			"the reviewed commit or the head shares no history with the base of the run, so check that the commit that the pass read is a commit of this pull request",
-		);
-	return first;
+// Use the reviewed merge base from the report. Recomputing it against a
+// rewound base would credit the reviewer with files they never read.
+export function codeChangedSince(repository, base, reviewed, head, reviewedFork) {
+	const forks = mergeBases(repository, head, base);
+	if (forks.length !== 1 || !mergeBases(repository, reviewed, reviewedFork).includes(reviewedFork))
+		throw new Error("Cannot establish review ancestry. Run a fresh pass at the head.");
+	return compareMerge(repository, base, reviewed, reviewedFork, forks[0], head);
 }
 
 /**
