@@ -3,6 +3,7 @@ import { readFileSync } from "fs";
 import { resolve } from "path";
 import { fileURLToPath } from "url";
 import { CONFIG_PATH, formatConfig, gaps, planFields, pull, validateConfig, validateShape } from "../../scripts/lib/issueFields.mjs";
+import { issueTier } from "../../scripts/ops/work-tier.mjs";
 import { applyAction, missingLabels, readCatalog, readIssues } from "../../scripts/issue-fields.mjs";
 
 /** Tests for `scripts/issue-fields.mjs`. Nothing here reaches GitHub. */
@@ -108,6 +109,7 @@ describe("planFields", () => {
   it("uses T4 only for a tracking Task with children and no priority or effort", () => {
     const tracker = { type: "Task", labels: ["Tracking"] };
     const current = issue({ ...tracker, subIssueCount: 2, priority: undefined, effort: undefined });
+    expect(issueTier(current).tier).toBe("T4");
     expect(planFields({ issues: { 1: tracker } }, [current]).actions[0].changes)
       .toEqual([{ field: "labels", add: ["tier:T4"], remove: [] }]);
     expect(planFields({ issues: { 1: tracker } }, [{ ...current, subIssueCount: 0 }]).actions).toEqual([]);
@@ -274,6 +276,13 @@ describe("the shipped file", () => {
     for (const { parent } of groups) expect(issues[parent]).toBeUndefined();
     for (const { labels } of Object.values(issues) as { labels: string[] }[])
       expect(labels.some((label) => /^(model[/:]|tier:)/i.test(label))).toBe(false);
+  });
+
+  it("marks tier files so legacy clients reject them and refuses unknown versions", () => {
+    const file = JSON.parse(readFileSync(resolve(ROOT, CONFIG_PATH), "utf8"));
+    expect(file.version).toBe(2);
+    expect(JSON.parse(formatConfig(pull({ issues: {} }, [issue()]))).version).toBe(2);
+    expect(() => validateShape({ ...file, version: 3 })).toThrow("version");
   });
 
   it("is in the layout --pull writes", () => {

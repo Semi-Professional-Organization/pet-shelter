@@ -1,5 +1,6 @@
 {
   "$comment": "Type, Priority, Effort and additive labels. scripts/issue-fields.mjs derives work tiers. Parents and sub-issues are in issue-groups.json.",
+  "version": 2,
   "issues": {
     "48": { "type": "Task", "priority": "Low", "effort": "S", "labels": ["area/tooling"] },
     "49": { "type": "Bug", "priority": "Medium", "effort": "M", "labels": ["area/frontend", "area/i18n"] },

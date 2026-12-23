@@ -38,7 +38,8 @@ const refuse = (errors) => {
 function shapeErrors(config) {
   const issues = config?.issues;
   if (!issues || typeof issues !== "object" || Array.isArray(issues)) return ['needs an "issues" object'];
-  const errors = Object.keys(config).filter((key) => !["$comment", "issues"].includes(key)).map((key) => `unknown field "${key}"`);
+  const errors = Object.keys(config).filter((key) => !["$comment", "version", "issues"].includes(key)).map((key) => `unknown field "${key}"`);
+  if (config.version !== undefined && config.version !== 2) errors.push("unsupported issue-fields version");
   for (const [number, entry] of Object.entries(issues)) {
     const where = `#${number}`;
     if (!/^[1-9]\d*$/.test(number)) errors.push(`${where} is not an issue number`);
@@ -132,7 +133,7 @@ export function planFields(config, issues) {
     }
     // Use the fields that will actually remain after this plan, including omitted values.
     const labels = [...have.labels, ...want.labels];
-    const facts = { ...have, labels: labels.map(lower), subIssueCount: issue.subIssueCount };
+    const facts = { ...have, labels, subIssueCount: issue.subIssueCount };
     for (const { field, to } of changes) facts[field] = to;
     let tier = null;
     try {
@@ -177,7 +178,7 @@ export function pull(config, issues, take = []) {
     if (!pending || take.includes(issue.number)) return [issue.number, entryOf(issue)];
     return [issue.number, { ...pending, labels: pending.labels.filter((label) => !assignment(label)) }];
   });
-  return { ...config, issues: Object.fromEntries(entries) };
+  return { ...config, version: 2, issues: Object.fromEntries(entries) };
 }
 
 /** The file in its one layout: one issue a line, so a change to one reads as one line. */
@@ -189,5 +190,5 @@ export function formatConfig(config) {
     return `    "${number}": { ${parts.join(", ")} }`;
   });
   const comment = config.$comment === undefined ? "" : `  "$comment": ${JSON.stringify(config.$comment)},\n`;
-  return `{\n${comment}  "issues": {\n${rows.join(",\n")}\n  }\n}\n`;
+  return `{\n${comment}  "version": 2,\n  "issues": {\n${rows.join(",\n")}\n  }\n}\n`;
 }
