@@ -148,13 +148,14 @@ post a pass.
    session: a new session, a rebase or a merge of `main` does not reset it. A pull request that
    changes only files that do not count as code needs no pass and writes "no pass needed" in the list.
 
+   During the ten-PR trial, follow the [report instructions](../tasks/open/midwife-review-trial.md).
    Use this trial record on every PR, including zero-pass PRs. Preserve per-pass counts as
    reported. Record reratings separately. Write "not measured" for missing observations.
 
        Change: <type, size S/M/L and added code lines using the PR work-tier rules>
        Counted passes: <total>
        Pass <N> | read <SHA> | mergeBase <SHA> | runtime / launch | Critical <n>, High <n>, Medium <n>, Low <n> | open <K>
-       Findings: <ID, location, failure example, evidence (a)-(d), disposition>
+       Findings: <ID, original severity, location, failure example, evidence (a)-(d), disposition>
        Owner changes: <ID, old -> new, reason and decision reference or none>
        Fix round <ID>: <before -> after, defects introduced with IDs and severities or none>
        Review stopped because: <reason, including any required owner decision>

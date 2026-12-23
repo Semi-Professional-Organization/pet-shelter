@@ -18,7 +18,7 @@
 - Change — type, size S/M/L, added code lines
 - Counted passes — pending
 - Pass / read SHA / mergeBase SHA / runtime and launch — Critical __, High __, Medium __, Low __, open __
-- Findings — ID, location, failure example, evidence and disposition
+- Findings — ID, original severity, location, failure example, evidence and disposition
 - Owner severity changes — ID, original → revised, reason and decision
 - Defects introduced by fixes — round, revisions, IDs and severities
 - Review stopped because — pending
