@@ -206,6 +206,39 @@ test("later main attributes cannot erase a conflict at the rebase point", t => {
 	assert.deepEqual(codeChangedSince(cwd, base, reviewed, head, fork).conflicted, ["file.js"]);
 });
 
+test("lines ended by a bare carriage return count when a surviving file loses them", t => {
+	const { cwd, commit } = repository(t);
+	const line = "run()\r";
+	const base = commit({
+		"src/short.js": "a();\rb();\rc();\r",
+		"src/to-lf.js": "a();\rb();\rc();\r",
+		"scripts/long.js": line.repeat(300),
+		"src/grown.js": line,
+		"src/crlf.js": "a();\r\nb();\r\nc();\r\n",
+		"src/wide.js": `${"x".repeat(5000)}\nend();\n`,
+	});
+	const head = commit({
+		"src/short.js": "a();\r",
+		"src/to-lf.js": "a();\n",
+		"scripts/long.js": line,
+		"src/grown.js": line.repeat(300),
+		"src/crlf.js": "a();\r\n",
+		"src/wide.js": "end();\n",
+	});
+	const { files } = numstat(cwd, base, head);
+	const deleted = Object.fromEntries(files.map(file => [file.path, file.deleted]));
+	assert.deepEqual(deleted, {
+		"src/short.js": 2,
+		"src/to-lf.js": 2,
+		"scripts/long.js": 299,
+		// Git's own count stays where it is the larger one, and where line feeds end the lines.
+		"src/grown.js": 1,
+		"src/crlf.js": 2,
+		"src/wide.js": 1,
+	});
+	assert.equal(measure(files).deletedByKind.product, 8);
+});
+
 test("CR-only lines count in every code category", t => {
 	const { cwd, commit } = repository(t);
 	const base = commit({ "README.md": "initial" });
