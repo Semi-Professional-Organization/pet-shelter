@@ -31,7 +31,7 @@ failed job's error text (#394). The other log lines and returns were read, not r
 - [x] `faqs.ts`, `audit.ts` and `settings.ts` (8 returns) answer as `updateApplicationStatus` does: our
       own refusals and the first input problem in words, else a fixed message, with the failure logged.
 - [x] The related lines, whose details the audit log already holds (`EMAIL_FAILED`): the photo-update
-      line drops the sponsor's address, the mail provider's refusal logs its status only, and the "no
+      line drops the sponsor's address, the mail provider's refusal logs its status and template, and the "no
       mail key" line leaves recipients out in production.
 - [x] #294: a percent-encoded copy of a signed-out session cookie is refused. Entry deleted, and a
       decision entry says revocation of the other two tokens must key on the decoded value.
@@ -112,8 +112,9 @@ review of the delete before it is relied on. Nothing merges until the owner says
 
 ## Review, PR 1
 
-- **Seen failing first:** 32 of the 33 cases in `tests/unit/errorTextStaysOutOfLogsAndAnswers.test.ts`. The
-  other pins that development still prints the recipient. The #294 test passed at once, because #408
+- **Seen failing first:** 32 of the first 33 cases in `tests/unit/errorTextStaysOutOfLogsAndAnswers.test.ts`. The
+  other pins that development still prints the recipient. The two photo-update cases, one of them new,
+  failed again before the sponsorship was added. The #294 test passed at once, because #408
   had already built what it checks.
 - **Not done, on purpose:** the four files of PR 3. `getFaqByIdAction` and `rehabNeeds.ts` still return
   an error's message; both read memory only.
@@ -124,6 +125,9 @@ review of the delete before it is relied on. Nothing merges until the owner says
   asks for it. That adds a few words to `applications.ts`, `donations.ts` and `sponsorships.ts`, and
   a trial merge with #354, #473, #474 and #475 finds no new conflict in code. A failed photo update names the sponsorship. Two assertions that could no
   longer fail can again, and four sentences in the runbook and the ledger were made true.
+- **Review pass 2:** five Low findings, no other. Three were ledger wording, now corrected. One is
+  older than this change and is in the email entry below. The fifth, the cause a raw query's outage
+  loses, is on the open entry's list for PR 3.
 - **Filed:** `open/an-email-that-cannot-be-sent-logs-the-mail-clients-own-text.md`, on lines not changed here.
 
 ---

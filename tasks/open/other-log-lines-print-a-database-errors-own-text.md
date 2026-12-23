@@ -7,8 +7,8 @@ when the first part was fixed
 A Prisma error's text can quote the row or the search terms it was given. Most log lines that can
 receive one now go through `describeFailureWithoutValues` (`src/lib/failureForLog.ts`), and most
 actions answer with fixed words
-(`../decisions/2026-12-23-a-failed-query-is-logged-by-its-codes.md`). These are left, because other
-work was open in the same files.
+(`../decisions/2026-12-23-a-failed-query-is-logged-by-its-codes.md`). These are left, most of them
+because other work was open in the same files.
 
 ## Log lines
 
@@ -21,6 +21,12 @@ work was open in the same files.
   it does not look like Prisma's. No database error of such a shape has been seen.
 - `src/lib/server/prisma.ts`: with `PRISMA_LOG=true`, Prisma prints its own error text. It is off unless
   someone sets it, so the least it needs is a warning where the variable is documented.
+
+## A cause the codes leave out
+
+When the database cannot be reached, a raw query's error says so only in the driver's `cause.kind`, a
+fixed word such as `DatabaseNotReachable`. `describeFailureWithoutValues` does not read it, so the shared
+rate limit logs `P2010` alone during an outage. Add `kind`, with a test of a raw query that cannot connect.
 
 ## Actions that return `err.message` to the browser
 
@@ -40,6 +46,6 @@ Checked, and cannot receive a database error: the failed email to a closed appli
 for named errors of ours. Browser-side `console` calls see only what an action returned or Next.js
 masked. Errors no code catches are logged by the framework and are not covered here.
 
-**Settles when:** no `console` call in `src/` that can receive a database error prints its message or
+**Settles when:** an unreachable database is named in the log, no `console` call in `src/` that can receive a database error prints its message or
 the whole error, and no action returns such a message to the browser. Search `src/` again before
 closing.
