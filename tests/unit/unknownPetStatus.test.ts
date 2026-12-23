@@ -27,6 +27,13 @@ describe("fromDbPetStatus", () => {
     expect(fromDbPetStatus(stored)).toBe(expected);
   });
 
+  it.each(["In-Rehabilitation", "in - rehabilitation", "IN\u2013REHABILITATION", "In\u2212Rehabilitation"])(
+    "reads the dashed spelling %j as In Rehabilitation",
+    (stored) => {
+      expect(fromDbPetStatus(stored)).toBe("In Rehabilitation");
+    }
+  );
+
   it.each(["Fostered", "", "Avail able!", "constructor", "toString", "__proto__"])(
     "passes the unrecognised value %j through instead of reading it as Available",
     (stored) => {

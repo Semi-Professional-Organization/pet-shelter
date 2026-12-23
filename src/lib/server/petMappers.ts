@@ -40,9 +40,9 @@ export function toDbPetStatus(status: Pet["status"]): PrismaPetStatus {
   return PrismaPetStatus.Available;
 }
 
-/** Folds case, surrounding space and `_`/space runs, the drift a text column has been seen to allow. */
+/** Folds case, surrounding space, and any run of spaces, `_` or dashes to one space. */
 function statusKey(status: string): string {
-  return status.trim().toLowerCase().replace(/[\s_]+/g, " ");
+  return status.trim().toLowerCase().replace(/[\s_\p{Pd}\u2212]+/gu, " ");
 }
 
 /** Every known spelling, folded, to its canonical status. Built from the alias table, not listed again. */
@@ -61,8 +61,8 @@ const DB_STATUS_SPELLINGS: Readonly<Record<string, Pet["status"]>> = Object.from
  * `tasks/decisions/2026-10-27-an-unrecognised-pet-status-is-refused-not-available.md`.
  */
 export function fromDbPetStatus(status: PrismaPetStatus | string): Pet["status"] {
-  // ceiling: folds case, outer space and `_`; hyphens and abbreviations (`In-Rehabilitation`,
-  // `Rehab`) stay unrecognised and are refused. Reached only by a value Prisma could decode: the
+  // ceiling: folds case, outer space, `_` and dashes; abbreviations (`Rehab`) stay unrecognised and
+  // are refused. Reached only by a value Prisma could decode: the
   // column is the `PetStatus` enum (in production since `20260917_status_enums`), and PostgreSQL
   // refuses a drifted spelling on write, pinned by `tests/integration/db/pets.postgres.test.ts`.
   const key = statusKey(status);
@@ -266,7 +266,9 @@ export function mapDbPetToPet(p: DbPetRecord): Pet {
     rescueStory: p.rescueStory,
     image: p.image,
     galleryImages: p.galleryImages,
-    tags: p.tags,
+    // SQL or an import can leave a NULL element in the array, whatever the row type says. Dropped
+    // here so that no reader has to expect one.
+    tags: p.tags.filter((tag) => typeof tag === "string"),
     featured: p.featured,
     intakeDate: p.intakeDate,
     customQrUrl: p.customQrUrl ?? null,
