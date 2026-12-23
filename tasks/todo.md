@@ -1,3 +1,23 @@
+# The API check reads the syntax tree, #323 (2026-12-23)
+
+**Branch:** `fix/api-check-reads-the-syntax-tree` · third pull request of the #191 family (#469 holds
+the plan).
+
+- [x] Tests first: 14 failed on the text patterns, one for each shape that got through.
+- [x] `docs/reference/api-standard/conformance.ts`: exported handlers, error bodies (C5) and query
+      reads (C6) come from the syntax tree, with the `typescript` package already installed.
+- [x] The one new finding in the app, the unsubscribe route's error body, is exempted with a reason,
+      as the owner chose.
+
+## Review
+
+C6 is judged per handler, with the helpers it uses from the same file: a schema parse in one handler
+no longer clears another, and a parse of the body no longer clears a query read. **Not done, on
+purpose:** no new rule, and imports are not followed. The limits are in the `ceiling:` comment at the
+top of the checker.
+
+---
+
 # The raw-session guard reads JavaScript files again (2026-12-23)
 
 **Branch:** `test/raw-session-guard-lists-js` · no issue; follows the review of the pull request for #147 and #154, part of #192

@@ -15,19 +15,22 @@
  * root. An exemption that no longer matches a finding fails the run, so none outlives
  * the code it was written for.
  *
- * Deliberately text- and path-based rather than AST-based, so it stays cheap enough to
- * run on every push. It trades a little precision for that. Exit code is 1 on an error
- * finding or a stale exemption, and 2 when the arguments or the exemption file are unusable.
+ * Exit code is 1 on an error finding or a stale exemption, and 2 when the arguments or the
+ * exemption file are unusable.
  *
- * ceiling: the rules match source text, so a pass is not proof of conformance. Known
- * misses are listed in tasks/open/the-api-conformance-check-misses-some-route-shapes.md.
- * The tests in `tests/conformance.test.ts` cover the runner and its exemptions, not how
- * accurately each rule detects. The upgrade path is to check the syntax tree.
+ * Which handlers a route exports, its error bodies (C5) and its query reads (C6) come from the
+ * syntax tree. The other rules match paths and source text.
+ *
+ * ceiling: a pass is not proof of conformance. Each file is read alone, so a query read or an
+ * error body in an imported helper is not seen, nor is a body built before the `.json(` call.
+ * C6 follows values by name, without scopes, and one validated read clears its handler. The
+ * upgrade path is a type-checked program over the whole route tree.
  */
 
 import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 
 type Severity = "error" | "warn";
 
@@ -82,8 +85,152 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-function exportsMethod(source: string, method: string): boolean {
-  return new RegExp(`export\\s+(?:async\\s+)?function\\s+${method}\\b`).test(source);
+function some(node: ts.Node, test: (node: ts.Node) => boolean): boolean {
+  return test(node) || (ts.forEachChild(node, (child) => some(child, test)) ?? false);
+}
+
+/** The names a declaration introduces: `a`, or `a` and `b` in `{ a, x: b }`. */
+function boundNames(name: ts.BindingName): string[] {
+  if (ts.isIdentifier(name)) return [name.text];
+  return name.elements.flatMap((e) => (ts.isOmittedExpression(e) ? [] : boundNames(e.name)));
+}
+
+/** Every top-level function and variable by name, with the node that defines it. */
+function topLevelDeclarations(file: ts.SourceFile): Map<string, ts.Node> {
+  const found = new Map<string, ts.Node>();
+  for (const statement of file.statements) {
+    if (ts.isFunctionDeclaration(statement) && statement.name) {
+      found.set(statement.name.text, statement);
+    } else if (ts.isVariableStatement(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        for (const name of boundNames(declaration.name)) found.set(name, declaration);
+      }
+    }
+  }
+  return found;
+}
+
+/** Each exported name, with its definition when that is in this file. */
+function exportedHandlers(
+  file: ts.SourceFile,
+  declared: Map<string, ts.Node>
+): Map<string, ts.Node | undefined> {
+  const found = new Map<string, ts.Node | undefined>();
+  for (const statement of file.statements) {
+    if (ts.isExportDeclaration(statement)) {
+      if (statement.isTypeOnly || !statement.exportClause) continue;
+      if (!ts.isNamedExports(statement.exportClause)) continue;
+      for (const element of statement.exportClause.elements) {
+        if (element.isTypeOnly) continue;
+        const local = statement.moduleSpecifier ? undefined : (element.propertyName ?? element.name);
+        found.set(element.name.text, local && declared.get(local.text));
+      }
+      continue;
+    }
+    const exported =
+      ts.canHaveModifiers(statement) &&
+      ts.getModifiers(statement)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+    if (!exported) continue;
+    for (const [name, node] of declared) {
+      if (some(statement, (child) => child === node)) found.set(name, node);
+    }
+  }
+  return found;
+}
+
+/** `.json({ ..., error })`, whatever the value and wherever the key stands. */
+function sendsAdHocError(file: ts.SourceFile): boolean {
+  return some(file, (node) => {
+    if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) return false;
+    const [body] = node.arguments;
+    return (
+      node.expression.name.text === "json" &&
+      body !== undefined &&
+      ts.isObjectLiteralExpression(body) &&
+      body.properties.some(
+        ({ name }) =>
+          name !== undefined &&
+          (ts.isIdentifier(name) || ts.isStringLiteral(name)) &&
+          name.text === "error"
+      )
+    );
+  });
+}
+
+/** Methods that build a query for an outgoing URL rather than read the request's. */
+const QUERY_WRITERS = new Set(["set", "append", "delete", "sort", "toString"]);
+
+/** A use of `searchParams` that takes something out of it. */
+function readsQuery(node: ts.Node): boolean {
+  if (!ts.isIdentifier(node) || node.text !== "searchParams") return false;
+  // `const { searchParams } = url` only names it. `const { searchParams: q } = url` takes it.
+  if (ts.isBindingElement(node.parent)) return node.parent.propertyName === node;
+  const whole =
+    ts.isPropertyAccessExpression(node.parent) && node.parent.name === node ? node.parent : node;
+  const use = whole.parent;
+  return !(
+    ts.isPropertyAccessExpression(use) &&
+    use.expression === whole &&
+    QUERY_WRITERS.has(use.name.text)
+  );
+}
+
+/** Whether `handler`, with the helpers it uses from this file, reads the query unvalidated. */
+function readsQueryUnvalidated(handler: ts.Node, declared: Map<string, ts.Node>): boolean {
+  const names = (node: ts.Node, set: ReadonlySet<string>): boolean =>
+    some(node, (n) => ts.isIdentifier(n) && set.has(n.text));
+
+  // A Set's iterator also visits what is added while it runs.
+  const reached = new Set([handler]);
+  for (const node of reached) {
+    some(node, (n) => {
+      const target = ts.isIdentifier(n) ? declared.get(n.text) : undefined;
+      if (target) reached.add(target);
+      return false;
+    });
+  }
+  const nodes = [...reached];
+  if (!nodes.some((node) => some(node, readsQuery))) return false;
+
+  // What holds the query, and what validates its argument, each grown until nothing is added.
+  const holders = new Set<string>();
+  const validators = new Set(["safeParse"]);
+  const holds = (node: ts.Node) => some(node, readsQuery) || names(node, holders);
+  const grow = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node) && node.initializer) {
+      const { initializer } = node;
+      const isFunction = ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer);
+      if (isFunction && names(initializer, validators)) {
+        boundNames(node.name).forEach((name) => validators.add(name));
+      } else if (holds(initializer)) boundNames(node.name).forEach((name) => holders.add(name));
+    } else if (ts.isFunctionDeclaration(node) && node.name && node !== handler) {
+      if (names(node, validators)) validators.add(node.name.text);
+      else if (holds(node)) holders.add(node.name.text);
+    } else if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      ts.isIdentifier(node.left) &&
+      holds(node.right)
+    ) {
+      holders.add(node.left.text);
+    }
+    ts.forEachChild(node, grow);
+  };
+  for (let size = -1; size !== holders.size + validators.size; ) {
+    size = holders.size + validators.size;
+    nodes.forEach(grow);
+  }
+
+  return !nodes.some((node) =>
+    some(node, (n) => {
+      if (!ts.isCallExpression(n)) return false;
+      const callee = ts.isPropertyAccessExpression(n.expression) ? n.expression.name : n.expression;
+      if (!ts.isIdentifier(callee)) return false;
+      // The kit's own helper takes the URL and checks every parameter in it.
+      if (callee.text === "parseCollectionQuery") return true;
+      return validators.has(callee.text) && n.arguments.some(holds);
+    })
+  );
 }
 
 /** Checks every directory level for more than one dynamic child. */
@@ -118,6 +265,9 @@ function checkRouteFile(file: string, findings: Finding[]): void {
   const rel = relative(process.cwd(), file);
   const segments = rel.split(sep);
   const isDynamicResource = segments.some((s) => s.startsWith("[") && s.endsWith("]"));
+  const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+  const declared = topLevelDeclarations(tree);
+  const handlers = exportedHandlers(tree, declared);
 
   const add = (
     rule: string,
@@ -156,31 +306,29 @@ function checkRouteFile(file: string, findings: Finding[]): void {
   }
 
   // C5 — ad-hoc error bodies instead of RFC 9457 problem+json.
-  if (/\.json\s*\(\s*\{\s*error\s*:\s*["'`]/.test(source)) {
+  if (sendsAdHocError(tree)) {
     add(
       "C5",
       "E1",
       "error",
-      `Ad-hoc error body \`{ error: "..." }\`. Errors must be application/problem+json ` +
+      `Ad-hoc error body \`{ error: ... }\`. Errors must be application/problem+json ` +
         `with a stable \`code\` (see problem.ts) so clients can branch on the failure.`
     );
   }
 
   // C6 — reading query parameters without schema validation.
-  const readsRawQuery = /searchParams\.get\s*\(/.test(source);
-  const validates = /safeParse\s*\(|parseCollectionQuery\s*\(/.test(source);
-  if (readsRawQuery && !validates) {
+  if ([...handlers.values()].some((node) => node && readsQueryUnvalidated(node, declared))) {
     add(
       "C6",
       "N4",
       "error",
-      `Query parameters read via searchParams.get() with no schema parse. Unknown or ` +
+      `Query parameters read from searchParams with no schema parse. Unknown or ` +
         `misspelled parameters are then silently ignored — \`?catgeory=\` returns the ` +
         `whole collection with a 200.`
     );
   }
 
-  if (exportsMethod(source, "GET")) {
+  if (handlers.has("GET")) {
     // C7 — no explicit cache policy on a read.
     const setsCache =
       /Cache-Control/.test(source) ||
@@ -224,9 +372,7 @@ function checkRouteFile(file: string, findings: Finding[]): void {
   }
 
   // C8 — unsafe methods on a single resource need optimistic concurrency.
-  const unsafeOnResource = ["PUT", "PATCH", "DELETE"].filter((m) =>
-    exportsMethod(source, m)
-  );
+  const unsafeOnResource = ["PUT", "PATCH", "DELETE"].filter((m) => handlers.has(m));
   if (isDynamicResource && unsafeOnResource.length > 0) {
     if (!/If-Match|enforceIfMatch\s*\(/.test(source)) {
       add(
@@ -240,7 +386,7 @@ function checkRouteFile(file: string, findings: Finding[]): void {
   }
 
   // C9 — creates must be replay-safe.
-  if (exportsMethod(source, "POST")) {
+  if (handlers.has("POST")) {
     if (!/Idempotency-Key|withIdempotency\s*\(/.test(source)) {
       add(
         "C9",

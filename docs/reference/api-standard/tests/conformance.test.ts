@@ -1,6 +1,5 @@
 import { spawnSync } from "node:child_process";
 import {
-  copyFileSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -9,7 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { lint, parseExemptions } from "../conformance";
 
@@ -82,6 +81,100 @@ describe("lint", () => {
   });
 });
 
+/** The rules one route file breaks, warnings included. */
+function rulesFor(source: string): string[] {
+  const dir = join(root, "probe");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "route.ts"), source);
+  return lint([root], []).findings.map((f) => f.rule);
+}
+
+// PUT breaks no rule by itself outside a dynamic segment, so only the shape under test shows.
+const put = (body: string) => `export async function PUT(request: Request) { ${body} }\n`;
+
+describe("C5, ad-hoc error bodies", () => {
+  it.each([
+    ["is the first key", 'return Response.json({ error: "x" });'],
+    ["follows another key", 'return Response.json({ success: false, error: "x" }, { status: 400 });'],
+    ["is a variable", "const error = String(request.url); return Response.json({ ok: false, error });"],
+    ["is quoted", "return Response.json({ 'error': String(request.url) });"],
+  ])("reports a body whose error %s", (_label, body) => {
+    expect(rulesFor(put(body))).toEqual(["C5"]);
+  });
+
+  it.each([
+    ["a body with no error", "return Response.json({ success: true });"],
+    ["an error nested in the data", 'return Response.json({ data: { error: "x" } });'],
+    ["an object that is not a response", 'console.log({ error: "x" }); return Response.json({});'],
+    ["a comment", '/* Response.json({ error: "x" }) */ return Response.json({});'],
+  ])("says nothing about %s", (_label, body) => {
+    expect(rulesFor(put(body))).toEqual([]);
+  });
+});
+
+describe("exported handlers", () => {
+  it.each([
+    ["a function", "export async function POST() {}"],
+    ["a const", "export const POST = async () => new Response();"],
+    ["a const wrapped in a call", "export const POST = guard(async () => new Response());"],
+    ["a destructured const", "export const { POST } = handlers;"],
+    ["an alias", "async function handler() {}\nexport { handler as POST };"],
+    ["a re-export", 'export { POST } from "./handler";'],
+  ])("finds one declared as %s", (_label, source) => {
+    expect(rulesFor(source)).toEqual(["C9"]);
+  });
+
+  it.each([
+    ["is not exported", "async function POST() {}"],
+    ["is exported under another name", "async function POST() {}\nexport { POST as handler };"],
+    ["is a type", "type POST = string;\nexport type { POST };"],
+  ])("ignores a POST that %s", (_label, source) => {
+    expect(rulesFor(source)).toEqual([]);
+  });
+});
+
+describe("C6, query parameters with no schema", () => {
+  const url = "new URL(request.url).searchParams";
+
+  it.each([
+    ["get", put(`return Response.json(${url}.get("a"));`)],
+    ["getAll", put(`return Response.json(${url}.getAll("a"));`)],
+    ["fromEntries", put(`return Response.json(Object.fromEntries(${url}));`)],
+    ["another name", put(`const { searchParams: q } = new URL(request.url); return Response.json(q.get("a"));`)],
+    [
+      "a handler that validates only its body",
+      put(`const body = Schema.safeParse(await request.json()); return Response.json([body, ${url}.get("a")]);`),
+    ],
+    [
+      "a handler beside one that validates",
+      put(`return Response.json(${url}.get("a"));`) +
+        `export async function OPTIONS(request: Request) { Schema.safeParse(Object.fromEntries(${url})); }\n`,
+    ],
+    [
+      "a helper",
+      `const read = (request: Request) => ${url}.get("a");\n` + put("return Response.json(read(request));"),
+    ],
+  ])("reports a read through %s", (_label, source) => {
+    expect(rulesFor(source)).toEqual(["C6"]);
+  });
+
+  it.each([
+    ["parsed in place", put(`return Response.json(Schema.safeParse(Object.fromEntries(${url})));`)],
+    [
+      "parsed after an assignment",
+      put(`const { searchParams } = new URL(request.url); const input = [...searchParams.keys()]; return Response.json(Schema.safeParse(input));`),
+    ],
+    [
+      "parsed by a helper",
+      "const parse = (query: URLSearchParams) => Schema.safeParse(Object.fromEntries(query));\n" +
+        put(`return Response.json(parse(${url}));`),
+    ],
+    ["only written", put(`const to = new URL(request.url); to.searchParams.set("a", "b"); return Response.redirect(to);`)],
+  ])("says nothing about a query %s", (_label, source) => {
+    expect(rulesFor(source)).toEqual([]);
+  });
+});
+
 describe("parseExemptions", () => {
   const valid = exemption("src/app/api/upload/route.ts");
 
@@ -102,7 +195,8 @@ describe("parseExemptions", () => {
 });
 
 // Run as CI runs it. A script that never reached `main` would exit 0 having checked nothing.
-describe("the command line", () => {
+// Each test starts node, tsx and TypeScript, which passes 5 seconds on a busy machine.
+describe("the command line", { timeout: 20_000 }, () => {
   const run = (...args: string[]) =>
     spawnSync(
       process.execPath,
@@ -127,12 +221,10 @@ describe("the command line", () => {
 
   it("still runs when the script is reached through a linked directory", () => {
     postRoute("things");
-    const real = join(root, "real");
     const linked = join(root, "linked");
-    mkdirSync(real);
-    copyFileSync("docs/reference/api-standard/conformance.ts", join(real, "conformance.ts"));
+    // The kit itself, not a copy: a copy outside the repository cannot find `typescript`.
     // A junction needs no extra rights on Windows; elsewhere the type is ignored.
-    symlinkSync(real, linked, "junction");
+    symlinkSync(resolve("docs/reference/api-standard"), linked, "junction");
 
     const result = spawnSync(
       process.execPath,
