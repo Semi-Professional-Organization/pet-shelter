@@ -200,11 +200,35 @@ export function TransparencyEditor() {
     [refresh]
   );
 
+  const header = (
+    <AdminPageHeader
+      title="Financial Transparency Editor"
+      description={
+        <>
+          Everything here publishes straight to the public{" "}
+          <a
+            href="/transparency"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-foreground underline"
+          >
+            /transparency
+          </a>{" "}
+          page. Allocation percentages are computed from the expense ledger — you
+          never type a percentage, so the chart cannot disagree with the receipts.
+        </>
+      }
+    />
+  );
+
   if (loading) {
     return (
-      <div className="flex items-center gap-2 p-8 text-sm text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" />
-        Loading transparency ledger...
+      <div className="max-w-5xl space-y-6">
+        {header}
+        <div className="flex items-center gap-2 p-8 text-sm text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" />
+          Loading transparency ledger...
+        </div>
       </div>
     );
   }
@@ -218,24 +242,7 @@ export function TransparencyEditor() {
   return (
     <div className={`max-w-5xl space-y-6`}>
 
-      <AdminPageHeader
-        title="Financial Transparency Editor"
-        description={
-          <>
-            Everything here publishes straight to the public{" "}
-            <a
-              href="/transparency"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-semibold text-foreground underline"
-            >
-              /transparency
-            </a>{" "}
-            page. Allocation percentages are computed from the expense ledger — you
-            never type a percentage, so the chart cannot disagree with the receipts.
-          </>
-        }
-      />
+      {header}
 
       {snapshot && snapshot.source !== "database" && (
         <div className="flex items-start gap-2 rounded-md border border-warning-border bg-warning-surface p-4 text-xs font-semibold text-warning-text">

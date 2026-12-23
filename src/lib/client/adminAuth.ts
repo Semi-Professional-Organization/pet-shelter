@@ -51,7 +51,7 @@ function forgetCachedUser(): void {
  * layout persists across client-side navigation, so its `useAdminAuth` instance kept
  * the signed-out verdict: it blanked the next page and pushed straight back to
  * /admin/login. A new document mounts the layout with the new cookie. /admin then
- * redirects to the first section the member's live role opens.
+ * redirects to a section the member's live role opens.
  *
  * The browser's cached user is what the console falls back on if its first session
  * check fails, so it must describe the new session: `signInStaff` caches the session the

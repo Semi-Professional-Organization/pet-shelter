@@ -117,8 +117,8 @@ function AdminShellFrame({
             {groupAdminSections(navLinks).map((group) => {
               const headingId = `${navId}-${group.label}`;
               return (
-                <SidebarGroup key={group.label} className="py-1">
-                  <SidebarGroupLabel id={headingId}>{group.label}</SidebarGroupLabel>
+                <SidebarGroup key={group.label} className="py-0.5">
+                  <SidebarGroupLabel id={headingId} className="h-6 group-data-[collapsible=icon]:-mt-6">{group.label}</SidebarGroupLabel>
                   <SidebarGroupContent>
                     <SidebarMenu aria-labelledby={headingId}>
                       {group.sections.map((tab) => {
