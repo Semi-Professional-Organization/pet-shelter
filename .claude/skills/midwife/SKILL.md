@@ -46,7 +46,7 @@ the pre-change section of `.claude/templates/gate-checklist.md`. It is a record,
 
 When the requirement tree is still soft, the work is ROUTINE or GRAVE, and the owner is available,
 ask the owner to run the `grill-me` skill (`/grill-me`) before planning. Do not run that interview
-in a session with no human. Use the `socrates` specialist for material ambiguity that needs
+in a session with no human. Use the `socrates-requirements` specialist for material ambiguity that needs
 independent scrutiny, whether or not the owner is available.
 
 Follow local worktree and staging rules in `.claude/templates/triage-rules.md`. Check open PRs for overlapping paths.

@@ -59,7 +59,7 @@ prototype, or read that settles it, and propose that instead of guessing.
 
 - `deepen` rewrites the ask in one pass. This skill resolves the design tree over rounds. Do not
   run both on the same ask without a reason.
-- `socrates` is the independent ambiguity specialist. It can produce a formal packet with no human.
+- `socrates-requirements` is the independent ambiguity specialist. It can produce a formal packet with no human.
   Use it for material ambiguity that needs independent scrutiny, whether or not the owner is
   available. This skill is the owner conversation.
 - When `ambitious` is active, its discovery owns the goal, the money moment, and the stretch

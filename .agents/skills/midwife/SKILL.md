@@ -40,7 +40,7 @@ applicable.
 
 When the requirement tree is still soft, the work is ROUTINE or GRAVE, and the owner is available,
 ask the owner to run the `grill-me` skill before planning. Do not run that interview in a session
-with no human. Use the `socrates` specialist for material ambiguity that needs independent
+with no human. Use the `socrates-requirements` specialist for material ambiguity that needs independent
 scrutiny, whether or not the owner is available.
 
 Use `tasks/README.md` and search only relevant entries. Do not read the whole ledger or run
