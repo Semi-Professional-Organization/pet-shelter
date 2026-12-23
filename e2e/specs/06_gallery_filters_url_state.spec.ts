@@ -24,9 +24,7 @@ test.describe("gallery filters and the address bar", () => {
     // The scroll position and the history length are what a real navigation would have changed.
     expect(await page.evaluate(() => window.scrollY)).toBe(200);
     expect(await page.evaluate(() => window.history.length)).toBe(historyLength);
-    // A request sent late would otherwise be missed: the page is idle only once it has answered.
-    await page.waitForLoadState("networkidle");
-    expect(serverRenders()).toBe(0);
+    expect(await serverRenders()).toBe(0);
   });
 
   test("keeps every character of a search typed without pausing", async ({ page }) => {
@@ -38,8 +36,7 @@ test.describe("gallery filters and the address bar", () => {
 
     await expect(page).toHaveURL(/\/pets\?search=golden\+retriever$/);
     await expect(gallery.searchBox()).toHaveValue("golden retriever");
-    await page.waitForLoadState("networkidle");
-    expect(serverRenders()).toBe(0);
+    expect(await serverRenders()).toBe(0);
   });
 
   test("switches track in the grid and the address bar together", async ({ page }) => {
@@ -90,6 +87,27 @@ test.describe("gallery filters and the address bar", () => {
     await expect(gallery.genderSelect()).toHaveValue("Male");
   });
 
+  test("follows a link clicked straight after typing, and goes back to what was typed", async ({ page }) => {
+    const gallery = new GalleryPage(page);
+    await gallery.goto();
+
+    // Dispatched by hand, for the reason above: the click has to land while a write is waiting.
+    await page.evaluate(() => {
+      const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+      const box = document.querySelector('input[aria-label="Search"]')!;
+      for (const text of ["m", "mi", "milo"]) {
+        setValue.call(box, text);
+        box.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      document.querySelector<HTMLAnchorElement>('header a[href="/donate"]')!.click();
+    });
+
+    await expect(page).toHaveURL(/\/donate$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/pets\?search=milo$/);
+    await expect(gallery.searchBox()).toHaveValue("milo");
+  });
+
   test("filters a shared link in the HTML the server sends", async ({ request }) => {
     const html = await (await request.get("/pets?track=rehabilitation")).text();
     // Markup only. The payload in the scripts carries every animal whatever the filter.
@@ -97,5 +115,19 @@ test.describe("gallery filters and the address bar", () => {
 
     expect(markup).toContain(">Tuah<");
     expect(markup).not.toContain(">Bella<");
+  });
+
+  test.describe("with JavaScript off", () => {
+    test.use({ javaScriptEnabled: false });
+
+    test("shows the animals in the catalogue", async ({ page }) => {
+      await page.goto("/pets");
+      await expect(new GalleryPage(page).card("Bella")).toBeVisible();
+    });
+
+    test("shows the animal on its profile", async ({ page }) => {
+      await page.goto("/pets/pet-001");
+      await expect(page.getByRole("heading", { level: 1, name: /Bella/ })).toBeVisible();
+    });
   });
 });

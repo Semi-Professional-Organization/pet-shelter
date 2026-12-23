@@ -115,6 +115,47 @@ function addressBarQuery(): string {
   return new URLSearchParams(window.location.search).toString();
 }
 
+const WRITE_INTERVAL_MS = 250;
+
+/**
+ * Writes a query to the address bar at once, then at most once per interval, and always lands the
+ * last one, unless the visitor navigates first. WebKit refuses more than 100 history calls in ten
+ * seconds, which replaces the page with an error, and Next makes a second call for each.
+ * ceiling: before mid-2023 WebKit allowed 100 in thirty seconds, which steady typing can still pass.
+ *
+ * On a slow phone, Next can finish rendering an older query after a newer one is written, and put the
+ * older address back for a moment. `ours` tells that from a navigation.
+ */
+function createQueryWriter() {
+  let asked: string | null = null;
+  let ours = new Set<string>();
+  let timer: number | undefined;
+  const address = () => window.location.pathname + window.location.search;
+  const isUnderWay = () => ours.has(address());
+
+  function flush() {
+    window.clearTimeout(timer);
+    timer = undefined;
+    if (!isUnderWay() || asked === addressBarQuery()) return;
+    window.history.replaceState(null, "", window.location.pathname + (asked && `?${asked}`));
+    ours.add(address());
+    timer = window.setTimeout(flush, WRITE_INTERVAL_MS);
+  }
+
+  return {
+    current: () => (isUnderWay() ? asked : null) ?? addressBarQuery(),
+    hasLanded: (query: string) => query === addressBarQuery() && (!isUnderWay() || query === asked),
+    write(query: string) {
+      if (!isUnderWay()) ours = new Set([address()]);
+      asked = query;
+      if (timer === undefined) flush();
+    },
+    flush,
+    /** Whatever the address becomes next is a navigation. */
+    letGo: () => ours.clear(),
+  };
+}
+
 /**
  * The filters kept in the query string: `/pets`, where a filtered view is a link to share.
  *
@@ -127,26 +168,48 @@ function addressBarQuery(): string {
  * Next delivers the new query in a React transition, so for a moment `useSearchParams` is behind
  * the address bar. Reading the search box back from it alone loses characters: React puts a
  * controlled input back to its old value when the event ends, and the next key is added to that.
- * `written` covers the moment. It holds the query just written, is shown at once, and is dropped
- * when the hook has caught up with the address bar, so a later navigation is never hidden by it.
+ * `written` covers the moment, and the wait of `createQueryWriter`. It holds the last query asked for,
+ * is shown at once, and is dropped when the hook has caught up with it, so a later navigation is
+ * never hidden by it.
  */
 export function useUrlPetFilters(): PetFilterState {
   const urlQuery = useSearchParams().toString();
   const [written, setWritten] = useState<string | null>(null);
+  const [writer] = useState(createQueryWriter);
 
   useEffect(() => {
-    // Compared with the address bar rather than with `written`: while typing, the hook also passes
-    // through queries that have already been replaced, and those must not end the wait.
+    // Not compared with `written`: while typing, the hook also passes through queries that have
+    // already been replaced, and those must not end the wait.
+    if (written === null || !writer.hasLanded(urlQuery)) return;
+    writer.letGo();
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (written !== null && urlQuery === addressBarQuery()) setWritten(null);
-  }, [written, urlQuery]);
+    setWritten(null);
+  }, [written, urlQuery, writer]);
+
+  useEffect(() => {
+    // Before the link's own handler, because a write after it would cancel the navigation.
+    // ceiling: only links. A `router.push` started within the interval of a change would be lost.
+    const flushBeforeLink = (event: MouseEvent) => {
+      if (!(event.target instanceof Element && event.target.closest("a[href]"))) return;
+      writer.flush();
+      writer.letGo();
+    };
+    window.addEventListener("click", flushBeforeLink, true);
+    window.addEventListener("popstate", writer.letGo);
+    return () => {
+      window.removeEventListener("click", flushBeforeLink, true);
+      window.removeEventListener("popstate", writer.letGo);
+      writer.letGo();
+      writer.flush();
+    };
+  }, [writer]);
 
   const query = written ?? urlQuery;
   const filters = useMemo(() => readFilters(new URLSearchParams(query)), [query]);
 
   const updateFilters = useCallback((changes: Partial<FilterValues>) => {
-    // From the live address bar, not this render's query, so two changes in one tick both land.
-    const params = new URLSearchParams(window.location.search);
+    // From the writer, not this render's query, so two changes in one tick both land.
+    const params = new URLSearchParams(writer.current());
     // Every parameter the gallery owns is written back resolved, so a value it could not read is
     // not carried into the next link shared. Parameters it does not own, such as `utm_source`, stay.
     const next = resolveFilters({ ...readFilters(params), ...changes });
@@ -157,10 +220,9 @@ export function useUrlPetFilters(): PetFilterState {
     }
 
     const query = params.toString();
-    const { pathname } = window.location;
-    window.history.replaceState(null, "", query ? `${pathname}?${query}` : pathname);
+    writer.write(query);
     setWritten(query);
-  }, []);
+  }, [writer]);
 
   return { filters, updateFilters };
 }

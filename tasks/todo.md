@@ -862,7 +862,7 @@ planned pull requests do not touch the four locale calls.
 
 # Public pet pages, second round: #423, #424, #426, #427, #428, #430 (2026-12-23)
 
-**Branch:** `fix/public-pet-pages-186` · family #186 · **Status: approved by the owner on 2026-12-23. PR 1 is #476; PR 2 is #484, on `fix/gallery-address-bar-430`.**
+**Branch:** `fix/public-pet-pages-186` · family #186 · **Status: approved by the owner on 2026-12-23. PR 1, #476, merged on 2026-12-24 as `1ab744c9`; PR 2 is #484, on `fix/gallery-address-bar-430`.**
 
 Checked at `d4d42e6e` with throwaway tests (deleted), a production build with no database, Chrome and
 Playwright's WebKit 27.2.
@@ -1875,7 +1875,7 @@ page as served.
 
 - **Reviews, 2026-12-23.** One code-review pass and one Diogenes completion review, both in fresh
   contexts at `26c0aa8c`: no Critical, High or Medium; Diogenes accepted with reservations. The Low
-  findings are in `tasks/open/gallery-filters-without-a-round-trip-have-known-limits.md`. After
+  findings were in an open entry that the pull request for #430 settled and deleted. After
   review only the caller list in the architecture contract was corrected; no code changed.
 - **What the change costs.** An open gallery tab no longer fetches the animals again when a filter
   changes, so it can show a status that staff have since changed.

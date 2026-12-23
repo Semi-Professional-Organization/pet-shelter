@@ -84,7 +84,6 @@ export interface TranslationDictionary {
     bulletinsTitle: string;
     availableTitle: string;
     viewAllPets: string;
-    galleryLoading: string;
     howItWorksTitle: string;
     step1Title: string;
     step1Desc: string;
@@ -402,7 +401,6 @@ export const translations: Record<Language, TranslationDictionary> = {
       bulletinsTitle: "Latest Updates",
       availableTitle: "Adoptable Animals",
       viewAllPets: "View All Adoptable Pets",
-      galleryLoading: "Loading rescue animals...",
       howItWorksTitle: "How to Adopt",
       step1Title: "Browse & Submit Application",
       step1Desc: "Browse our dogs and cats online or visit our sanctuary, then submit a short application. We check basic home suitability — landed vs high-rise pet guidelines, safe fencing, and household agreement.",
@@ -721,7 +719,6 @@ export const translations: Record<Language, TranslationDictionary> = {
       bulletinsTitle: "Kemas Kini Terkini",
       availableTitle: "Haiwan Sedia Diadopsi",
       viewAllPets: "Lihat Semua Haiwan Sedia Diadopsi",
-      galleryLoading: "Memuatkan haiwan reskue...",
       howItWorksTitle: "Cara Adopsi",
       step1Title: "Semak & Hantar Permohonan",
       step1Desc: "Lihat profil anjing & kucing reskue kami secara dalam talian atau kunjungi santuari kami. Hantar borang ringkas — kami menyemak kesesuaian asas kediaman anda (pagar selamat, garis panduan bangunan bertingkat, persetujuan isi rumah).",
