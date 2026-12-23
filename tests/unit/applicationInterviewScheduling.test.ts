@@ -9,7 +9,7 @@ vi.mock("@/lib/server/memberStore", async (importOriginal) => ({
 }));
 vi.mock("@/lib/server/applicationRepository", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/server/applicationRepository")>();
-  return { ...actual, atomicUpdateApplicationStatus: vi.fn(actual.atomicUpdateApplicationStatus) };
+  return { ...actual, scheduleApplicationMeeting: vi.fn(actual.scheduleApplicationMeeting) };
 });
 vi.mock("@/lib/email", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/email")>()),
@@ -18,9 +18,9 @@ vi.mock("@/lib/email", async (importOriginal) => ({
 
 import { lookupApplicationStatusAction, scheduleApplicationInterview } from "@/actions/applications";
 import {
-  atomicUpdateApplicationStatus,
   findServerApplicationById,
   insertServerApplication,
+  scheduleApplicationMeeting,
 } from "@/lib/server/applicationRepository";
 import { sendInterviewInvitationEmail } from "@/lib/email";
 
@@ -84,7 +84,12 @@ describe("scheduleApplicationInterview", () => {
     const stored = findServerApplicationById("app-meet-1");
     expect(stored?.status).toBe("UNDER_REVIEW");
     expect(result).toEqual({ success: true, status: "UNDER_REVIEW" });
-    expect(stored?.adminReviewNotes).toContain("Location: Hope for Strays Shelter, Petaling Jaya");
+    expect(stored).toMatchObject({
+      adminReviewNotes: expect.stringContaining("Location: Hope for Strays Shelter, Petaling Jaya"),
+      interviewAt: "2026-11-02T14:00:00.000Z",
+      interviewLocation: MEETING.location,
+      interviewMeetingType: "in_person",
+    });
   });
 
   it("appends the meeting after the review notes already written, which it used to replace", async () => {
@@ -171,10 +176,30 @@ describe("scheduleApplicationInterview", () => {
     expect(findServerApplicationById("app-meet-2")?.status).toBe("APPROVED");
   });
 
+  it.each([
+    ["a time", { interviewTime: "2pm" }],
+    ["a date", { interviewDate: "02/11/2026" }],
+  ])("refuses %s it cannot read, and writes and sends nothing", async (_label, unreadable) => {
+    await insertServerApplication(application("app-meet-8", "SUBMITTED"));
+
+    const result = await scheduleApplicationInterview({ applicationId: "app-meet-8", ...MEETING, ...unreadable });
+
+    expect(result).toEqual({ success: false, error: "Meeting date and time could not be understood." });
+    expect(findServerApplicationById("app-meet-8")).toEqual(application("app-meet-8", "SUBMITTED"));
+    expect(sendInterviewInvitationEmail).not.toHaveBeenCalled();
+  });
+
+  it("answers for an application that does not exist", async () => {
+    const result = await scheduleApplicationInterview({ applicationId: "app-meet-none", ...MEETING });
+
+    expect(result).toEqual({ success: false, error: "Application not found" });
+    expect(sendInterviewInvitationEmail).not.toHaveBeenCalled();
+  });
+
   it("stops at a write the repository refused, before the invitation goes out", async () => {
     await insertServerApplication(application("app-meet-3", "SUBMITTED"));
     const refusal = "Application was modified concurrently; reload and retry";
-    vi.mocked(atomicUpdateApplicationStatus).mockResolvedValueOnce({ success: false, error: refusal });
+    vi.mocked(scheduleApplicationMeeting).mockResolvedValueOnce({ success: false, error: refusal });
 
     const result = await scheduleApplicationInterview({ applicationId: "app-meet-3", ...MEETING });
 
