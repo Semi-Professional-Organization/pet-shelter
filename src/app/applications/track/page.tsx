@@ -17,6 +17,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLanguage } from "@/components/providers/LanguageProvider";
+import type { TranslationKey } from "@/lib/i18n/translations";
 import {
   Search,
   CheckCircle2,
@@ -49,7 +50,7 @@ import {
  */
 const MILESTONE_CARDS: Record<
   ApplicationMilestone,
-  { icon: LucideIcon; titleKey: string; titleFallback: string; subKey: string; subFallback: string }
+  { icon: LucideIcon; titleKey: TranslationKey; titleFallback: string; subKey: TranslationKey; subFallback: string }
 > = {
   RECEIVED: {
     icon: CheckCircle2,
