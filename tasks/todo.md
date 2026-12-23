@@ -1,3 +1,25 @@
+# Audit text, tracking example, home visit spec: batch B of #371 (2026-12-23)
+
+**Branch:** `fix/371-audit-text-and-example` · closes #368 and #301, refs #58. Tier T2, the audit log
+edited by a T3 model. The family's plan is in the stream of `fix/371-application-review`.
+
+- [x] An audit entry's details lose a NUL or half an emoji instead of losing the whole entry
+- [x] The tracking page's example is a reference code, in English and Malay
+- [x] A browser test records a home visit in the dialog and sees the fourth step on the tracking page
+- [ ] The code-review pass
+- [ ] The owner's merge
+
+## Review
+
+- **Verified:** the unit and integration tests were seen failing first. The browser specs 01, 04 and 07
+  ran without a database; the other gates are listed in the pull request.
+- **First run in CI:** `tests/integration/db/auditLog.postgres.test.ts`, and the browser test against
+  PostgreSQL. The schema load into a local throwaway database was refused by the permission check.
+- **Not done, on purpose:** the audit entry's other columns
+  (`tasks/open/a-sign-in-attempt-with-a-nul-in-its-email-leaves-no-audit-entry.md`); the live look for
+  #58, which is the owner's.
+
+
 # Applications are reviewed in the dialog, and fit a phone (2026-12-23)
 
 **Branch:** `feat/applications-review-flow` · part of #419, from the UI overhaul (#422)
