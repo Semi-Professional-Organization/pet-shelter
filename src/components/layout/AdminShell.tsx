@@ -92,7 +92,7 @@ function AdminShellFrame({
   return (
     <>
       <Sidebar collapsible="icon" className="border-sidebar-border">
-        <SidebarHeader className="border-b border-sidebar-border px-3 py-3">
+        <SidebarHeader className="min-h-16 justify-center border-b border-sidebar-border p-3 pr-14 md:min-h-0 md:pr-3 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-0">
           <div className="flex items-center gap-2.5 overflow-hidden">
             <div className="flex size-8 shrink-0 items-center justify-center rounded-mark bg-primary text-primary-foreground">
               <PawPrint className="size-4" aria-hidden="true" />
@@ -142,7 +142,7 @@ function AdminShellFrame({
           </SidebarGroup>
         </SidebarContent>
 
-        <SidebarFooter className="border-t border-sidebar-border p-3">
+        <SidebarFooter className="border-t border-sidebar-border p-3 group-data-[collapsible=icon]:px-0">
           {userName ? (
             <div className="px-1 pb-1 group-data-[collapsible=icon]:hidden">
               <p className="truncate text-sm font-semibold text-sidebar-foreground">

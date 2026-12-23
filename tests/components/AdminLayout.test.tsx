@@ -188,4 +188,52 @@ describe("admin sidebar shell", () => {
       Object.defineProperty(window, "innerWidth", { value: originalWidth, configurable: true });
     }
   });
+
+  it("exposes a visible Close button on the mobile sidebar drawer", async () => {
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { value: 320, configurable: true });
+    try {
+      signedInAs(ROLES.SUPER_ADMIN);
+      const user = userEvent.setup();
+
+      render(
+        <AdminLayout>
+          <p>section</p>
+        </AdminLayout>
+      );
+
+      await user.click(screen.getByRole("button", { name: "Toggle Sidebar" }));
+      const sheet = await screen.findByRole("dialog");
+      expect(sheet.className).not.toContain("[&>button]:hidden");
+      const closeBtn = within(sheet).getByRole("button", { name: "Close" });
+      await user.click(closeBtn);
+
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { value: originalWidth, configurable: true });
+    }
+  });
+
+  it("removes horizontal padding in the collapsed desktop icon rail", () => {
+    signedInAs(ROLES.SUPER_ADMIN);
+
+    const { container } = render(
+      <AdminLayout>
+        <p>section</p>
+      </AdminLayout>
+    );
+
+    const header = container.querySelector('[data-slot="sidebar-header"]');
+    const footer = container.querySelector('[data-slot="sidebar-footer"]');
+    const group = container.querySelector('[data-slot="sidebar-group"]');
+    const menus = container.querySelectorAll('[data-slot="sidebar-menu"]');
+
+    expect(header?.className).toContain("group-data-[collapsible=icon]:px-0");
+    expect(header?.className).toContain("group-data-[collapsible=icon]:items-center");
+    expect(footer?.className).toContain("group-data-[collapsible=icon]:px-0");
+    expect(group?.className).toContain("group-data-[collapsible=icon]:px-0");
+    menus.forEach((menu) => {
+      expect(menu.className).toContain("group-data-[collapsible=icon]:items-center");
+    });
+  });
 });
