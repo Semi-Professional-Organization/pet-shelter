@@ -123,8 +123,8 @@ or read in the source. Only step 2 is built.
 - The memory adapter must refuse production, as the seed fallback does now, and `proxy.ts` may not
   share its memory with the Server Actions.
 - Clear the old `hope_shelter_session` cookie at sign-in and sign-out, or a rollback revives it.
-- Seven unit suites pass only through the outage fallback that decision 1 removes
-  (`tasks/open/seven-unit-suites-are-authorized-by-the-dal-fallback.md`). Fix them first.
+- Eight unit suites passed only through the outage fallback that decision 1 removes. Done first: they
+  now sign in through the harness and are admitted by the member check.
 - Playwright signs in once and reuses the session: the limit is five sign-ins a minute per address.
 - Pin the exact `better-auth` version. 1.7.0 to 1.7.2 had a required column that later 1.7 releases
   dropped, so a minor update can change the tables. Leave its `joins` option off (`schema.prisma` says

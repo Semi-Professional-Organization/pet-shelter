@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ROLES } from "@/lib/security/permissions";
+import { findMemberRow, identityForRole, signInAs, signOut } from "../setup/authSession";
 
 /**
  * No official receipt exists before a coordinator confirms the money.
@@ -21,37 +22,22 @@ import { ROLES } from "@/lib/security/permissions";
  * unreconciled gift.
  */
 
-const currentRole = { value: null as string | null };
-
 /**
- * The seeded staff account for each role.
- *
- * The actions guard through `requirePermission`, which re-reads the member behind
- * the cookie. These ids resolve to the same role and email on every path, so a
- * case means the same thing with or without a database on localhost.
+ * The member lookup the DAL makes on every guarded call, answered with the row of
+ * the identity signed in. Everything else is the real client, which has no database
+ * in this tier, so the ledgers are in-memory.
  */
-const SEEDED: Record<string, { id: string; email: string }> = {
-  [ROLES.SUPER_ADMIN]: { id: "usr-admin-01", email: "admin@hopeforstrays.org" },
-  [ROLES.VOLUNTEER_COORDINATOR]: {
-    id: "usr-coord-01",
-    email: "coordinator@hopeforstrays.org",
-  },
-  [ROLES.STAFF]: { id: "usr-staff-01", email: "staff@hopeforstrays.org" },
-};
-
-vi.mock("@/lib/security/session", () => ({
-  getCurrentSession: vi.fn(async () => {
-    if (currentRole.value === null) return null;
-    const seeded = SEEDED[currentRole.value];
-    return {
-      id: seeded.id,
-      email: seeded.email,
-      name: `Test ${currentRole.value}`,
-      role: currentRole.value,
-      expiresAt: Date.now() + 3_600_000,
-    };
-  }),
+const memberLookup = vi.hoisted(() => ({
+  findUnique: vi.fn((args?: { where?: { id?: string } }) => findMemberRow(args)),
 }));
+
+vi.mock("@/lib/server/prisma", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/server/prisma")>();
+  const prisma = new Proxy(actual.prisma, {
+    get: (target, key) => (key === "user" ? memberLookup : Reflect.get(target, key)),
+  });
+  return { ...actual, prisma, default: prisma };
+});
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 
@@ -84,8 +70,8 @@ async function pledge(overrides: Record<string, unknown> = {}): Promise<string> 
   return result.data!.pledgeRef;
 }
 
-beforeEach(() => {
-  currentRole.value = ROLES.VOLUNTEER_COORDINATOR;
+beforeEach(async () => {
+  await signInAs(ROLES.VOLUNTEER_COORDINATOR);
 });
 
 describe("the receipt series is untouched until reconciliation", () => {
@@ -300,15 +286,15 @@ describe("the LHDN export cannot see an unreconciled gift", () => {
     const ref = await pledge();
     await pledge({ donorEmail: "still.pending@example.com" });
 
-    currentRole.value = ROLES.SUPER_ADMIN;
+    await signInAs(ROLES.SUPER_ADMIN);
     const before = await fetchDonationReceiptsAction();
     expect(before.success).toBe(true);
     expect(before.data).toHaveLength(0);
 
-    currentRole.value = ROLES.VOLUNTEER_COORDINATOR;
+    await signInAs(ROLES.VOLUNTEER_COORDINATOR);
     const settled = await reconcileDonationPledgeAction(ref);
 
-    currentRole.value = ROLES.SUPER_ADMIN;
+    await signInAs(ROLES.SUPER_ADMIN);
     const after = await fetchDonationReceiptsAction();
     expect(after.data).toHaveLength(1);
     expect(after.data![0].receiptNumber).toBe(settled.receiptNumber);
@@ -345,7 +331,9 @@ describe("the audit trail says what actually happened", () => {
     expect(received?.entity).toBe("Donation");
     expect(received?.entityId).toBe(settled.receiptNumber);
     expect((received?.details as Record<string, unknown>).pledgeRef).toBe(ref);
-    expect(received?.actorEmail).toBe("coordinator@hopeforstrays.org");
+    expect(received?.actorEmail).toBe(
+      identityForRole(ROLES.VOLUNTEER_COORDINATOR).email
+    );
   });
 
   it("keeps a stale client's NRIC off the acknowledgement and out of the audit log", async () => {
@@ -377,7 +365,7 @@ describe("the reconciliation boundary is guarded", () => {
 
     const ref = await pledge();
 
-    currentRole.value = ROLES.STAFF;
+    await signInAs(ROLES.STAFF);
     const queue = await listPendingDonationPledgesAction();
     const attempt = await reconcileDonationPledgeAction(ref);
 
@@ -392,7 +380,7 @@ describe("the reconciliation boundary is guarded", () => {
 
     const ref = await pledge();
 
-    currentRole.value = null;
+    await signOut();
     const attempt = await reconcileDonationPledgeAction(ref);
 
     expect(attempt.success).toBe(false);
