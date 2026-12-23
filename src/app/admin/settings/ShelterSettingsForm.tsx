@@ -312,15 +312,15 @@ export function ShelterSettingsForm({
         </div>
       )}
 
-      {savedSuccess && (
-        <div
-          role="status"
-          className="tone-soft tone-success flex items-center gap-2 rounded-md border p-4 text-xs font-semibold animate-in"
-        >
-          <CheckCircle2 className="size-4 shrink-0" />
-          <span>Shelter settings and service parameters updated successfully! Changes are active immediately.</span>
-        </div>
-      )}
+      {/* Always mounted: a screen reader announces text put into a live region it already knows. */}
+      <div role="status" className={savedSuccess ? undefined : "sr-only"}>
+        {savedSuccess && (
+          <div className="tone-soft tone-success flex items-center gap-2 rounded-md border p-4 text-xs font-semibold animate-in">
+            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+            <span>Shelter settings and service parameters updated successfully! Changes are active immediately.</span>
+          </div>
+        )}
+      </div>
 
       {/* Tabs Navigation */}
       <div className="flex gap-2 overflow-x-auto border-b border-border text-sm font-semibold sm:gap-6">
