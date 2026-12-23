@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { inspect } from "node:util";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { loginAction, requestAccessAction, logoutAction, getCurrentUserAction } from "@/actions/auth";
 import { getStaffAuth, STAFF_SESSION_COOKIE_NAME } from "@/lib/server/auth";
@@ -369,7 +370,8 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
       expect(update).not.toHaveBeenCalled();
       // The failure is logged, without the text that can quote a row.
       expect(log).toHaveBeenCalled();
-      expect(JSON.stringify(log.mock.calls)).not.toContain(ADMIN.email);
+      // `inspect`, as the console prints it: `JSON.stringify` drops an Error's message.
+      expect(inspect(log.mock.calls, { depth: 10 })).not.toContain(ADMIN.email);
 
       // Only the outage refused it.
       outage.mockRestore();
