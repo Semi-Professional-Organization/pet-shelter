@@ -7,6 +7,8 @@ describe("cn custom Tailwind theme token merging", () => {
     expect(cn("rounded-sm", "rounded-card")).toBe("rounded-card");
     expect(cn("rounded-control", "rounded-md")).toBe("rounded-md");
     expect(cn("rounded-mark", "rounded-dialog")).toBe("rounded-dialog");
+    expect(cn("rounded-t-card", "rounded-t-sm")).toBe("rounded-t-sm");
+    expect(cn("rounded-tl-card", "rounded-tl-md")).toBe("rounded-tl-md");
   });
 
   it("deduplicates custom font-size tokens against built-in steps", () => {

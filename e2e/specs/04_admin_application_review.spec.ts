@@ -35,6 +35,20 @@ test.describe("admin application review", () => {
     await expect(dialog.getByText(/internal review notes/i)).toBeVisible();
   });
 
+  test("fits the questionnaire to a phone, with only its tabs scrolling", async ({ adminPage }) => {
+    await adminPage.setViewportSize({ width: 390, height: 844 });
+    const applications = new AdminApplicationsPage(adminPage);
+    await applications.goto();
+    await applications.row(APPLICANT).first().getByTitle(/view full questionnaire/i).click();
+
+    const dialog = applications.dialog();
+    await expect(dialog.getByRole("button", { name: /home visit/i })).toBeAttached();
+    // Polled, because the dialog is still opening when its controls are first attached.
+    await expect
+      .poll(() => dialog.evaluate((element) => element.scrollWidth - element.clientWidth))
+      .toBe(0);
+  });
+
   test("offers every state the machine allows, as pressable controls", async ({ adminPage }) => {
     const applications = new AdminApplicationsPage(adminPage);
     await applications.goto();

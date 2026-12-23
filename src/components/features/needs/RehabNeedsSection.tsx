@@ -265,7 +265,7 @@ export function RehabNeedsSection({
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={
-                        isMs ? `Cari ${item.name} di Shopee` : `Search ${item.name} on Shopee`
+                        isMs ? `Cari ${item.nameMs} di Shopee` : `Search ${item.name} on Shopee`
                       }
                       className={buttonVariants({ variant: "outline", size: "icon-sm" })}
                     >
