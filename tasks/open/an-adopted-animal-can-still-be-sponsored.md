@@ -11,8 +11,8 @@ foster-only animals still may. It waits for pull request 354, which rewrites the
 profile. The server check and the profile's buttons must change together: checkout shows a payment QR
 code before the server answers, so a refusal alone would reach a supporter who may have paid.
 
-The profile offers sponsorship in three places: "Sponsor Care", the link to the donation page and
-"Other Giving Options" on the Support tab.
+The profile offers sponsorship in four places: "Sponsor Care", "Sponsor anyway" once the care is fully
+funded, and on the Support tab the link to the donation page and "Other Giving Options".
 
 **Settles when:** the profile offers no sponsorship for an adopted animal, checkout refuses one, and a
 test covers each.

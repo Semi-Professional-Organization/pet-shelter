@@ -65,7 +65,8 @@ exact id only, on purpose: staff may edit an archived animal. `getPublicPets` is
       `contributionEmailLifecycle`, `sponsorshipActionWriteFailureCopy`. New #425 cases go in after the
       "before" run and existing cases are not touched.
 - [x] Delete both `tasks/open/` entries, correct the comments that name them, write the decision entry.
-- [ ] Gates, PR, review, close-out.
+- [x] Gates, PR #492, first review pass.
+- [ ] The owner's answer on the Medium finding, then the owner's merge.
 
 **Only in CI:** `tests/integration/db/applications.postgres.test.ts` and `pets.postgres.test.ts`. No
 repository function changes what it returns, so no database test needs editing.
@@ -124,6 +125,25 @@ rounds, stop and ask.
    button must go in the same change, and #354 rewrites those lines.
 4. **Does #207's sponsorship caller wait for #354?** Recommended: no. It is one call with no conflict,
    and #207 cannot close without it.
+
+## Review
+
+- **Verified:** typecheck, lint, docs, layer check and the production build. Component tier 571 of 571.
+  Guard tests unedited: 63 integration and 8 unit cases before, 67 (4 new) and 8 after. The full local
+  unit and integration runs failed, nearly all on timeouts, on a machine shared with other sessions;
+  every failed file passed on a rerun with fewer workers. CI passed in full, Postgres and Playwright
+  included. Vercel's preview was rate limited. Not looked at in a browser.
+- **Size:** 166 product lines added in 11 files, against a plan of about 90 in 9.
+- **Reviews:** a code-review pass at `high` and Diogenes, both in fresh contexts on `b7bff3e5`. Both
+  found the same Medium and nothing higher. The profile and the match quiz read a browser copy of the
+  animals, seeded from `pets.json`, so for the eight live animals whose ids match it a tag staff set
+  never arrives, and both still offer adoption. The server refuses, after the visitor has filled in the
+  form. The fault is older than this change; `fix/pet-edit-faults` (#307, `40e77b71`) removes the browser
+  copy. Not repeated here. When both land, the store double in
+  `fosterOnlyIsNotOfferedForAdoption.test.tsx` must become the quiz's `pets` prop.
+- **Eight Lows:** four were wrong records and are corrected. The rest are in
+  `tasks/open/the-profile-speaks-of-adoption-for-a-foster-only-pet.md`.
+- **Not done, on purpose:** refusing sponsorship for an adopted animal waits for #354.
 
 ---
 
