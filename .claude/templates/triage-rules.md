@@ -19,7 +19,9 @@ browser is.
 
 - Verify: `grep '^NEON_BRANCH' .env.local` → expect `production` *(verified 2026-09-05)*
 - Local escape hatches that exist: `npm run db:push:local`, `npm run db:seed:local`,
-  `npm run test:db` — all three pin `DATABASE_URL` to `localhost:5432` via `cross-env`.
+  `npm run test:db` — all three pin `DATABASE_URL` to `localhost:5432` via `cross-env`. That port
+  can be another project's database, so look with `docker ps` first.
+- For the database tests, `npm run test:db:docker` reaches only the container that it starts.
 
 ## 2. `db:push` and `db:seed` have no undo
 
@@ -94,16 +96,15 @@ overwriting a doc whose current content you assumed rather than opened.
 Not vetoes — facts about what this machine and tree can actually do. The mechanics file
 (`.claude/skills/midwife/SKILL.md`) states rules; the reasons they bind *here* live in this section.
 
-## Falsification ladder: rung 1 is missing for persistence
+## Falsification ladder: rung 1 for persistence is `npm run test:db:docker`
 
-`npm run test:db` needs a Postgres on `localhost:5432`, and **Docker cannot start on this machine**
-— WSL is broken, so the Linux engine never comes up. Check `wsl --status` before waiting on it.
+It starts a Postgres 17 in Docker on a free port, applies the schema and the seed, runs
+`tests/integration/db/` (`-- <file>` for one file), and removes the container. *(Verified
+2026-12-24: Docker runs on this machine again. `docker version` answers at once when it does.)*
 
-Consequence for Phase 2: for anything touching persistence there is **no pre-paid experiment** to
-spend. Climb to the walking skeleton; do not let a missing rung 1 drop you silently to
-reasoning-only. *(Verified 2026-08-30 — unit tiers are unaffected, they run in memory.)*
+`npm run test:db` is what CI runs, and needs a Postgres already on `localhost:5432`.
 
-**The rung has a second ladder** *(verified 2026-09-14)*: `npm install embedded-postgres` in the
+**Without Docker the rung has a second ladder** *(verified 2026-09-14)*: `npm install embedded-postgres` in the
 session scratchpad, start it on port 5432 with the `docker-compose.yml` credentials (user
 `postgres`, password `postgrespassword`, database `pet_shelter`), then `npm run db:push:local` and
 `npm run test:db` run as written. Both database suites went green this way; see

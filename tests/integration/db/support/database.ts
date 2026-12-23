@@ -25,9 +25,9 @@ export function requireDatabaseUrl(): string {
         "Without it the donation ledger silently uses its in-memory branch, so these",
         "assertions would pass without touching Postgres at all.",
         "",
-        "  npm run db:up",
-        "  npm run db:push:local && npm run db:seed:local",
-        "  npm run test:db",
+        "Run the tier against a throwaway database in Docker:",
+        "",
+        "  npm run test:db:docker",
       ].join("\n")
     );
   }
@@ -81,10 +81,10 @@ export function assertProbeTargetIsLocal(url: string): void {
     [
       `Refusing to run the destructive Tier-3b probes against a non-local database (host: ${hostname}).`,
       "",
-      "These suites delete and insert receipt rows. Run them against the local",
-      "container instead:",
+      "These suites delete and insert receipt rows. Run them against a throwaway",
+      "database in Docker instead:",
       "",
-      "  npm run db:up && npm run test:db",
+      "  npm run test:db:docker",
       "",
       "If this host really is a disposable database, set ALLOW_REMOTE_DB_TESTS=true.",
     ].join("\n")
@@ -189,10 +189,9 @@ export async function assertDatabaseReachable(): Promise<void> {
       [
         `Could not reach PostgreSQL at ${process.env.DATABASE_URL}`,
         "",
-        "Start the local database and apply the schema:",
+        "Run the tier against a throwaway database in Docker, which needs no other setup:",
         "",
-        "  npm run db:up",
-        "  npm run db:push:local && npm run db:seed:local",
+        "  npm run test:db:docker",
         "",
         `Original error: ${err instanceof Error ? err.message : String(err)}`,
       ].join("\n")

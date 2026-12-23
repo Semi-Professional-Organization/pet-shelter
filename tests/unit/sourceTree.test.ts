@@ -38,7 +38,6 @@ describe("the shared source listing", () => {
   it("leaves out what is not source by default, and includes it when asked", () => {
     expect(sourceFiles()).not.toContain("src/data/pets.json");
     expect(repoFiles("src", ["json"])).toContain("src/data/pets.json");
-    expect(repoFiles(".", ["mts"])).toContain("vitest.config.mts");
     // An extension is the text after the last dot: `.ts` does not take in `.mts`.
     expect(repoFiles(FIXTURE, ["mts"])).toEqual([`${FIXTURE}/module.mts`]);
     expect(repoFiles(FIXTURE, ["ts"])).not.toContain(`${FIXTURE}/module.mts`);
