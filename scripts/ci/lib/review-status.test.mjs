@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { parseRoster, parseAgentIds } from "../../ops/agents-list.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { check, post, waive, selectStatus } from "../../ops/review-status.mjs";
+import { check, post, run, waive, selectStatus } from "../../ops/review-status.mjs";
 
 test("a late older pass cannot hide a higher pass on the same PR", () => {
 	const older = { description: "PR #7, pass 2, read abc, no open blockers", state: "success" };
@@ -210,4 +210,18 @@ test("CR-only lines count in every code category", t => {
 	const head = commit({ "src/a.js": text, "scripts/a.js": text, "tests/a.js": text, ".agents/a.md": text });
 	const { addedByKind } = measure(numstat(cwd, base, head).files);
 	for (const kind of ["product", "tooling", "test", "harness"]) assert.equal(addedByKind[kind], 401);
+});
+
+test("waiver fetches missing commits from the named target remote", t => {
+	const upstream = repository(t);
+	const base = upstream.commit({ "README.md": "initial" });
+	const head = upstream.commit({ "check.js": "1" });
+	const local = repository(t);
+	local.git("remote", "add", "upstream", upstream.cwd);
+	// Test double for GitHub. All Git operations use isolated local repositories.
+	const statuses = [];
+	const api = { pull: () => ({ head, base }), statuses: () => statuses, post: (_, status) => statuses.unshift(status) };
+	const result = run(["waive", "7", "--reason", "offline", "--open", "0", "--fetch-from", "upstream"], { api, repository: local.cwd });
+	assert.equal(result.exitCode, 0);
+	assert.equal(statuses.length, 1);
 });

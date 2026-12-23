@@ -20,7 +20,7 @@
  *     or a finding disposition. If a pass still covers the head and its status is missing or stale,
  *     post with the same --read, the same N and the current K.
  *     `--sha` is the old name of `--read`.
- *   node scripts/ops/review-status.mjs waive <pr> --reason <text> --open <K>
+ *   node scripts/ops/review-status.mjs waive <pr> --reason <text> --open <K> [--fetch-from <remote>]
  *     Posts `success` ("PR #<pr>, waived by owner: fork <sha>, <reason>") on the current head. Only the owner runs it:
  *     for "no independent pass ran" (point 2), never to clear known blockers. A later push
  *     needs a new waive or a post.
@@ -325,11 +325,11 @@ export function post(
 	};
 }
 
-export function waive(number, { reason, open }, { api, repository = process.cwd() }) {
+export function waive(number, { reason, open }, { api, repository = process.cwd(), fetchFrom = "origin" }) {
 	if (open !== 0) throw new Error("Reconcile all blockers across PR heads and supply --open 0 only when none remain.");
 	const { head, base } = api.pull(number);
 	if (!head || !base) throw new Error("Missing PR head or base.");
-	ensureCommits(repository, [head, base], "origin");
+	ensureCommits(repository, [head, base], fetchFrom);
 	const [fork, other] = mergeBases(repository, base, head);
 	if (!fork || other) throw new Error("Cannot establish a single merge base for waiver.");
 	const description = fits(`${prefix(number)}${WAIVER_PREFIX}fork ${fork}, ${reason}`);
@@ -356,14 +356,14 @@ const USAGE = [
 	"      See point 9 of .github/the-code-review-pass.md for counting K and reconciling the status after a push or finding disposition.",
 	"      --sha is the old name of --read.",
 	"      Before posting, it refuses if it sees a higher pass status for this pull request on the head.",
-	"  review-status.mjs waive <pr> --reason <text> --open <K>   (only the owner runs it; a later push needs a new waive or a post)",
+	"  review-status.mjs waive <pr> --reason <text> --open <K> [--fetch-from <remote>]   (only the owner runs it; a later push needs a new waive or a post)",
 	"  review-status.mjs check <pr> [--head <sha>] [--base <sha>] [--fetch-from <remote>]",
 	"      Reads the status of the head for this pull request only (\"PR #<pr>, ...\").",
 ].join("\n");
 
 const COMMANDS = {
 	post: ["--fork", "--read", "--sha", "--pass", "--open", "--fetch-from"],
-	waive: ["--reason", "--open"],
+	waive: ["--reason", "--open", "--fetch-from"],
 	check: ["--head", "--base", "--fetch-from"],
 };
 
@@ -421,7 +421,7 @@ export function run(argv, { api, repository = process.cwd() } = {}) {
 	if (command === "post")
 		return post(number, options, { api, repository, fetchFrom: options.fetchFrom });
 	if (command === "waive")
-		return waive(number, { reason: options.reason.trim(), open: options.open }, { api, repository });
+		return waive(number, { reason: options.reason.trim(), open: options.open }, { api, repository, fetchFrom: options.fetchFrom });
 	return check(number, {
 		api,
 		repository,

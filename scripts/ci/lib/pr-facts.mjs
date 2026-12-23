@@ -2,8 +2,7 @@
  * What the repository knows about the diff of a pull request, with no body reading and no GitHub
  * calls: which files count as code, how a diff is measured, the size, type and tier labels, and
  * the comparison that tells whether code changed since a reviewed commit (point 5 of
- * `.github/the-code-review-pass.md`). CI runs scripts that import this file
- * from the base commit, so it imports only Node built-ins.
+ * `.github/the-code-review-pass.md`). CI tests the module from its checkout.
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";

@@ -68,11 +68,7 @@ what each returned — announcing "done" without them is not a close.
    rewrite the file — it holds other sessions' streams below yours, and a full-file write deletes
    them. Record what was deliberately *not* done and why: the omissions are the part nobody can
    reconstruct from the code.
-6. **Run the independent code-review pass** when required by `AGENTS.md`. Follow
-   [the shared policy](.github/the-code-review-pass.md) for coverage after fixes, severity,
-   evidence, stopping, escalation and merge checks. State the scope and completion criteria
-   in the PR body. Give each heuristic a `ceiling:` comment explaining its limits.
-7. **Merge-check against current `origin/main`, then commit and push.** `git fetch origin
+6. **Commit, merge-check against current `origin/main`, then push.** `git fetch origin
    main`, then `git merge-tree --write-tree --name-only HEAD origin/main` — a dry run that
    touches no ref and no working tree. A conflicted PR gets no CI run at all, so resolve before
    opening one. **A clean result is not the end of the check:** git detects conflicts per *path*,
@@ -82,6 +78,10 @@ what each returned — announcing "done" without them is not a close.
    re-running step 1** — the generated client is untracked, so a schema change arrives without its
    types and `typecheck` fails in files you never opened. Messages checked with
    `node scripts/commit-msg.mjs`.
+7. **Run the independent code-review pass** when required by `AGENTS.md`. Follow
+   [the shared policy](.github/the-code-review-pass.md) for coverage after fixes, severity,
+   evidence, stopping, escalation and merge checks. State the scope and completion criteria
+   in the PR body. Give each heuristic a `ceiling:` comment explaining its limits.
 8. **Say plainly whether the session can be closed**, what remains open, and the single next
    command if there is one.
 
