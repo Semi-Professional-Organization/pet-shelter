@@ -17,7 +17,7 @@ import { genderLabelArgs } from "@/lib/presentation/petLabels";
 import { AGE_BANDS } from "@/lib/domain/petAge";
 import { matchesPetSearch } from "@/lib/domain/petSearch";
 import { insertServerPet } from "@/lib/server/petRepository";
-import { getPublicPets, getPetById } from "@/actions/pets";
+import { getPets, getPublicPets, getPetById } from "@/actions/pets";
 import { TEST_ADMIN_ACTOR } from "../../setup/authSession";
 import { Pet, PetStatus } from "@/types/pet";
 
@@ -358,62 +358,31 @@ describe("matchesPetSearch", () => {
 // admin session in the jar these would keep passing if either read grew an authorization gate,
 // which is the one thing they exist to notice. They run as a stranger.
 describe("public catalogue reads", () => {
-  it("matches a search with surrounding whitespace, as the gallery does", async () => {
-    // The server and the gallery once carried separate copies of the search rule, and they drifted:
-    // the client trimmed, the server did not, so `" Luna"` found Luna in the gallery and nothing
-    // here. Both now call `matchesPetSearch`; this pins the action end of that.
+  /**
+   * A server action is a public endpoint, and its declared parameters do not bind a caller who
+   * builds the request by hand. These arguments are what the filter it once took would have thrown
+   * on (`{ search: 123 }`) or emptied the list over (`{ species: "Dog" }`).
+   */
+  it.each([
+    [{ search: 123 }],
+    [{ species: "Dog" }],
+    [{ gender: "Male", status: "Pending", isArchived: true }],
+    [null],
+    ["archived"],
+  ])("ignores a crafted argument, %j, and still leaves archived animals out", async (argument) => {
+    await insertServerPet(makeCatalogPet({ id: "pet-catalog-on-show" }), TEST_ADMIN_ACTOR);
     await insertServerPet(
-      makeCatalogPet({ id: "pet-catalog-search-trim", name: "Kopitiam" }),
+      makeCatalogPet({ id: "pet-catalog-archived", gender: "Male", isArchived: true }),
       TEST_ADMIN_ACTOR
     );
+    const everyone = await getPublicPets();
+    expect(everyone.map((p) => p.id)).toContain("pet-catalog-on-show");
+    expect(everyone.map((p) => p.id)).not.toContain("pet-catalog-archived");
 
-    const results = await getPublicPets({ search: "  kopitiam  " });
-
-    expect(results.some((p) => p.id === "pet-catalog-search-trim")).toBe(true);
-  });
-
-  it("filters by gender", async () => {
-    await insertServerPet(
-      makeCatalogPet({ id: "pet-catalog-gender-f", name: "Comel", gender: "Female" }),
-      TEST_ADMIN_ACTOR
-    );
-    await insertServerPet(
-      makeCatalogPet({ id: "pet-catalog-gender-m", name: "Bujang", gender: "Male" }),
-      TEST_ADMIN_ACTOR
-    );
-
-    const females = await getPublicPets({ gender: "Female" });
-    const males = await getPublicPets({ gender: "Male" });
-
-    expect(females.some((p) => p.id === "pet-catalog-gender-f")).toBe(true);
-    expect(females.some((p) => p.id === "pet-catalog-gender-m")).toBe(false);
-    expect(males.some((p) => p.id === "pet-catalog-gender-m")).toBe(true);
-    expect(females.every((p) => p.gender === "Female")).toBe(true);
-  });
-
-  it("treats an absent gender filter as no filter", async () => {
-    await insertServerPet(
-      makeCatalogPet({ id: "pet-catalog-gender-any", gender: "Male" }),
-      TEST_ADMIN_ACTOR
-    );
-
-    const all = await getPublicPets();
-
-    expect(all.some((p) => p.id === "pet-catalog-gender-any")).toBe(true);
-  });
-
-  it("does not let the gender filter resurrect an archived animal", async () => {
-    // The archive check has to precede every other predicate. The sibling assertions for
-    // species/status/search live in tests/integration/softDeleteFiltering.test.ts, against a
-    // persisted row; gender is the new predicate, so it gets the same treatment here.
-    await insertServerPet(
-      makeCatalogPet({ id: "pet-catalog-archived-f", gender: "Female", isArchived: true }),
-      TEST_ADMIN_ACTOR
-    );
-
-    expect(await getPublicPets({ gender: "Female" })).not.toContainEqual(
-      expect.objectContaining({ id: "pet-catalog-archived-f" })
-    );
+    for (const action of [getPublicPets, getPets]) {
+      const untyped = action as unknown as (argument: unknown) => Promise<Pet[]>;
+      expect(await untyped(argument)).toEqual(everyone);
+    }
   });
 });
 

@@ -19,6 +19,7 @@ import {
   buildPetPersistencePayload,
   type DbPetRecord,
 } from "@/lib/server/petMappers";
+import { matchesStatusFilter } from "@/lib/presentation/petStatusPresentation";
 import { insertServerPet } from "@/lib/server/petRepository";
 import { getPublicPets, createPet, updatePet } from "@/actions/pets";
 import { ROLES } from "@/lib/security/permissions";
@@ -483,8 +484,9 @@ describe("Rehabilitation Status Lifecycle & Persistence", () => {
     it("should surface a rehabilitating pet under either status spelling", async () => {
       await insertServerPet(makeRehabPet({ id: "pet-rehab-filter-01" }), TEST_ADMIN_ACTOR);
 
-      const canonical = await getPublicPets({ status: CANONICAL_REHAB });
-      const alias = await getPublicPets({ status: ALIAS_REHAB });
+      const pets = await getPublicPets();
+      const canonical = pets.filter((p) => matchesStatusFilter(p.status, CANONICAL_REHAB));
+      const alias = pets.filter((p) => matchesStatusFilter(p.status, ALIAS_REHAB));
 
       expect(canonical.some((p) => p.id === "pet-rehab-filter-01")).toBe(true);
       expect(alias.some((p) => p.id === "pet-rehab-filter-01")).toBe(true);
@@ -494,7 +496,7 @@ describe("Rehabilitation Status Lifecycle & Persistence", () => {
     it("should exclude rehabilitating pets from the Available listing", async () => {
       await insertServerPet(makeRehabPet({ id: "pet-rehab-filter-02" }), TEST_ADMIN_ACTOR);
 
-      const available = await getPublicPets({ status: "Available" });
+      const available = (await getPublicPets()).filter((p) => matchesStatusFilter(p.status, "Available"));
       expect(available.some((p) => p.id === "pet-rehab-filter-02")).toBe(false);
       expect(available.every((p) => normalizePetStatus(p.status) === "Available")).toBe(true);
     });
@@ -502,7 +504,7 @@ describe("Rehabilitation Status Lifecycle & Persistence", () => {
     it("should retain rehabilitation progress on pets returned by the catalog", async () => {
       await insertServerPet(makeRehabPet({ id: "pet-rehab-filter-03" }), TEST_ADMIN_ACTOR);
 
-      const results = await getPublicPets({ status: CANONICAL_REHAB });
+      const results = await getPublicPets();
       const tuah = results.find((p) => p.id === "pet-rehab-filter-03");
       expect(tuah).toBeDefined();
       expect(tuah?.rehabProgressPercent).toBe(45);
