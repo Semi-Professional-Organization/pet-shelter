@@ -96,7 +96,45 @@ the previous deployment. A build that cannot reach it at all still succeeds.
   `generateStaticParams` in the same file, not those lines.
 - #473 and #354 edit `pets/page.tsx`; we correct one comment there. #354 also edits `pets/[id]/page.tsx`.
 
+## Review
+
+One counted code-review pass at `07d88415`: no Critical, High or Medium, six Low. Diogenes: accept with
+reservations. The documents and ledger text they found false are corrected; the code Lows are in
+`tasks/open/loose-ends-from-the-outage-fallback-review.md`, because a Low-only code push would need
+another pass.
+
+**Not done, on purpose:**
+
+- The visitor's browser still prefers its own copy of an animal it knows, even with the database up, so
+  the demo ids can show demo text on a correct page. That is
+  `tasks/open/the-browser-pet-store-skips-a-database-only-pet.md`, a different cause.
+- An approval does not discard the animal's saved profile: older than this work,
+  `tasks/open/an-adopted-pets-saved-profile-can-still-say-available.md`.
+- The error screen was looked at in a browser in English only. The Malay is covered by the component
+  test, uses the site's own word for adoption, and still needs a reader.
+- The local unit and integration runs were not clean on this shared machine (timeouts at full load), and
+  the component run did not finish. CI ran all three clean.
+
 ---
+
+# One home for the home page's standards, and no unread keys: #122 (2026-12-23)
+
+**Branch:** `fix/unused-copy-keys-122` · third of three pull requests for #187
+
+- [x] `tests/unit/translationKeysHaveReaders.test.ts`, seen failing with 92 unread keys.
+- [x] `HomeStandardsSection` reads its eight keys. The dictionary took the page's Malay, so the section's
+      HTML is identical before and after in both languages (compared with a throwaway test).
+- [x] The other 84 keys deleted from the type and both languages: 370 keys become 286.
+- [x] Two tests that read deleted keys now read live ones or name the label.
+
+**Not done, on purpose:** thirteen places repeat a live key word for word, and three phrases have different
+Malay in place and in the dictionary. The first group needs a look at each, the second a person's choice.
+Both are listed in `tasks/open/home-page-copy-is-duplicated-outside-the-dictionary.md`, so #122 stays open.
+
+**Review:** two counted passes, the second after a merge of main. The first had six Low findings. Five were ledger wording and are fixed; the sixth, and the second pass's only one, are in
+`tasks/open/loose-ends-from-the-translation-and-pet-age-reviews.md`. All gates pass. One unrelated unit
+file timed out in the full run and passed alone.
+
 # Malay pet ages, and where the language choice lives: #49, #123 (2026-12-23)
 
 **Branch:** `fix/malay-pet-ages-49` · second of three pull requests for #187; the plan is in the
