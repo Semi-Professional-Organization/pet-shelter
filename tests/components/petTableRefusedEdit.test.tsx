@@ -33,6 +33,8 @@ const savedByB: Pet = { ...opened, description: "Typed by the other admin.", upd
 const editButton = () => screen.getByRole("button", { name: /^edit$/i });
 const dialog = () => screen.getByRole("dialog");
 const saveButton = () => within(dialog()).getByRole("button", { name: /update pet profile/i });
+/** The fields and buttons, which the browser refuses to type in, click or drop on while `inert`. */
+const form = () => dialog().querySelector("form")!;
 const description = () => within(dialog()).getByLabelText(/short card summary/i);
 
 beforeEach(() => {
@@ -54,6 +56,7 @@ describe("an edit refused because another admin saved first", () => {
 
     expect(await within(dialog()).findByRole("alert")).toHaveTextContent(CHANGED);
     expect(description()).toHaveValue("Typed by this admin.");
+    expect(form()).not.toHaveAttribute("inert");
 
     await user.click(within(dialog()).getByRole("button", { name: /cancel/i }));
     await user.click(editButton());
@@ -62,16 +65,18 @@ describe("an edit refused because another admin saved first", () => {
     expect(within(dialog()).queryByRole("alert")).toBeNull();
   });
 
-  it("closes the form once the edit is stored, and not before", async () => {
+  // What is typed after Save was never sent, and closes with the form.
+  it("locks the form while it saves, and closes it once the edit is stored", async () => {
     let answer!: (value: PetWriteResult) => void;
     vi.mocked(updatePet).mockReturnValue(new Promise((resolve) => (answer = resolve)));
     renderWithLanguage(<PetDataTable initialPets={[opened]} canEmailSponsors={false} />);
     const user = setupUser();
 
     await user.click(editButton());
+    expect(form()).not.toHaveAttribute("inert");
     await user.click(saveButton());
     await waitFor(() => expect(updatePet).toHaveBeenCalledTimes(1));
-    expect(dialog()).toBeInTheDocument();
+    expect(form()).toHaveAttribute("inert");
 
     await act(async () => answer({ success: true, data: savedByB }));
 

@@ -39,8 +39,8 @@ offering no email. The agent working on the notification emails reported the own
 
 **Accepted limits.** A caller that sends no `updatedAt` key is not checked, so an admin page open
 during the deploy keeps working. The version is a clock to the millisecond, so two saves in one
-millisecond look alike. With no database a row has no version. Text typed after Save is pressed is
-lost when the save succeeds and the form closes.
+millisecond look alike. With no database a row has no version. The form is locked while it saves, so
+nothing can be typed that was not sent.
 
 **Not taken:** merging the two edits field by field, which needs the form to know which fields its
 admin touched, and last-write-wins recorded as acceptable.

@@ -408,7 +408,9 @@ export function PetFormDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        {/* Locked while it saves: the values were taken at the click, so a correction made after it
+            would be lost when the form closes. The dialog's own X and Escape still close it. */}
+        <form onSubmit={handleSubmit(onSubmit)} inert={submitted} className="space-y-6">
           
           {/* 1. Basic Info */}
           <div className="space-y-4">

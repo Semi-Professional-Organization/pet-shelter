@@ -4,8 +4,8 @@ import { makePet, renderWithLanguage, setupUser } from "./support/render";
 
 /**
  * A photo uploaded in the open form is deleted when it is removed again, because no record holds
- * it (#273). Once the form was sent that is no longer known: it now stays open while an edit is
- * saved, and after an edit whose answer never came (#335).
+ * it (#273). Once the form was sent that is no longer known: an edit whose answer never came keeps
+ * the form open, and the server may have stored the photo (#335).
  */
 vi.mock("@/lib/client/imageOptimization", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -70,14 +70,12 @@ it("deletes a photo removed before the form was sent", async () => {
   expect(deletes()).toBe(1);
 });
 
-it.each([
-  ["while it is being saved", () => new Promise<void>(() => {})],
-  ["after a save that failed", () => Promise.reject(new Error("no answer"))],
-])("keeps the file of a photo removed %s", async (_, answer) => {
-  const onSave = vi.fn(answer);
+it("keeps the file of a photo removed after a save that failed", async () => {
+  const onSave = vi.fn(() => Promise.reject(new Error("no answer")));
   const { user, remove } = await openWithNewPhoto(onSave);
   await user.click(screen.getByRole("button", { name: /update pet profile/i }));
-  await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+  await screen.findByText(/the pet record was not saved/i);
+  expect(onSave).toHaveBeenCalledTimes(1);
 
   await user.click(remove);
 

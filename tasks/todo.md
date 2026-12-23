@@ -146,10 +146,15 @@ Diogenes checked the fixes on `1eed8c3d` and accepted them, with no new defect i
 - Low, fixed with it: four comments or documents this change had made false, and one open entry.
 - Low, listed only: `small-points-left-by-the-pet-edit-review.md`.
 
+**Pass 2 (`high`, on `567f916e`): no Critical or High, two Medium, seven Low.**
+
+- Medium, fixed: text typed after Save was lost when the form closed. The plan had accepted that,
+  because a wrapper would touch the whole form. `inert` on the form does it in one attribute.
+- Medium, older than this change and filed: `pet-profiles-show-vet-records-nobody-made.md`.
+- Low: two comments corrected with the fix; the other five are recorded, three of them before.
+
 **Not done, on purpose.**
 
-- Text typed after Save is pressed and before the answer is lost when the form closes. Locking the
-  fields needs a wrapper around the whole form, which two open pull requests also edit.
 - Archive and status stay enabled on a new row until it is stored, and are refused as "Pet not found"
   in that moment, as before.
 - Public pages now carry each animal's `updatedAt` in their data. It says when the row changed and

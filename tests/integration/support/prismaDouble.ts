@@ -242,7 +242,7 @@ export interface HeldPetRow {
  * matches the row as it stands, and every write moves `updatedAt` on.
  *
  * ceiling: conditions are plain equality on `id`, `status` and `updatedAt`, and nested history is
- * not applied. What Postgres does with them is `tests/integration/db/pets.postgres.test.ts`.
+ * kept as the write sent it, so do not read the row back after an edit that replaces history. What Postgres does with them is `tests/integration/db/pets.postgres.test.ts`.
  */
 export function holdPetRow(double: PrismaDouble, initial: DbPetRecord): HeldPetRow {
   let row: DbPetRecord = { ...initial, updatedAt: initial.updatedAt ?? new Date("2026-12-01T08:00:00.000Z") };

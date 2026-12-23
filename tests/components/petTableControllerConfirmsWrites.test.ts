@@ -360,7 +360,7 @@ describe("an edit waits for the server, and the row is the server's copy (#335)"
 
     act(() => result.current.handlers.handleOpenEdit(shown(result)));
     act(() => void result.current.handlers.handleFormSubmit(form()));
-    // Cancelled while saving, and another animal opened.
+    // Closed while saving, and another animal opened.
     act(() => result.current.handlers.setIsFormOpen(false));
     act(() => result.current.handlers.handleOpenEdit(other));
     await act(async () => answer.resolve({ success: true, data: stored() }));
@@ -418,7 +418,7 @@ describe("an edit waits for the server, and the row is the server's copy (#335)"
     expect(result.current.state.statusError).toBeNull();
   });
 
-  // Cancelled while saving, the form no longer covers the row. The server stores the edit first, so
+  // Closed while saving, the form no longer covers the row. The server stores the edit first, so
   // a status change that named the old status would be refused as stale: the admin's own write.
   it("names an unanswered edit's status in a status change sent after it", async () => {
     const answer = deferred();
