@@ -1,6 +1,6 @@
 /**
- * `gh` and `git` for the issue scripts (`issue-groups.mjs`, `issue-fields.mjs`): one way to run a
- * command, wait out a rate limit, and read a GraphQL answer that carries data beside errors.
+ * `gh` and `git` for the issue scripts (`issue-groups.mjs`, `issue-fields.mjs`,
+ * `check-pr-issues.mjs`, which reads `HTTP 404` from the message): one way to run a command, wait out a rate limit, and read a GraphQL answer that carries data beside errors.
  */
 
 import { execFileSync } from "node:child_process";

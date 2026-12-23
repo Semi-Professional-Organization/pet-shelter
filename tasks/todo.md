@@ -1,3 +1,27 @@
+# A pull request declares the issues it names (2026-12-23)
+
+- [x] `scripts/check-pr-issues.mjs`, run by the required `Commit messages` job
+- [x] Unit tests; dry run on eight real pull requests
+- [x] One line in `AGENTS.md`, "Commits"
+
+## Review
+
+#330 and #377, which left #273 and #270 open, now fail. #376, #378 and #383 pass.
+
+The first version parsed Markdown itself, and four review rounds each found an input that fooled
+it. It now reads GitHub's rendering and GitHub's own list of what a merge closes. That list was
+timed on a throwaway draft pull request (#386): current 83 ms after opening, and within about two
+seconds of an edit.
+
+A later round found two false failures, both fixed: `Closes` on a stacked pull request was
+rejected, so the keyword is now read from the text for a non-default base; and a `Refs` or `Part of`
+list ended at a pull request number.
+
+Not done, on purpose:
+- Nothing closes an issue itself. GitHub does that from the keyword.
+- No PR template, and no audit of open issues against the code.
+- A wrong `No issue` passes; the check reads declarations, not the diff.
+
 # #360, #361, #362: review notes and repeat emails (2026-12-23)
 
 Problem: a note-only save re-sends the decision, an approval wipes the notes of the applications it

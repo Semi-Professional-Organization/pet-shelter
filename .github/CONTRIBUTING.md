@@ -214,7 +214,9 @@ Include:
 3. **How does it work?** (brief technical summary)
 4. **Testing**: How to verify the changes work
 5. **Breaking changes?** (if any)
-6. **Related issues** (if applicable, e.g., `Closes #42`)
+6. **Related issues** (required, and checked by CI): `Closes #42`, `Part of #42`, or a line reading
+   `No issue`. The keyword goes before every number, because `Closes #1, #2` closes only #1. Mark
+   any other open issue you name `Refs #42`.
 
 Example:
 ```markdown
