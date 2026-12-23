@@ -214,6 +214,26 @@ describe("what signing in writes", () => {
     expect(rows[0]).toMatchObject({ userAgent: "" });
   });
 
+  it("ends the session this browser already had, whoever's it was", async () => {
+    // Overwritten and left alone, it would outlive the next sign-out, which ends only the newest.
+    const earlier = await signInAs(ROLES.VOLUNTEER);
+    const before = staffCookie();
+
+    await startSession(SEEDED_ADMIN.email, SEEDED_ADMIN.password);
+
+    expect(await sessionRowsOf(earlier.id)).toEqual([]);
+    expect(await readStaffSession(before)).toBeNull();
+    expect((await getCurrentSession())?.id).toBe(SEEDED_ADMIN.id);
+  });
+
+  it("leaves that session alone when the new sign-in is refused", async () => {
+    const earlier = await signInAs(ROLES.VOLUNTEER);
+
+    expect(await startSession(SEEDED_ADMIN.email, "not-the-password")).toMatchObject({ ok: false });
+
+    expect((await getCurrentSession())?.id).toBe(earlier.id);
+  });
+
   it("deletes that member's expired sessions, and nobody else's", async () => {
     const { internalAdapter } = await getStaffAuth().$context;
     const start = async (userId: string) => (await internalAdapter.createSession(userId)) as SessionRow;

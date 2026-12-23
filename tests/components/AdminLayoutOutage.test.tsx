@@ -93,7 +93,9 @@ describe("signing out during an outage", () => {
 
     await setupUser().click(await screen.findByRole("button", { name: "Sign Out" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("You may still be signed in");
+    expect(await screen.findByRole("alert")).toHaveTextContent("you may still be signed in");
+    // A page older than the last deploy fails the same way however often it is asked.
+    expect(screen.getByRole("alert")).toHaveTextContent("Reload this page");
     expect(screen.getByText("section")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign Out" })).toBeEnabled();
     await act(async () => {});

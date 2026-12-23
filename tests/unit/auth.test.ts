@@ -172,6 +172,13 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
       expect(scrypt).toHaveBeenCalledTimes(1);
     });
 
+    it("asks for an email when it is sent something that is no string", async () => {
+      expect(await loginAction({ email: { length: 8 } as never, password: "admin123" })).toEqual({
+        success: false,
+        error: "Email and password are required.",
+      });
+    });
+
     it.each([
       ["an object", { length: 8 }],
       ["a list holding the right password", ["admin123"]],
@@ -225,9 +232,12 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
 
       it("counts the attempts that succeed", async () => {
         for (let i = 0; i < 5; i++) expect((await loginAction(ADMIN)).success).toBe(true);
+        const fifth = await sessionRows();
 
         expect(await loginAction(ADMIN)).toEqual(TOO_MANY);
-        expect(await sessionRows()).toHaveLength(5);
+        // No sixth session, and the fifth is still theirs.
+        expect(fifth).toHaveLength(1);
+        expect(await sessionRows()).toEqual(fifth);
       });
 
       it("refuses the 21st attempt from one network address, whichever accounts it tried", async () => {
@@ -867,6 +877,7 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
     it("ends only the session of the browser that signed out", async () => {
       await loginAction(STAFF);
       const otherBrowser = String(mockCookieStore.get(STAFF_SESSION_COOKIE_NAME)?.value);
+      mockCookieStore.delete(STAFF_SESSION_COOKIE_NAME);
       await loginAction(STAFF);
 
       await logoutAction();

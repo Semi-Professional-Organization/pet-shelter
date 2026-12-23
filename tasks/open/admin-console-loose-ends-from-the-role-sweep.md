@@ -31,5 +31,8 @@ with nothing to say they are not the shelter's. Same family as
 
 - The admin console has an `error.tsx` (`src/app/admin/error.tsx`); the public pages have none, and
   there is no `global-error.tsx`, so an uncaught error there shows the framework's page.
+- A member whose session ended (suspended, or signed out elsewhere) and who reloads an admin page lands
+  on the sign-in form with no reason. The server does answer with the 401 page, "Your session has
+  ended", but `src/app/admin/layout.tsx` redirects before drawing it.
 
 **Settles when:** each section is fixed or moved to `tasks/decisions/` as a deliberate non-fix.

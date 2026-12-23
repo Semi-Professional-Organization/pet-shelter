@@ -210,7 +210,8 @@ export default function AdminLayout({
 
       {signOutState === "failed" && (
         <p role="alert" className="border-b border-destructive/30 bg-destructive/10 px-6 sm:px-8 py-3 text-xs text-destructive">
-          We could not confirm the sign-out. You may still be signed in, so please try again.
+          We could not confirm the sign-out, so you may still be signed in. Reload this page, then sign out
+          again.
         </p>
       )}
 

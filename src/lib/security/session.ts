@@ -55,6 +55,10 @@ export async function startSession(
   if (!started.ok) return started;
 
   const cookieStore = await cookies();
+  // The cookie is about to be overwritten, and signing out ends only the session the cookie names.
+  const replaced = cookieStore.get(STAFF_SESSION_COOKIE_NAME)?.value;
+  if (replaced) await endStaffSession(replaced);
+
   cookieStore.set(STAFF_SESSION_COOKIE_NAME, started.cookieValue, {
     ...COOKIE_ATTRIBUTES(),
     maxAge: SESSION_MAX_AGE_SECONDS,

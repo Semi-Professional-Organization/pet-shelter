@@ -106,6 +106,16 @@ Built as designed above. The choices it had to make are in
 `tasks/decisions/2026-12-23-a-database-outage-closes-the-admin-area.md`. It differs from this plan once:
 the sealed-cookie code is deleted here, not in step 5, because nothing calls it any more.
 
+**The owner's steps, in this order:**
+
+1. Set `BETTER_AUTH_SECRET` in Vercel, for production and for preview: two different random values of
+   at least 32 characters. Without it the site serves and no member can sign in.
+2. On the branch Vercel previews use, make sure `migration.sql` has run, then run `backfill.sql` and
+   `verify-backfill.sql`. Then try signing in on the pull request's preview.
+3. Just before merging, run `backfill.sql` and `verify-backfill.sql` on production.
+4. Merge.
+5. Once the new build is live and the old one has stopped serving, run both on production again.
+
 What later steps and anybody changing sign-in must keep:
 
 - Pin the exact `better-auth` version. 1.7.0 to 1.7.2 had a required column that later 1.7 releases
