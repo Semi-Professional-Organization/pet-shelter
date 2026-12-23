@@ -15,9 +15,7 @@
  *     ("PR #<pr>, pass N, read <commit>, fork <sha>, K open"). Every counted pass gets a status, so the status
  *     of the newest pass records progress without a pass cap. post refuses when the status of the head for this pull request names a higher pass
  *     than N: an older pass cannot replace a newer result for this pull request on this head. The
- *     same N is allowed, as a re-post. A waive status names no pass, so it neither blocks a post
- *     nor is blocked by one. The refusal holds only on one head and only when no waive is on top:
- *     see the limits.
+ *     same N is allowed as a re-post. A waiver cannot supersede open blockers.
  *     Use point 9 of .github/the-code-review-pass.md to count outstanding findings and to reconcile the status after a push
  *     or a finding disposition. If a pass still covers the head and its status is missing or stale,
  *     post with the same --read, the same N and the current K.
@@ -29,7 +27,7 @@
  *   node scripts/ops/review-status.mjs check <pr> [--head <sha>] [--base <rev>] [--fetch-from <remote>]
  *     Exit 0 for no changed code or a successful current status for this PR and head.
  *     Exit 1 for missing or failing coverage, 2 for a command error. Run before merge.
- *     Count the highest pass since the latest owner waiver, newest first on ties.
+ *     Count the highest pass on this head, newest first on ties.
  *     Serialize writes for a given PR. GitHub does not provide compare-and-set for statuses.
  *
  * Statuses are read with the commit statuses API, never with check runs: a check run belongs to
@@ -173,15 +171,19 @@ const prefix = (number) => `PR #${number}, `;
 /** The API returns newest first. A late lower pass must not undo a newer decision. */
 export function selectStatus(statuses, number) {
 	let selected = null;
+	let waiver = null;
 	for (const status of statuses) {
 		const description = String(status.description ?? "");
 		if (!description.startsWith(prefix(number))) continue;
-		if (description.startsWith(prefix(number) + WAIVER_PREFIX)) return selected ?? status;
+		if (description.startsWith(prefix(number) + WAIVER_PREFIX)) {
+			if (!selected) waiver ??= status;
+			continue;
+		}
 		const pass = passOf(status);
-		if (pass === null) break;
+		if (pass === null) continue;
 		if (!selected || pass > passOf(selected)) selected = status;
 	}
-	return selected;
+	return selected && selected.state !== "success" ? selected : waiver ?? selected;
 }
 
 export function ownStatus(api, sha, number) {
@@ -285,7 +287,8 @@ export function post(
 		throw new Error("Supply --fork with the full reviewed merge base SHA and check the PR base.");
 	ensureCommits(repository, [commit, head, base, fork], fetchFrom);
 	const [current, other] = mergeBases(repository, base, head);
-	if (!current || other || (commit === head && current !== fork))
+	if (!current || other || (commit === head && current !== fork &&
+		changedPaths(repository, fork, current).some(countsAsCode)))
 		throw new Error("Missing, ambiguous or changed merge base. Run a fresh pass.");
 	if (commit !== head) {
 		const { changed, conflicted } = codeChangedSince(
@@ -325,6 +328,9 @@ export function waive(number, { reason }, { api }) {
 		);
 	const { head } = api.pull(number);
 	if (!head) throw new Error(`the API gave no head for pull request ${number}`);
+	const previous = ownStatus(api, head, number);
+	if (previous && previous.state !== "success")
+		throw new Error("A waiver cannot clear open blockers. Reconcile the counted pass first.");
 	api.post(head, { state: "success", description });
 	return {
 		exitCode: 0,

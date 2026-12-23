@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { parseRoster, parseAgentIds } from "../../ops/agents-list.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { check, post, selectStatus } from "../../ops/review-status.mjs";
+import { check, post, waive, selectStatus } from "../../ops/review-status.mjs";
 
 test("a late older pass cannot hide a higher pass on the same PR", () => {
 	const older = { description: "PR #7, pass 2, read abc, no open blockers", state: "success" };
@@ -19,8 +19,8 @@ test("a late older pass cannot hide a higher pass on the same PR", () => {
 	const waiver = { description: "PR #7, waived by owner: unavailable", state: "success" };
 	assert.equal(selectStatus([other, older, higher], 7), higher);
 	assert.equal(selectStatus([repost, higher], 7), repost);
-	assert.equal(selectStatus([waiver, higher], 7), waiver);
-	assert.equal(selectStatus([older, waiver, higher], 7), older);
+	assert.equal(selectStatus([waiver, higher], 7), higher);
+	assert.equal(selectStatus([older, waiver, higher], 7), higher);
 	assert.equal(selectStatus([other], 7), null);
 });
 
@@ -93,6 +93,7 @@ test("same-head approval expires when the base rewinds", t => {
 	const { cwd, commit } = repository(t);
 	const initial = commit({ "README.md": "start" });
 	const fork = commit({ "policy.js": "1" });
+	const docs = commit({ "docs/guide.md": "guide" });
 	const head = commit({ "check.js": "2" });
 	// Test double for GitHub commit statuses.
 	const pull = { head, base: fork };
@@ -102,6 +103,12 @@ test("same-head approval expires when the base rewinds", t => {
 	const report = { read: head, pass: 1, open: 0, fork };
 	post(7, report, options);
 	assert.equal(check(7, options).exitCode, 0);
+	pull.base = docs;
+	post(7, report, options);
+	assert.equal(check(7, options).exitCode, 0);
+	post(7, { ...report, open: 1 }, options);
+	assert.throws(() => waive(7, { reason: "offline" }, { api }), /blockers/);
+	post(7, report, options);
 	pull.base = initial;
 	assert.equal(check(7, options).exitCode, 1);
 	assert.throws(() => post(7, report, options), /merge base/);
