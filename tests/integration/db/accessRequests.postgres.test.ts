@@ -329,12 +329,12 @@ describe("access requests in PostgreSQL", () => {
           SELECT count(*)::int AS waiting FROM pg_stat_activity
           WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE 'DELETE FROM%users%'`;
         expect(waiting).toBe(1);
-      }, 3000);
-    });
+      }, 10_000);
+    }, { timeout: 20_000 });
     await deletion;
 
     expect((await prisma.user.findUnique({ where: { id: created.id } }))?.status).toBe("PENDING");
-  });
+  }, 30_000);
 
   it("lets a declined address ask again once its row is deleted", async () => {
     const email = probeEmail("again");

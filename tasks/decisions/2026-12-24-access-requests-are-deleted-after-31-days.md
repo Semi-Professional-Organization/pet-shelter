@@ -2,8 +2,8 @@
 
 **Decided:** 2026-12-23, by the owner (#346)
 
-Reverses one line of `2026-12-16-staff-sign-up-is-a-request-not-an-invite-code.md`, "a rejected
-request is kept". The rest of that entry stands.
+Reverses two points of `2026-12-16-staff-sign-up-is-a-request-not-an-invite-code.md`: "a rejected
+request is kept", and "no retention rule for rejected or lapsed rows". The rest of that entry stands.
 
 - **31 days**, the period volunteer applications have. It runs from the day a request lapsed, which is
   7 days after it was made, or from the day it was declined. After that the address can ask again.

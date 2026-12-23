@@ -1703,6 +1703,10 @@ review of the delete before it is relied on. Nothing merges until the owner says
   test, with the real client. Six broken copies of the condition each failed it: either status left out,
   either half left out, the wrong date column, and 29 days. The client sends one `DELETE`.
 - **CI only:** a renewal committed while the delete waits for the row. PGlite has one connection.
+- **Diogenes, on the delete and the whole change:** accepted, with no finding above Low. Three wordings
+  were corrected. The applied `20261216` migration still calls a declined request "kept as a record",
+  because an applied file stays as it ran. Not taken: a second condition, `lastLoginAt` empty, and a
+  record of how many rows went.
 - **Changed from the plan:** both jobs run in the same hour. Vercel's free plan runs a daily job at any
   minute of its hour, so a later minute separates nothing.
 - **Not done, on purpose:** the audit log's copies, unused invitations and the privacy notice. Each has

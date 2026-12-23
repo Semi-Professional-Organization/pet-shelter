@@ -178,7 +178,7 @@ export async function inviteMember(
       };
     }
 
-    // An address that once asked for access — still waiting, lapsed, or declined — is invited on
+    // An address whose request is still on file — waiting, lapsed, or declined — is invited on
     // the same row, so its request history stays attached to the member it became.
     const issued = existing
       ? await inviteFromAccessRequest({
