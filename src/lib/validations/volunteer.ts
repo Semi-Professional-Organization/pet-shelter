@@ -1,21 +1,22 @@
 import { z } from "zod";
 
-/** The kinds of help the form offers. Stored as text, so adding one needs no migration. */
-export const VOLUNTEER_HELP_TYPES = ["shifts", "fostering", "csr"] as const;
+/**
+ * The kinds of help the form offers. Stored as text, so adding one needs no migration. Fostering is
+ * not one: it goes through the adoption application.
+ */
+export const VOLUNTEER_HELP_TYPES = ["shifts", "projects"] as const;
 export type VolunteerHelpType = (typeof VOLUNTEER_HELP_TYPES)[number];
 
 export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export type Weekday = (typeof WEEKDAYS)[number];
 
 /**
- * Typed text as one line, so it cannot start a line of its own in the plain-text email. It also
- * drops NUL, which Postgres refuses, and invisible or direction-changing characters.
- *
- * ceiling: a zero-width joiner goes too, so a joined emoji is stored as its separate emoji.
+ * Typed text as one line, without NUL, which Postgres refuses, or the marks that turn text round on
+ * the screen.
  */
 const oneLine = (text: string) =>
   text
-    .replace(/[\p{Cf}\p{Cs}]/gu, "")
+    .replace(/\p{Bidi_Control}/gu, "")
     .replace(/[\s\p{Cc}]+/gu, " ")
     .trim();
 
@@ -38,6 +39,7 @@ export const volunteerApplicationSchema = z
         z
           .string()
           .min(2, "Please enter your full name")
+          .regex(/\p{L}/u, "Please enter your full name")
           .max(100, "Please keep your name to 100 characters or fewer")
       ),
     email: z
@@ -46,19 +48,14 @@ export const volunteerApplicationSchema = z
       .toLowerCase()
       .max(254, "Please enter a valid email address")
       .email("Please enter a valid email address"),
+    // Only the digits are judged. People write the rest in many ways, and a person dials it.
     phone: z
       .string(PHONE_MESSAGE)
       .transform(oneLine)
-      .pipe(
-        z
-          .string()
-          .max(30, PHONE_MESSAGE)
-          .regex(/^\+?[\d ().-]+$/, PHONE_MESSAGE)
-          .refine((phone) => {
-            const digits = phone.replace(/\D/g, "").length;
-            return digits >= 8 && digits <= 15;
-          }, PHONE_MESSAGE)
-      ),
+      .refine((phone) => {
+        const digits = phone.replace(/\D/g, "").length;
+        return phone.length <= 30 && digits >= 8 && digits <= 15;
+      }, PHONE_MESSAGE),
     // Rebuilt from the list, which drops repeats and stores one order.
     helpTypes: z
       .array(z.enum(VOLUNTEER_HELP_TYPES, HELP_MESSAGE), HELP_MESSAGE)

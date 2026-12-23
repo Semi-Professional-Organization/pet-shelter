@@ -1,25 +1,34 @@
-# Volunteer applications wait on some owner answers
+# What the volunteer form needs before it goes live
 
 **Status:** open · opened 2026-12-23 · from #263
 
-#263 stores volunteer applications and emails the staff inbox. No page sends one until #264 adds the
-form. These are not settled, and each should be before that form goes live:
+#263 stores volunteer applications, tells the staff inbox and deletes them after a month. No page sends
+one until #264 adds the form and the coordinator's list. Before those go live:
 
-1. **How long an application is kept.** Nothing deletes one. Access requests have the same gap
-   (`access-requests-are-kept-with-no-retention-rule.md`).
-2. **The privacy notice does not say why volunteers' details are used.** `/privacy` lists what is
-   collected from volunteers, but its list of purposes covers adoption, donations and appointments. The
-   consent text on the form should link to a notice that names this purpose.
-3. **Who gets the email.** It goes to `SHELTER_NOTIFICATION_EMAIL`. Whether that inbox is read by the
-   volunteer coordinator, and whether production can send to it, was not checked.
-4. **Whether the form offers fostering.** #263 lists it, and the server accepts it. But
-   `../decisions/2026-10-02-foster-uses-the-adoption-process.md` sends fosterers to the adoption
-   application, so offering it here too would give them two routes.
-5. **Consent for someone under 18.** There is no minimum age (owner, 2026-12-23), and the application
-   does not ask for one. Two law firms' guides say Malaysia's Personal Data Protection Regulations 2013,
-   regulation 3(3), need a parent's or guardian's consent to hold a minor's details; the regulation
-   itself was not read. The consent text on the form can cover both cases: "I am 18 or older, or my
-   parent or guardian agrees". Two pages still state an age: the FAQ (13 to 17 with a parent or
-   guardian) and `/get-involved` (18, shown only with a Google Form link).
+1. **One application has to be seen arriving.** Nothing shows that staff email works in production: the
+   mail provider has no verified domain, and whether `SHELTER_NOTIFICATION_EMAIL`, `EMAIL_FROM` and
+   `NEXT_PUBLIC_APP_URL` are set is not recorded. Without the last one, links in emails go to
+   `hopeforstrays.org`, whose certificate had expired on 2026-12-23. The test button in Settings proves
+   little, because it reads its sender from the settings table. A failed alert and a month's silence
+   delete an application nobody read, so send one real application, open the link in the email, and
+   read it with the coordinator's own account.
+2. **A month can end before the next orientation.** The FAQ puts orientation on the first Saturday, and
+   those are 35 days apart about a third of the time: someone who applies on 2 January 2027 is deleted
+   on 2 February, before the orientation on 6 February. Six weeks would cover every gap. It is one
+   number, `RETENTION_MS` in `src/lib/server/volunteerApplicationRepository.ts`. For the owner.
+3. **The privacy notice.** `/privacy` names no purpose for volunteers' details and no period. To add
+   with the form: "Contacting people who apply to volunteer, and arranging when they can help." and
+   "We remove volunteer applications from our website about one month after we receive them. Emails and
+   backup copies may be kept longer. If you join us, we keep your contact details while you volunteer."
+   The page is in English only, and two law firms' guides say a notice has to be in Malay too.
+4. **Consent for someone under 18.** There is no minimum age. The same guides say Malaysia's Personal
+   Data Protection Regulations 2013, regulation 3(3), need a parent's or guardian's consent; the
+   regulation itself was not read. Beside the form: "Under 18? Please ask your parent or guardian to
+   send this form with their own contact details." On the box: "I am 18 or older, or I am the parent or
+   guardian of the person who wants to volunteer. The shelter may keep these details and contact me
+   about volunteering."
+5. **The FAQ says 13 to 17.** It has to match "no minimum age". The live text is in the database, so it
+   is changed in the FAQ editor as well as in `src/data/faqs.json`.
 
-**Settles when:** each point has an answer that is in the form, the notice or a decision entry.
+**Settles when:** each point is in the form, the notice, the FAQ or a decision entry, and point 1 has
+been seen to work.

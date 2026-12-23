@@ -400,7 +400,8 @@ model AuditLog {
 
 /// Someone who asked to volunteer, from the public form (#263).
 ///
-/// Written once and never edited by the app. A row exists only if the person consented:
+/// Written once, never edited, and deleted by the app about a month after it arrived, so nothing else
+/// may depend on a row: a rota keeps its own copy of a name. A row exists only if the person consented:
 /// `consentedAt` is the server's clock when they did. `helpTypes` and `availableDays` are the lists in
 /// `src/lib/validations/volunteer.ts`, checked there and not by the database.
 ///

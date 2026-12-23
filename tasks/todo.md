@@ -20,7 +20,10 @@ Before the change:
 - [x] Decision, two open entries, the layer guide
 - [x] Gates, on the tree merged with main at `22a92e40`
 - [x] Independent review: five reviewers and a check of each finding
-- [ ] The pull request and its numbered code-review pass
+- [x] The pull request (#442) and its numbered code-review pass
+- [x] Second version, after the owner's answers and four critics: deletion after a month, an email with
+      no personal details, project days in place of CSR, no fostering, and the pass's three Low points
+- [ ] The pass over the second version
 - [ ] Owner: apply `migration.sql` to production, then merge
 
 ## Review
@@ -30,7 +33,7 @@ Before the change:
 - **On PostgreSQL 17.12, local and throwaway:** the 100 database tests; `db:check-drift` reports none
   after the migration; the migration runs twice, runs for two people at once, and gives up after 5 s
   behind a held lock; the rollback refuses while a row exists and drops an empty table.
-- **Mutations:** 24 changes to the code, each caught by the suite.
+- **Mutations:** 30 changes to the second version, each caught by the intake suite.
 - **Review found** no fault in what the code does. It found one false comment (one address can spend the
   mail provider's daily limit, not only many together) and five gaps in the tests. All fixed. The one
   that mattered: the "database is down" tests also passed against a fallback to memory.
@@ -38,7 +41,9 @@ Before the change:
   documents. Fixed. Only comments and documents changed after that review.
 - **Not done, on purpose:** a daily budget per address, because the adoption form allows as much on the
   same mail account; a retry for a failed email; a check for repeats; the form and the coordinator's
-  list (#264); any table of shifts, because no source says what the shifts are.
+  list (#264); any table of shifts, because no source says what the shifts are; a scheduled job for the
+  deletion. Kept against a critic's advice: `consentedAt`, because #263 asks for the consent to be
+  recorded, and the per-email budget, because it is the only one where no address can be trusted.
 - **Not verified:** anything on Vercel, Preview or production; a real email; whether production sets
   `SHELTER_NOTIFICATION_EMAIL` and can send to it. Playwright was not run: no page calls the action.
 

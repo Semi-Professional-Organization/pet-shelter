@@ -5,12 +5,11 @@ import { describeFailureWithoutValues } from "@/lib/failureForLog";
 import { scheduleAfterResponse } from "@/lib/scheduleAfterResponse";
 import { checkAddressRateLimit } from "@/lib/security/clientAddress";
 import { checkSharedRateLimit } from "@/lib/security/sharedRateLimit";
-import { createVolunteerApplication } from "@/lib/server/volunteerApplicationRepository";
 import {
-  volunteerApplicationSchema,
-  type NewVolunteerApplication,
-  type VolunteerApplicationInput,
-} from "@/lib/validations/volunteer";
+  createVolunteerApplication,
+  deleteExpiredVolunteerApplications,
+} from "@/lib/server/volunteerApplicationRepository";
+import { volunteerApplicationSchema, type VolunteerApplicationInput } from "@/lib/validations/volunteer";
 
 type VolunteerApplicationResult = { success: true } | { success: false; error: string };
 
@@ -29,10 +28,10 @@ function rateLimitRefusal(
 }
 
 /**
- * Stores a volunteer application from the public form and emails the shelter's staff inbox (#263).
+ * Stores a volunteer application from the public form and tells the shelter's staff inbox (#263).
  *
  * `success: true` means Postgres confirmed the row. The email goes out after the answer, so a mail
- * outage never loses an application, and never stops one.
+ * outage neither stops an application nor undoes one. Applications older than a month go then too.
  *
  * ceiling: every stored application sends one email, and no budget covers a day. One address that
  * keeps changing its email can send 120 an hour, which can fill the inbox and spend the mail
@@ -41,6 +40,9 @@ function rateLimitRefusal(
  *
  * ceiling: a repeat is stored again, for example after an answer that was lost on the way. The email
  * budget bounds it, and the coordinator sees the same person twice rather than not at all.
+ *
+ * ceiling: a failed email is not sent again, and the application is deleted after a month whether
+ * anybody read it or not.
  */
 export async function submitVolunteerApplicationAction(
   input: VolunteerApplicationInput
@@ -61,19 +63,17 @@ export async function submitVolunteerApplicationAction(
   const emailLimit = await checkSharedRateLimit(`volunteer:email:${email}`, 10, RATE_WINDOW_MS);
   if (!emailLimit.success) return rateLimitRefusal(emailLimit);
 
-  const application: NewVolunteerApplication = {
-    name,
-    email,
-    phone,
-    helpTypes,
-    availableDays,
-    notes: notes || null,
-    consentedAt: new Date(),
-  };
-
   let id: string;
   try {
-    ({ id } = await createVolunteerApplication(application));
+    ({ id } = await createVolunteerApplication({
+      name,
+      email,
+      phone,
+      helpTypes,
+      availableDays,
+      notes: notes || null,
+      consentedAt: new Date(),
+    }));
   } catch (err) {
     console.error("[volunteers] An application could not be stored:", describeFailureWithoutValues(err));
     // A connection lost after the commit lands here too, so this does not claim nothing was saved.
@@ -84,6 +84,8 @@ export async function submitVolunteerApplicationAction(
     };
   }
 
-  scheduleAfterResponse(() => sendVolunteerApplicationAlertEmail({ id, ...application }));
+  // Two jobs, so neither failing stops the other.
+  scheduleAfterResponse(() => sendVolunteerApplicationAlertEmail(id));
+  scheduleAfterResponse(deleteExpiredVolunteerApplications);
   return { success: true };
 }

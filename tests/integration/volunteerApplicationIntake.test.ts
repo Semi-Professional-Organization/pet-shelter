@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mockRequestHeaders } from "../setup/nextMocks";
 
 const db = vi.hoisted(() => ({
-  volunteerApplication: { create: vi.fn() },
+  volunteerApplication: { create: vi.fn(), deleteMany: vi.fn() },
   auditLog: { create: vi.fn() },
   $queryRaw: vi.fn(),
 }));
@@ -13,7 +13,7 @@ vi.mock("@/lib/server/prisma", () => ({
   disconnectPrisma: vi.fn().mockResolvedValue(undefined),
 }));
 
-// Holds the work instead of running it, so an email sent before the answer is seen.
+// Holds the work instead of running it, so work done before the answer is seen.
 const scheduled = vi.hoisted(() => [] as Array<() => Promise<unknown>>);
 vi.mock("@/lib/scheduleAfterResponse", () => ({
   scheduleAfterResponse: (work: () => Promise<unknown>) => void scheduled.push(work),
@@ -48,11 +48,13 @@ beforeEach(() => {
   db.volunteerApplication.create
     .mockReset()
     .mockImplementation(async ({ data }) => ({ id: "vol-1", createdAt: new Date(), ...data }));
+  db.volunteerApplication.deleteMany.mockReset().mockResolvedValue({ count: 0 });
   db.auditLog.create.mockReset().mockResolvedValue({});
   db.$queryRaw.mockReset().mockResolvedValue([{ count: 1, retryAfterSeconds: 60 }]);
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -62,6 +64,7 @@ describe("a valid volunteer application", () => {
     const result = await submit({
       name: "  Aisyah\n Rahman ",
       email: " Aisyah@Example.test ",
+      helpTypes: ["projects", "shifts", "projects"],
       availableDays: ["sun", "sat", "sun"],
       consentedAt: "1999-01-01T00:00:00.000Z",
       id: "chosen-by-caller",
@@ -74,7 +77,7 @@ describe("a valid volunteer application", () => {
       name: "Aisyah Rahman",
       email: "aisyah@example.test",
       phone: "012-345 6789",
-      helpTypes: ["shifts"],
+      helpTypes: ["shifts", "projects"],
       availableDays: ["sat", "sun"],
       notes: "Mornings suit me best",
       consentedAt: expect.any(Date),
@@ -85,19 +88,41 @@ describe("a valid volunteer application", () => {
   it.each([
     ["left out", undefined],
     ["blank", "  "],
-  ])("needs no days for fostering or a CSR day, and stores a note that is %s as null", async (_label, notes) => {
-    const result = await submit({ helpTypes: ["csr", "fostering"], availableDays: undefined, notes });
+  ])("needs no days for a project day, and stores a note that is %s as null", async (_label, notes) => {
+    const result = await submit({ helpTypes: ["projects"], availableDays: undefined, notes });
 
     expect(result).toStrictEqual({ success: true });
     expect(db.volunteerApplication.create.mock.calls[0][0].data).toMatchObject({
-      helpTypes: ["fostering", "csr"],
+      helpTypes: ["projects"],
       availableDays: [],
       notes: null,
     });
   });
+
+  it.each(["(+60) 12-345 6789", "012\u2013345 6789", "012/345 6789", "03-7876 5432 ext 12"])(
+    "takes a phone number written as %s",
+    async (phone) => {
+      expect(await submit({ phone })).toStrictEqual({ success: true });
+      expect(db.volunteerApplication.create.mock.calls[0][0].data.phone).toBe(phone);
+    }
+  );
+
+  it("drops NUL and the marks that turn text round", async () => {
+    await submit({ name: "Aisyah\0 \u202ERahman", notes: "One\u2028two" });
+    expect(db.volunteerApplication.create.mock.calls[0][0].data).toMatchObject({
+      name: "Aisyah Rahman",
+      notes: "One two",
+    });
+  });
+
+  it("keeps the joiners some scripts spell names with", async () => {
+    const name = "\u0DC1\u0DCA\u200D\u0DBB\u0DD3";
+    expect(await submit({ name })).toStrictEqual({ success: true });
+    expect(db.volunteerApplication.create.mock.calls[0][0].data.name).toBe(name);
+  });
 });
 
-describe("the coordinator's email", () => {
+describe("what runs after the answer", () => {
   const sent = vi.fn();
   beforeEach(() => {
     sent.mockReset().mockResolvedValue(new Response(JSON.stringify({ id: "re-1" }), { status: 200 }));
@@ -105,43 +130,44 @@ describe("the coordinator's email", () => {
     vi.stubGlobal("fetch", sent);
   });
 
-  it("goes to the staff inbox after the answer, with a reply going to the applicant", async () => {
+  it("tells the staff inbox that an application waits, and nothing the applicant typed", async () => {
     await submit();
     expect(sent).not.toHaveBeenCalled();
-    expect(scheduled).toHaveLength(1);
 
-    await scheduled[0]();
+    for (const work of scheduled) await work();
 
-    const body = JSON.parse(sent.mock.calls[0][1].body);
-    expect(body.to).toEqual(["applications@hopeforstrays.org"]);
-    expect(body.reply_to).toBe("aisyah@example.test");
-    for (const half of [body.text, body.html]) {
-      for (const fact of ["Aisyah Rahman", "012-345 6789", "Regular shifts", "Saturday, Sunday", "Mornings suit me best"]) {
-        expect(half).toContain(fact);
-      }
-    }
+    expect(sent).toHaveBeenCalledOnce();
+    const { body } = sent.mock.calls[0][1];
+    const mail = JSON.parse(body);
+    expect(mail.to).toEqual(["applications@hopeforstrays.org"]);
+    expect(mail.subject).toContain("vol-1");
+    for (const half of [mail.text, mail.html]) expect(half).toContain("/admin/volunteers");
+    expect(body).not.toMatch(/aisyah|012-345|mornings/i);
   });
 
-  it("cannot be given markup or a line of its own by the applicant", async () => {
-    await submit({ name: "<b>Aisyah</b>", notes: "Weekends\nPhone: 999\u2028Email: attacker@example.test" });
-    await scheduled[0]();
+  it("deletes applications that arrived more than 31 days ago", async () => {
+    vi.useFakeTimers({ now: new Date("2027-03-31T04:00:00.000Z"), toFake: ["Date"] });
+    await submit();
+    expect(db.volunteerApplication.deleteMany).not.toHaveBeenCalled();
 
-    const body = JSON.parse(sent.mock.calls[0][1].body);
-    expect(body.html).toContain("&lt;b&gt;Aisyah&lt;/b&gt;");
-    expect(body.html).not.toContain("<b>Aisyah");
-    expect(body.text.split(/[\n\u2028]/).filter((line: string) => /^(Phone|Email):/.test(line))).toEqual([
-      "Email: aisyah@example.test",
-      "Phone: 012-345 6789",
+    for (const work of scheduled) await work();
+
+    expect(db.volunteerApplication.deleteMany.mock.calls).toEqual([
+      [{ where: { createdAt: { lt: new Date("2027-02-28T04:00:00.000Z") } } }],
     ]);
   });
 
-  it("failing leaves the application accepted, and an audit entry without the applicant's details", async () => {
+  it("still sends the email when the old ones cannot be deleted, and the other way round", async () => {
+    db.volunteerApplication.deleteMany.mockRejectedValue(new Error("connection refused"));
     sent.mockRejectedValue(new Error("Network connection reset"));
     vi.spyOn(console, "error").mockImplementation(() => undefined);
 
     expect(await submit()).toStrictEqual({ success: true });
-    await scheduled[0]();
+    await Promise.allSettled(scheduled.map((work) => work()));
 
+    expect(scheduled).toHaveLength(2);
+    expect(sent).toHaveBeenCalledOnce();
+    expect(db.volunteerApplication.deleteMany).toHaveBeenCalledOnce();
     const entry = getAuditLogs(10).find((row) => row.action === "EMAIL_FAILED");
     expect(entry).toMatchObject({ entity: "VolunteerApplication", entityId: "vol-1" });
     expect(JSON.stringify(entry)).not.toMatch(/aisyah|012-345/i);
@@ -190,6 +216,7 @@ describe("an application that is refused before it is stored", () => {
     ["with a phone number padded past the limit", { phone: `012-345 6789${"-".repeat(20)}` }, /phone/i],
     ["with no kind of help", { helpTypes: [] }, /way to help/i],
     ["with an unknown kind of help", { helpTypes: ["admin"] }, /way to help/i],
+    ["for fostering, which goes through the adoption application", { helpTypes: ["fostering"] }, /way to help/i],
     ["for shifts on no day", { availableDays: [] }, /day/i],
     ["for a day that does not exist", { availableDays: ["someday"] }, /day/i],
     ["with a note past the limit", { notes: "x".repeat(501) }, /500/],

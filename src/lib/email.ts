@@ -12,7 +12,6 @@ import {
 import { getApplicationStatusPresentation } from "@/lib/presentation/applicationStatusPresentation";
 import { escapeHtml } from "@/lib/presentation/escapeHtml";
 import { SHELTER_PHONE_DISPLAY } from "@/lib/domain/shelterIdentity";
-import type { NewVolunteerApplication, VolunteerHelpType, Weekday } from "@/lib/validations/volunteer";
 
 export interface EmailResult {
   success: boolean;
@@ -1528,65 +1527,32 @@ Reply directly to this email to answer the sponsor.
   });
 }
 
-const HELP_TYPE_LABELS: Record<VolunteerHelpType, string> = {
-  shifts: "Regular shifts",
-  fostering: "Fostering",
-  csr: "Company or group (CSR) day",
-};
-
-const WEEKDAY_LABELS: Record<Weekday, string> = {
-  mon: "Monday",
-  tue: "Tuesday",
-  wed: "Wednesday",
-  thu: "Thursday",
-  fri: "Friday",
-  sat: "Saturday",
-  sun: "Sunday",
-};
-
 /**
- * Tells the staff inbox that somebody applied to volunteer (#263). A reply goes to the applicant.
+ * Tells the staff inbox that a volunteer application is waiting (#263).
  *
- * The subject carries the application's id and not the person's name: every subject is copied into
- * the audit log, which nothing can be removed from.
+ * Carries nothing the applicant typed. An application is deleted from the site after a month, and a
+ * copy in an inbox would outlive it. The page it links to and the public form ship together (#264), so
+ * no email goes out before that page exists.
  */
-export async function sendVolunteerApplicationAlertEmail(
-  application: NewVolunteerApplication & { id: string }
-): Promise<EmailResult> {
-  // Both halves of the mail are built from these rows, so they cannot disagree.
-  const rows: Array<[label: string, value: string]> = [
-    ["Name", application.name],
-    ["Email", application.email],
-    ["Phone", application.phone],
-    ["Can help with", application.helpTypes.map((type) => HELP_TYPE_LABELS[type]).join(", ")],
-    ["Available on", application.availableDays.map((day) => WEEKDAY_LABELS[day]).join(", ") || "Not given"],
-    ["Note", application.notes ?? "None"],
-  ];
-
-  const text = [
-    "New volunteer application",
-    "",
-    ...rows.map(([label, value]) => `${label}: ${value}`),
-    "",
-    "Reply to this email to answer the applicant.",
-  ].join("\n");
-
-  const html = wrapEmailHtml(`
-    <h2 style="margin-top:0; font-size: 18px; color: ${EMAIL_BRAND.primaryInk};">New volunteer application</h2>
-    <div class="card">
-      ${rows.map(([label, value]) => `<strong>${label}:</strong> ${escapeHtml(value)}`).join("<br/>\n      ")}
-    </div>
-    <p>Reply to this email to answer the applicant.</p>
-  `);
+export async function sendVolunteerApplicationAlertEmail(applicationId: string): Promise<EmailResult> {
+  const listUrl = `${APP_BASE_URL}/admin/volunteers`;
+  const waiting = "Someone has applied to volunteer.";
+  const nextStep =
+    "Sign in and open the volunteer list to read the application and contact them. It is deleted about a month after it arrived.";
 
   return sendRawEmail({
     to: SHELTER_EMAIL,
-    replyTo: application.email,
-    subject: `[New Volunteer] Application ${application.id}`,
-    text,
-    html,
+    subject: `[New Volunteer] Application ${applicationId}`,
+    text: [waiting, nextStep, "", listUrl].join("\n"),
+    html: wrapEmailHtml(`
+    <p><strong>${waiting}</strong></p>
+    <p>${nextStep}</p>
+    <p style="text-align: center;">
+      <a href="${escapeHtml(listUrl)}" class="btn-track">Open the volunteer list</a>
+    </p>
+  `),
     template: "VOLUNTEER_APPLICATION_ALERT",
     entity: "VolunteerApplication",
-    entityId: application.id,
+    entityId: applicationId,
   });
 }
