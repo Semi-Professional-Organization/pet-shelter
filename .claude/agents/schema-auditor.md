@@ -4,9 +4,8 @@ description: Audits prisma/schema.prisma and the repositories under src/lib/serv
 tools: Read, Grep, Glob
 hooks:
   PreToolUse:
-  # An alternation matcher is the only shape ever observed firing here. Omitting it should match
-  # every tool and would avoid repeating SHELL_TOOLS from agent-guard.mjs — but an unverified
-  # matcher fails silently. See tasks/open/matcherless-hook-wiring-unverified.md.
+  # Repeats SHELL_TOOLS from agent-guard.mjs. Leaving the matcher out also works, for every tool:
+  # tasks/decisions/2026-12-23-hooks-in-agent-files-fire-only-in-a-trusted-folder.md.
     - matcher: Bash|PowerShell|BashOutput|KillShell
       hooks:
         - type: command

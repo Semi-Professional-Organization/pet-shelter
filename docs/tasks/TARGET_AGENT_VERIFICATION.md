@@ -63,14 +63,10 @@ worry was right after all. That is a GRAVE finding, not a bug report.
 
 ### T2 — Prove the current hook wiring fires at all
 
-`tasks/open/matcherless-hook-wiring-unverified.md` carries this in full. Summarised: the only
-matcher shape ever seen working is an alternation, both live hooks now use one, and neither has been
-observed. Free to check — it happens automatically during T1.
-
-**Do:** after any `schema-auditor` or `atomic-commit` run, `cat` the log.
-**Settles when:** a line appears for either agent. Then test whether a *matcherless* entry also
-fires; if it does, the `SHELL_TOOLS` duplication between the guard and two frontmatter files can
-collapse, which is the point of the open item.
+**Done 2026-12-23.** The frontmatter hook refused a git write from `atomic-commit`, and a hook with no
+matcher fires for every tool. Both hold only in a trusted folder:
+`tasks/decisions/2026-12-23-hooks-in-agent-files-fire-only-in-a-trusted-folder.md`. The rest of T1 is
+still to do.
 
 ### T3 — Give routing exactly one honest chance
 

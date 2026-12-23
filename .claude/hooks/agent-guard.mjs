@@ -35,10 +35,10 @@
 //   - Agent frontmatter (`schema-auditor`, `atomic-commit`): `PreToolUse`, binds those two agents.
 //   - `.claude/settings.json`: `PostToolUse`, binds every session, for the drift log only.
 //
-// Consequence for the liveness protocol: the log fills with `main` lines from ordinary work, so
-// "a line exists" no longer means "an agent ran". Grep for the agent name —
-// `grep -E ' (schema-auditor|atomic-commit) ' <log>` — which is what
-// `tasks/open/matcherless-hook-wiring-unverified.md` needs.
+// Both wirings write the same line to the liveness log, so a line naming an agent shows that some
+// hook ran for it, not that its frontmatter hook did. Only a refusal shows that: ask `atomic-commit`
+// to run `git tag --list`. Frontmatter hooks run only in a folder whose trust dialog was accepted
+// (tasks/decisions/2026-12-23-hooks-in-agent-files-fire-only-in-a-trusted-folder.md).
 //
 // `jq` is not installed on this machine; node is, and this is a node project, so node it is.
 //
@@ -48,13 +48,11 @@
 // (tasks/decisions/2026-08-31-agent-definitions-are-session-start-snapshots.md). The log is how you
 // tell the difference:
 //     cat "$TMPDIR/claude-agent-guard.log"    (Windows: %TEMP%\claude-agent-guard.log)
-// No line after `schema-auditor` or `atomic-commit` has run means the hook never fired and the
-// contract is still prose.
+// No line at all after an agent has used a shell means no hook ran for it.
 
-import { readFileSync, writeFileSync, appendFileSync, existsSync, statSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { appendFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 
 // `AGENT_GUARD_LOG` redirects this, so tests/unit/agentGuard.test.ts writes its own file
 // instead of salting the shared one — otherwise a line here stops meaning "an agent ran".
@@ -86,9 +84,9 @@ const SCHEMA_AUDITOR_TOOLS = new Set(["Read", "Grep", "Glob"]);
 /**
  * Tools that run a command line. `Bash` is not the only one this environment offers.
  * **Duplicated as the `PreToolUse` matcher in `.claude/agents/{schema-auditor,atomic-commit}.md`.**
- * Adding a tool here without adding it there means the hook never fires for it. The duplication is
- * deliberate and temporary: a matcherless hook removes it, and
- * `tasks/open/matcherless-hook-wiring-unverified.md` carries the measurement that would allow it.
+ * Adding a tool here without adding it there means the hook never fires for it. A hook with no
+ * matcher would remove the duplication and is known to work; dropping it is the owner's call
+ * (`tasks/decisions/2026-12-23-hooks-in-agent-files-fire-only-in-a-trusted-folder.md`).
  */
 const SHELL_TOOLS = new Set(["Bash", "PowerShell", "BashOutput", "KillShell"]);
 
@@ -167,61 +165,12 @@ log(`${agent} ${tool}`);
 // worse than no log: it produces confidence without coverage.
 if (input.hook_event_name === "PostToolUse") {
   try {
-    const porcelain = execFileSync("git", ["status", "--porcelain", "-uall"], {
-      cwd: ROOT,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-      timeout: 10000,
-      // The index is shared with a live writer. `git status` would otherwise take
-      // index.lock on every tool call just to refresh a cache nobody here reads.
-      env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
-    });
-    // Status code alone is not a delta: a file already ` M` that is edited again keeps
-    // the same code, so six patch passes over one file logged nothing. mtime moves.
-    const lines = porcelain
-      .split("\n")
-      .filter(Boolean)
-      .map((l) => {
-        let mtime = 0;
-        try {
-          mtime = statSync(join(ROOT, l.slice(3))).mtimeMs;
-        } catch {
-          /* deleted, renamed, or a git-quoted path */
-        }
-        return `${l}\t${mtime}`;
-      });
-    const first = !existsSync(DRIFT_STATE);
-    const before = new Map(
-      (first ? "" : readFileSync(DRIFT_STATE, "utf8"))
-        .split("\n")
-        .filter(Boolean)
-        .map((l) => [l.slice(3).split("\t")[0], l]),
+    // Imported here, not at the top: a failure must cost a log line, never the two rules below.
+    const { driftChanges } = await import("../../scripts/lib/driftChanges.mjs");
+    const lines = driftChanges(ROOT, DRIFT_STATE).map(
+      ({ path, status }) => `${new Date().toISOString()} ${SESSION} ${agent} ${tool} ${status.trim()} ${path}\n`,
     );
-    writeFileSync(DRIFT_STATE, lines.join("\n"));
-    // The first call establishes the baseline and attributes nothing. Logging a tree
-    // that was already dirty would credit this tool with another session's work.
-    if (!first) {
-      const paths = new Set(lines.map((l) => l.slice(3).split("\t")[0]));
-      const changed = lines.filter((l) => before.get(l.slice(3).split("\t")[0]) !== l);
-      // A path that LEAVES porcelain is a change too: an untracked file deleted, or a
-      // modification reverted. Without this the log misrepresents the tree it tracks.
-      for (const [path, record] of before) {
-        if (!paths.has(path)) changed.push(`${record.slice(0, 2)} ${path}\tgone`);
-      }
-      if (changed.length) {
-        appendFileSync(
-          DRIFT,
-          changed
-            .map(
-              (l) =>
-                `${new Date().toISOString()} ${SESSION} ${agent} ${tool} ${l.slice(0, 2).trim()} ${l
-                  .slice(3)
-                  .split("\t")[0]}`,
-            )
-            .join("\n") + "\n",
-        );
-      }
-    }
+    if (lines.length) appendFileSync(DRIFT, lines.join(""));
   } catch { /* never block on logging */ }
   allow();
 }
