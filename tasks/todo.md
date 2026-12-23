@@ -3,7 +3,8 @@
 **Branch:** `fix/pet-edit-faults` · one PR, family "Admin pet form and birth dates" (#185). Lane
 ROUTINE; work tier T3.
 
-**Status: approved by the owner on 2026-12-23, every recommendation below. Built in a fresh thread.**
+**Status: built; waits for the owner's merge word.** Approved by the owner on 2026-12-23, every
+recommendation below.
 
 **No database migration.** `pets.updatedAt` has been in the schema since 2026-08-26 and Prisma sets
 it on every write to the row, an approval's included.
@@ -85,7 +86,7 @@ below is the decision. The fees and Daisy's texts are the owner's to correct, be
     admin edit writes nothing to `localStorage`; the quiz ranks the given list, from both openings.
   - The three store suites go or move to the table: their history, gallery and QR rules are pinned in
     `tests/unit/petEdit.test.ts`; I check each case before deleting it.
-- [ ] **#335** The version match, for edits.
+- [x] **#335** The version match, for edits.
   - `Pet` carries `updatedAt`. The form sends the one it opened with; `updatePet` refuses a different
     one, and the write has it in its `where`. A caller that sends none is not checked, so an admin
     page open during the deploy keeps working.
@@ -97,9 +98,37 @@ below is the decision. The fees and Daisy's texts are the owner's to correct, be
   - Postgres, seen first in CI: the two-edit case and the approval case on real `updatedAt` values,
     in `tests/integration/db/pets.postgres.test.ts`.
   - Decisions: one new entry amending 2026-12-16 (status token) and 2026-10-20 (the form's lock).
-- [ ] **#324** A decision entry; delete the open entry; the C9 exemption names the decision.
-- [ ] Delete the settled `tasks/open/` files; file the broken production upload as a new entry.
+- [x] **#324** A decision entry; delete the open entry; the C9 exemption names the decision.
+- [x] Delete the settled `tasks/open/` files; file the broken production upload as a new entry.
 - [ ] Gates, Diogenes, code-review pass, ledger, close-out.
+
+## Review
+
+**What changed from the plan.**
+
+- An edit is no longer shown before it is stored, and its form waits for the answer. A refusal that
+  arrives after the form has closed loses the typed text, which is the fault itself.
+- The write matches on the version too, not only the action's check before it, so a save made between
+  the read and the write is refused.
+- A refused stale status change also returns the stored animal, so its row is current again.
+
+**Found on the way.**
+
+- #335 closes two of the three cases in `a-photo-email-can-be-dropped-by-an-out-of-date-screen.md`,
+  which is narrowed to the third.
+- The quiz opened from the menu ends in two buttons that only close it. Confirmed by running it, and
+  filed as `the-menus-match-quiz-buttons-go-nowhere.md`.
+- `npm run test:db` was not run here: port 5432 on this machine belongs to another project. The five
+  cases under "two admins editing one animal (#335)" in `pets.postgres.test.ts` run in CI only.
+
+**Not done, on purpose.**
+
+- Text typed after Save is pressed and before the answer is lost when the form closes. Locking the
+  fields needs a wrapper around the whole form, which two open pull requests also edit.
+- Archive and status stay enabled on a new row until it is stored, and are refused as "Pet not found"
+  in that moment, as before.
+- Public pages now carry each animal's `updatedAt` in their data. It says when the row changed and
+  nothing about who changed it, so it is not stripped.
 
 ## Where this meets other branches
 
