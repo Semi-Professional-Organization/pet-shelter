@@ -165,3 +165,22 @@ and `tasks/open/drift-log-credits-a-merge-to-the-session-that-ran-it.md`.
 directory that is not a full checkout, writes a file and finds that write in
 `claude-agent-drift.log` under its own `session_id`. Alternatively, the close-out step that
 depends on the log is changed to name what it can actually verify, and this entry records which.
+
+## 2026-12-23: an explanation, and the runs that could kill it
+
+Since 2026-12-16 every main session that made a matched tool call has a drift state file: 28 of 28,
+launched from the main checkout, from `.claude/worktrees/` and from T3 worktrees. One of them also
+records the "Cannot find module" error once, naming its own launch folder, in its last minutes.
+
+**Explanation (ASSERTED):** Claude Code reads `.claude/settings.json` from the folder a session is
+launched in. In a folder that is not a full checkout there is none, so no hook is wired at all. If
+the folder is removed under a running session, the wiring it already read still names a script that
+is gone, which is the module error.
+
+Registered before either run, in a scratch repository with the real hook:
+
+- **Run C.** A session launched in an unregistered folder under `.claude/worktrees/` writes a file
+  through Bash. **The explanation is wrong if** the hook logs that write.
+- **Run D.** A session launched in a registered worktree writes a file, then the worktree's
+  `.claude` folder is moved away, then it writes another. **The explanation is wrong if** the first
+  write is not logged, or the second is logged, or the second shows no module error.

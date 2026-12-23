@@ -1,3 +1,55 @@
+# Agent tooling and session process, family #193 (2026-12-23)
+
+**Branch:** `chore/agent-tooling-issues` · thirteen issues, planned as four PRs.
+
+**Status: phase 1 done, plan waiting for the owner. No code, hook, setting or rule file edited.**
+
+## What was observed (phase 1, at `d4d42e6e`)
+
+- **#51 is real, but narrower than written.** Both hooks, unmodified, run against scratch repos: a
+  clean merge logs nothing. A merge that stops on a conflict logs every incoming file, and logs them
+  again when the merge is committed. The same probe found a second fault: with the shell in a
+  subfolder, the Claude hook logs an edit nobody made and then misses a real one
+  (`statSync(join(ROOT, ...))` with `ROOT` = the payload's cwd). The Codex hook resolves the
+  repository root and gets both right.
+- **#117 has not recurred.** Every main session since 2026-12-16 that made a matched tool call has a
+  drift state file, 28 of 28, in the main checkout, `.claude/worktrees/` and T3 worktrees. One of them
+  (`8c663218`) also shows the old "Cannot find module ... agent-guard.mjs" error once, naming its own
+  launch folder. The stray `e2e-local-database-only` folder no longer exists.
+- **#59's trigger cannot settle it.** It waits for a `schema-auditor Bash` line, but that agent
+  declares no shell, and since 2026-09-05 the `settings.json` hook writes the same guard-log line for
+  any agent. Neither guarded agent has been spawned in any transcript still held.
+- **#160:** no transcript holds a clean case of a Bash-only rule's command run through PowerShell. 17
+  older rules have no PowerShell twin.
+- **#48:** its title is out of date. Unnamed by the user, `midwife` was loaded 14 times, `test-harness`
+  8, and `diogenes` and `talos` were spawned 6 and 4 times. The project rules tell sessions to use
+  those, so this shows rules being followed, not descriptions routing. The five agents the entry names
+  were never picked through the Agent tool. The roster is now 33 files.
+- **#52:** three real sessions passed twenty user messages (33, 38 and 46).
+- **#162:** nested substitution changes the family of 1 call in 14,004 (at most 0.01 points); no
+  targeted run uses a bare tier word; no npm script has a name filter. The other four classes were
+  not measured.
+- **#237:** all four gaps reproduce. A failed fetch empties FETCH_HEAD but updates its time, so its
+  size tells the two apart.
+- **#407 reproduces:** 1 deletion reported for 2 removed lines, and 1 for 299.
+- **#66:** replayed over 259 first-parent commits, the database-URL rule alone hits 24 and the
+  file-name rule 8, all 8 for the tracked `.env.example`. GitHub secret scanning and push protection
+  read as disabled on this public repository.
+- **#159:** since the meter merged, mean main-session request $0.104 against $0.143 (27% lower) and
+  cold resumes 2.3% of cost: both success measures met. Kill condition 3 did not fire (4 of the first
+  5 sessions past 300K handed off before 500K). Kill condition 4 (`recall`) may have; it needs the
+  continuing sessions identified.
+- **#435:** the tenth qualifying merge has happened: #431, #434, #432, #436, #437, #439, #441, #444,
+  #447, #438. The report is due. #436, #437, #439 and #441 lack the point 9 record.
+
+## Plan
+
+- [ ] Register each experiment's failure condition in its `tasks/open/` entry, before it runs
+- [ ] PR 1, hooks: #51 (and the subfolder fault, if approved), #66, #127; carries #117 and #59
+- [ ] PR 2, `scripts/ci/lib/pr-facts.mjs`: #407; carries the #435 report
+- [ ] PR 3, `scripts/agent/`: #237; carries #159, #162, #48, #52
+- [ ] PR 4, permissions: #160 alone
+
 # Rate-limit keys and writes: #284, #283, #285 (2026-12-23)
 
 **Branch:** `fix/rate-limit-keys-and-writes` · one PR for three issues in the family "Security,

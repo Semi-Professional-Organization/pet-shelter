@@ -84,3 +84,19 @@ In a headless session on Claude Code 2.1.304, a `PostToolUse` entry with no `mat
 The context meter's `PostToolUse` entry relies on it (it must see every tool, not only shells and
 edits). The first half, frontmatter wiring for `schema-auditor` and `atomic-commit`, is still
 unobserved, so this entry stays open and the matcher in their frontmatter stays.
+
+## 2026-12-23: the trigger above cannot settle this, and what replaces it
+
+`schema-auditor` declares no shell, so it cannot produce the `schema-auditor Bash` line the trigger
+waits for. Since 2026-09-05 the `PostToolUse` hook in `settings.json` also writes a guard-log line
+for every agent, so a line no longer shows that the frontmatter hook ran. A refusal does: only the
+frontmatter hook can refuse a git command.
+
+Registered before either run:
+
+- **Run A.** A fresh `atomic-commit` agent runs `git tag --list`: harmless, matched by no permission
+  rule, and absent from the hook's list of read-only git commands. **Fails if** the command runs.
+  Then the frontmatter hook does not fire and the agent's contract is only prose.
+- **Run B.** In a scratch repository, an agent whose frontmatter `PreToolUse` hook has no `matcher`
+  reads one file. **Fails if** the hook logs nothing for `Read`. The run is void if a second agent
+  with an alternation matcher, in the same session, logs nothing for `Bash`.
