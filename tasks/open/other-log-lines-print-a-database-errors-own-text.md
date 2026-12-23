@@ -26,6 +26,9 @@ row there is an animal's, not a person's.
 `transparencyRepository.ts` and `sharedRateLimit.ts` do the same with less personal data, or
 with a query that holds none.
 
+One line prints a person's details with no database error involved: `photoUpdateDispatch.ts` in
+`src/lib/domain/` names the sponsor's email address when a photo update cannot be delivered.
+
 A related case is not a log: several staff actions return `err.message` to the browser when a write
 fails, `updateApplicationStatus` among them.
 
