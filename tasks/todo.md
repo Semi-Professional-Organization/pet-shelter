@@ -1,7 +1,8 @@
 # Admin console and staff accounts: the family under #189 (2026-12-23)
 
 **Branch:** `fix/admin-console-family-189` for the plan; each pull request gets its own branch from `main`.
-**Status: approved by the owner on 2026-12-24, not built yet. No product code changed.** Read at `a8cd1deb`.
+**Status: approved by the owner on 2026-12-24, being built.** The approval covers merging A to D, each once it is
+reviewed, green and up to date with `main`, and nothing else. The findings below were read at `a8cd1deb`.
 Triage: PR A and PR C are GRAVE (payment settings, account status), PR B and PR D are ROUTINE.
 Sensitive: every edit of A, C and D by a T3 model or better (Opus 5.6 is the editor).
 
@@ -34,14 +35,23 @@ read in the code only. No browser was used and nothing ran against Postgres.
 
 ## Pull requests, in order
 
-**PR A: the four silent screens.** Closes #433. T3. Files: `ShelterSettingsForm.tsx`, `actions/settings.ts`,
+**PR A: the four silent screens. Built.** Closes #433. T3. Files: `ShelterSettingsForm.tsx`, `actions/settings.ts`,
 `settingsRepository.ts`, `TransparencyEditor.tsx`, `FaqDataTable.tsx`, `invite/page.tsx`.
 
-- [ ] The settings load answers saved, nothing saved yet, or unavailable. Fields and Save are off while it
+- [x] The settings load answers saved, nothing saved yet, or unavailable. Fields and Save are off while it
       runs and when it is unavailable, with a message and "Try again". "Nothing saved yet" can save
-- [ ] The load returns every setting that Save writes to the database, and a test compares the two lists
-- [ ] The other three screens show a message. The invitation says the account may be active: try signing in
-- [ ] A component test per screen, and an integration test with strict persistence off for the three answers
+- [x] The load returns every setting that Save writes to the database, and a test compares the two lists
+- [x] The other three screens show a message. The invitation says the account may be active: try signing in
+- [x] A component test per screen, and an integration test with strict persistence off for the three answers
+
+Found while building A, same files and same fault:
+
+- The settings reader queried twice, and the second failure was answered with the defaults marked as saved. One query now.
+- A save that never got an answer said nothing either. It now shows a message.
+- A ledger that did not load was drawn as "No expenses recorded yet". The tabs stay hidden until there is a ledger.
+
+Not done in A, on purpose: the settings with no database column (mail key, storage) still come from this browser,
+as before; and a failed re-read after a transparency save still says the change "may not have been saved".
 
 **PR B: timers and dialogs.** Closes #350, Part of #171 (section 3). T2, no access rule. Both live in
 `useMemberTableController.ts`, so one PR. Also `MemberDataTable.tsx`, `InviteMemberDialog.tsx`, `login/page.tsx`.

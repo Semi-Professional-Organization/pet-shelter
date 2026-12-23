@@ -13,6 +13,7 @@ import {
   getServerSettingsAsync,
   getServerSettingsWithSource,
   updateServerSettings as persistServerSettings,
+  type SettingsRead,
 } from "@/lib/server/settingsRepository";
 
 /**
@@ -44,7 +45,11 @@ function redactSecrets(settings: ShelterSettingsInput): Record<string, unknown> 
 // `getServerSettingsAsync` from the repository, which is a plain function and
 // not an endpoint; the admin form uses `loadShelterSettings`.
 
-/** Columns the admin settings form hydrates from the server. */
+/**
+ * What the admin settings form fills itself with from the server. Every column that Save
+ * writes has to be here: the form sends all of them back, so one left out is overwritten
+ * with whatever this browser held. Pinned by `settingsLoadCoversWhatSaveWrites.test.ts`.
+ */
 const HYDRATED_SETTING_KEYS = [
   "shelterName",
   "email",
@@ -58,6 +63,8 @@ const HYDRATED_SETTING_KEYS = [
   "tngQrUrl",
   "bankQrUrl",
   "paymentPayload",
+  "volunteerFormUrl",
+  "volunteerFormResponsesUrl",
   "shelterNotificationEmail",
 ] as const;
 
@@ -80,32 +87,29 @@ function pickQrSettings(settings: unknown): Record<string, string> {
 }
 
 /**
- * Loads settings for the admin form, reporting whether they are authoritative.
+ * Loads settings for the admin form, with where they came from.
  *
  * The settings page seeds its form from a `localStorage`-backed store, which
  * only knows what *this* browser last saved. Now that the QR fields persist, a
  * second admin opening the page would otherwise see empty QR inputs and blank
  * the saved codes on their next save. The page overwrites its local copy from
- * here — but only when `fromDatabase` is true, so an outage cannot replace real
- * settings with defaults.
+ * here, and cannot save at all while the answer is `unavailable`.
  *
  * Authorized and projected for the reason spelled out in `getVolunteerFormLinks`.
  */
-export async function loadShelterSettings(): Promise<{
-  settings: Partial<ShelterSettingsInput>;
-  fromDatabase: boolean;
-}> {
+export async function loadShelterSettings(): Promise<SettingsRead<Partial<ShelterSettingsInput>>> {
   const session = await getVerifiedSession();
   assertHasPermission(session, PERMISSIONS.MANAGE_SETTINGS);
 
-  const { settings, fromDatabase } = await getServerSettingsWithSource();
+  const read = await getServerSettingsWithSource();
+  if (read.source === "unavailable") return read;
 
   const projected: Record<string, unknown> = {};
   for (const key of HYDRATED_SETTING_KEYS) {
-    projected[key] = (settings as Record<string, unknown>)[key] ?? "";
+    projected[key] = (read.settings as Record<string, unknown>)[key] ?? "";
   }
 
-  return { settings: projected as Partial<ShelterSettingsInput>, fromDatabase };
+  return { source: read.source, settings: projected as Partial<ShelterSettingsInput> };
 }
 
 /**

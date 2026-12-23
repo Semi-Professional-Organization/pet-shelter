@@ -41,6 +41,8 @@ import { FAQ_CATEGORIES, FaqFormInput } from "@/lib/validations/faq";
 import { FaqRecord } from "@/types/faq";
 import { cn } from "@/lib/utils";
 
+const UNREACHABLE_MESSAGE = "Could not reach the server. Please refresh and try again.";
+
 type CategoryFilter = (typeof FAQ_CATEGORIES)[number] | "all";
 type PublishedFilter = "all" | "published" | "draft";
 
@@ -107,12 +109,18 @@ export function FaqDataTable({ initialFaqs }: { initialFaqs: FaqRecord[] }) {
   function run(action: () => Promise<{ success: boolean; error?: string }>) {
     setError(null);
     startTransition(async () => {
-      const result = await action();
-      if (!result.success) {
-        setError(result.error ?? "The operation failed.");
-        return;
+      try {
+        const result = await action();
+        if (!result.success) {
+          setError(result.error ?? "The operation failed.");
+          return;
+        }
+        router.refresh();
+      } catch (err) {
+        // Uncaught in a transition, it would replace the whole section with the error page.
+        console.error("[faqs] row action failed before returning a result", err);
+        setError(UNREACHABLE_MESSAGE);
       }
-      router.refresh();
     });
   }
 
@@ -140,7 +148,7 @@ export function FaqDataTable({ initialFaqs }: { initialFaqs: FaqRecord[] }) {
         : await createFaqAction(data);
     } catch (err) {
       console.error("[faqs] save failed before returning a result", err);
-      setSaveError("Could not reach the server. Please refresh and try again.");
+      setSaveError(UNREACHABLE_MESSAGE);
       return false;
     }
 

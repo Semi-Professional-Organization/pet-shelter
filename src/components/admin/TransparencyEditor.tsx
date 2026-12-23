@@ -142,7 +142,15 @@ export function TransparencyEditor() {
     let active = true;
     // State is set only after the await, never synchronously in the effect body.
     void (async () => {
-      await refresh();
+      try {
+        await refresh();
+      } catch (err) {
+        console.error("[transparency] the ledger load failed before returning a result", err);
+        setBanner({
+          kind: "error",
+          message: "Could not load the ledger. Check your connection, then reload the page.",
+        });
+      }
       if (active) setLoading(false);
     })();
 
@@ -282,6 +290,9 @@ export function TransparencyEditor() {
         </div>
       )}
 
+      {/* Without a ledger the tabs would say nothing has been recorded yet, which nobody knows. */}
+      {snapshot && (
+      <>
       <div className="flex gap-2 overflow-x-auto border-b border-border text-sm font-semibold sm:gap-6">
         {tabs.map(({ id, label, icon: Icon }) => (
           <button
@@ -306,6 +317,8 @@ export function TransparencyEditor() {
       {tab === "impact" && <ImpactTab snapshot={snapshot} busy={busy} run={run} />}
       {tab === "reports" && (
         <ReportsTab snapshot={snapshot} busy={busy} run={run} />
+      )}
+      </>
       )}
     </div>
   );

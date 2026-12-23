@@ -33,8 +33,7 @@ would keep what the administrator typed.
 ## 4. A dead invitation link still shows the activation form
 
 `/admin/invite` checks only that the link has a token and an email. An expired, used or replaced
-invitation is reported after the person has chosen and confirmed a password. A thrown
-`acceptInvitation` call leaves the button spinning with no message.
+invitation is reported after the person has chosen and confirmed a password.
 
 ## 5. Signed-in staff are shown the sign-in form, and sign-in forgets where they were going
 
