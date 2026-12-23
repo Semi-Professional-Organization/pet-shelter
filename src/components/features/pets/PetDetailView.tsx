@@ -35,6 +35,7 @@ import {
   Clock,
 } from "lucide-react";
 import { getRehabStageLabel, getRehabProgressPercent, getPlacementOptions } from "@/lib/presentation/petStatusPresentation";
+import { petAgeLabel } from "@/lib/domain/petAge";
 import { genderLabelArgs } from "@/lib/presentation/petLabels";
 import { PetStatusIcon } from "./PetStatusIcon";
 import { PetTraining } from "./PetTraining";
@@ -169,7 +170,7 @@ export function PetDetailView(props: PetDetailViewProps) {
                 )}
               </div>
               <div className="absolute bottom-4 right-4 bg-black/85 px-3 py-1 text-xs font-semibold text-white rounded-md backdrop-blur-xs">
-                {t(...genderLabelArgs(pet.gender))} • {pet.age}
+                {t(...genderLabelArgs(pet.gender))} • {petAgeLabel(pet, isMs)}
               </div>
             </div>
 

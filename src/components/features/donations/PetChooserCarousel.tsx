@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getPetStatusPresentation } from "@/lib/presentation/petStatusPresentation";
+import { petAgeLabel } from "@/lib/domain/petAge";
 import { genderLabelArgs } from "@/lib/presentation/petLabels";
 import { PetStatusIcon } from "@/components/features/pets/PetStatusIcon";
 
@@ -183,7 +184,7 @@ export function PetChooserCarousel({
                   )}
 
                   <div className="absolute bottom-2 right-2 bg-black/80 px-2 py-0.5 text-3xs font-semibold text-white rounded-md">
-                    {t(...genderLabelArgs(pet.gender))} • {pet.age}
+                    {t(...genderLabelArgs(pet.gender))} • {petAgeLabel(pet, isMs)}
                   </div>
                 </div>
 

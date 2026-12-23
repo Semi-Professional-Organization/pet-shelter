@@ -42,6 +42,7 @@ import {
   getRehabStageLabel,
   getRehabProgressPercent,
 } from "@/lib/presentation/petStatusPresentation";
+import { petAgeLabel } from "@/lib/domain/petAge";
 import { genderLabelArgs } from "@/lib/presentation/petLabels";
 import { ICON_BY_TRAINING } from "@/components/icons/pet-icons";
 import { trainingKindFor } from "@/lib/domain/petTraining";
@@ -212,7 +213,7 @@ export function PetCard({ pet, onSelectPet, onAdoptPet, onSponsorPet }: PetCardP
               {pet.name}
             </h3>
             <span className="shrink-0 text-sm font-semibold text-muted-foreground">
-              {pet.age}
+              {petAgeLabel(pet, isMs)}
             </span>
           </div>
           <p className="text-sm font-medium text-muted-foreground mt-0.5">
