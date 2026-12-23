@@ -70,7 +70,9 @@ what each returned — announcing "done" without them is not a close.
    reconstruct from the code.
 6. **Commit, merge-check against current `origin/main`, then push.** `git fetch origin
    main`, then `git merge-tree --write-tree --name-only HEAD origin/main` — a dry run that
-   touches no ref and no working tree. A conflicted PR gets no CI run at all, so resolve before
+   touches no ref and no working tree. Its first output line is the **tree** the merge would
+   produce, not a commit — never quote it as a ref. Use the exit status for clean or conflicted,
+   and cite `git rev-parse origin/main` for the commit. A conflicted PR gets no CI run at all, so resolve before
    opening one. **A clean result is not the end of the check:** git detects conflicts per *path*,
    so if main restructured something your branch also restructured under different names, both
    copies merge silently. Read `git log HEAD..origin/main` for anything that overlaps your
