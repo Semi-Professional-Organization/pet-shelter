@@ -28,3 +28,16 @@ migrate*)` covers, run through the PowerShell tool: refused or not. Second, a te
 `PowerShell(...)` deny rule for a harmless command, run behind `Set-Location .;`: refused or not.
 If the first was not refused, every older rule gains its `PowerShell(...)` twin; either way
 `tests/unit/agentGuard.test.ts` is updated to say what was seen.
+
+## 2026-12-23: the test, registered before it runs
+
+In a scratch repository, with its own settings: `deny` holds `Bash(whoami*)` and
+`PowerShell(hostname*)`. Both commands only print a name. A fresh headless session runs each line
+once, and the result is read from its transcript, not from what it says.
+
+- Controls: Bash `whoami` and PowerShell `hostname` must be refused, and Bash `hostname` must run.
+  Otherwise the run is void.
+- **A `Bash(...)` rule does not bind PowerShell if** PowerShell `whoami` runs.
+- **A leading statement escapes a PowerShell rule if** `Set-Location .; hostname` runs.
+- Also recorded, because `tests/unit/agentGuard.test.ts` lists these shapes as escaping: Bash
+  `cd . && whoami`, `FOO=1 whoami`, `sh -c 'whoami'`, and PowerShell `$env:FOO='1'; hostname`.
