@@ -403,11 +403,13 @@ function toClosedApplication({ id, petName, applicantName, email, phone }: Close
 /**
  * Who an application is from, for telling when one person applied twice. Nothing stops that.
  *
- * ceiling: an address and a name as typed. Two spellings of one name count as two people, who then
- * each get a letter. Pinned by the tests, not measured on real applications.
+ * ceiling: an address and a name, ignoring case and spacing. Two spellings of one name count as two
+ * people, so the approved applicant can get a rejection for an application under another spelling.
+ * The alternative, the address alone, would leave a housemate untold. Pinned by the tests, not
+ * measured on real applications.
  */
 export function applicantKey({ email, applicantName }: Pick<ClosedApplication, "email" | "applicantName">): string {
-  return JSON.stringify([normalizeEmail(email), applicantName.trim().toLowerCase()]);
+  return JSON.stringify([normalizeEmail(email), applicantName.trim().replace(/\s+/g, " ").toLowerCase()]);
 }
 
 /**

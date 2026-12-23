@@ -132,7 +132,7 @@ describe("an approval that closes other applications", () => {
   });
 
   it("does not send the approved applicant a rejection for a second application of their own", async () => {
-    const own = row("itest-own-duplicate", { email: ` ${APPROVED.email.toUpperCase()}`, applicantName: "winning wendy " });
+    const own = row("itest-own-duplicate", { email: ` ${APPROVED.email.toUpperCase()}`, applicantName: "winning  wendy " });
     double.adoptionApplication.updateManyAndReturn.mockResolvedValue([own, SECOND]);
 
     expect(await approve()).toEqual({
