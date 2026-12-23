@@ -93,7 +93,7 @@ export function SponsorAuthForm({ initialMode = "login" }: { initialMode?: Mode 
       <form onSubmit={handleSubmit} className="space-y-4">
         {isRegister ? (
           <div className="space-y-1.5">
-            <Label htmlFor="sponsorName" className="text-xs font-semibold">
+            <Label htmlFor="sponsorName">
               {isMs ? "Nama penuh *" : "Full name *"}
             </Label>
             <Input
@@ -109,7 +109,7 @@ export function SponsorAuthForm({ initialMode = "login" }: { initialMode?: Mode 
         ) : null}
 
         <div className="space-y-1.5">
-          <Label htmlFor="sponsorEmail" className="text-xs font-semibold">
+          <Label htmlFor="sponsorEmail">
             {isMs ? "Alamat e-mel *" : "Email address *"}
           </Label>
           <Input
@@ -125,7 +125,7 @@ export function SponsorAuthForm({ initialMode = "login" }: { initialMode?: Mode 
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="sponsorPassword" className="text-xs font-semibold">
+          <Label htmlFor="sponsorPassword">
             {isMs ? "Kata laluan *" : "Password *"}
           </Label>
           <Input
@@ -148,7 +148,7 @@ export function SponsorAuthForm({ initialMode = "login" }: { initialMode?: Mode 
         {isRegister ? (
           <>
             <div className="space-y-1.5">
-              <Label htmlFor="sponsorReceipt" className="text-xs font-semibold">
+              <Label htmlFor="sponsorReceipt">
                 {isMs ? "Nombor rekod derma (HFS-DON) *" : "Donation record number (HFS-DON) *"}
               </Label>
               <Input
@@ -189,7 +189,7 @@ export function SponsorAuthForm({ initialMode = "login" }: { initialMode?: Mode 
           </p>
         ) : null}
 
-        <Button type="submit" disabled={isSubmitting} className="w-full gap-2 font-bold">
+        <Button type="submit" disabled={isSubmitting} className="w-full gap-2">
           {isSubmitting ? (
             <Loader2 className="size-4 animate-spin" aria-hidden />
           ) : isRegister ? (
