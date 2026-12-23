@@ -67,7 +67,7 @@ export default function AdminLayout({
         <div className="flex size-10 animate-pulse items-center justify-center rounded-mark bg-primary text-primary-foreground">
           <PawPrint className="size-5" aria-hidden="true" />
         </div>
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <p className="text-sm font-semibold text-muted-foreground">
           Verifying Staff Session...
         </p>
       </main>

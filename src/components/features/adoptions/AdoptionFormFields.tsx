@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { fieldClass } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import type { AdoptionFormValues } from "@/lib/validations/application";
 
@@ -29,7 +30,7 @@ export function Field({
 }) {
   return (
     <div className={cn("space-y-1.5", className)}>
-      <Label htmlFor={id} className="text-sm font-semibold">
+      <Label htmlFor={id}>
         {label}
       </Label>
       {children}
@@ -40,8 +41,7 @@ export function Field({
 }
 
 /** The one select skin used across the form. */
-export const SELECT_CLASS =
-  "w-full rounded-md border border-input bg-background px-3.5 py-2.5 text-base font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:text-sm";
+export const SELECT_CLASS = fieldClass;
 
 export const FIELD_ROW_CLASS = "grid grid-cols-1 sm:grid-cols-2 gap-4";
 

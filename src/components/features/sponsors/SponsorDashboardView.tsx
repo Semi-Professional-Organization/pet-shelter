@@ -56,7 +56,7 @@ function RescueCard({ rescue }: { rescue: SponsoredRescueDTO }) {
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
         />
         <span
-          className={`absolute left-3 top-3 rounded-full px-2.5 py-0.5 text-2xs font-bold uppercase tracking-wide ${
+          className={`absolute left-3 top-3 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
             STATUS_STYLES[rescue.status] ?? "bg-muted text-muted-foreground"
           }`}
         >
@@ -146,7 +146,7 @@ export function SponsorDashboardView({
       {/* Header */}
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-2">
-          <p className="text-2xs font-bold uppercase tracking-widest text-primary-ink">
+          <p className="text-xs font-semibold text-primary-ink">
             {isMs ? "Portal penaja" : "Sponsor portal"}
           </p>
           <h1 className="font-heading text-3xl font-bold text-foreground sm:text-4xl">
@@ -172,7 +172,7 @@ export function SponsorDashboardView({
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
           <div className="space-y-4 rounded-2xl border border-border bg-card p-5 lg:col-span-1">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <span className="text-sm font-semibold text-muted-foreground">
                 {isMs ? "Taraf semasa" : "Current standing"}
               </span>
               <TierBadge tier={dashboard.tier} showIcon={false} />
@@ -235,7 +235,7 @@ export function SponsorDashboardView({
 
           {/* Perks checklist */}
           <div className="rounded-2xl border border-border bg-card p-5 lg:col-span-2">
-            <h3 className="mb-4 text-sm font-bold uppercase tracking-wide text-muted-foreground">
+            <h3 className="mb-4 text-sm font-semibold text-muted-foreground">
               {isMs ? "Senarai semak keistimewaan" : "Active perks checklist"}
             </h3>
             <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">

@@ -150,7 +150,7 @@ export function RehabNeedsSection({
             placeholder={isMs ? "Cari barangan / jenama..." : "Search items / brands..."}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="py-2 pl-9 text-xs sm:text-sm"
+            className="pl-9"
           />
         </div>
       </div>
@@ -282,7 +282,7 @@ export function RehabNeedsSection({
       <Card className="mt-12">
         <CardHeader className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
           <div className="space-y-1">
-            <p className="text-2xs font-bold uppercase tracking-wider text-primary-ink">
+            <p className="text-xs font-semibold text-primary-ink">
               {isMs
                 ? "Panduan Penghantaran & Bantuan Barangan"
                 : "Physical Delivery & In-Kind Donation Guide"}
