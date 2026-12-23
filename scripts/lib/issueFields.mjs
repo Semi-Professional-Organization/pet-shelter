@@ -3,6 +3,7 @@
  * say what to change. Nothing here talks to GitHub.
  */
 
+import { issueTier } from "../ops/work-tier.mjs";
 import { hasGroupLabel } from "./issueGroups/plan.mjs";
 
 export const CONFIG_PATH = ".github/issue-fields.json";
@@ -13,6 +14,9 @@ export const isForeign = (label) => FOREIGN.has(label.toLowerCase());
 
 /** The organization's issue fields this script sets, by the name the file uses for each. */
 export const FIELDS = { priority: "Priority", effort: "Effort" };
+const lower = (label) => label.toLowerCase();
+export const hasLabel = (labels, name) => labels.some((label) => lower(label) === lower(name));
+const assignment = (label) => /^(model[/:]|tier:)/i.test(label);
 const VALUES = ["type", ...Object.keys(FIELDS)];
 const KEYS = [...VALUES, "labels"];
 
@@ -23,7 +27,7 @@ const sorted = (labels) => [...labels].sort(byName);
 export function entryOf(issue) {
   const entry = {};
   for (const key of VALUES) if (issue[key]) entry[key] = issue[key];
-  entry.labels = sorted(issue.labels.filter((label) => !isForeign(label)));
+  entry.labels = sorted(issue.labels.filter((label) => !isForeign(label) && !assignment(label)));
   return entry;
 }
 
@@ -34,7 +38,8 @@ const refuse = (errors) => {
 function shapeErrors(config) {
   const issues = config?.issues;
   if (!issues || typeof issues !== "object" || Array.isArray(issues)) return ['needs an "issues" object'];
-  const errors = Object.keys(config).filter((key) => !["$comment", "issues"].includes(key)).map((key) => `unknown field "${key}"`);
+  const errors = Object.keys(config).filter((key) => !["$comment", "version", "issues"].includes(key)).map((key) => `unknown field "${key}"`);
+  if (config.version !== undefined && config.version !== 2) errors.push("unsupported issue-fields version");
   for (const [number, entry] of Object.entries(issues)) {
     const where = `#${number}`;
     if (!/^[1-9]\d*$/.test(number)) errors.push(`${where} is not an issue number`);
@@ -60,7 +65,7 @@ export function validateShape(config) {
 
 /**
  * Refuses a file that cannot be applied as written, naming every problem at once. `catalog` is what
- * GitHub offers: `{ types, priority, effort, labels }`, each a list of names, matched exactly.
+ * GitHub offers: `{ types, priority, effort, labels }`, each a list of names. Labels ignore case.
  */
 export function validateConfig(config, catalog) {
   const errors = shapeErrors(config);
@@ -74,29 +79,24 @@ export function validateConfig(config, catalog) {
     if (!Array.isArray(entry?.labels)) continue;
     const labels = entry.labels.filter((label) => typeof label === "string");
     for (const label of labels) {
-      if (isForeign(label)) errors.push(`${where}: label "${label}" belongs to another script`);
-      else if (!catalog.labels.includes(label)) errors.push(`${where}: label "${label}" does not exist`);
+      if (assignment(label)) errors.push(`${where}: "${label}" is derived, not a configured label`);
+      else if (isForeign(label)) errors.push(`${where}: label "${label}" belongs to another script`);
+      else if (!hasLabel(catalog.labels, label)) errors.push(`${where}: label "${label}" does not exist`);
     }
-    if (labels.filter((label) => label.startsWith("model/")).length > 1) errors.push(`${where}: lists more than one model/ label`);
-    if (new Set(labels).size !== labels.length) errors.push(`${where}: a label is listed twice`);
+    if (new Set(labels.map(lower)).size !== labels.length) errors.push(`${where}: a label is listed twice`);
   }
   refuse(errors);
   return config;
 }
 
-/**
- * What an entry still lacks. An issue with sub-issues carries no effort or model label: its
- * sub-issues do, and counting both would count the work twice.
- */
-export function gaps(entry, { hasChildren }) {
-  const count = (prefix) => entry.labels.filter((label) => label.startsWith(prefix)).length;
+/** The grouping policy leaves effort on children. Tiers are calculated separately. */
+export function gaps(entry, { subIssueCount }) {
   const missing = [];
   if (!entry.type) missing.push("a type");
   if (!entry.priority) missing.push("a priority");
-  if (count("area/") === 0) missing.push("an area/ label");
-  if (hasChildren) return missing;
+  if (!entry.labels.some((label) => lower(label).startsWith("area/"))) missing.push("an area/ label");
+  if (subIssueCount > 0) return missing;
   if (!entry.effort) missing.push("an effort");
-  if (count("model/") !== 1) missing.push("exactly one model/ label");
   return missing;
 }
 
@@ -104,8 +104,7 @@ export function gaps(entry, { hasChildren }) {
  * Compares the file with GitHub's open issues. Group parents are the grouping script's, and skipped.
  *
  * Nothing is taken away by omission: a value the file leaves out is left as GitHub has it, `null`
- * clears it, and an entry with a gap removes no labels. Otherwise the bare entry a pull writes for a
- * new issue would wipe whatever a person set on it before the next apply.
+ * clears it. Configured labels are additive. Only derived assignments can be removed.
  */
 export function planFields(config, issues) {
   const managed = issues.filter((issue) => !hasGroupLabel(issue.labels));
@@ -118,11 +117,9 @@ export function planFields(config, issues) {
       notes.push(`#${key} is not an open issue this script manages; --pull drops it from the file.`);
       continue;
     }
-    const isModel = (label) => label.startsWith("model/");
     const missing = gaps(want, issue);
-    if (missing.length > 0) notes.push(`#${key} lacks ${missing.join(", ")}.`);
-    if (issue.hasChildren && (want.effort || want.labels.some(isModel))) {
-      notes.push(`#${key} has sub-issues, so its effort and model/ label belong on them and are not set here.`);
+    if (issue.subIssueCount > 0 && want.effort) {
+      notes.push(`#${key} has sub-issues, so its effort belongs on them and is not set here.`);
     }
     const have = entryOf(issue);
     const changes = [];
@@ -131,17 +128,27 @@ export function planFields(config, issues) {
       const from = have[field] ?? null;
       if (to === undefined) {
         if (from !== null) notes.push(`#${key} has ${field} "${from}" on GitHub, which the file does not state; --pull ${key} takes it, null clears it.`);
-      } else if (field === "effort" && to !== null && issue.hasChildren) continue;
+      } else if (field === "effort" && to !== null && issue.subIssueCount > 0) continue;
       else if (to !== from) changes.push({ field, from, to });
     }
-    const extra = have.labels.filter((label) => !want.labels.includes(label));
-    const remove = missing.length > 0 ? [] : extra;
-    if (extra.length > remove.length) notes.push(`#${key} keeps ${extra.join(", ")}, which the file does not list, until its entry is complete.`);
-    // One model/ label an issue: with the old one kept, a second is not added beside it.
-    const modelKept = extra.some(isModel) && remove.length === 0;
-    const absent = sorted(want.labels.filter((label) => !have.labels.includes(label) && !(issue.hasChildren && isModel(label))));
-    const add = absent.filter((label) => !(modelKept && isModel(label)));
-    if (add.length < absent.length) notes.push(`#${key} does not get ${absent.filter((label) => !add.includes(label)).join(", ")} until its entry is complete.`);
+    // Use the fields that will actually remain after this plan, including omitted values.
+    const labels = [...have.labels, ...want.labels];
+    const facts = { ...have, labels, subIssueCount: issue.subIssueCount };
+    for (const { field, to } of changes) facts[field] = to;
+    let tier = null;
+    try {
+      const result = issueTier(facts);
+      tier = result.tier;
+      if (missing.length && !(result.rule === 0 && tier)) notes.push(`#${key} lacks ${missing.join(", ")}.`);
+    } catch (error) {
+      // A new organization option may not yet have a work-tier rule.
+      const fields = VALUES.map((field) => field + "=" + (facts[field] ?? "unset"));
+      notes.push(`#${key} untiered (${fields.join(", ")}): ${error.message}`);
+    }
+    const target = tier && "tier:" + tier;
+    if (target) labels.push(target);
+    const add = sorted(labels.filter((label) => !hasLabel(issue.labels, label)));
+    const remove = sorted(issue.labels.filter((label) => assignment(label) && lower(label) !== target?.toLowerCase()));
     if (add.length + remove.length > 0) changes.push({ field: "labels", add, remove });
     if (changes.length > 0) actions.push({ number: issue.number, id: issue.id, changes });
   }
@@ -166,8 +173,12 @@ export const formatAction = ({ number, changes }) =>
  */
 export function pull(config, issues, take = []) {
   const managed = issues.filter((issue) => !hasGroupLabel(issue.labels)).sort((a, b) => a.number - b.number);
-  const kept = (issue) => (take.includes(issue.number) ? undefined : config.issues[issue.number]);
-  return { ...config, issues: Object.fromEntries(managed.map((issue) => [issue.number, kept(issue) ?? entryOf(issue)])) };
+  const entries = managed.map((issue) => {
+    const pending = config.issues[issue.number];
+    if (!pending || take.includes(issue.number)) return [issue.number, entryOf(issue)];
+    return [issue.number, { ...pending, labels: pending.labels.filter((label) => !assignment(label)) }];
+  });
+  return { ...config, version: 2, issues: Object.fromEntries(entries) };
 }
 
 /** The file in its one layout: one issue a line, so a change to one reads as one line. */
@@ -179,5 +190,5 @@ export function formatConfig(config) {
     return `    "${number}": { ${parts.join(", ")} }`;
   });
   const comment = config.$comment === undefined ? "" : `  "$comment": ${JSON.stringify(config.$comment)},\n`;
-  return `{\n${comment}  "issues": {\n${rows.join(",\n")}\n  }\n}\n`;
+  return `{\n${comment}  "version": 2,\n  "issues": {\n${rows.join(",\n")}\n  }\n}\n`;
 }
