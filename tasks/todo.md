@@ -1,70 +1,167 @@
-# Dates in the admin pet form: #146, #111, #118, #126 (2026-12-23)
+# Adoption application review: the family under #371 (2026-12-23)
 
-**Branch:** `fix/pet-date-faults` · one PR, family "Admin pet form and birth dates" (#185).
+**Branch:** `fix/371-application-review` · four batches, one PR each. Applicant records and the audit
+log are sensitive: every edit by a T3 model or better.
 
-**Status: built, PR open. Not merged; the owner merges.**
+**Status: plan approved by the owner 2026-12-23. Batch A is PR #474. Batch B is built by the planning
+thread in its own worktree. #463 is merged, so C waits only for A, and D only for B.**
 
-## What was observed (phase 1, probe tests run once and deleted)
+## What was observed on main `d4d42e6e`
 
-- **#146 is real.** With the clock at 01:00 on 23 December in Malaysia, the pet form's intake date
-  is 22 December and the meeting's "tomorrow" is 23 December.
-- **#111 is not as filed.** The pet form has no control for the intake date and never had one
-  (`git log -S` on `src`), so nobody can type a mother's intake date. A new record gets the day it
-  is entered, which is on or after any true birthday. The one birthday refused is today's, entered
-  before 08:00 in Malaysia, and that is #146.
-- **#118 is real.** 5,324 of the strings probed get different answers, all in years 0 to 99.
-- **#126 is real and does not last.** The browser store's mount effect replaces the derived list
-  with the saved one, so the reading survives one render. The estimate rule also disagrees:
-  true, true, false for an empty birthday stored with `false`.
-- Contract rehearsal before any change: 85 passed, 0 failed.
+Probe tests and raw SQL, run once and kept out of the tree. "PG" ran on a throwaway Postgres 14 with
+hand-written tables, replaying the repository's statements; the repository's own code has not run
+against Postgres here.
 
-## What was done (phase 2, approved by the owner on 2026-12-23)
+| Issue | Verdict | Evidence |
+| --- | --- | --- |
+| #355, #443 | Real, one fault. #355's index half was fixed by #395 | Mirror and row differ: the entry says `before: SUBMITTED` for a row that was Under Review, and the older applicant name (`applicationRepository.ts`, `currentApp`) |
+| #398 | Real | Scheduling wrote APPROVED and marked the animal adopted |
+| #359 | Real, with a second route | A failed column write answered success and sent the invitation. A time like "2pm" does the same |
+| #389 | Real (PG); its "raw database error" is outdated since #400 | `40P01`, also for an animal already Adopted. Locking the animal first: one approved, one refused |
+| #364 | Real (PG) | A colleague's notes were overwritten; a note saved from a stale board undid an approval |
+| #368 | Real (PG) | jsonb refuses NUL (`22P05`) and half an emoji (`22P02`) |
+| #357 | Real | A visit in 2999 was accepted, and the tracker lights the step without a date |
+| #358 | Real | No refresh after a refused save or delete. A failed delete also says "Application not found" |
+| #363, #388, #367, #301 | Real | Page 2 returns to page 1; no warning for a status or message; 250 entries and escaped text; both dictionaries hold the old id |
+| #399 | Real on main, closed by #463 | #463 removes the menu and deletes the entry |
+| #58 | No fix needed, one manual look | The page lights step 4 from a visit. Production serves `b3ead162`, which has the control |
 
-- [x] #146: one `localDayString` in `src/lib/domain/calendarDay.ts` for both defaults, and in place
-      of the copy in `TransparencyEditor`. Tested at 01:00 Malaysia time.
-- [x] #111: the rule stays (`tasks/decisions/2026-12-23-a-birthday-after-the-intake-date-stays-refused.md`).
-      The owner allowed a read of production: 8 pets, 0 stranded, 0 with an intake date a day early.
-- [x] #118: `isoDateSchema` calls `isIsoDate`.
-- [x] #126: the parser is unchanged, with its limits stated
-      (`tasks/decisions/2026-12-23-the-age-parser-stays-a-closed-list-of-spellings.md`). The estimate
-      flag now comes from `deriveBirthDate` everywhere.
+## Batch A: the save transaction. Now, in this worktree
 
-Five new tests failed before the change and pass after it.
+Closes #355, #398, #359 and #389; Part of #443 and #364. Work tier T3.
+Files: `src/lib/server/applicationRepository.ts`, `src/actions/applications.ts`, the parameter type of
+`sendInterviewInvitationEmail` in `src/lib/email.ts`, tests, one new decision.
 
-## Gates
+- [x] Tests first, each seen failing. In the double, #398 switches the row when `$transaction` starts, and
+      #359 asserts the three columns are in the guarded write and `update` is never called
+- [x] One private core; `atomicUpdateApplicationStatus` stays its wrapper with the same answer, and
+      `scheduleApplicationMeeting` answers with `status` and `petId` too
+- [x] Order: read, work out and validate the status, lock the animal (`FOR NO KEY UPDATE`) if this
+      approves, write where id, status and notes are as read, then the animal and the siblings
+- [x] Scheduling moves only a stored Submitted, and writes the note and the interview columns together
+- [x] Audit entries, duplicates check, recipient and mirror all use the transaction's row. Both reads
+      before the transaction go when there is a database
+- [x] A date or time that does not parse is refused before anything is written
+- [x] A successful answer always carries `application` (a union type), and a test saves with `emailOwed`
+- [x] The unconfirmed-meeting text drops "may still show an earlier meeting", which can no longer happen
+- [x] Postgres tests: two approvals blocked on a held animal, and a schedule blocked on a held notes
+      edit. A fresh Available animal, the exact refusal text, `countBlockedWrites`, holder timeout 20 s and
+      released in `finally`, test timeout 30 s
 
-typecheck, lint (0 errors), docs:check, build and integration (291) pass; components 543 pass; the
-contract rehearsal is unchanged at 85 passed. Unit: 3,220 of 3,225 passed in the full run made with
-the component suite beside it, and four of the other five passed on a rerun. The last one,
-`suspendedMemberContentActions`, is a hook timeout that main has too
-(`tasks/open/a-suspended-member-test-failed-once-in-a-full-run.md`).
+Existing tests that change: the exact `where` in `staleMirrorDoesNotRefuseADecision` and
+`rbacAuthorization`; `anUnconfirmedSaveSaysWhatWasSkipped`; the mocked refusal in
+`applicationInterviewScheduling`; nine cases whose `Once` mocks feed the removed read, in
+`aSaveThatChangesNothingSendsNoEmail`, `reviewNotesStayWithTheReviewers` and
+`anApprovalEmailsTheApplicantsItCloses`.
+Out of scope: the dialog, and #443's last point (comments and a `warning` nothing sends), in batch C.
+
+## Batch B: small separate files. Own worktree, beside A
+
+Closes #368 and #301; Refs #58. Tier T2, edit minimum T3 for the audit log.
+Files: `src/lib/domain/auditLog.ts`, a small shared module, the import in
+`src/lib/validations/application.ts`, two strings in `translations.ts`, `e2e/pages/TrackingPage.ts`, one
+new e2e spec.
+
+- [ ] `auditLogCreateData` drops NUL and half surrogates from every string in the details, with a Postgres test
+- [ ] Both placeholders show `HFS-APP-202609-K7QM`; the e2e page finds the field by its label
+- [ ] The e2e spec records a visit in the dialog and sees step 4 on the tracking page
+- Out of scope: the rest of the dictionaries, and any other audit field
+
+## Batch C: the review dialog. After A and #463 are on main
+
+Closes #364, #358, #388, #357 and #443. Tier T3.
+Files: the dialog, `useApplicationTableController.ts`, `validations/application.ts`, the action, the
+repository, their tests.
+
+- [ ] Save and schedule send the status and notes the reviewer saw, frozen at their first entry on
+      status, notes or message. Until then they follow the list. They move on only after a refusal has
+      shown the newer values, a success or a reopening
+- [ ] The transaction refuses a stored value that is neither what was seen nor what this write, worked
+      out from what was seen, would store. So a retry after a lost answer works
+- [ ] A refusal keeps the typed text and shows the stored notes and status
+- [ ] A refusal the database answered refreshes the list. An unconfirmed failure does not: that read can
+      fall back to the bundled sample applications. A failed delete no longer says "not found"
+- [ ] If the row is gone, the message goes to the board, from scheduling too
+- [ ] The Schedule tab's warning covers status and message, and amends its decision
+- [ ] A visit later than now in Malaysia is refused in the form and the action, and the form's default is
+      never in the future. The Postgres suite records a visit in 2999 and changes with this
+- [ ] The `warning` nothing sends goes, with its comments
+- [ ] An approval is refused while another application for the animal is approved (owner, 2026-12-24):
+      `tasks/open/a-second-application-can-be-approved-for-an-adopted-animal.md`
+- [ ] The small points in `tasks/open/small-points-left-by-the-save-transaction.md`, and the date helper in
+      `tasks/open/the-interview-date-helper-reads-some-times-it-should-refuse.md`
+
+Tests first: a list refresh by recording a visit while notes are typed; a retry after a lost answer; a
+row deleted during a schedule. Out of scope: #335.
+
+## Batch D: the two tables. After B and #463, and not beside #420
+
+Closes #363 and #367. Tier T2, edit minimum T3 for the audit reader.
+Files: `ApplicationDataTable.tsx`; `AuditLogViewer.tsx`, `useAuditLogController.ts`,
+`src/actions/audit.ts`, the read side of `auditLog.ts`.
+
+- [ ] A change on page 2 stays there; search and filter go to page 1; the page is clamped when rows go.
+      #463's test "gives the focus to the board when a save takes the row off the shown page" relies on
+      the jump, so it takes the row away with a filter instead
+- [ ] The viewer can ask for one application's entries whatever their age, and shows notes and the
+      message as typed. No index on `targetId`: that is a schema change
+- Out of scope: other viewers and the CSV
+
+## Collisions
+
+- **#463** (merged as `4f08a018`; open when this was planned): the dialog, table, hook, audit viewer and hook, `email.ts`
+  (another function), the #364 entry, `tasks/todo.md`. C and D follow it; A meets it only in the ledger.
+- **#354:** `translations.ts`, other lines; `tasks/todo.md`. **#420** (no PR yet): `ApplicationDataTable.tsx`.
+- **Better Auth step 4:** none found.
+- **#335** (two admins, one animal): the same rule can serve both, that a write carries what the screen
+  showed and is refused when that moved. The code cannot be shared: an application has two values to
+  compare, an animal a whole form. Only #364 is built here.
+
+## What enforces each rule in production
+
+| Rule | Today | After |
+| --- | --- | --- |
+| One approval per animal at a time | Row locks in an order that deadlocks | The animal's row lock, in the transaction |
+| Notes not overwritten | Nothing | The guarded write (A), then the comparison with what was seen (C), in the transaction |
+| Meeting note and date agree | Two separate writes | One statement |
+| Scheduling never approves | A read before the transaction | The transaction |
+| No future visit | Nothing | The action; the form only helps. No constraint |
+| Audit text can be stored | jsonb refuses it and the entry is lost | The write function cleans it; jsonb still refuses |
+| Audit entry for every decision | Best effort, after the commit | Unchanged |
+| Confirm before approving | Nothing | Only the browser (#463's dialog) |
+
+## The owner's answers, 2026-12-23
+
+"Yes to all your recommendations, start the save transaction PR."
+
+1. The plan is approved. A starts first; B may run beside it.
+2. C and D wait for #463 to be merged, which also settles #399.
+3. #364: a save is refused when a colleague changed the status or the notes meanwhile. The typed text
+   stays and the newer version is shown. Scheduling is refused too when the status changed.
+4. #357: a future home visit is refused.
+5. #388: scheduling warns about an unsaved status or message, and does not block.
+6. #368: audit entries drop the two characters Postgres cannot store.
+7. #301: the example becomes `HFS-APP-202609-K7QM` in both languages.
+8. The full schema may be loaded into a throwaway Postgres container on this machine, for tests only.
+9. The work goes on in a fresh thread, in the same worktree.
 
 ## Review
 
-Pass 1, fresh context, level `high`, at `dd792e79`: 0 Critical, 0 High, 0 Medium, 2 Low. One Low was
-a wrong claim in a ledger entry of this branch, corrected there. The other was a weak reason in a code
-comment, corrected with the next change. No Diogenes review ran (size M, 155 added lines): the brief
-authorized the code-review pass.
-
-Then main gained `petAgeLabel` (pull request 477), which used `deriveBirthDate` as a string. Git
-merged it without a conflict and typecheck failed. Fixed in the merge commit, which needed pass 2, at
-`0e217b57`: 0 Critical, 0 High, 0 Medium, 2 Low, both older than this branch. One showed that a
-decision entry here claimed too much, corrected. Both are recorded in `tasks/open/`.
-
-## Left out on purpose
-
-- An intake date field: `tasks/open/staff-cannot-enter-or-correct-an-intake-date.md`.
-- The UTC day on an application and in the exports:
-  `tasks/open/an-application-is-dated-by-the-utc-day.md`.
-- The hook timeout above: outside these four issues.
-
----
-
----
-
----
-
----
+- **Plan review:** one Diogenes pass, 2026-12-23. A, B and D accepted with changes, C sent back; eight
+  findings, all taken in above. One was extended here: "what this write would store" is worked out
+  from the status seen, or scheduling on a decided application would always pass.
+- **Batch A, tests first:** pushed as a commit of their own (`b9fa19c2`), so CI ran them on the unfixed
+  code. On Postgres the two approvals ended in `40P01`, and the meet and greet was accepted over a
+  colleague's note. 16 more failed without a database.
+- **Not possible here:** loading the schema into this session's own Postgres container was refused by a
+  permission check. It was not worked around: the container was removed and CI ran the Postgres tests.
+- **Left out of A on purpose:** the date helper reads `2026-02-31` and `2:00 pm` as other values. New open
+  entry. The page cannot send either.
+- **Code review, pass 1** (high, `f1cc0089`): five Low in scope, none higher, so it stopped. Three were in
+  documents and are fixed. Two are code comments and are in
+  `tasks/open/small-points-left-by-the-save-transaction.md` for batch C. Two older faults it met are in
+  open entries.
+- **Not done:** anything on the live site, and a Diogenes completion review, which was not authorized.
 
 # Test suite family, #192: plan for #344, #145, #148, #152 and #142 (2026-12-23)
 
@@ -210,6 +307,73 @@ planned pull requests do not touch the four locale calls.
   correctness, which is wrong while a build runs; corrected, and recorded. The newly grouped issues have no
   row in `.github/issue-fields.json`; that file counts as code, so it goes in PR 2 with the listing.
 
+---
+
+# Dates in the admin pet form: #146, #111, #118, #126 (2026-12-23)
+
+**Branch:** `fix/pet-date-faults` · one PR, family "Admin pet form and birth dates" (#185).
+
+**Status: built, PR open. Not merged; the owner merges.**
+
+## What was observed (phase 1, probe tests run once and deleted)
+
+- **#146 is real.** With the clock at 01:00 on 23 December in Malaysia, the pet form's intake date
+  is 22 December and the meeting's "tomorrow" is 23 December.
+- **#111 is not as filed.** The pet form has no control for the intake date and never had one
+  (`git log -S` on `src`), so nobody can type a mother's intake date. A new record gets the day it
+  is entered, which is on or after any true birthday. The one birthday refused is today's, entered
+  before 08:00 in Malaysia, and that is #146.
+- **#118 is real.** 5,324 of the strings probed get different answers, all in years 0 to 99.
+- **#126 is real and does not last.** The browser store's mount effect replaces the derived list
+  with the saved one, so the reading survives one render. The estimate rule also disagrees:
+  true, true, false for an empty birthday stored with `false`.
+- Contract rehearsal before any change: 85 passed, 0 failed.
+
+## What was done (phase 2, approved by the owner on 2026-12-23)
+
+- [x] #146: one `localDayString` in `src/lib/domain/calendarDay.ts` for both defaults, and in place
+      of the copy in `TransparencyEditor`. Tested at 01:00 Malaysia time.
+- [x] #111: the rule stays (`tasks/decisions/2026-12-23-a-birthday-after-the-intake-date-stays-refused.md`).
+      The owner allowed a read of production: 8 pets, 0 stranded, 0 with an intake date a day early.
+- [x] #118: `isoDateSchema` calls `isIsoDate`.
+- [x] #126: the parser is unchanged, with its limits stated
+      (`tasks/decisions/2026-12-23-the-age-parser-stays-a-closed-list-of-spellings.md`). The estimate
+      flag now comes from `deriveBirthDate` everywhere.
+
+Five new tests failed before the change and pass after it.
+
+## Gates
+
+typecheck, lint (0 errors), docs:check, build and integration (291) pass; components 543 pass; the
+contract rehearsal is unchanged at 85 passed. Unit: 3,220 of 3,225 passed in the full run made with
+the component suite beside it, and four of the other five passed on a rerun. The last one,
+`suspendedMemberContentActions`, is a hook timeout that main has too
+(`tasks/open/a-suspended-member-test-failed-once-in-a-full-run.md`).
+
+## Review
+
+Pass 1, fresh context, level `high`, at `dd792e79`: 0 Critical, 0 High, 0 Medium, 2 Low. One Low was
+a wrong claim in a ledger entry of this branch, corrected there. The other was a weak reason in a code
+comment, corrected with the next change. No Diogenes review ran (size M, 155 added lines): the brief
+authorized the code-review pass.
+
+Then main gained `petAgeLabel` (pull request 477), which used `deriveBirthDate` as a string. Git
+merged it without a conflict and typecheck failed. Fixed in the merge commit, which needed pass 2, at
+`0e217b57`: 0 Critical, 0 High, 0 Medium, 2 Low, both older than this branch. One showed that a
+decision entry here claimed too much, corrected. Both are recorded in `tasks/open/`.
+
+## Left out on purpose
+
+- An intake date field: `tasks/open/staff-cannot-enter-or-correct-an-intake-date.md`.
+- The UTC day on an application and in the exports:
+  `tasks/open/an-application-is-dated-by-the-utc-day.md`.
+- The hook timeout above: outside these four issues.
+
+---
+
+---
+
+---
 
 ---
 
@@ -233,7 +397,6 @@ planned pull requests do not touch the four locale calls.
 - **Left open:** `tasks/open/the-pets-filter-buttons-overflow-a-small-phone.md`, in a file #354 holds, and
   `tasks/open/small-points-left-by-the-fields-and-labels-review.md`.
 
-
 # One home for the home page's standards, and no unread keys: #122 (2026-12-23)
 
 **Branch:** `fix/unused-copy-keys-122` · third of three pull requests for #187
@@ -252,7 +415,6 @@ Both are listed in `tasks/open/home-page-copy-is-duplicated-outside-the-dictiona
 `tasks/open/loose-ends-from-the-translation-and-pet-age-reviews.md`. All gates pass. One unrelated unit
 file timed out in the full run and passed alone.
 
-
 # Malay pet ages, and where the language choice lives: #49, #123 (2026-12-23)
 
 **Branch:** `fix/malay-pet-ages-49` · second of three pull requests for #187; the plan is in the
@@ -269,7 +431,6 @@ Recorded in `tasks/open/the-match-quiz-is-in-english-on-the-malay-site.md`.
 **Not done:** admin tables and the CSV export keep English ages. The estimate flag is still not shown.
 No Malay speaker has read "tahun" and "bulan" in place; they are on the list in
 `tasks/open/malay-training-labels-are-unchecked.md`.
-
 
 # Language and site copy, #187: plan (2026-12-23)
 
@@ -404,7 +565,6 @@ TypeScript one, so such a file reading the raw session would have passed the gua
 - **Verified:** tests first seen failing for the lost focus; Chromium at 320 to 1440px, light and dark.
 - **Not done, on purpose:** the other admin tables on phones; the board still returns to page one
   after a change (`tasks/open/the-applications-board-returns-to-page-one-after-a-change.md`).
-
 
 ---
 
@@ -1142,7 +1302,8 @@ Not done, on purpose: showing a failed send on the board
 (`tasks/open/a-failed-decision-email-is-only-in-the-audit-log.md`), a time limit on sends, a confirm
 step on the table's status menu (settled since by `tasks/decisions/2026-12-23-applications-are-decided-in-the-dialog-only.md`), a rejection text of its own for this case,
 wording in the email's plain-text half (`tasks/open/a-rejection-email-in-plain-text-says-only-rejected.md`),
-and scheduling's own way to approve (`tasks/open/scheduling-can-approve-again-without-telling-anyone.md`).
+and scheduling's own way to approve (settled since by
+`tasks/decisions/2026-12-23-a-save-works-from-the-row-its-transaction-read.md`).
 
 # #295, #296, #293: decryption, refused-write logs, preference links (2026-12-23)
 
