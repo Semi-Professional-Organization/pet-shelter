@@ -419,14 +419,14 @@ export function numstat(repository, base, head) {
 	const old = (file) =>
 		inFull.includes(file) ? null : objects.get(file.path).old;
 	const missingDeletes = files.filter(file =>
-		file.deleted === null && counts(file.fromKind ?? file.kind) && old(file));
+		(file.deleted === null || !objects.get(file.path)?.object || removed.includes(file)) && counts(file.fromKind ?? file.kind) && old(file));
 	const oldContents = readObjects(repository, [
 		...new Set([...counted.map(({ file }) => file), ...missingDeletes].map(old).filter(Boolean)),
 	]);
 	for (const file of missingDeletes) {
 		const before = decodeText(oldContents.get(old(file)));
 		const after = read.find(entry => entry.file === file)?.text ?? "";
-		if (!isBinaryData(before)) file.deleted = countLines(before, after);
+		if (!isBinaryData(before)) file.deleted = Math.max(file.deleted ?? 0, countLines(before, after));
 	}
 	for (const { file, text, why } of counted) {
 		// Never fewer than git counts: the check only adds what git cannot see.

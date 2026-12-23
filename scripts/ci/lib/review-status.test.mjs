@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { codeChangedSince, kindOf, measure, numstat } from "./pr-facts.mjs";
 
 import { readFileSync } from "node:fs";
+import { checkMerge } from "../../ops/merge-check.mjs";
 import { parseRoster, parseAgentIds } from "../../ops/agents-list.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -173,11 +174,11 @@ test("moving source into docs counts removed code without inflating additions", 
 test("Git binary numstat still counts UTF-16 deletions across code kinds", t => {
 	const { cwd, git, commit } = repository(t);
 	const text = Buffer.from("\ufeffecho one\necho two\n", "utf16le");
-	const base = commit({ "old.ps1": text, "scripts/keep.ps1": text });
-	git("rm", "-q", "old.ps1");
+	const base = commit({ "gone.js": "a();\rb();\rc();\r", "old.ps1": text, "scripts/keep.ps1": text });
+	git("rm", "-q", "old.ps1", "gone.js");
 	const head = commit({ "scripts/keep.ps1": Buffer.from("\ufeffecho one\n", "utf16le") });
 	const result = measure(numstat(cwd, base, head).files);
-	assert.equal(result.deletedByKind.product, 2);
+	assert.equal(result.deletedByKind.product, 5);
 	assert.equal(result.deletedByKind.tooling, 1);
 });
 
@@ -224,4 +225,28 @@ test("waiver fetches missing commits from the named target remote", t => {
 	const result = run(["waive", "7", "--reason", "offline", "--open", "0", "--fetch-from", "upstream"], { api, repository: local.cwd });
 	assert.equal(result.exitCode, 0);
 	assert.equal(statuses.length, 1);
+});
+
+test("a docs-only head cannot hide an explicit failed pass", t => {
+	const { cwd, commit } = repository(t);
+	const base = commit({ "README.md": "initial" });
+	const head = commit({ "README.md": "updated" });
+	// Test double for a carried blocker.
+	const api = { pull: () => ({ base, head }), statuses: () => [
+		{ state: "failure", description: "PR #7, pass 2, read abc, 1 open" },
+	] };
+	assert.equal(check(7, { api, repository: cwd }).exitCode, 1);
+});
+
+test("resolving a file-directory conflict only excuses displaced descendants", t => {
+	const { cwd, git, commit } = repository(t);
+	commit({ "README.md": "base" });
+	git("branch", "topic");
+	const first = commit({ settings: "file" });
+	git("switch", "-q", "topic");
+	const second = commit({ "settings/defaults.json": "{}" });
+	const merge = tree => git("commit-tree", tree, "-p", first, "-p", second);
+	assert.deepEqual(checkMerge(merge(first + "^{tree}"), cwd).unexpected, []);
+	const unrelated = commit({ "settings/other": "unrelated" });
+	assert.deepEqual(checkMerge(merge(unrelated + "^{tree}"), cwd).unexpected, ["settings/other"]);
 });

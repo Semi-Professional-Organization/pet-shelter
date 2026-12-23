@@ -237,8 +237,9 @@ export function check(
 			`the head ${shortHash(head)} shares no history with the base ${shortHash(base)}`,
 		);
 
-	// a. Nothing that counts as code.
-	if (!changedPaths(repository, fork, head).some(countsAsCode))
+	// A recorded failure survives a revert that leaves only documentation.
+	const status = selectStatus(api.statuses(head), number, fork);
+	if ((!status || status.state === "success") && !changedPaths(repository, fork, head).some(countsAsCode))
 		return {
 			exitCode: 0,
 			message: "No file of this pull request counts as code, so no pass is needed.",
@@ -246,7 +247,6 @@ export function check(
 
 	// b. The status of the head for this pull request, and of no other commit.
 	const command = `node scripts/ops/review-status.mjs post ${number} --read <the commit that your last counted pass read> --pass <N> --open <K> --fork <reviewed merge-base SHA>`;
-	const status = selectStatus(api.statuses(head), number, fork);
 	if (!status)
 		return {
 			exitCode: 1,

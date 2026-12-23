@@ -40,7 +40,16 @@ export function parseMergeTree(output) {
 	const tree = fields[0];
 	if (!/^[0-9a-f]{40,64}$/.test(tree)) throw new CheckCannotRun("git merge-tree printed no tree id");
 	const end = fields.indexOf("", 1);
-	return { tree, conflicted: fields.slice(1, end === -1 ? fields.length : end) };
+	const directories = [];
+	// Git reports the displaced file under a temporary name. Its original
+	// path is the second path in the structured file/directory record.
+	for (let i = end + 1; end >= 0 && fields[i]; ) {
+		const count = Number(fields[i]);
+		if (!Number.isSafeInteger(count) || count < 0) throw new CheckCannotRun("Invalid merge-tree record");
+		if (count === 2 && fields[i + 3] === "CONFLICT (file/directory)") directories.push(fields[i + 2]);
+		i += count + 3;
+	}
+	return { tree, conflicted: fields.slice(1, end === -1 ? fields.length : end), directories };
 }
 
 export function checkMerge(commit = "HEAD", cwd = process.cwd()) {
@@ -55,7 +64,7 @@ export function checkMerge(commit = "HEAD", cwd = process.cwd()) {
 	// Exit 1 means the automatic merge had a conflict, which is the usual case here.
 	// `git merge` read .gitattributes from the first parent, not from the merge result.
 	// So a merge rule that the merge brings in, such as merge=union, does not apply.
-	const { tree, conflicted } = parseMergeTree(
+	const { tree, conflicted, directories } = parseMergeTree(
 		git(
 			[`--attr-source=${parents[0]}`, "merge-tree", "--write-tree", "--name-only", "-z", parents[0], parents[1]],
 			top,
@@ -71,6 +80,13 @@ export function checkMerge(commit = "HEAD", cwd = process.cwd()) {
 		.filter(Boolean);
 
 	const allowed = new Set(conflicted);
+	for (const dir of directories) {
+		// A file at the original path necessarily replaces the whole directory.
+		// Keeping the directory does not authorize arbitrary edits beneath it.
+		if (!differing.includes(dir)) continue;
+		allowed.add(dir);
+		for (const path of differing) if (path.startsWith(dir + "/")) allowed.add(path);
+	}
 	return { conflicted, unexpected: differing.filter((path) => !allowed.has(path)) };
 }
 
