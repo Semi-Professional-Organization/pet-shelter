@@ -8,18 +8,16 @@ import {
 import { setupUser } from "./support/render";
 
 describe("AdminPrimitives", () => {
-  it("renders AdminPageHeader title, description, and optional action", () => {
+  it("renders AdminPageHeader title and description", () => {
     render(
       <AdminPageHeader
         title="Staff & Permissions"
         description="Manage accounts."
-        action={<button type="button">Invite</button>}
       />
     );
 
     expect(screen.getByRole("heading", { level: 1, name: "Staff & Permissions" })).toBeInTheDocument();
     expect(screen.getByText("Manage accounts.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Invite" })).toBeInTheDocument();
   });
 
   it("renders AdminToolbar on a flat rounded work panel", () => {

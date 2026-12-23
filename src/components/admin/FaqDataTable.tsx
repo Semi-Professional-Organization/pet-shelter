@@ -174,7 +174,7 @@ export function FaqDataTable({ initialFaqs }: { initialFaqs: FaqRecord[] }) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search questions and answers…"
-              className="py-2 pl-9 text-xs sm:text-sm"
+              className="py-2 pl-9"
               aria-label="Search FAQ entries"
             />
           </div>

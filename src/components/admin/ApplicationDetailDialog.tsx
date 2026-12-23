@@ -384,7 +384,7 @@ export function ApplicationDetailDialog({
           </div>
         )}
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           {/* 1. Applicant Contact Info */}
           <div className="space-y-2.5 rounded-sm bg-background p-4 text-xs ring-1 ring-border">
             <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-foreground">
@@ -403,7 +403,7 @@ export function ApplicationDetailDialog({
               </div>
               <div className="flex items-center gap-1.5">
                 <Mail className="size-3 text-foreground" aria-hidden="true" />
-                <a href={`mailto:${application.email}`} className="text-foreground hover:underline">
+                <a href={`mailto:${application.email}`} className="wrap-anywhere text-foreground hover:underline">
                   {application.email}
                 </a>
               </div>
@@ -562,7 +562,7 @@ export function ApplicationDetailDialog({
                 />
                 <Label htmlFor="notify-applicant" className="text-xs font-medium cursor-pointer flex items-center gap-1.5">
                   <Mail className="size-3.5 text-muted-foreground" />
-                  Dispatch automated status update email with live tracking link to <strong>{application.email}</strong>
+                  Dispatch automated status update email with live tracking link to <strong className="wrap-anywhere">{application.email}</strong>
                 </Label>
               </div>
               <p id="notify-applicant-hint" className="text-xs text-muted-foreground">
@@ -691,7 +691,7 @@ export function ApplicationDetailDialog({
                 />
                 <Label htmlFor="notify-interview" className="text-xs font-medium cursor-pointer flex items-center gap-1.5">
                   <Send className="size-3.5 text-muted-foreground" />
-                  Dispatch calendar invitation email with location details to <strong>{application.email}</strong>
+                  Dispatch calendar invitation email with location details to <strong className="wrap-anywhere">{application.email}</strong>
                 </Label>
               </div>
 

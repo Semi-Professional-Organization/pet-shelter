@@ -7,39 +7,24 @@ export const adminSelectClass =
   "rounded-md border border-input bg-work-ground px-3 py-2 text-xs font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50";
 
 export const adminFieldSelectClass =
-  "w-full rounded-md border border-input bg-work-ground px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50";
+  "w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50";
 
 export interface AdminPageHeaderProps {
   title: ReactNode;
   description?: ReactNode;
-  action?: ReactNode;
-  className?: string;
 }
 
-export function AdminPageHeader({
-  title,
-  description,
-  action,
-  className,
-}: AdminPageHeaderProps) {
+export function AdminPageHeader({ title, description }: AdminPageHeaderProps) {
   return (
-    <div
-      className={cn(
-        "flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between",
-        className
-      )}
-    >
-      <div className="min-w-0">
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-          {title}
-        </h1>
-        {description ? (
-          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-            {description}
-          </p>
-        ) : null}
-      </div>
-      {action ? <div className="shrink-0">{action}</div> : null}
+    <div>
+      <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+        {title}
+      </h1>
+      {description ? (
+        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+          {description}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -66,7 +51,6 @@ export interface AdminPaginationBarProps {
   canNext: boolean;
   onPrevious: () => void;
   onNext: () => void;
-  className?: string;
 }
 
 export function AdminPaginationBar({
@@ -79,15 +63,9 @@ export function AdminPaginationBar({
   canNext,
   onPrevious,
   onNext,
-  className,
 }: AdminPaginationBarProps) {
   return (
-    <div
-      className={cn(
-        "flex flex-col items-center justify-between gap-3 border-t border-border bg-work-panel px-4 py-3 text-xs text-muted-foreground sm:flex-row",
-        className
-      )}
-    >
+    <div className="flex flex-col items-center justify-between gap-3 border-t border-border bg-work-panel px-4 py-3 text-xs text-muted-foreground sm:flex-row">
       <div>
         Showing <strong className="text-foreground">{shownCount}</strong> of{" "}
         <strong className="text-foreground">{totalCount}</strong> {itemLabel}
