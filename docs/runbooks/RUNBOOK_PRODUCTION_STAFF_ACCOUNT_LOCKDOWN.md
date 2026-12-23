@@ -20,7 +20,7 @@ Confirmed by the owner, not observed from the repo:
 |---|---|---|
 | `DATABASE_URL` | Set; the Neon production branch (`ep-broad-band-…`); working | Suspending a row shuts that member out on their **next request**: every check re-reads the status |
 | `RESEND_API_KEY` | **Not set** | Every email is simulated and delivered to nobody — see §2 |
-| `STAFF_INVITE_SECRET` | Set (without it, production disables staff registration and logs why at boot) | "Create Account" on `/admin/login` works for anyone holding the value |
+| `STAFF_INVITE_SECRET` | Set, and read by nothing since #322 (2026-12-16) removed sign-up by invite code | None. It can be deleted from Vercel |
 | `SESSION_SECRET` | Not rotated — **owner's decision of 2026-09-17** | **Leave it alone.** It no longer signs staff sessions, so rotating it ends none of them — see below |
 
 **Ending sessions.** A staff session is a row in `auth_sessions`, and the cookie

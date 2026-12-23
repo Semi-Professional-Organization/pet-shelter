@@ -323,7 +323,7 @@ export async function endStaffSession(cookieValue: string): Promise<void> {
   try {
     await getStaffAuth().api.signOut({ headers: sessionHeaders(cookieValue) });
   } catch (error) {
-    // The caller clears the browser's cookie either way.
-    unavailable(error);
+    // The caller's browser stops naming it either way.
+    console.error("[auth] A session was not deleted:", describeFailureWithoutValues(error));
   }
 }

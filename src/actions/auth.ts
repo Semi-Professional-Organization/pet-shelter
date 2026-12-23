@@ -53,7 +53,7 @@ export interface AccessRequestResponse {
 const INVALID_CREDENTIALS_MESSAGE = "Invalid staff email or password. Please check your credentials.";
 
 const SIGN_IN_UNAVAILABLE_MESSAGE =
-  "Sign-in is unavailable right now. Your password was not checked. Please try again in a few minutes.";
+  "Sign-in is unavailable right now. This does not mean your password is wrong. Please try again in a few minutes.";
 
 /**
  * Validates and authenticates existing staff or volunteers.

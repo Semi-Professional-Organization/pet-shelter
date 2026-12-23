@@ -35,8 +35,6 @@ vi.mock("next/cache", () => ({
 describe("Shelter Settings & Live Test Email Action", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
-    // Not `signInAsAdmin()`: its id is also a demo account, which the DAL accepts from
-    // memory when the lookup finds no row, so a missing member would still pass here.
     await signInAs(ROLES.ADMIN);
   });
 

@@ -360,7 +360,7 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
       expect(await loginAction(ADMIN)).toEqual({
         success: false,
         error:
-          "Sign-in is unavailable right now. Your password was not checked. Please try again in a few minutes.",
+          "Sign-in is unavailable right now. This does not mean your password is wrong. Please try again in a few minutes.",
       });
 
       expect(getAuditLogs()).toEqual([]);

@@ -66,8 +66,6 @@ describe("Rehabilitation Status Lifecycle & Persistence", () => {
     // The admin mutations exercised below authenticate for real. Signing in
     // here rather than per-test keeps the invariant statable: every test in
     // this file acts as one signed-in administrator.
-    // Not `signInAsAdmin()`: its id is also a demo account, which the DAL accepts from
-    // memory when the lookup finds no row, so a missing member would still pass here.
     await signInAs(ROLES.ADMIN);
   });
 
