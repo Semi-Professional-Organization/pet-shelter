@@ -83,6 +83,14 @@ describe("readPullRequest", () => {
     expect(read(`${p(`Refs ${issue(1)},`)}\n${p(issue(2))}`).uncovered).toEqual([2]);
   });
 
+  // GitHub puts one line break between two cells of a row, and after a summary.
+  it("ends a list at the end of a table cell and of a summary", () => {
+    const row = `<table role="table">\n<tbody>\n<tr>\n<td>Refs ${issue(1)},</td>\n<td>${issue(2)}</td>\n</tr>\n</tbody>\n</table>`;
+    expect(read(row).uncovered).toEqual([2]);
+    expect(read(row.replaceAll("td>", "th>")).uncovered).toEqual([2]);
+    expect(read(`<details><summary>Refs ${issue(1)},</summary>\n${issue(2)}\n</details>`).uncovered).toEqual([2]);
+  });
+
   it("names an issue GitHub will close that the description also calls part of or a reference", () => {
     const html = p(`Part of ${issue(1)}. This does not fix ${issue(1)}.<br>\nRefs ${issue(2)}, closes ${issue(3)}`);
     expect(readPullRequest({ title: "fix: a thing", html, closing: [1, 3] }, REPO).mixed).toEqual([1]);

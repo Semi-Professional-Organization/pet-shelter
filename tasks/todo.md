@@ -44,10 +44,10 @@ in no group until a follow-up pull request.
   fail a real pull request in CI.
 - **Review, pass 1** (fresh context, `code-review high`, read `31bd8e72`): no Critical, High or
   Medium, four Low, so the review stopped. One was a false sentence in the new ledger entry about
-  letter case on Windows, corrected after running it. Three are in the issue check and are recorded,
-  not fixed, because the rule sends no Low-only code fix through the loop:
-  `tasks/open/the-pull-request-issue-check-has-three-small-gaps.md`. One of the three is new with
-  this change: a `Refs` list now runs on across a table cell.
+  letter case on Windows, corrected after running it. Three were in the issue check. Two are
+  recorded, not fixed: `tasks/open/the-pull-request-issue-check-has-two-small-gaps.md`. The third
+  was new with this change, a `Refs` list running on across a table cell; the owner asked for it
+  fixed here, with a test seen failing first, and a second pass reads that fix.
 
 # An unconfirmed save says what was skipped (2026-12-23)
 

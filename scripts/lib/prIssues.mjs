@@ -44,8 +44,9 @@ export function plain(html, repo) {
       // An unticked task box is kept as `[ ]`, so its line can be told apart.
       .replace(/<input\b[^>]*type="checkbox"[^>]*>/g, (box) => (/\bchecked\b/.test(box) ? "" : "[ ] "))
       // GitHub follows a `<br>` with a line break of its own. Taken as one, a wrapped line is one
-      // break and the end of a paragraph two, which is how a list is told to go on or stop.
-      .replace(/<br\s*\/?>\n?|<\/(?:p|li|h[1-6]|tr|div)>/g, "\n")
+      // break and the end of a paragraph two, which is how a list is told to go on or stop. A table
+      // cell and a summary end like a paragraph.
+      .replace(/<br\s*\/?>\n?|<\/(?:p|li|h[1-6]|tr|t[dh]|summary|div)>/g, "\n")
       .replace(/<[^>]*>/g, "")
   );
 }
