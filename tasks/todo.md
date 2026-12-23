@@ -1,103 +1,24 @@
-# Admin console and staff accounts: the family under #189 (2026-12-23)
+# The API check reads the syntax tree, #323 (2026-12-23)
 
-**Branch:** `fix/admin-console-family-189` for the plan; each pull request gets its own branch from `main`.
-**Status: approved by the owner on 2026-12-24, being built.** The approval covers merging A to D, each once it is
-reviewed, green and up to date with `main`, and nothing else. The findings below were read at `a8cd1deb`.
-Triage: PR A and PR C are GRAVE (payment settings, account status), PR B and PR D are ROUTINE.
-Sensitive: every edit of A, C and D by a T3 model or better (Opus 5.6 is the editor).
+**Branch:** `fix/api-check-reads-the-syntax-tree` · third pull request of the #191 family (#469 holds
+the plan).
 
-## What was observed
+- [x] Tests first: 14 failed on the text patterns, one for each shape that got through.
+- [x] `docs/reference/api-standard/conformance.ts`: exported handlers, error bodies (C5) and query
+      reads (C6) come from the syntax tree, with the `typescript` package already installed.
+- [x] The one new finding in the app, the unsubscribe route's error body, is exempted with a reason,
+      as the owner chose.
 
-Eighteen throwaway tests stated the wanted behaviour; 17 failed, so those faults are real. "Read" means
-read in the code only. No browser was used and nothing ran against Postgres.
+## Review
 
-| Entry | Verdict | Evidence |
-| --- | --- | --- |
-| #433 settings | Real, and wider than written | After a failed load, Save sent `duitNowQrUrl: ""` |
-| #433 settings, no failure needed | New | `loadShelterSettings` leaves out the two volunteer links, and Save writes them. So a save from a browser that never held them puts the placeholder over the real links |
-| #433 settings, the criterion | Would do harm as written | `fromDatabase: false` also means "no settings row yet", and the first save creates that row. Blocking Save on it would lock a new shelter out |
-| #433 settings, typing early | New, small | What is typed before the load lands is replaced; the `isDirty` check meant to stop that does not |
-| #433 transparency, FAQs, invitation | Real | Spinner stays; the error page replaces the section; the button stays disabled |
-| #350.1 sign-in countdown, #350.2 Members notice | Real | Both reproduced |
-| #350.3 export notice | Fixed by #463 (`4f08a018`) | Its test is in `AuditLogViewer.test.tsx`; #475 corrects the entry |
-| #171.1 VOLUNTEER to STAFF | Real | Answers success and writes nothing |
-| #171.2 suspended invitee | Real | Ends ACTIVE with the placeholder password |
-| #171.3 reason behind the dialog | Real | Role change reproduced; the other two share the shape |
-| #171.4 dead invitation link | Real (read). Its missing `catch` is #433's | |
-| #171.5 sign-in forgets where you were | Real (read) | |
-| #168.2 receipts export role list | Real (read) | The only `assertAuthorized` role list left in `src/` |
-| #168.4 operator instructions | Not reachable in production | The transparency notice is development only (`transparencyRepository.ts`, the `catch`); the bulletin text needs a missing table, and production has it |
-| #168.6 demo records in an outage | Changed shape | Since #408 a full outage closes the admin area. If only the board's own query fails, for example code ahead of a migration, it still shows `pet-001` and `app-001` |
-| #168.8 audit export | Real | A filter that matches nothing exports every loaded entry |
-| #168.8 public error pages | Duplicate of #275, whose brief is #343 | |
-| #168.8 ended session gives no reason | Real | The layout goes to the sign-in form before the 401 page is drawn |
-| Sign-in sends every role to `/admin/pets` | Fixed by #144 (`9c79a8e6`) | `/admin` picks the section; `adminLanding.test.ts` pins it |
+C6 is judged per HTTP method, with the helpers it uses from the same file, so a schema parse in one
+handler no longer clears another. Four review passes each found conforming routes that a version
+reported; why the rule ended up this simple is in
+`tasks/decisions/2026-12-24-the-api-check-is-quiet-when-it-cannot-tell.md`. **Not done, on purpose:**
+no new rule, and imports are not followed. The limits are in the `ceiling:` comment at the top of the
+checker.
 
-## Pull requests, in order
-
-**PR A: the four silent screens. Built.** Closes #433. T3. Files: `ShelterSettingsForm.tsx`, `actions/settings.ts`,
-`settingsRepository.ts`, `TransparencyEditor.tsx`, `FaqDataTable.tsx`, `invite/page.tsx`.
-
-- [x] The settings load answers saved, nothing saved yet, or unavailable. Fields and Save are off while it
-      runs and when it is unavailable, with a message and "Try again". "Nothing saved yet" can save
-- [x] The load returns every setting that Save writes to the database, and a test compares the two lists
-- [x] The other three screens show a message. The invitation says the account may be active: try signing in
-- [x] A component test per screen, and an integration test with strict persistence off for the three answers
-
-Found while building A, same files and same fault:
-
-- The settings reader queried twice, and the second failure was answered with the defaults marked as saved. One query now.
-- A save that never got an answer said nothing either. It now shows a message.
-- A ledger whose load was rejected or refused was drawn as "No expenses recorded yet". The tabs now stay hidden then.
-  A failed database read is answered differently and still draws it, under a warning.
-
-Not done in A, on purpose: the settings that the repository does not store (mail key, sender, storage) still come from
-this browser, as before. Review of A: Diogenes accepted it, and pass 1 found nine Low points. They are in
-`tasks/open/small-points-left-by-the-silent-screens-review.md`; Low points alone do not earn another code push.
-
-**PR B: timers and dialogs.** Closes #350, Part of #171 (section 3). T2, no access rule. Both live in
-`useMemberTableController.ts`, so one PR. Also `MemberDataTable.tsx`, `InviteMemberDialog.tsx`, `login/page.tsx`.
-
-- [ ] The Members notice timer belongs to the notice, as #463 did for exports
-- [ ] The countdown belongs to the tab that earned it, and is still there on coming back
-- [ ] A refused invitation, role change or suspension shows its reason in its own dialog, and keeps the input
-
-**PR C: roles and reactivation.** Part of #171 (sections 1 and 2). T3. After B. Files: `actions/members.ts`,
-`memberStore.ts`, `domain/member.ts`, the role dialog. No migration.
-
-- [ ] A VOLUNTEER row is labelled as holding no access, and STAFF can be saved on it
-- [ ] Reactivating somebody who never accepted (invited, never signed in) makes them INVITED with a new
-      link, in one conditional write. A second suspend and reactivate also frees an account already stuck
-- [ ] Postgres test for that write: red and green in CI only
-
-**PR D: the console leftovers.** Part of #168. T3. After #474 merges, which rewrites the applications reader.
-
-- [ ] The receipts export asks for a permission; a test pins that the same roles hold it
-- [ ] A filter that matches nothing exports nothing and says so
-- [ ] With a database configured, a failed board query shows the section's error page, not demo records.
-      Tested with strict persistence off. Offline development keeps the demo records
-- [ ] The entry strikes sections 4, 6 and the error-page bullet, each with its reason
-
-**Ceiling for each:** only the files named, plus tests and ledger. Two review rounds without falling in-scope
-findings, stop and ask. Anything else goes to `tasks/open/`.
-
-## Left open, on purpose
-
-- **#171.5 and the ended-session bullet of #168.8:** both change the way into sign-in. Do them after step 4 of
-  the Better Auth work, whose "sign out everywhere" will make ended sessions common.
-- **#171.4:** recommended as a non-fix. A check on opening the link needs a new public endpoint that tests
-  tokens, to save one person typing a password.
-
-## Where this meets other work
-
-- Better Auth step 4 has no code yet. PR C takes the suspended invitee off its list; PR B touches the sign-in page.
-- The field restyle (`feat/readable-fields-and-labels`) edits the same screens as A and B; #473 edits the
-  settings form and the audit hook; the pet-dates branch edits the transparency editor. Small overlaps, expect merges.
-- Bulletins: no file shared, since #168.4 needs no change.
-
-## Questions for the owner
-
-All six answered on 2026-12-24: `tasks/decisions/2026-12-24-how-the-admin-console-family-is-settled.md`.
+---
 
 # Secrets script and four settled CI questions (2026-12-23)
 
@@ -125,24 +46,24 @@ Windows; Dependabot's new title shape shows at its next weekly update.
 # Production secrets, deploys and CI: the #191 family (2026-12-23)
 
 **Branch:** `chore/ci-and-deploy-issues` for #227; the other pull requests get their own.
-**Status:** plan approved by the owner on 2026-12-23 ("yes to all six"). The owner merges.
+**Status:** plan approved by the owner on 2026-12-23 ("yes to all six"). #469 and #472 are merged, and
+this file's last change came with #478. What is left waits on the owner.
 
-- [ ] 1. Ubuntu 26.04 (#227): the seven `runs-on` lines and the comment about them, nothing else.
-- [ ] 2. `scripts/secrets.mjs` (part of #69): `edit` names the dotenv format, `run` starts npm on
+- [x] 1. Ubuntu 26.04 (#227): the seven `runs-on` lines and the comment about them, nothing else.
+- [x] 2. `scripts/secrets.mjs` (part of #69): `edit` names the dotenv format, `run` starts npm on
       Windows. Carries the ledger updates for #155, #156, #240 and #333, and shorter Dependabot titles.
-- [ ] 3. The API check reads the syntax tree (#323). The unsubscribe route's error body is exempted.
+- [x] 3. The API check reads the syntax tree (#323). The unsubscribe route's error body is exempted.
 - [ ] 4. Node version (#156): pin to what production runs, once the owner has read it.
 - [x] #135 closed as not planned: `SESSION_SECRET` signs no staff session since Better Auth.
 
-**Waits on the owner:** the Node version of a production build, Preview's variables (#158), Vercel's
-production branch and the rule that blocks `master` (#240), `npm run secrets:check` with the age key
-(#69).
+**Waits on the owner:** the Node version of a production build (#156), Preview's variables (#158), and
+`npm run secrets:check` with the age key (#69). Each has an entry in `tasks/open/`.
 
 ## Review
 
 **#227.** The proof is the pull request's own run: all six required checks run from the changed
 files. `ledger-issues.yml` runs on its own when this merges, because a push that changes that file
-triggers it, so nobody has to start it by hand; read that run after the merge. Not done here: the
+triggers it: that run passed on `ubuntu-26.04`. Not done here: the
 comment about Node in `ci.yml` is out of date too, and changes with #156.
 
 ---
@@ -348,6 +269,107 @@ Files: `ApplicationDataTable.tsx`; `AuditLogViewer.tsx`, `useAuditLogController.
   `tasks/open/small-points-left-by-the-save-transaction.md` for batch C. Two older faults it met are in
   open entries.
 - **Not done:** anything on the live site, and a Diogenes completion review, which was not authorized.
+
+# Admin console and staff accounts: the family under #189 (2026-12-23)
+
+**Branch:** `fix/admin-console-family-189` for the plan; each pull request gets its own branch from `main`.
+**Status: approved by the owner on 2026-12-24, being built.** The approval covers merging A to D, each once it is
+reviewed, green and up to date with `main`, and nothing else. The findings below were read at `a8cd1deb`.
+Triage: PR A and PR C are GRAVE (payment settings, account status), PR B and PR D are ROUTINE.
+Sensitive: every edit of A, C and D by a T3 model or better (Opus 5.6 is the editor).
+
+## What was observed
+
+Eighteen throwaway tests stated the wanted behaviour; 17 failed, so those faults are real. "Read" means
+read in the code only. No browser was used and nothing ran against Postgres.
+
+| Entry | Verdict | Evidence |
+| --- | --- | --- |
+| #433 settings | Real, and wider than written | After a failed load, Save sent `duitNowQrUrl: ""` |
+| #433 settings, no failure needed | New | `loadShelterSettings` leaves out the two volunteer links, and Save writes them. So a save from a browser that never held them puts the placeholder over the real links |
+| #433 settings, the criterion | Would do harm as written | `fromDatabase: false` also means "no settings row yet", and the first save creates that row. Blocking Save on it would lock a new shelter out |
+| #433 settings, typing early | New, small | What is typed before the load lands is replaced; the `isDirty` check meant to stop that does not |
+| #433 transparency, FAQs, invitation | Real | Spinner stays; the error page replaces the section; the button stays disabled |
+| #350.1 sign-in countdown, #350.2 Members notice | Real | Both reproduced |
+| #350.3 export notice | Fixed by #463 (`4f08a018`) | Its test is in `AuditLogViewer.test.tsx`; #475 corrects the entry |
+| #171.1 VOLUNTEER to STAFF | Real | Answers success and writes nothing |
+| #171.2 suspended invitee | Real | Ends ACTIVE with the placeholder password |
+| #171.3 reason behind the dialog | Real | Role change reproduced; the other two share the shape |
+| #171.4 dead invitation link | Real (read). Its missing `catch` is #433's | |
+| #171.5 sign-in forgets where you were | Real (read) | |
+| #168.2 receipts export role list | Real (read) | The only `assertAuthorized` role list left in `src/` |
+| #168.4 operator instructions | Not reachable in production | The transparency notice is development only (`transparencyRepository.ts`, the `catch`); the bulletin text needs a missing table, and production has it |
+| #168.6 demo records in an outage | Changed shape | Since #408 a full outage closes the admin area. If only the board's own query fails, for example code ahead of a migration, it still shows `pet-001` and `app-001` |
+| #168.8 audit export | Real | A filter that matches nothing exports every loaded entry |
+| #168.8 public error pages | Duplicate of #275, whose brief is #343 | |
+| #168.8 ended session gives no reason | Real | The layout goes to the sign-in form before the 401 page is drawn |
+| Sign-in sends every role to `/admin/pets` | Fixed by #144 (`9c79a8e6`) | `/admin` picks the section; `adminLanding.test.ts` pins it |
+
+## Pull requests, in order
+
+**PR A: the four silent screens. Built.** Closes #433. T3. Files: `ShelterSettingsForm.tsx`, `actions/settings.ts`,
+`settingsRepository.ts`, `TransparencyEditor.tsx`, `FaqDataTable.tsx`, `invite/page.tsx`.
+
+- [x] The settings load answers saved, nothing saved yet, or unavailable. Fields and Save are off while it
+      runs and when it is unavailable, with a message and "Try again". "Nothing saved yet" can save
+- [x] The load returns every setting that Save writes to the database, and a test compares the two lists
+- [x] The other three screens show a message. The invitation says the account may be active: try signing in
+- [x] A component test per screen, and an integration test with strict persistence off for the three answers
+
+Found while building A, same files and same fault:
+
+- The settings reader queried twice, and the second failure was answered with the defaults marked as saved. One query now.
+- A save that never got an answer said nothing either. It now shows a message.
+- A ledger whose load was rejected or refused was drawn as "No expenses recorded yet". The tabs now stay hidden then.
+  A failed database read is answered differently and still draws it, under a warning.
+
+Not done in A, on purpose: the settings that the repository does not store (mail key, sender, storage) still come from
+this browser, as before. Review of A: Diogenes accepted it, and pass 1 found nine Low points. They are in
+`tasks/open/small-points-left-by-the-silent-screens-review.md`; Low points alone do not earn another code push.
+
+**PR B: timers and dialogs.** Closes #350, Part of #171 (section 3). T2, no access rule. Both live in
+`useMemberTableController.ts`, so one PR. Also `MemberDataTable.tsx`, `InviteMemberDialog.tsx`, `login/page.tsx`.
+
+- [ ] The Members notice timer belongs to the notice, as #463 did for exports
+- [ ] The countdown belongs to the tab that earned it, and is still there on coming back
+- [ ] A refused invitation, role change or suspension shows its reason in its own dialog, and keeps the input
+
+**PR C: roles and reactivation.** Part of #171 (sections 1 and 2). T3. After B. Files: `actions/members.ts`,
+`memberStore.ts`, `domain/member.ts`, the role dialog. No migration.
+
+- [ ] A VOLUNTEER row is labelled as holding no access, and STAFF can be saved on it
+- [ ] Reactivating somebody who never accepted (invited, never signed in) makes them INVITED with a new
+      link, in one conditional write. A second suspend and reactivate also frees an account already stuck
+- [ ] Postgres test for that write: red and green in CI only
+
+**PR D: the console leftovers.** Part of #168. T3. After #474 merges, which rewrites the applications reader.
+
+- [ ] The receipts export asks for a permission; a test pins that the same roles hold it
+- [ ] A filter that matches nothing exports nothing and says so
+- [ ] With a database configured, a failed board query shows the section's error page, not demo records.
+      Tested with strict persistence off. Offline development keeps the demo records
+- [ ] The entry strikes sections 4, 6 and the error-page bullet, each with its reason
+
+**Ceiling for each:** only the files named, plus tests and ledger. Two review rounds without falling in-scope
+findings, stop and ask. Anything else goes to `tasks/open/`.
+
+## Left open, on purpose
+
+- **#171.5 and the ended-session bullet of #168.8:** both change the way into sign-in. Do them after step 4 of
+  the Better Auth work, whose "sign out everywhere" will make ended sessions common.
+- **#171.4:** recommended as a non-fix. A check on opening the link needs a new public endpoint that tests
+  tokens, to save one person typing a password.
+
+## Where this meets other work
+
+- Better Auth step 4 has no code yet. PR C takes the suspended invitee off its list; PR B touches the sign-in page.
+- The field restyle (`feat/readable-fields-and-labels`) edits the same screens as A and B; #473 edits the
+  settings form and the audit hook; the pet-dates branch edits the transparency editor. Small overlaps, expect merges.
+- Bulletins: no file shared, since #168.4 needs no change.
+
+## Questions for the owner
+
+All six answered on 2026-12-24: `tasks/decisions/2026-12-24-how-the-admin-console-family-is-settled.md`.
 
 # Remove the Google Form settings: #265, and what the volunteers family waits on (2026-12-23)
 
@@ -1021,7 +1043,6 @@ option costs all caching and still serves it English.
 - The match quiz prints sex, size and energy in English on the Malay site.
 - "Meet Our Animals" has three Malay wordings across the hero, navbar, gallery and transparency page.
 
-
 # The raw-session guard reads JavaScript files again (2026-12-23)
 
 **Branch:** `test/raw-session-guard-lists-js` · no issue; follows the review of the pull request for #147 and #154, part of #192
@@ -1110,7 +1131,6 @@ edited by a T3 model. The family's plan is in the stream of `fix/371-application
 - **Not done, on purpose:** the audit entry's other columns
   (`tasks/open/text-with-a-nul-is-still-refused-outside-audit-details.md`); the live look for
   #58, which is the owner's.
-
 
 # Rate-limit keys and writes: #284, #283, #285 (2026-12-23)
 
@@ -1291,6 +1311,7 @@ this section and the plan above disagree, this section wins.
   stopped. Three Low, all sentences in this branch's own ledger files, corrected. CI at that
   head: the Postgres suite passed, 12 of 12 on this table, and the blocked spend gave up after
   3,091 ms with Postgres's own "statement timeout".
+
 # Test suite: restored tests and one source walker, #147 and #154 (2026-12-23)
 
 **Branch:** `test/local-postgres-and-shared-walker` · closes #147 and #154, part of #192
@@ -1369,6 +1390,7 @@ guards each walked the source tree with a walker of their own, in three spelling
   first is the raw-session guard, which no longer lists `.js` and `.jsx` while `allowJs` is on.
 
 ---
+
 # Issue and ledger scripts: five small fixes (2026-12-23)
 
 **Branch:** `fix/issue-and-ledger-scripts` · closes #161, #216, #217, #392, #413
@@ -2660,6 +2682,7 @@ moving any other budget, and a scheduled sweep (one call in fifty deletes expire
 - [x] Decision entry; `open/two-acknowledgement-payload-builders.md` settled and deleted
 - **Deliberately not done:** an archive table before the drop (see the decision); renaming
   `receiptNumber`/`ReceiptSequence`, which still number acknowledgements.
+
 # Remove registration numbers and receipt wording (#249, #250)
 
 **Branch:** `claude/remove-registration-and-receipt-wording` · opened 2026-11-05 · stacked on #253
@@ -3282,6 +3305,7 @@ Deliberately not done: the receipt feature's remaining 44(6) claims (step 2 of
 adoption for an animal tagged Needs Socialising (the branch never touched it); WhatsApp numbers
 disagree (`60123456789` in the page links, `60127876543` in the profile controller). The "UM"
 wordmark and the visuals are overhaul work, not merge work.
+
 # Every role lands on, is shown and is offered only what it can use
 
 **Branch:** `claude/project-thread-fdaf2l` · opened 2026-10-19 · base `4396078`
@@ -3456,6 +3480,7 @@ with the claim file. There was no third round, per the owner's scope rule relaye
 - The API conformance linter (5 errors on `master`) and the always-green "Layer boundaries" step
   were left to the scripts thread's catalogue of unwired checks.
 - The hash cache was dropped once #141 merged first, by a merge commit rather than a rewrite.
+
 # The test suite runs hermetic and pays only for what a test uses
 
 **Branch:** `claude/project-thread-jdktt3` · opened 2026-10-20 · base `f1f448a`
@@ -3604,8 +3629,6 @@ Mutants are tabulated in the decision entry.
 - The rate limiter stays per-process, so it does not bound guessing on serverless hosts.
 - Quoted invite codes of 8-15 characters inside prose are not scanned by the guard; that is the
   stated ceiling.
-
-
 
 # Parser fixes from PR #42's review — overflow clamp, `withDerivedAge` type
 
@@ -4106,8 +4129,6 @@ public editor could only damage the visitor's own browser. Now there is a real s
 pages, so the `requirePermission` calls in `src/actions/bulletins.ts` are the only thing standing
 between an anonymous POST and the shelter's public notices. That is where the denial tests point.
 
-
-
 # Donation receipts wait for reconciliation
 
 **Branch:** `worktree-donation-receipt-reconciliation-boundary` · opened 2026-09-22
@@ -4346,9 +4367,6 @@ production FAQ edit in `/admin/faqs`.
   on the row, and it should be closed for `settleSponsorship` at the same time - both functions
   carry the note.
 
-
-
-
 # Pet form birth date — critique PR #42, then yield it to PR #94
 
 **Branch:** `feat/pet-form-birth-date` · PR #42 · picked up 2026-09-22
@@ -4451,6 +4469,7 @@ master was not checked.
   expand session, refused at the migration so no production row carries it — but still wrong on
   the fixture path. Left alone deliberately: anchoring that regex changes the very referent all
   three implementations just agreed on, and it deserves its own change, not a ride-along.
+
 # Pet birth date — production conversion and the form that feeds it
 
 **Branch:** `worktree-pet-birth-date-migration` · opened 2026-09-22
@@ -4563,6 +4582,7 @@ other branch adversarially found two real defects in this one, because its edge-
   `db:check-drift` will report one statement. Said out loud rather than hidden.
 - **No e2e coverage added.** `e2e/pages/AdminPetsPage.ts` has no field fillers and the pet
   lifecycle spec never opens the form; building that out is its own task.
+
 # An approval marks the id it asks for
 
 **Branch:** `worktree-pet-mirror-ordering` · opened 2026-09-22 · ROUTINE lane
@@ -4821,6 +4841,7 @@ true for `Available` alone, so the server now agrees with the button rather than
 - **No component test for the `defaultPet === null` render.** The dialog title already branched on
   it and `allPets` is empty on a cold `/adopt` render, so the state was reachable before this
   change; the new behaviour is covered at the unit level instead.
+
 # A pet the database lacks stops being served from the fixture
 
 **Branch:** `worktree-pet-missing-row-is-an-answer` · opened 2026-09-22 · ROUTINE lane
@@ -5000,6 +5021,7 @@ elsewhere.
 
 Three of the five were, again, prose asserting something about code — the failure this stream
 already wrote a lesson about, found twice more after writing it.
+
 # `pets.age` → `birthDate`: the production migration — the other half of the schema drift
 
 **Branch:** `fix/pets-birth-date-production-migration` · opened 2026-09-22 · cut from
