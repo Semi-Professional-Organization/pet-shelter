@@ -2,8 +2,8 @@
 
 **Status:** CONFIRMED · opened 2026-12-24 · read from the code in the review of #335
 
-Eight Low findings about an edit whose form waits for the server. No other admin's save is lost in
-any of them.
+Ten Low findings about an edit whose form waits for the server, and what is said around it. No other
+admin's save is lost in any of them.
 
 - **Closing the form does not cancel a save already sent.** The form is locked while an edit is saved,
   its Cancel button included, but the dialog's X, Escape and a click outside still close it. The edit
@@ -28,5 +28,11 @@ any of them.
   change may be older than the form: made after the page loaded. The fix: say "since this page loaded".
 - **A screen reader is not told that a save is running.** The locked form leaves the accessibility tree,
   its "Saving..." button included. The fix: a status line in the dialog, outside the form.
+- **A refused status change still says "Reload and try again".** The refusal brings the stored animal,
+  and the row shows it at once, so a reload only clears the search and the filters. The fix: say that
+  the row is now current.
+- **Two comments name the wrong parser.** `src/lib/domain/petEdit.ts` and `src/lib/validations/pet.ts`
+  say the admin form parses with `petFormSchema`, which fills defaults. It uses `petEditSchema`, which
+  fills none, so the table's new row does need the defaults in `buildNewPet`.
 
 **Settles when:** each is fixed, or accepted on record.

@@ -100,7 +100,7 @@ below is the decision. The fees and Daisy's texts are the owner's to correct, be
   - Decisions: one new entry amending 2026-12-16 (status token) and 2026-10-20 (the form's lock).
 - [x] **#324** A decision entry; delete the open entry; the C9 exemption names the decision.
 - [x] Delete the settled `tasks/open/` files; file the broken production upload as a new entry.
-- [ ] Gates, Diogenes, code-review pass, ledger, close-out.
+- [x] Gates, Diogenes, code-review pass, ledger, close-out.
 
 ## Review
 
@@ -155,6 +155,9 @@ Diogenes checked the fixes on `1eed8c3d` and accepted them, with no new defect i
 
 **Pass 3 (`high`, on `a45f06a7`): no Critical, High or Medium, five Low.** Two were a comment and a
 guide this change had made false, corrected with the merge of #492. Three are recorded.
+
+**Pass 4 (`high`, on `f751c522`, for the merge of #492): no Critical, High or Medium, two Low,**
+recorded. The review ended there.
 
 **From #492.** The owner deferred one Medium to this branch: a "Needs Socialising" tag set by staff did
 not reach the profile or the quiz of an animal whose id is in the bundled file. Deleting the browser
