@@ -1,24 +1,53 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Pet } from "@/types/pet";
 import { QuizAnswers, PetMatchResult } from "@/types/match";
 import { matchPetsWithQuiz } from "@/lib/domain/matchEngine";
-import { usePetStore } from "@/lib/client/petStore";
+import { getPublicPets } from "@/actions/pets";
 
 export interface UsePetMatchQuizControllerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The animals to rank. Without them, as from the menu, the quiz asks the server when it opens. */
+  pets?: Pet[];
   onSelectPet?: (pet: Pet) => void;
   onApplyForPet?: (pet: Pet) => void;
 }
 
 export function usePetMatchQuizController({
+  open,
   onOpenChange,
+  pets: givenPets,
   onSelectPet,
   onApplyForPet,
 }: UsePetMatchQuizControllerProps) {
-  const { pets } = usePetStore();
+  const [loadedPets, setLoadedPets] = useState<Pet[] | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const pets = givenPets ?? loadedPets;
+
+  // On every opening, so a visitor who leaves the page open sees the current animals, and one whose
+  // load failed can close the quiz and open it again. No `src/data/pets.json` fallback: it offered
+  // animals the shelter does not publish (#307).
+  const mustLoad = open && !givenPets;
+  useEffect(() => {
+    if (!mustLoad) return;
+    let closed = false;
+    getPublicPets()
+      .then((loaded) => {
+        if (closed) return;
+        setLoadedPets(loaded);
+        setLoadFailed(false);
+      })
+      .catch((err) => {
+        console.error("[Match Quiz] Could not load the animals to rank:", err);
+        if (!closed) setLoadFailed(true);
+      });
+    return () => {
+      closed = true;
+    };
+  }, [mustLoad]);
+
   const [step, setStep] = useState<number>(1);
   const [answers, setAnswers] = useState<QuizAnswers>({
     housing: "condo_apartment",
@@ -32,7 +61,7 @@ export function usePetMatchQuizController({
   const [isCalculated, setIsCalculated] = useState(false);
 
   const matchResults: PetMatchResult[] = useMemo(() => {
-    if (!isCalculated) return [];
+    if (!isCalculated || !pets) return [];
     return matchPetsWithQuiz(pets, answers);
   }, [pets, answers, isCalculated]);
 
@@ -85,6 +114,8 @@ export function usePetMatchQuizController({
       answers,
       isCalculated,
       matchResults,
+      /** Why there may be no matches to show yet: the animals are not here. */
+      petsMissing: pets ? null : loadFailed ? ("failed" as const) : ("loading" as const),
     },
     handlers: {
       setStep,

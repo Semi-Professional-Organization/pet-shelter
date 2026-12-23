@@ -199,7 +199,7 @@ export async function createPet(
     const actor = await getAdminActorOrThrow();
     const validated = petFormSchema.parse(data);
 
-    // `buildNewPet`, shared with the browser store: it states a new record's defaults, derives
+    // `buildNewPet`, shared with the admin table's row: it states a new record's defaults, derives
     // `age` and `ageCategory` from the birthday, and stores an empty QR as null.
     // The id is minted here and nowhere else: the admin table swaps its optimistic row for the
     // returned pet, so it edits by the id the database stored (#304). A UUID, not `Date.now()`,
@@ -290,7 +290,7 @@ export async function updatePet(
       medicalTimeline: validated.medicalTimeline !== undefined,
     };
 
-    // The one merge rule, shared with the browser store (`src/lib/domain/petEdit.ts`): an absent
+    // The one merge rule, shared with the admin table's row (`src/lib/domain/petEdit.ts`): an absent
     // key keeps the stored value, rehabilitation fields follow the form, and age is re-derived.
     // It carries the stored history for a collection the edit omits; `updateServerPet` rewrites
     // only the collections `replaceHistory` names and fills the rest from its mirror, as before.

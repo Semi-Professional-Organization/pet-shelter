@@ -52,7 +52,6 @@ export function PetDetailView(props: PetDetailViewProps) {
   const { state, handlers } = usePetDetailViewController(props);
   const {
   pet,
-  pets,
   isAvailable,
   statusPresentation,
   activeTab,
@@ -762,7 +761,7 @@ export function PetDetailView(props: PetDetailViewProps) {
         open={isAdoptionOpen}
         onOpenChange={setIsAdoptionOpen}
         selectedPet={pet}
-        allPets={pets}
+        allPets={[pet]}
       />
 
       {/* Sponsorship Modal */}

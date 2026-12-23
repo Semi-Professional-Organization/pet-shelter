@@ -5,10 +5,10 @@ import { withDerivedAge } from "@/lib/domain/petAge";
 /**
  * How an admin pet form becomes a stored `Pet`: one rule for an edit and one for a new record.
  *
- * Both the browser store (`usePetStore` in `src/lib/client/petStore.ts`) and the Server Actions
+ * Both the admin table's row (`src/hooks/usePetTableController.ts`) and the Server Actions
  * (`updatePet` / `createPet` in `src/actions/pets.ts`) build their pet here. Each used to hold its
- * own copy, and the copies drifted: the store never copied the gallery or the donation QR, and the
- * server wrote its schema's defaults over stored values for every key a caller left out (#212).
+ * own copy, and the copies drifted: the browser's never copied the gallery or the donation QR, and
+ * the server wrote its schema's defaults over stored values for every key a caller left out (#212).
  *
  * The edit rule: **an absent key keeps what is stored, and an edit never invents a default.** A
  * key that is present but `undefined` counts as absent (zod keeps such a key, and any spread of a
@@ -20,8 +20,7 @@ import { withDerivedAge } from "@/lib/domain/petAge";
  * `petEditSchema`, which has none; `petFormSchema`'s defaults would otherwise reach this function
  * as if they had been submitted. A new record's defaults are stated twice, with the same values:
  * by `petFormSchema`, which `createPet` and the admin dialog's resolver parse with, and by
- * `buildNewPet`, whose fallbacks therefore only run for a caller that did not parse (the browser
- * store).
+ * `buildNewPet`, whose fallbacks therefore only run for a caller that did not parse.
  *
  * `PetFormDialog` resolves with `petEditSchema` as well, so a key its `reset()` does not load
  * arrives absent and the merge keeps the stored value for it, rather than arriving as a default.
@@ -37,7 +36,7 @@ import { withDerivedAge } from "@/lib/domain/petAge";
  * The pet with a new status. A status that is not rehabilitation clears the rehabilitation
  * fields, which `petFormSchema` refuses off that status: a status change used to keep them, and
  * the edit form then failed validation on fields it hides (#208). The server's status write, the
- * admin table's row and the browser store all change a status through this, so the three agree.
+ * admin table's row both change a status through this, so the two agree.
  */
 export function withStatus(pet: Pet, status: Pet["status"]): Pet {
   if (isRehabilitationStatus(status)) return { ...pet, status };
@@ -86,8 +85,7 @@ function submittedFields(input: PetFormInput) {
     size: input.size,
     weight: input.weight,
     status: input.status,
-    // A no-op on the server, whose schema requires a non-empty fee. The browser store does not
-    // parse, and has always stored an empty fee as "Free".
+    // A no-op after a parse, whose schema requires a non-empty fee.
     adoptionFee: input.adoptionFee || "Free",
     description: input.description,
     rescueStory: input.rescueStory,
@@ -109,11 +107,6 @@ function submittedFields(input: PetFormInput) {
  * previous read's prose and the edit may have changed the birthday.
  */
 export function mergePetEdit(existing: Pet, input: PetFormInput): Pet {
-  // ceiling: assumes a well-formed stored pet. `Pet` requires both objects and every database
-  // read supplies them; only an unvalidated `localStorage` entry could lack one, and this throws
-  // on it when the edit also omits one of that object's flags (the admin dialog sends them all,
-  // so it never does). Upgrade path: validate the saved list in `usePetStore`
-  // (tasks/open/the-browser-pet-store-skips-a-database-only-pet.md).
   const { medical, compatibility } = existing;
   return withDerivedAge({
     ...existing,

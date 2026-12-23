@@ -123,8 +123,9 @@ profile invents for an animal with none; two reviewers on one application (#364)
 Diogenes once at completion, then `/code-review` passes at `high`. In-scope Critical, High and Medium
 are fixed; the rest goes to `tasks/open/`. If in-scope findings are not falling after two rounds, I
 stop and ask.
-=======
-=======
+
+---
+
 # Language and site copy, #187: plan (2026-12-23)
 
 **Status: the owner approved the whole plan on 2026-12-23.** Three pull requests, in the order below.
@@ -191,6 +192,8 @@ option costs all caching and still serves it English.
   the gallery and QR.
 - The match quiz prints sex, size and energy in English on the Malay site.
 - "Meet Our Animals" has three Malay wordings across the hero, navbar, gallery and transparency page.
+
+---
 
 # The raw-session guard reads JavaScript files again (2026-12-23)
 

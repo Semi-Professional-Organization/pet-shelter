@@ -23,7 +23,6 @@ vi.mock("@/actions/pets", () => ({
 import * as actions from "@/actions/pets";
 import { usePetTableController } from "@/hooks/usePetTableController";
 
-const STORAGE_KEY = "hope_for_strays_pets_v1";
 const SERVER_ID = "pet-0b6b6f2e-7c1d-4a8e-9f00-000000000001";
 
 const form = (overrides: Partial<PetFormInput> = {}): PetFormInput => ({
@@ -55,7 +54,6 @@ const row = (overrides: Partial<Pet> = {}): Pet & { applicationCount: number } =
 const fetchSpy = vi.fn();
 
 beforeEach(() => {
-  localStorage.clear();
   vi.mocked(actions.createPet).mockReset();
   vi.mocked(actions.updatePet).mockReset().mockResolvedValue({ success: true });
   vi.mocked(actions.updatePetStatus).mockReset().mockResolvedValue({ success: true });
@@ -97,25 +95,6 @@ describe("a new pet (#304)", () => {
     );
   });
 
-  it("swaps the browser store's temporary row for the stored one", async () => {
-    vi.mocked(actions.createPet).mockImplementation(async (data) => ({
-      success: true,
-      data: buildNewPet(SERVER_ID, data),
-    }));
-    const { result } = renderHook(() => usePetTableController([row()]));
-
-    act(() => result.current.handlers.handleOpenCreate());
-    await act(async () => {
-      await result.current.handlers.handleFormSubmit(form({ name: "Newcomer" }));
-    });
-
-    await waitFor(() => {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]") as Pet[];
-      const newcomers = saved.filter((p) => p.name === "Newcomer");
-      expect(newcomers.map((p) => p.id)).toEqual([SERVER_ID]);
-    });
-  });
-
   it("drops the row when the server refuses it", async () => {
     vi.mocked(actions.createPet).mockResolvedValue({ success: false, error: "refused" });
     const { result } = renderHook(() => usePetTableController([row()]));
@@ -127,6 +106,38 @@ describe("a new pet (#304)", () => {
 
     await waitFor(() => expect(result.current.state.statusError).toBe("refused"));
     expect(result.current.state.pets.map((p) => p.name)).not.toContain("Newcomer");
+  });
+});
+
+describe("the admin's writes and the browser (#307)", () => {
+  // The table used to keep a second copy of every animal in this browser, which the public pages
+  // then showed instead of the server's.
+  it("keep no copy there: not of a new pet, an edit, a status change or an archive", async () => {
+    vi.mocked(actions.createPet).mockImplementation(async (data) => ({
+      success: true,
+      data: buildNewPet(SERVER_ID, data),
+    }));
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    const { result } = renderHook(() => usePetTableController([row()]));
+
+    act(() => result.current.handlers.handleOpenCreate());
+    await act(async () => {
+      await result.current.handlers.handleFormSubmit(form({ name: "Newcomer" }));
+    });
+    act(() => result.current.handlers.handleOpenEdit(row()));
+    await act(async () => {
+      await result.current.handlers.handleFormSubmit(form({ description: "Edited." }));
+    });
+    await act(async () => result.current.handlers.handleStatusChange("db-row", "Pending"));
+    act(() => result.current.handlers.setArchiveCandidate({ pet: row(), archive: true }));
+    await act(async () => result.current.handlers.handleConfirmArchive());
+
+    // The four writes did happen, so the empty browser below means something.
+    for (const action of [actions.createPet, actions.updatePet, actions.updatePetStatus, actions.toggleArchivePet]) {
+      expect(action).toHaveBeenCalledTimes(1);
+    }
+    expect(setItem).not.toHaveBeenCalled();
+    expect(localStorage).toHaveLength(0);
   });
 });
 

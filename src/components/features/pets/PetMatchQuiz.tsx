@@ -34,7 +34,7 @@ import {
 export function PetMatchQuiz(props: UsePetMatchQuizControllerProps) {
   const { open, onOpenChange } = props;
   const { state, handlers } = usePetMatchQuizController(props);
-  const { step, answers, isCalculated, matchResults } = state;
+  const { step, answers, isCalculated, matchResults, petsMissing } = state;
   const { setAnswers, handleNext, handlePrev, handleReset, handleSelectPet, handleApplyForPet } = handlers;
 
   return (
@@ -451,6 +451,17 @@ export function PetMatchQuiz(props: UsePetMatchQuizControllerProps) {
                   Retake Quiz
                 </Button>
               </div>
+
+              {petsMissing === "loading" && (
+                <p role="status" className="text-sm text-muted-foreground">
+                  Loading our animals...
+                </p>
+              )}
+              {petsMissing === "failed" && (
+                <p role="alert" className="text-sm text-destructive">
+                  We could not load our animals. Close the quiz and open it again to retry.
+                </p>
+              )}
 
               {/* Match Cards */}
               <div className="space-y-4">

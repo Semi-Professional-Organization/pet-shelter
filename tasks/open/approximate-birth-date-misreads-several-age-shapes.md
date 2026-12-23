@@ -3,9 +3,9 @@
 **Status:** open · opened 2026-10-14 · rewritten 2026-12-23 · each case reproduced
 
 **Where it reaches today.** Since #94 the pet form collects a birthday directly, so this function
-runs only for a record with no `birthDate`: chiefly a pet saved to browser `localStorage` before
-#94, on first render. That is narrow, and widens the moment the known `petStore.ts` mount-effect
-defect is fixed. The contract rehearsal
+runs only for a record with no `birthDate`. The browser's saved copies were the last of those, and
+nothing reads them since #307 deleted `petStore.ts`, so the app itself no longer reaches this
+function. The contract rehearsal
 (`prisma/migrations/manual/20260922_pets_birth_date_contract/rehearse.mjs`) imports this function
 and pins some of its outputs, so re-run it after any change here.
 

@@ -21,18 +21,6 @@ import { GALLERY_PETS, ARCHIVED_PET_ID } from "./support/galleryPopulation";
  * request to the server, the back button — is `e2e/specs/06_gallery_filters_url_state.spec.ts`.
  */
 
-/**
- * The store is doubled because the hook reads exactly one field from it, `pets`, and the real
- * one seeds itself from `pets.json` through `localStorage`. Left real, every population below
- * would be shadowed by whatever the fixture file happens to contain, and the fallback assertion
- * would be pinned to content edits rather than to this hook's wiring.
- */
-const petStore = vi.hoisted(() => ({ pets: [] as Pet[] }));
-
-vi.mock("@/lib/client/petStore", () => ({
-  usePetStore: () => petStore,
-}));
-
 import { usePetGalleryController } from "@/hooks/usePetGalleryController";
 import { useLocalPetFilters, useUrlPetFilters } from "@/hooks/usePetGalleryFilters";
 
@@ -89,21 +77,16 @@ const NEUTRAL_FILTER_STATE = {
 
 describe("usePetGalleryController", () => {
   describe("population source", () => {
-    it("prefers the supplied pets over the client store", () => {
-      petStore.pets = [];
-
+    it("is the supplied pets", () => {
       const { result } = renderController();
 
       expect(idsOf(result.current.state.pets)).toEqual(idsOf(GALLERY_PETS));
     });
 
-    it("falls back to the client store when no pets are supplied", () => {
-      petStore.pets = GALLERY_PETS;
-      setMockLocation(PATHNAME);
+    it("is empty when the shelter publishes none, rather than the bundled animals", () => {
+      const { result } = renderController({ initialPets: [] });
 
-      const { result } = renderHook(() => usePetGalleryController({ filterState: useUrlPetFilters() }));
-
-      expect(idsOf(result.current.state.pets)).toEqual(idsOf(GALLERY_PETS));
+      expect(result.current.state.pets).toEqual([]);
     });
   });
 

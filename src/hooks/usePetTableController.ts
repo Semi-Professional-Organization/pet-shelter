@@ -4,8 +4,7 @@ import { useState, useMemo, useRef } from "react";
 import { Pet } from "@/types/pet";
 import { PetFormInput } from "@/lib/validations/pet";
 import type { PhotoNotificationOptions } from "@/actions/pets";
-import { usePetStore } from "@/lib/client/petStore";
-import { mergePetEdit, withStatus } from "@/lib/domain/petEdit";
+import { buildNewPet, mergePetEdit, withStatus } from "@/lib/domain/petEdit";
 import { deleteStoredUpload, droppedStoredUploads } from "@/lib/client/storedUploads";
 import { matchesAdminPetFilters, scopeByArchiveFilter } from "@/lib/presentation/adminPetFilters";
 import { buildPetStatusFilterOptions } from "@/lib/presentation/petStatusPresentation";
@@ -18,20 +17,9 @@ import {
 } from "@/actions/pets";
 import { SortingState } from "@tanstack/react-table";
 
-export function usePetTableController(initialPets?: (Pet & { applicationCount?: number })[]) {
-  const {
-    pets: storePets,
-    addPet,
-    updatePet,
-    updatePetStatus,
-    replacePet,
-    deletePet,
-    toggleArchivePet,
-    resetToDefaultPets,
-  } = usePetStore();
-
+export function usePetTableController(initialPets: (Pet & { applicationCount?: number })[]) {
   const [localPets, setLocalPets] = useState<(Pet & { applicationCount?: number })[] | null>(null);
-  const pets = localPets || initialPets || storePets;
+  const pets = localPets || initialPets;
 
   const [globalFilter, setGlobalFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -107,7 +95,6 @@ export function usePetTableController(initialPets?: (Pet & { applicationCount?: 
 
   /** The row as the server holds it under the writes still pending, after one was refused. */
   const showRow = (row: Pet) => {
-    replacePet(row);
     setLocalPets((prev) => (prev || pets).map((p) => (p.id === row.id ? row : p)));
   };
 
@@ -122,9 +109,9 @@ export function usePetTableController(initialPets?: (Pet & { applicationCount?: 
   };
 
   // `PetFormDialog` awaits this and reads a rejection as "nothing was saved", unlocking Save for
-  // another try. So once the local store has changed, nothing here may reject, and nothing can:
-  // the store persists inside its own try/catch, the server action returns a promise whose
-  // failure the rollback handles, and the `setLocalPets` updaters run at render, not here.
+  // another try. So once the row has changed, nothing here may reject, and nothing can: the server
+  // action returns a promise whose failure the rollback handles, and the `setLocalPets` updaters
+  // run at render, not here.
   const handleFormSubmit = async (
     data: PetFormInput,
     notification?: PhotoNotificationOptions
@@ -132,16 +119,13 @@ export function usePetTableController(initialPets?: (Pet & { applicationCount?: 
     setStatusError(null);
     if (editingPet) {
       const prevPet = pets.find((p) => p.id === editingPet.id);
-      // `mergePetEdit`, the rule the store and the server action use, not a spread of the
+      // `mergePetEdit`, the rule the server action uses, not a spread of the
       // form. A spread put the form's flat `vaccinated`, `goodWithDogs`, ... keys on the row and
       // left its nested `medical` / `compatibility` stale, and the dialog resets from those, so
-      // reopening the row and saving again wrote the old flags back (#212). `localPets` shadows
-      // the store for the rest of the session, so this row is what the table, its Age column
-      // and the CSV export read.
+      // reopening the row and saving again wrote the old flags back (#212).
       // `applicationCount` survives: the merge starts from the row it is given.
       const apply = (pet: Pet) => mergePetEdit(pet, data);
       const settle = prevPet ? trackWrite(prevPet, apply) : undefined;
-      updatePet(editingPet.id, data);
       setLocalPets((prev) => (prev || pets).map((p) => (p.id === editingPet.id ? apply(p) : p)));
 
       const rollback = (errorMessage: string) => {
@@ -174,11 +158,11 @@ export function usePetTableController(initialPets?: (Pet & { applicationCount?: 
           rollback(err instanceof Error ? err.message : "Network error updating pet.");
         });
     } else {
-      const created = addPet(data);
+      // A temporary id, swapped below for the one the server stores.
+      const created = buildNewPet(`pet-${Date.now()}`, data);
       setLocalPets((prev) => [created, ...(prev || pets)]);
 
       const rollback = (errorMessage: string) => {
-        deletePet(created.id);
         setLocalPets((prev) => (prev ? prev.filter((p) => p.id !== created.id) : null));
         setStatusError(errorMessage);
       };
@@ -196,7 +180,6 @@ export function usePetTableController(initialPets?: (Pet & { applicationCount?: 
           // the row's actions while it is pending.
           const stored = res?.data;
           if (!stored) return;
-          replacePet(stored, created.id);
           setLocalPets((prev) =>
             prev ? prev.map((p) => (p.id === created.id ? { ...stored, applicationCount: 0 } : p)) : prev
           );
@@ -219,7 +202,6 @@ export function usePetTableController(initialPets?: (Pet & { applicationCount?: 
       const apply = (p: Pet): Pet => ({ ...p, isArchived: archive, deletedAt });
       const settle = prevPet ? trackWrite(prevPet, apply) : undefined;
 
-      toggleArchivePet(pet.id, archive);
       setLocalPets((prev) => (prev || pets).map((p) => (p.id === pet.id ? apply(p) : p)));
 
       const rollback = (errorMessage: string) => {
@@ -251,7 +233,6 @@ export function usePetTableController(initialPets?: (Pet & { applicationCount?: 
     const apply = (pet: Pet) => withStatus(pet, newStatus);
     const settle = prevPet ? trackWrite(prevPet, apply) : undefined;
 
-    updatePetStatus(id, newStatus);
     setLocalPets((prev) => (prev || pets).map((p) => (p.id === id ? apply(p) : p)));
 
     const rollback = (errorMessage: string) => {
@@ -311,7 +292,6 @@ export function usePetTableController(initialPets?: (Pet & { applicationCount?: 
       handleConfirmArchive,
       handleStatusChange,
       handleExportCsv,
-      resetToDefaultPets,
     },
   };
 }

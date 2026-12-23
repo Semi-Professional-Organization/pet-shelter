@@ -21,8 +21,6 @@
 
 Seen beside it and not checked further: the admin pet form gives every new pet the tag "Friendly"
 (`PetFormDialog.tsx`), which the quiz rewards, and the sponsor view shows "Ongoing care" for any
-medical note (`src/lib/domain/sponsorAccess.ts`), the misreading the quiz just stopped making. The
-quiz itself scores the browser's pet list, not the database's; that is
-`tasks/open/the-browser-pet-store-skips-a-database-only-pet.md`.
+medical note (`src/lib/domain/sponsorAccess.ts`), the misreading the quiz just stopped making.
 
 **Settles when:** each point is fixed with a test, or accepted and moved to `tasks/decisions/`.

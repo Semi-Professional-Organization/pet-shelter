@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import type { Pet } from "@/types/pet";
 import type { PetFormInput } from "@/lib/validations/pet";
@@ -86,8 +86,6 @@ async function saveEdit(form: PetFormInput) {
 }
 
 describe("usePetTableController's optimistic row after an edit", () => {
-  beforeEach(() => localStorage.clear());
-
   it("carries an unticked medical flag in the nested medical object", async () => {
     const saved = await saveEdit({ ...dialogForm(), vaccinated: false, goodWithCats: false });
 

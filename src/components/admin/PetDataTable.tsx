@@ -40,7 +40,7 @@ export function PetDataTable({
   initialPets,
   canEmailSponsors,
 }: {
-  initialPets?: (Pet & { applicationCount?: number })[];
+  initialPets: (Pet & { applicationCount?: number })[];
   /** SEND_SHELTER_EMAIL: email an animal's sponsors about photos a save adds. */
   canEmailSponsors: boolean;
 }) {
@@ -75,7 +75,6 @@ export function PetDataTable({
     handleFormSubmit,
     handleConfirmArchive,
     handleStatusChange,
-    resetToDefaultPets,
   } = handlers;
 
   const columns = useMemo<AdminColumnDef<Pet & { applicationCount?: number }>[]>(
@@ -361,16 +360,6 @@ export function PetDataTable({
           >
             <Plus className="size-4" />
             Add New Pet
-          </Button>
-
-          <Button
-            variant="outline"
-            size="xs"
-            onClick={resetToDefaultPets}
-            title="Reset to 8 default Petaling Jaya rescue animals"
-            className="text-xs text-muted-foreground"
-          >
-            <RotateCcw className="size-3.5" />
           </Button>
         </div>
       </div>

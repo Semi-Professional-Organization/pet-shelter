@@ -4,7 +4,7 @@ import { petEditSchema, petFormSchema, type PetFormInput } from "@/lib/validatio
 import type { Pet } from "@/types/pet";
 
 /**
- * The one rule both copies of an admin pet edit now go through (#212): `usePetStore` and the
+ * The one rule both copies of an admin pet edit go through (#212): the admin table's row and the
  * `updatePet` / `createPet` Server Actions. An absent key keeps what is stored; a submitted value
  * replaces it; only a new record states defaults.
  */
