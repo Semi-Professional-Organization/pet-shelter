@@ -29,11 +29,11 @@ so `sops_lastmodified` keeps its `\r`. Nothing needs re-encrypting; the git copy
   with the restore command, and `check` exits 1 on any `[FAIL]`.
 - `tests/unit/sopsConfig.test.ts` covers both with a fake `sops`, no key and no secret.
 
-**Found while fixing this, not fixed here** (no `sops` binary to verify against in the session):
-`secrets:edit` runs `sops <file>` without `--input-type dotenv`, so sops may pick a format from
-the `.enc` extension and fail to open the file at all; and on Windows `secrets:run -- npm ...`
-spawns `npm.cmd` without a shell, which current Node refuses (EINVAL). A shell fix must quote the
-arguments: `shell: true` alone joins them unquoted, so an `&` in a database URL splits the command.
+**Two faults found while fixing this, both fixed 2026-12-23.** The first was
+reproduced with sops 3.13.3, a throwaway key and a throwaway file, the second by starting `npm.cmd`
+from Node 26. `secrets:edit` ran sops without naming the format, and sops read the `.enc` file as JSON and refused it; it now names dotenv, and refuses a CRLF copy as the
+other commands do. On Windows `secrets:run -- npm ...` could not start `npm.cmd` (EINVAL); npm and npx
+now run through node, with no shell to split an argument. yarn and pnpm still do not start there.
 
 **Still open:** decrypting the real file with the configured age key. That needs the owner's key,
 on the owner's machine: delete the working copy of `.env.production.enc` (git skips the file
