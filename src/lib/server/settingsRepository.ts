@@ -6,6 +6,7 @@ import {
   DEFAULT_VOLUNTEER_FORM_URL,
   DEFAULT_VOLUNTEER_FORM_RESPONSES_URL,
 } from "@/lib/volunteerFormUrl";
+import { describeFailureWithoutValues } from "@/lib/failureForLog";
 import { registerStateReset } from "@/lib/stateResets";
 
 /**
@@ -185,7 +186,7 @@ export async function updateServerSettings(data: ShelterSettingsInput): Promise<
       // (including payment QR codes) to the public site until process restart.
       console.error(
         "[Database Store] Prisma shelter settings update failed:",
-        err instanceof Error ? err.message : err
+        describeFailureWithoutValues(err)
       );
       throw err;
     }

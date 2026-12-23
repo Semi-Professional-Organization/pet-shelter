@@ -1563,6 +1563,140 @@ TypeScript one, so such a file reading the raw session would have passed the gua
 
 ---
 
+# Security, privacy and rate limits: #394, #346, #349, #294 (2026-12-23)
+
+**Branch:** `fix/security-privacy-372` · **Status: approved by the owner on 2026-12-23, with all six
+recommendations. PR 1 is built.** Planned at `a8cd1deb`. GRAVE: one part deletes production rows for good.
+Tiers: #394 and #349 are T3 by rule 3, #346 and #294 are T2 by rule 5, and every edit needs T3 at least.
+
+## Verdicts
+
+- **#394 is real and its list is complete.** I read every server `console` call and every returned
+  `err.message` in `src/` again: 29 log lines in 16 files and 16 returns in 6 files, the same ones the
+  entry names. The lines added since (#408, #442) already use `describeFailureWithoutValues`.
+- **#346 is real, and wider than it says.** Deleting the `users` row does not delete the person: the
+  audit log keeps the email of every request (`AUTH_ACCESS_REQUESTED`) and the name and email of every
+  rejected one (`MEMBER_REQUEST_REJECTED`), and nothing ever deletes an audit row.
+- **#349 lists six limits, not five.** One is worth fixing, five are fair to accept (question 4).
+- **#294's condition has already happened, against the brief.** #408 moved staff sessions into the
+  database, and signing out deletes the row. What is missing is the test the entry asks for.
+  Sponsor sessions and email-preference links are still signed tokens nobody can revoke.
+
+A probe file, run once and removed: a staff cookie with every character percent-encoded opens the
+session while it is live and is refused after sign-out (#294), and `scheduleAfterResponse` prints a
+failed job's error text (#394). The other log lines and returns were read, not run.
+
+## Plan: three pull requests, tests first
+
+**PR 1: logs and messages, plus #294 (part of #394, closes #294).**
+- [x] 20 log lines through `describeFailureWithoutValues`: every file on the list except `donations.ts`
+      and `sponsorships.ts`. `members.ts` also logs which operation failed.
+- [x] `scheduleAfterResponse` takes a job name. Without the message its line would say
+      nothing about which job failed. (Required for every job since the first review pass.)
+- [x] `faqs.ts`, `audit.ts` and `settings.ts` (8 returns) answer as `updateApplicationStatus` does: our
+      own refusals and the first input problem in words, else a fixed message, with the failure logged.
+- [x] The related lines, whose details the audit log already holds (`EMAIL_FAILED`): the photo-update
+      line drops the sponsor's address, the mail provider's refusal logs its status and template, and the "no
+      mail key" line leaves recipients out in production.
+- [x] #294: a percent-encoded copy of a signed-out session cookie is refused. Entry deleted, and a
+      decision entry says revocation of the other two tokens must key on the decoded value.
+
+**PR 2: the access-request purge (closes #346 and #349), after questions 1 to 4.**
+- [ ] One conditional delete in `memberStore.ts`: `PENDING` with `accessRequestExpiresAt` before the
+      cutoff, or `REJECTED` with `updatedAt` before it. Rejecting is the last write such a row gets, so
+      `updatedAt` is when it was declined. **No migration.** Every other status is out of reach, and a
+      request renewed a moment earlier no longer matches.
+- [ ] A route beside the volunteer one, `/api/cron/expired-access-requests`, and a second line in
+      `vercel.json`. Separate, so one failing does not stop the other. It takes no input, returns
+      nothing and needs no secret, for the reasons in the volunteer decision of 2026-12-23.
+- [ ] The texts that say a rejected request stays: the Reject dialog, the message after it, comments.
+- [ ] #349 limit 6: the invitation email opens "Hello," without the typed name.
+- [ ] Decision entries for the retention period and for the accepted limits.
+
+**PR 3: the rest of #394 (closes it).** 9 log lines and 1 return in `donations.ts` and
+`sponsorships.ts`, and the 7 returns in `applications.ts` and `pets.ts`. After #474 and the donations
+branch merge.
+
+## Tests that prove it, each seen failing first
+
+- Each log line: the call fails with an error whose text holds a marker; the logged arguments, rendered
+  with `inspect` (JSON hides an error's message), must not hold it, and must still hold the error's code.
+- Each return: the same marker is not in the answer, and our own refusals still are.
+- Purge, unit: the exact condition, and that a failed delete is an error, not a success.
+- Purge, Postgres (`accessRequests.postgres.test.ts`, **red and green in CI only**): lapsed and rejected
+  rows go after the period and not a day before; live, invited, active and suspended rows of any age
+  stay. Before the PR I also run the condition on in-memory PGlite, as the #322 migration was rehearsed.
+- The schedule test covers both daily jobs. It pins exactly one today.
+
+## Questions for the owner
+
+1. **#346, how long?** Recommended: 31 days after a request is declined or lapses, the volunteer
+   period. After that a declined person can ask again; today they never can.
+2. **#346, delete the row or blank it?** Recommended: delete. The email is what identifies the person,
+   and a blanked row would have to keep it or serve no purpose. This cannot be undone. The form
+   merged on 2026-12-19, so nothing is old enough to delete before 19 January 2027.
+3. **#346, the copies in the audit log?** Recommended: leave them and file an entry, because no audit
+   row has a retention rule and that is a wider choice. Until then the purge removes the note and the
+   account row, not every trace. Other choice: stop writing the name and email for new requests, which
+   leaves the log unable to say who was turned down.
+4. **#349?** Recommended: fix 6, accept the rest in one decision entry.
+   - 1, a flood fills the list: it drains in 7 days, and staff can be invited directly.
+   - 2, unannounced requests: staff email has no verified domain yet, and the Members page is right.
+   - 3 and 4, slow signals: each try costs a request or one of 25 places, and shows only that an
+     address is known.
+   - 5, filing in someone's name: today a rejected one blocks the address for good. The purge ends that
+     after question 1's period.
+5. **#394, what do staff lose?** An error from our own code or Node is logged by name and code, without
+   its sentence. Recommended: accept, since the line itself says which operation failed.
+6. **#294?** Recommended: add the test and close it, as above. No revocation is built.
+
+## Neighbours
+
+- #354 edits `sponsorships.ts` and `photoUpdateDispatch.ts`, but not the lines I change, so I would not
+  wait for it. I push nothing to it.
+- `fix/donations-family-190` and #474 both edit `email.ts`; I change three log lines and one greeting.
+- `fix/bulletins-family-188` will edit `bulletins.ts` and its repository, away from the catch blocks.
+- Two UI branches (`feat/readable-fields-and-labels`, `feat/admin-ui-primitives`) edit
+  `AccessRequestsPanel.tsx`; I change one sentence. `fix/admin-console-family-189` has no changes yet.
+- `vercel.json` is on no open pull request and in no other worktree. #469 touches workflows only.
+- Better Auth step 4 will edit `auth.ts` and `members.ts`. It has not started.
+
+## Out of scope
+
+- Revoking sponsor sessions or preference links; a CAPTCHA; any change to a rate limit or the cap of 25.
+- To file in `tasks/open/`: audit rows have no retention rule; an approved request whose invitation is
+  never used keeps its row; the privacy notice says nothing about access requests (#473 is editing it).
+- A guard test that scans for raw errors in logs: the lines written since the entry got it right.
+
+## Ceiling
+
+Per PR: the files named above and their tests. Review at `high`, per `.github/the-code-review-pass.md`:
+stop at the first counted pass with no open Critical or High and every Medium fixed or deferred by the
+owner. If in-scope findings are not falling after two rounds, stop and ask. PR 2 also gets a Diogenes
+review of the delete before it is relied on. Nothing merges until the owner says so.
+
+## Review, PR 1
+
+- **Seen failing first:** 32 of the first 33 cases in `tests/unit/errorTextStaysOutOfLogsAndAnswers.test.ts`. The
+  other pins that development still prints the recipient. The two photo-update cases, one of them new,
+  failed again before the sponsorship was added. The #294 test passed at once, because #408
+  had already built what it checks.
+- **Not done, on purpose:** the four files of PR 3. `getFaqByIdAction` and `rehabNeeds.ts` still return
+  an error's message; both read memory only.
+- **Not verified locally:** the Postgres tier, which runs in CI. I wrote that it was safe because this PR
+  changes no query. That was wrong: one of its tests asserted the text of a changed log line, and CI
+  failed on it (`lessons/2026-12-23-a-suite-you-cannot-run-can-still-assert-the-line-you-changed.md`).
+- **Fixed after review pass 1:** that test; all ten put-off emails now name their job, and the compiler
+  asks for it. That adds a few words to `applications.ts`, `donations.ts` and `sponsorships.ts`, and
+  a trial merge with #354, #473, #474 and #475 finds no new conflict in code. A failed photo update names the sponsorship. Two assertions that could no
+  longer fail can again, and four sentences in the runbook and the ledger were made true.
+- **Review pass 2:** five Low findings, no other. Three were ledger wording, now corrected. One is
+  older than this change and is in the email entry below. The fifth, the cause a raw query's outage
+  loses, is on the open entry's list for PR 3.
+- **Filed:** `open/an-email-that-cannot-be-sent-logs-the-mail-clients-own-text.md`, on lines not changed here.
+
+---
+
 # Applications are reviewed in the dialog, and fit a phone (2026-12-23)
 
 **Branch:** `feat/applications-review-flow` · part of #419, from the UI overhaul (#422)

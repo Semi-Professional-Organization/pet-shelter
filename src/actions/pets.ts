@@ -280,8 +280,8 @@ export async function updatePet(
     if (wantsNotification && newPhotos.length > 0) {
       // Deferred with `after()` so the admin save returns immediately while the
       // fan-out runs on an invocation the platform keeps alive.
-      scheduleAfterResponse(() =>
-        dispatchPetPhotoUpdate({
+      scheduleAfterResponse(
+        () => dispatchPetPhotoUpdate({
           petId: id,
           petName: updated.name,
           newImageUrls: newPhotos,
@@ -289,7 +289,8 @@ export async function updatePet(
           notifySponsors: true,
           petIsArchived: updated.isArchived,
           actorEmail: actor.email,
-        })
+        }),
+        "photo update"
       );
     }
 

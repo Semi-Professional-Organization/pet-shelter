@@ -314,8 +314,8 @@ export async function submitApplication(
 
       // Not awaited: the application is saved, so a mail outage must not fail it. Scheduled apart,
       // so neither email waits for the other or is lost to its failure.
-      scheduleAfterResponse(() => sendApplicationConfirmationEmail(newApp));
-      scheduleAfterResponse(() => sendStaffApplicationAlert(newApp));
+      scheduleAfterResponse(() => sendApplicationConfirmationEmail(newApp), "application receipt email");
+      scheduleAfterResponse(() => sendStaffApplicationAlert(newApp), "staff application alert");
 
       return { success: true, data: newApp };
     });
@@ -423,7 +423,8 @@ export async function updateApplicationStatus(
     const recipient = result.application;
     if (emailDue) {
       scheduleAfterResponse(() =>
-        sendApplicationStatusUpdateEmail(recipient, validated.status, applicantMessage)
+        sendApplicationStatusUpdateEmail(recipient, validated.status, applicantMessage),
+        "application status email"
       );
     }
 
@@ -431,7 +432,7 @@ export async function updateApplicationStatus(
     // never the message above, which was written to somebody else (#387).
     const turnedDown = result.turnedDown ?? [];
     if (notifyApplicant && turnedDown.length > 0) {
-      scheduleAfterResponse(() => emailClosedApplicants(turnedDown));
+      scheduleAfterResponse(() => emailClosedApplicants(turnedDown), "closed-application emails");
     }
 
     try {
@@ -553,7 +554,8 @@ export async function scheduleApplicationInterview(
           meetingType: validated.meetingType,
           coordinatorNotes: validated.coordinatorNotes,
           coordinatorName: session.email.split("@")[0],
-        })
+        }),
+        "interview invitation email"
       );
     }
 

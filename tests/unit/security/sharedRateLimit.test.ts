@@ -1,3 +1,4 @@
+import { inspect } from "node:util";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { scheduleAfterResponse } from "@/lib/scheduleAfterResponse";
 import { wireTransaction } from "../../integration/support/prismaDouble";
@@ -210,9 +211,9 @@ describe("checkSharedRateLimit", () => {
     expect(result).toEqual({ success: false, unavailable: true });
     // Logged without the key, which carries the email.
     expect(error).toHaveBeenCalledOnce();
-    expect(JSON.stringify(error.mock.calls)).not.toContain("victim@example.com");
+    expect(inspect(error.mock.calls, { depth: null })).not.toContain("victim@example.com");
     // The outage came from the database, not from a method this double lacks.
-    expect(String(error.mock.calls[0][1])).not.toMatch(/is not a function|undefined/);
+    expect(error.mock.calls[0][1]).toMatchObject({ name: "Error" });
   });
 
   it("writes nothing when the read rejects", async () => {
