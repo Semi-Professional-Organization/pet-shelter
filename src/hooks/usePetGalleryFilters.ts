@@ -191,7 +191,9 @@ export function useUrlPetFilters(): PetFilterState {
   }, [written, urlQuery, writer]);
 
   useEffect(() => {
-    // Before the link's own handler, so the entry being left holds the last filter.
+    // Before the link's own handler: a write after it would cancel the navigation, and the entry
+    // being left would lack the last filter.
+    // ceiling: only links. A `router.push` started within the interval of a change would be lost.
     const flushBeforeLink = (event: MouseEvent) => {
       if (event.target instanceof Element && event.target.closest("a[href]")) writer.flush();
     };

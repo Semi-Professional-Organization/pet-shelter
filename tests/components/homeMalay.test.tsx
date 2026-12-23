@@ -3,7 +3,6 @@ import { screen } from "@testing-library/react";
 
 import { Hero } from "@/components/layout/Hero";
 import {
-  HomeGalleryLoading,
   HomeOurWorkSection,
   HomeProcessSection,
 } from "@/components/layout/HomeSections";
@@ -58,13 +57,6 @@ describe("Hero on the Malay site", () => {
 });
 
 describe("Home gallery chrome on the Malay site", () => {
-  it("translates the gallery's loading fallback", () => {
-    renderWithLanguage(<HomeGalleryLoading />, { language: "ms" });
-
-    expect(screen.getByText("Memuatkan haiwan reskue...")).toBeInTheDocument();
-    expect(screen.queryByText("Loading rescue animals...")).not.toBeInTheDocument();
-  });
-
   it("translates the view-all link", () => {
     // The link sits in the featured gallery's own header, beside its heading.
     renderWithLanguage(

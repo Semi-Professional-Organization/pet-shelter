@@ -68,7 +68,9 @@ export default async function HomePage() {
       <Section id="adopt">
         {/* No Suspense boundary: a large one is prerendered as its fallback, with the animals in a
             hidden block for a script to swap in. Without one, a gallery that reads the URL here
-            (`syncUrl`) fails the build instead of quietly emptying the static page. */}
+            (`syncUrl`) fails the build instead of quietly emptying the static page.
+            ceiling: only while nothing above suspends. A `loading.tsx` here, or a boundary in the
+            layout, would remove that guard. */}
         <PetGallery
           initialPets={initialPets}
           featuredOnly
