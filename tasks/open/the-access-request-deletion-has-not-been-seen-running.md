@@ -13,19 +13,21 @@ shows only in the logs, and nobody is told. Once a deployment that holds the job
 
    ```sql
    SELECT count(*) FROM "public"."users"
-    WHERE ("status" = 'PENDING' AND "accessRequestExpiresAt" < (now() AT TIME ZONE 'UTC') - interval '32 days')
-       OR ("status" = 'REJECTED' AND "updatedAt" < (now() AT TIME ZONE 'UTC') - interval '32 days');
+    WHERE "lastLoginAt" IS NULL AND "invitedBy" IS NULL
+      AND (("status" = 'PENDING' AND "accessRequestExpiresAt" < (now() AT TIME ZONE 'UTC') - interval '32 days')
+        OR ("status" = 'REJECTED' AND "updatedAt" < (now() AT TIME ZONE 'UTC') - interval '32 days'));
    ```
 
-Before 18 January, one more query is worth running. The app never gives a staff account either status,
-but a status typed by hand could. This lists any account that would be deleted by mistake, and should
-return no rows:
+One more query is worth running **before the job is live**, because it could act on the first night. The
+app never gives a staff account either status, and the job skips an account that has signed in or been
+invited. This lists any other account that was given one of these statuses by hand, and should return no
+rows:
 
 ```sql
 SELECT "id", "status"::text, "role"::text FROM "public"."users" u
  WHERE "status" IN ('PENDING', 'REJECTED')
-   AND ("lastLoginAt" IS NOT NULL OR "invitedBy" IS NOT NULL OR "role" <> 'STAFF'
+   AND ("role" <> 'STAFF' OR "createdAt" < '2026-12-18'
         OR EXISTS (SELECT 1 FROM "public"."auth_accounts" a WHERE a."userId" = u."id"));
 ```
 
-**Settles when:** the three have been seen, and the second query returned no rows.
+**Settles when:** the three have been seen, and the last query returned no rows.

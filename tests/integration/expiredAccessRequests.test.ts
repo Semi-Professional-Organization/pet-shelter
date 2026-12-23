@@ -25,12 +25,14 @@ describe("the daily deletion of access requests", () => {
 
     expect(response.status).toBe(204);
     const monthAgo = new Date("2027-02-28T04:15:00.000Z");
-    // Whole, not a subset: `users` also holds every staff account, and the status in each half is
-    // what keeps them out of reach.
+    // Whole, not a subset: `users` also holds every staff account, and each part keeps some of them
+    // out of reach.
     expect(db.user.deleteMany.mock.calls).toStrictEqual([
       [
         {
           where: {
+            lastLoginAt: null,
+            invitedBy: null,
             OR: [
               { status: "PENDING", accessRequestExpiresAt: { lt: monthAgo } },
               { status: "REJECTED", updatedAt: { lt: monthAgo } },

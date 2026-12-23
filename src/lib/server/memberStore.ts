@@ -271,7 +271,7 @@ export async function renewLapsedAccessRequest(input: {
  * dialog, used on an address that once asked), and may rename the member.
  *
  * Returns null when the row no longer qualifies: already handled by someone else, lapsed,
- * renewed since the page loaded, or not a request at all.
+ * renewed since the page loaded, deleted as too old, or not a request at all.
  */
 export async function inviteFromAccessRequest(
   input: {
@@ -348,9 +348,12 @@ export async function rejectAccessRequestRecord(
  * Deletes every access request that lapsed, or was declined, more than
  * ACCESS_REQUEST_RETENTION_DAYS ago (#346). The rows are gone for good.
  *
- * `users` also holds every staff account. The status in each half is what keeps those out of reach:
- * only a request is ever PENDING or REJECTED, and nothing turns an account back into one. Declining
- * is the last write a request gets, so its `updatedAt` is when that happened.
+ * `users` also holds every staff account. The status in each half keeps those out of reach: only a
+ * request is ever PENDING or REJECTED, and no code turns an account back into one. A status typed by
+ * hand in SQL could, and leaves the account's old `updatedAt` in place, so a row that has ever signed
+ * in or been invited is skipped too. A request has done neither.
+ *
+ * Declining is the last write a request gets, so its `updatedAt` is when that happened.
  *
  * One conditional statement: a request that is renewed or invited while this runs no longer matches.
  *
@@ -361,6 +364,8 @@ export async function deleteExpiredAccessRequests(): Promise<void> {
   const cutoff = new Date(Date.now() - ACCESS_REQUEST_RETENTION_DAYS * 24 * 60 * 60 * 1000);
   await prisma.user.deleteMany({
     where: {
+      lastLoginAt: null,
+      invitedBy: null,
       OR: [
         { status: USER_STATUSES.PENDING, accessRequestExpiresAt: { lt: cutoff } },
         { status: USER_STATUSES.REJECTED, updatedAt: { lt: cutoff } },

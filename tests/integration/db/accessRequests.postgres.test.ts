@@ -288,6 +288,9 @@ describe("access requests in PostgreSQL", () => {
     for (const status of ["ACTIVE", "INVITED", "SUSPENDED"] as const) {
       await row(status, { status, accessRequestExpiresAt: daysAgo(400) });
     }
+    // So does an account given a request's status by hand, which leaves its old `updatedAt` in place.
+    await row("used account", { status: "REJECTED", lastLoginAt: daysAgo(400) });
+    await row("invited account", { status: "REJECTED", invitedBy: "probe-super-admin" });
 
     await deleteExpiredAccessRequests();
 
@@ -296,7 +299,10 @@ describe("access requests in PostgreSQL", () => {
       select: { name: true },
     });
     expect(left.map(({ name }) => name).sort()).toEqual(
-      ["ACTIVE", "INVITED", "SUSPENDED", "declined 30 days", "lapsed 30 days", "live"].sort()
+      [
+        "ACTIVE", "INVITED", "SUSPENDED", "declined 30 days", "lapsed 30 days", "live",
+        "used account", "invited account",
+      ].sort()
     );
   });
 

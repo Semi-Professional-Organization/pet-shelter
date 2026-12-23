@@ -12,8 +12,11 @@ request is kept", and "no retention rule for rejected or lapsed rows". The rest 
   have to keep it or would serve no purpose. It cannot be undone.
 - **What the condition rests on.** The table also holds every staff account. Only a request is ever
   `PENDING` or `REJECTED`: the status control writes only `ACTIVE` and `SUSPENDED`, an invitation
-  writes `INVITED`, and nothing turns an account back into a request. New code that writes either status
-  to an account would put it in reach of this job.
+  writes `INVITED`, and no code turns an account back into a request. A status typed by hand in SQL can,
+  and leaves the account's old `updatedAt` in place, so the first run would have deleted it. The job
+  therefore also skips every row that has ever signed in or been invited, which a request never has.
+  What is left is an account that was neither, such as a seeded one nobody has used, given one of these
+  statuses by hand.
 - **A declined request is dated by `updatedAt`,** because declining is the last write it gets. A later
   write to it, such as a data fix, would keep it longer, not delete it sooner. No migration was needed.
 - **One conditional `DELETE`.** PostgreSQL checks the condition again after it has waited for a row, so

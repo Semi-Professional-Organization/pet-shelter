@@ -4,7 +4,7 @@
 
 Nothing ever deletes a row of the audit log. Some rows hold the details of people who never became
 staff, adopters or donors here: the email of everyone who asked for staff access, and the name and
-email of everyone declined. The request itself is deleted after 31 days
+email of everyone declined, or approved or invited and never seen again. The request itself is deleted after 31 days
 (`../decisions/2026-12-24-access-requests-are-deleted-after-31-days.md`), and these copies stay.
 
 One period for the whole log may not suit every row. Money and adoption records have reasons to be

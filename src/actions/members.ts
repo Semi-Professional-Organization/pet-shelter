@@ -195,10 +195,10 @@ export async function inviteMember(
           invitedBy: actor.id,
         });
     if (!issued) {
-      // The request was approved or invited by someone else between the read and the write.
+      // Between the read and the write, someone else handled the request or the daily job deleted it.
       return {
         success: false,
-        error: `${parsed.data.email} was just handled by another administrator. Refresh the list.`,
+        error: `${parsed.data.email} has just changed. Refresh the list, and invite them again if they are not on it.`,
         status: 409,
       };
     }

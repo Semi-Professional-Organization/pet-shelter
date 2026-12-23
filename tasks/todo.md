@@ -1773,8 +1773,10 @@ review of the delete before it is relied on. Nothing merges until the owner says
 - **CI only:** a renewal committed while the delete waits for the row. PGlite has one connection.
 - **Diogenes, on the delete and the whole change:** accepted, with no finding above Low. Three wordings
   were corrected. The applied `20261216` migration still calls a declined request "kept as a record",
-  because an applied file stays as it ran. Not taken: a second condition, `lastLoginAt` empty, and a
-  record of how many rows went.
+  because an applied file stays as it ran. Not taken: a record of how many rows went.
+- **Review pass 1:** one Medium, now fixed. A staff account given `REJECTED` by hand in SQL keeps its old
+  `updatedAt`, so the first run would have deleted it. The job now skips a row that has signed in or been
+  invited. This narrows the approved condition. Three Lows fixed with it, all in wording.
 - **Changed from the plan:** both jobs run in the same hour. Vercel's free plan runs a daily job at any
   minute of its hour, so a later minute separates nothing.
 - **Not done, on purpose:** the audit log's copies, unused invitations and the privacy notice. Each has
