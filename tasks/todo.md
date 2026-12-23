@@ -8,7 +8,7 @@ Claim: staff see our own refusals or one fixed message, on both persistence path
 - [x] The fix, in the repository's catch and the action's
 - [x] The ledger entry, after reading every `console` call and returned `err.message` in `src/`
 - [x] Gates
-- [ ] `/code-review`, then the PR (`Part of #394`), for the owner to merge
+- [x] `/code-review`, then the PR (`Part of #394`), for the owner to merge
 
 ## Review
 
@@ -19,6 +19,9 @@ Not done, on purpose, and recorded in
 `tasks/open/other-log-lines-print-a-database-errors-own-text.md`: converting the other log lines, and
 the other actions that return `err.message`. The FAQ edits and the receipt export are the two that can
 do it in production's mode, so they come first.
+
+Found by review and recorded, not fixed: a save committed just before the connection drops skips its
+audit entries and emails (`tasks/open/a-decision-saved-without-an-answer-emails-nobody.md`).
 
 # #387: email the applicants an approval closes (2026-12-23)
 

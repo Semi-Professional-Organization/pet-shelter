@@ -58,7 +58,8 @@ In any mode, because the query is not caught before the action:
 Only with `STRICT_PERSISTENCE=true`, where the repositories rethrow; otherwise they answer with a
 fallback or their own fixed message:
 
-- `src/actions/applications.ts`: schedule interview, record home visit, delete.
+- `src/actions/applications.ts`: schedule interview, record home visit, delete. The first two also
+  answer a rejected input with its serialised issues, in any mode.
 - `src/actions/pets.ts`: create, update, archive and status change.
 - `src/actions/faqs.ts`: `getFaqsAction`, which is public.
 - `src/actions/audit.ts`: the audit log listing.
