@@ -188,6 +188,293 @@ Files: `ApplicationDataTable.tsx`; `AuditLogViewer.tsx`, `useAuditLogController.
   open entries.
 - **Not done:** anything on the live site, and a Diogenes completion review, which was not authorized.
 
+# Remove the Google Form settings: #265, and what the volunteers family waits on (2026-12-23)
+
+**Branch:** `chore/remove-volunteer-google-form-265` · plan approved 2026-12-24, nothing built · lane GRAVE, because two
+production columns are dropped · kill conditions: `tasks/open/CLAIM-remove-volunteer-google-form-columns.md`
+
+**Verdict:** #265 is real and is the only volunteer issue an agent can build. It cannot start until PR #473
+(the in-site form, #264) is merged and live. Nothing useful can go before that: ten files here are also
+changed by #473, and `/get-involved` on `main` still reads the link.
+
+## Who reads the two fields
+
+Searched the whole repository, not only `src` and `prisma/schema.prisma`, on `main` at `1da17bef` and on a
+trial merge of #473 (`51e2f2ac`) into it.
+
+| Reader | `main` | with #473 |
+|---|---|---|
+| `prisma/schema.prisma`, two columns | yes | yes, comment reworded |
+| `src/lib/volunteerFormUrl.ts`, defaults and link checks | yes | yes |
+| `src/lib/server/settingsRepository.ts`, defaults, read, both halves of the save | yes | yes |
+| `src/lib/validations/settings.ts`, two fields and re-exports | yes | yes |
+| `src/lib/client/settingsStore.ts`, browser defaults (**not in #138's table**) | yes | yes |
+| `src/actions/settings.ts`, `getVolunteerFormLinks` and two comments that lean on its text | yes | yes |
+| `src/app/admin/layout.tsx`, fetches the responses link | yes | yes |
+| `src/components/layout/AdminShell.tsx`, sidebar shortcut | yes | yes |
+| `src/app/admin/settings/ShelterSettingsForm.tsx`, section 4 | yes | yes, without the warning |
+| `src/app/get-involved/page.tsx`, `GetInvolvedView.tsx` | yes | **gone** |
+| `src/lib/domain/metrics.ts` | a comment only, never a metric | **gone** |
+| Tests: `AdminLayout`, `AdminLayoutOutage`, `AdminLayoutSessionCheck`, `AdminSettingsPage`, `volunteerForm`, `emptyReadersAreAnswers`, `settingsAndContent.postgres` | yes | yes |
+| Test: `publicInfoPages` | yes | **gone** |
+| `prisma/sql/2026-09-02-add-volunteer-form-urls.sql`, the record of adding them | yes | yes |
+
+Nothing in the seed (`prisma/seed.ts` leaves both to the column defaults), `src/data`, `scripts`, `e2e` or
+`docs`. There is no settings export. `sponsorshipLedger.ts` reads the same table but names its one column.
+Only the audit log also holds the values: each Settings save records the whole form, before and after.
+
+**Two facts the brief did not have:**
+
+- **The Settings page does not show what is stored.** `HYDRATED_SETTING_KEYS` leaves both links out, so the
+  form shows this browser's copy or the placeholder, and any save writes that over the stored link. So
+  looking at Settings proves nothing, and a real link may have been overwritten already. The audit log
+  would normally show it, so the owner's query reads both. An empty answer is strong, not proof: an audit
+  entry can be lost, so the coordinator is asked as well.
+- **Dropping the columns under an old build fails quietly.** The settings read names every column, fails,
+  and in production is answered from the built-in defaults with no log line. Donation QR codes go blank on
+  the public site and a Settings save fails. Production has met this before with other columns
+  (`20260922_settings_and_defaults/migration.sql`).
+
+## Order, and what is live at each step
+
+One pull request, two production steps, as `20261105_drop_receipt_tax_columns` was. No expand step is
+needed: both columns are NOT NULL with a default, so a save that leaves them out works.
+
+| # | Step | Who | Live afterwards |
+|---|---|---|---|
+| 0 | Run the query below on production, look at which database Vercel gives previews, and ask the coordinator whether a Google Form was ever used | owner | unchanged |
+| 1 | #473 merges and is seen live | owner, its thread | in-site form; old links only in the admin area |
+| 2 | Merge `main` here, build, review. Repeat the query, because this removes the only screen that edits a link. Merge | agent, then owner | code without the links, columns still there. Old and new builds both work |
+| 3 | Early hint that the drop is near: GitHub's deployment list and `git merge-base --is-ancestor` with the squash commit | agent | unchanged |
+| 4 | Try `migration.sql` on a throwaway Neon branch | owner | unchanged |
+| 5 | **In the same sitting as the drop:** in Vercel, the deployment marked Current, and the one the Instant Rollback dialog offers, both contain this change, and no rollback is active. Read the commit in that dialog, then **close it without confirming**. The agent tests both commits. Then snapshot, look at the donation code (below), run `migration.sql` on production, and look again | owner, agent | columns gone |
+| 6 | `npm run db:check-drift` from an up-to-date `main`: the Target line names production and nothing names `shelter_settings`. Close #265 by hand | owner | done |
+
+**Why step 5 and not GitHub's list.** After a rollback, new merges still build but do not go live, so a new
+successful deployment in that list may never have served anybody. Only Vercel shows what is live. Instant
+Rollback on this plan goes back one deployment, so once both have the change, it offers no build that reads
+the columns. Leave one working day after step 2 as well: an unused column does no harm.
+
+**After the drop, never redeploy or promote a build from before this change** (an old deployment, an old
+preview) unless `rollback.sql` has run first. Do not drop the columns on a separate previews' branch: the
+new code works with them, and previews of older pull requests still need them.
+
+**Looking at the donation code:** reload `/pets`, press the Sponsor button at the top of the page, not one on an
+animal, and compare the code. Submit nothing. After the drop, reload before looking again: a page already open
+keeps the old code. The words "Sample image" where there was a real code mean that the drop broke it. If no
+payment code is stored, this proves nothing: say so and rely on step 6.
+
+**If the donation code disappears after the drop,** or an old build went live: 1. Undo the Vercel rollback, or
+promote the newer build; that is enough, and needs no SQL. 2. If that cannot be done, run `rollback.sql`.
+3. Pages under `/pets/<animal>` stay blank until a redeploy of current `main` or a Settings save; the
+others recover in about five minutes. **Before anybody saves Settings, reload the page and see the real
+payment codes in it.** A tab opened during the fault holds blank or old codes, and saving it afterwards
+writes them over the real ones (#433).
+
+**Known side effects.** From step 2 to step 6 `db:check-drift` on `main` lists the two DROP COLUMNs as
+destructive, so `db:push` refuses, and a migration whose header says "anything else: stop" would stop. The
+pull request adds a `tasks/open/` entry that names the two lines, deleted when they are gone. After step 5 a
+branch from before step 2 sees them as columns to add, and there `db:push` would add them: update the main
+checkout and every open branch that edits `prisma/schema.prisma` first. A staff tab left open over the deploy
+in step 2 may fail to save without saying so: reload Settings after it.
+
+"Merged" is not "live" today: `main` is at `1da17bef`, and the newest successful production
+deployment GitHub lists is `a8cd1deb`, four commits behind, because Vercel is rate limited (2026-12-23).
+
+Nobody has recorded which database previews use
+(`tasks/open/which-database-vercel-previews-use-is-unverified.md`). If it is production's, previews of pull
+requests without this change show blank payment codes after the drop.
+
+## The build, tests first
+
+- [ ] Failing first: the sidebar has no responses shortcut and the admin layout calls no settings action; the
+      Settings page has no link fields; a save that still carries both fields, as a browser's old saved copy
+      does, succeeds and passes neither to Prisma.
+- [ ] Remove the readers above. Delete `volunteerFormUrl.ts` and `tests/unit/volunteerForm.test.ts` (every
+      case tests something that goes). Move the reasoning in `getVolunteerFormLinks`, why a server action
+      must not return the whole settings object, to `loadShelterSettings`, which two comments point to.
+- [ ] Take section 4 out of the Settings form and renumber what follows it.
+- [ ] `prisma/migrations/manual/<date>_drop_volunteer_form_links/`: `migration.sql`,
+      `rollback.sql`, `rehearse.mjs`. The header says "Run AFTER the pull request is live", the reverse of the
+      runbook's usual order, and holds step 5's check, the query and the statement that clears a link.
+      Add a line to `prisma/sql/2026-09-02-…` saying not to run it again.
+- [ ] Settle point 5 of `small-points-left-by-the-volunteer-form-review.md` as far as it concerns #265.
+- [ ] The pull request says `Part of #265`, `Part of #138`, `Part of #374`, and opens with the production
+      steps and who does them.
+
+**Proof.** Unit, component and integration tests; `typecheck` after `db:generate` finds a missed reader.
+`settingsAndContent.postgres.test.ts` runs the real client on a real Postgres without the columns, in CI.
+Locally the same file runs against pglite-socket on `::1`, on a port of my own, once with the columns and
+once after `migration.sql`, each with and without a stored row (K2, K3). `rehearse.mjs` compares the result with Prisma's own DDL. Wide search
+again at the end. No browser proof beyond the component tests: a section and a menu entry disappear.
+
+**Done:** the wide search finds only history (`tasks/`, the 2026-09-02 file, the new folder), the columns are
+gone from production, and the drift check names nothing in `shelter_settings`.
+
+**Not in scope:** the Settings page saving over real values after a failed load (#433); how settings reads
+answer an outage; anything in #331, #452, #454, #468.
+
+**Review ceiling:** one Diogenes completion review and code-review passes at `high`. In-scope correctness
+bugs are fixed; the rest goes to `tasks/open/`. After two rounds in which in-scope findings do not fall: stop
+and ask.
+
+**Tier:** T2 by `work-tier.mjs`, T3 minimum for the edit because it is a migration. This session runs on Opus
+5.6, a strong reasoning model, and makes the edit itself.
+
+## Draft SQL
+
+Run on 2026-12-23 in memory (pglite, PostgreSQL 17.5) against the real 2026-09-02 file on a cut-down
+`shelter_settings`: 16 checks passed. They cover the state between the two steps, a second run, a refusal
+for each real link, rollback to the exact column definitions, and re-applying. **Not yet run** on the full
+schema or through Prisma, so it is a draft.
+
+**The owner's query (steps 0 and 2). Reads only.** Expect one line, "stored now", with `real_link` false. Any
+"audit log" line is a real link that somebody once saved, and counts as much as a stored one (K7).
+
+```sql
+WITH links AS (
+  SELECT 'stored now' AS source, s."updatedAt" AS at,
+         s."volunteerFormUrl" AS form_link, s."volunteerFormResponsesUrl" AS responses_link
+    FROM "public"."shelter_settings" s
+  UNION ALL
+  SELECT 'audit log, ' || side, a."createdAt",
+         a."metadata" -> side ->> 'volunteerFormUrl', a."metadata" -> side ->> 'volunteerFormResponsesUrl'
+    FROM "public"."audit_logs" a CROSS JOIN (VALUES ('before'), ('after')) v(side)
+   WHERE a."action" = 'SETTINGS_UPDATED'
+), judged AS (
+  SELECT *,
+         btrim(COALESCE(form_link, '')) NOT IN ('', 'https://docs.google.com/forms/d/e/REPLACE_WITH_YOUR_FORM_ID/viewform')
+      OR btrim(COALESCE(responses_link, '')) NOT IN ('', 'https://docs.google.com/spreadsheets/d/REPLACE_WITH_YOUR_SHEET_ID/edit')
+         AS real_link
+    FROM links
+)
+SELECT * FROM judged WHERE real_link OR source = 'stored now' ORDER BY at DESC;
+```
+
+If a real link turns up, tell the agent "yes", never the link: this file and the issues are public. Then
+step 2 waits. The owner opens the form and the sheet, closes the form to new answers, sees to anybody who
+applied there, and decides how long the sheet is kept: `/privacy` will say about a month. A stored link is
+then cleared on purpose, because the migration refuses it. This resets both links and leaves no audit entry,
+so save a real one somewhere private first:
+`UPDATE "public"."shelter_settings" SET "volunteerFormUrl" = DEFAULT, "volunteerFormResponsesUrl" = DEFAULT;`
+
+**`migration.sql`.** One statement, so it cannot be half applied. It refuses while either column holds
+anything but blank or the shipped placeholder.
+
+```sql
+DO $$
+DECLARE
+  col text;
+  placeholder text;
+  real_links bigint;
+BEGIN
+  PERFORM set_config('lock_timeout', '5s', true);
+  PERFORM pg_advisory_xact_lock(4210771001);
+  -- Lock before looking: a link saved between the check and the drop would be lost.
+  LOCK TABLE "public"."shelter_settings" IN ACCESS EXCLUSIVE MODE;
+
+  FOR col, placeholder IN
+    VALUES ('volunteerFormUrl', 'https://docs.google.com/forms/d/e/REPLACE_WITH_YOUR_FORM_ID/viewform'),
+           ('volunteerFormResponsesUrl', 'https://docs.google.com/spreadsheets/d/REPLACE_WITH_YOUR_SHEET_ID/edit')
+  LOOP
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'shelter_settings' AND column_name = col) THEN
+      EXECUTE format('SELECT count(*) FROM "public"."shelter_settings" WHERE btrim(%I) NOT IN ('''', %L)', col, placeholder)
+        INTO real_links;
+      IF real_links > 0 THEN
+        RAISE EXCEPTION 'shelter_settings.% holds a real link. Nothing was dropped. See the header.', col;
+      END IF;
+    END IF;
+  END LOOP;
+
+  ALTER TABLE "public"."shelter_settings"
+    DROP COLUMN IF EXISTS "volunteerFormUrl",
+    DROP COLUMN IF EXISTS "volunteerFormResponsesUrl";
+END $$;
+```
+
+**`rollback.sql`.** Brings the columns back with the placeholder. Because the migration refuses a real link,
+nothing but a placeholder or a blank can have been lost, and old builds treat those two alike. It cannot
+bring back a link that the owner cleared to let the migration run.
+
+```sql
+DO $$ BEGIN
+  PERFORM set_config('lock_timeout', '5s', true);
+  PERFORM pg_advisory_xact_lock(4210771001);
+  ALTER TABLE "public"."shelter_settings"
+    ADD COLUMN IF NOT EXISTS "volunteerFormUrl" TEXT NOT NULL
+      DEFAULT 'https://docs.google.com/forms/d/e/REPLACE_WITH_YOUR_FORM_ID/viewform',
+    ADD COLUMN IF NOT EXISTS "volunteerFormResponsesUrl" TEXT NOT NULL
+      DEFAULT 'https://docs.google.com/spreadsheets/d/REPLACE_WITH_YOUR_SHEET_ID/edit';
+END $$;
+```
+
+## Neighbours
+
+| Who | Where we meet | Who goes first |
+|---|---|---|
+| #473, volunteer form | ten files | #473, always |
+| `fix/admin-console-family-189` (#433), nothing committed yet | the Settings form, its load and save | them: it guards payment codes. I delete one section afterwards |
+| #490, fields and labels | Settings form section 4, `admin/layout.tsx`, `AdminShell.tsx` | merged on 2026-12-24 |
+| #496, database errors | `settings.ts`, `settingsRepository.ts`, other lines | either |
+| #493, bulletins | `schema.prisma` and `settingsAndContent.postgres.test.ts`, other lines | either |
+| #491, outage | `persistenceMode.ts`, not the settings reads | no overlap in files |
+| #469, #472, CI | neither adds a drift check job | no overlap |
+
+## What waits on a person
+
+| Item | Who | The exact step |
+|---|---|---|
+| #264, PR #473 | owner | In Vercel's Production settings: `RESEND_API_KEY` is set, `SHELTER_NOTIFICATION_EMAIL` is the address that owns the Resend account, `NEXT_PUBLIC_APP_URL` is the site's address, `EMAIL_FROM` does not exist |
+| #264, PR #473 | owner | One morning before 3pm, in Vercel Observability: the volunteer clean-up route shows one call and no error |
+| #264, PR #473 | owner | Read the Malay of the consent, under-18 and privacy sentences |
+| #264, PR #473 | owner | Tell whoever answers the shelter's WhatsApp that the form is opening, then say "merge" |
+| #454, the same day | owner | Send one application, open the link in the email, read it in the list, delete it. Copy the new `faq-014` answer into the FAQ editor in both languages |
+| #454 | owner or coordinator | Say whether orientation is still the first Saturday, whether a four-hour shift a month is still asked, whether a month of keeping is enough, and whether `/privacy` needs Malay |
+| #452 | coordinator | Send last week's rota in any form, and answer: Mondays or before 10am? how many people per shift, cats and dogs apart? orientation first? |
+| #331 | coordinator | Name the schedule to back up, one person who owns the backup, and how often it is refreshed. The sheet stays private |
+| #468 | owner | Send a message to `info@hopeforstrays.org` and see whether it arrives. If not, choose an address that somebody reads |
+| #265 | owner | Now: step 0's query, and in Vercel's settings the host of `DATABASE_URL` for Preview. Later: steps 4 to 6 |
+| #265 | coordinator | Say whether a Google Form for volunteers was ever used, and by whom it is owned |
+
+**A suggestion, not planned:** once the coordinator has named the schedule, an agent could write #331's
+recovery steps and a dry run with made-up entries. #468 becomes a small code change once there is an address.
+
+## Questions for the owner, answered on 2026-12-24
+
+The owner agreed with every recommendation below. That approves the build once #473 is live, in a fresh thread.
+It does not approve the merge of the code, or anything run on production: each is asked for when it is due.
+
+1. **When may the build start?** Recommended: after #473 is merged and seen live, as #265 says. Going earlier
+   means rebuilding on ten files that #473 changes, for no gain.
+2. **One pull request or two?** Recommended: one, holding the code and the reviewed SQL, with the drop run by
+   hand later. Section 3 of the release runbook asks for separate pull requests, so that an old build can
+   still run. Step 5 gives the same protection, #251 was done this way, and a second one would hold only SQL.
+   **How long between?** At least one working day, and until step 5's check passes.
+3. **Who runs the drop, and with a snapshot?** Recommended: you, in Neon's SQL editor, with a snapshot. The
+   free plan keeps one manual snapshot, so check first that the Better Auth work no longer needs the last one.
+   Skipping it risks little here, because the migration refuses to delete a real link.
+4. **Keep the old links anywhere?** Recommended: no. The audit log normally has any link saved through
+   Settings. If the query shows a real one, keep it in the shelter's own password manager or notes, never
+   in this repository.
+
+## Decision review
+
+Two independent reviews on 2026-12-23, by agents that had not seen the reasoning behind the plan.
+
+- **Diogenes: revise, narrowly.** The reader lists, the missing expand step, the SQL, the rollback claim, one
+  pull request and deleting the old tests all held. Accepted: GitHub's list cannot show what is live and the
+  check has to sit next to the drop (step 5); a safe recovery order; a header that says when to run the file;
+  leaving a previews' branch alone; an audit line counts as a real link (K7).
+- **Heraclitus: safe with conditions.** Raised the first two as well. Accepted: redeploying or promoting an old
+  build; comparing the donation code before and after; the query uses the migration's own test and is
+  repeated; what the known drift does to others.
+- **Not taken:** Diogenes would keep the other volunteer issues out of this stream. The owner asked for that
+  list.
+- **Diogenes on the corrected steps: accept with reservations.** Its five findings are resolved. Two faults in the
+  correction itself are fixed above: how to look at the donation code, and closing the rollback dialog. It asked
+  for no further review.
+
 # Test suite family, #192: plan for #344, #145, #148, #152 and #142 (2026-12-23)
 
 **Status: the owner approved every recommendation below on 2026-12-23.** Branch
