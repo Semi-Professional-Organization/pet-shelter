@@ -54,7 +54,7 @@ function StepRail({ stepIndex, isMs }: { stepIndex: number; isMs: boolean }) {
             />
             <p
               className={
-                "mt-1.5 text-2xs font-semibold uppercase tracking-wide hidden sm:block " +
+                "mt-1.5 text-xs font-semibold hidden sm:block " +
                 (isCurrent ? "text-primary-ink" : "text-muted-foreground")
               }
             >
@@ -117,7 +117,7 @@ export function AdoptionWizard({ standalone = false, ...controllerProps }: Adopt
 
         {referenceCode && (
           <div className="mx-auto max-w-md tone-soft tone-panel-strong tone-success border p-5 rounded-sm space-y-2">
-            <p className="text-xs font-bold uppercase tracking-wider">
+            <p className="text-sm font-semibold">
               {t("adoptionForm.referenceCodeLabel", "Your reference code")}
             </p>
             <div className="flex items-center justify-center gap-2">
@@ -191,7 +191,7 @@ export function AdoptionWizard({ standalone = false, ...controllerProps }: Adopt
       )}
 
       <div className="mb-6 space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <p className="text-sm font-semibold text-muted-foreground">
           {isMs ? "Langkah" : "Step"} {stepIndex + 1} / {stepCount} —{" "}
           <span className="text-foreground">{isMs ? STEP_TITLES[stepId].ms : STEP_TITLES[stepId].en}</span>
         </p>

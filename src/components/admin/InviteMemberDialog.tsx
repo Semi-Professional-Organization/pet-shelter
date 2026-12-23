@@ -65,7 +65,7 @@ export function InviteMemberDialog({
 
         <form onSubmit={handleSubmit} className="space-y-4 py-1">
           <div className="space-y-1.5">
-            <Label htmlFor="invite-name" className="text-xs font-semibold">
+            <Label htmlFor="invite-name">
               Full Name
             </Label>
             <Input
@@ -74,12 +74,11 @@ export function InviteMemberDialog({
               value={draft.name}
               onChange={(e) => onChange({ ...draft, name: e.target.value })}
               placeholder="Nurul Aina binti Hassan"
-              className="text-sm py-2"
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="invite-email" className="text-xs font-semibold">
+            <Label htmlFor="invite-email">
               Email Address
             </Label>
             <Input
@@ -89,12 +88,12 @@ export function InviteMemberDialog({
               value={draft.email}
               onChange={(e) => onChange({ ...draft, email: e.target.value })}
               placeholder="nurul@hopeforstrays.org"
-              className="text-sm py-2 font-mono"
+              className="font-mono"
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="invite-role" className="text-xs font-semibold">
+            <Label htmlFor="invite-role">
               Access Level
             </Label>
             <select

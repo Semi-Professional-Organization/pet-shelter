@@ -13,7 +13,7 @@ export default function Unauthorized() {
       </div>
 
       <div className="space-y-1.5 max-w-md">
-        <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+        <p className="text-sm font-semibold text-muted-foreground">
           401 — Sign in required
         </p>
         <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
@@ -28,7 +28,7 @@ export default function Unauthorized() {
 
       <Link
         href="/admin/login"
-        className="inline-flex items-center text-xs font-semibold uppercase tracking-wider border border-border bg-background px-3 py-2 hover:bg-muted"
+        className="inline-flex items-center text-sm font-semibold border border-border bg-background px-3 py-2 hover:bg-muted"
       >
         Go to Sign In
       </Link>

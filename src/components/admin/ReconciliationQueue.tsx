@@ -317,7 +317,7 @@ export function ReconciliationQueue({ source }: { source: ReconciliationQueueSou
     <div className="space-y-6">
       <div className="border border-border bg-background p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="flex size-9 items-center justify-center bg-info-solid text-info-on-solid">
+          <div className="flex size-9 shrink-0 items-center justify-center bg-info-solid text-info-on-solid">
             <HandCoins className="size-5" />
           </div>
           <div>
@@ -331,7 +331,7 @@ export function ReconciliationQueue({ source }: { source: ReconciliationQueueSou
           size="xs"
           onClick={() => void refresh()}
           disabled={isLoading}
-          className="text-xs gap-1.5 font-semibold"
+          className="gap-1.5"
         >
           <RotateCw className={`size-3.5 ${isLoading ? "animate-spin" : ""}`} />
           Refresh Queue
@@ -413,7 +413,6 @@ export function ReconciliationQueue({ source }: { source: ReconciliationQueueSou
                 size="xs"
                 onClick={() => setIntent(null)}
                 disabled={isBusy}
-                className="text-xs"
               >
                 Cancel
               </Button>
@@ -459,12 +458,12 @@ export function ReconciliationQueue({ source }: { source: ReconciliationQueueSou
                   </span>
 
                   {rowIntent === "confirm" ? (
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Button
                         size="xs"
                         onClick={() => void confirm(row)}
                         disabled={isBusy}
-                        className="text-xs font-bold gap-1.5"
+                        className="gap-1.5"
                       >
                         <CheckCircle2 className="size-3.5" />
                         {isBusy ? "Recording…" : "Record donation"}
@@ -480,14 +479,14 @@ export function ReconciliationQueue({ source }: { source: ReconciliationQueueSou
                         aria-label={`Reason for dismissing ${row.pledgeRef}`}
                         maxLength={REJECTION_REASON_MAX}
                         disabled={isBusy}
-                        className="h-8 text-xs sm:w-64"
+                        className="sm:w-64"
                       />
                       <Button
                         variant="destructive"
                         size="xs"
                         onClick={() => void dismiss(row)}
                         disabled={isBusy}
-                        className="text-xs font-bold gap-1.5"
+                        className="gap-1.5"
                         // Two steps because a dismissed claim cannot be confirmed afterwards.
                         title="Remove this claim from the queue. Nothing is issued."
                       >
@@ -497,13 +496,13 @@ export function ReconciliationQueue({ source }: { source: ReconciliationQueueSou
                       {cancelButton}
                     </div>
                   ) : (
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Button
                         variant="outline"
                         size="xs"
                         onClick={() => openIntent(row.pledgeRef, "confirm")}
                         disabled={isBusy || busyRef !== null}
-                        className="text-xs gap-1.5 font-semibold tone-soft tone-success hover:bg-success-surface"
+                        className="gap-1.5 tone-soft tone-success hover:bg-success-surface"
                         // Two steps because the record cannot be withdrawn once written.
                         title="Confirm this transfer has landed and record the donation"
                       >
@@ -515,7 +514,7 @@ export function ReconciliationQueue({ source }: { source: ReconciliationQueueSou
                         size="xs"
                         onClick={() => openIntent(row.pledgeRef, "dismiss")}
                         disabled={isBusy || busyRef !== null}
-                        className="text-xs gap-1.5 text-muted-foreground"
+                        className="gap-1.5 text-muted-foreground"
                         title="Dismiss a claim that no transfer ever backed"
                       >
                         <Ban className="size-3.5" />
