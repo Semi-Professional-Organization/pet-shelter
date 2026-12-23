@@ -383,7 +383,7 @@ describe("an application from submission to approval, on Postgres", () => {
       phone: "012-3456789",
     });
     const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id);
-    expect.soft([...(approved.turnedDown ?? [])].sort(byId)).toEqual(
+    expect.soft([...((approved.success && approved.turnedDown) || [])].sort(byId)).toEqual(
       [told(sameAnimalWarm.id), told(sameAnimalCold)].sort(byId)
     );
 
