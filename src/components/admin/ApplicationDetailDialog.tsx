@@ -421,7 +421,7 @@ export function ApplicationDetailDialog({
                 <Home className="size-3.5" aria-hidden="true" /> Residence
               </h3>
               <p><strong className="text-foreground">Housing:</strong> {application.housingType.replace(/_/g, " ")}</p>
-              <p><strong className="text-foreground">Fenced Gate/Yard:</strong> {application.hasFencedYard}</p>
+              <p><strong className="text-foreground">Fenced Gate/Yard:</strong> {application.hasFencedYard.replace(/_/g, " ")}</p>
             </div>
 
             <div className="space-y-2 rounded-sm bg-background p-4 text-xs ring-1 ring-border">

@@ -1,3 +1,19 @@
+# Applications are reviewed in the dialog, and fit a phone (2026-12-23)
+
+**Branch:** `feat/applications-review-flow` · part of #419, from the UI overhaul (#422)
+
+- [x] The status menu in each row is gone; "Review" opens the dialog, which saves and emails
+- [x] Each application is a card where the admin area is narrower than 896px
+- [x] Closing the dialog gives the focus back to the button that opened it
+- [x] The Low points left by the review of #450
+- [ ] The code-review pass, then the owner's merge
+
+## Review
+
+- **Verified:** tests first seen failing for the lost focus; Chromium at 320 to 1440px, light and dark.
+- **Not done, on purpose:** the other admin tables on phones; the board still returns to page one
+  after a change (`tasks/open/the-applications-board-returns-to-page-one-after-a-change.md`).
+
 # The adopt, tracking and transparency pages move to the shared design (2026-12-23)
 
 **Branch:** `feat/public-journey-ui` · part of #418, #419 and #420, from the UI overhaul (#422)
@@ -8,7 +24,7 @@
 - [x] Phone and desktop widths checked in a browser, in both languages
 - [x] A graded design review, filed in `tasks/open/the-design-review-of-2026-12-23.md`
 - [x] The code-review pass: five Low findings, listed in the design review entry
-- [ ] The owner's merge
+- [x] Merged as `997b0585` (#450)
 
 ## Review
 

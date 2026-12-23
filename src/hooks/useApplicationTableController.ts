@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useOptimistic, startTransition } from "react";
+import { useState, useCallback, useMemo, useOptimistic, startTransition } from "react";
 import { SortingState } from "@tanstack/react-table";
 import { AdoptionApplicationRecord, ApplicationStatus } from "@/types/application";
 import type { ApplicantsClosedByApproval, UpdateApplicationStatusResult } from "@/lib/validations/application";
@@ -119,8 +119,13 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
   // the server's status may be one the reviewer has already changed, so nothing may be saved over it.
   const isActiveAppChanging =
     activeAppForDetail !== null && applications.find((app) => app.id === activeAppId) !== activeAppForDetail;
-  const setActiveAppForDetail = (app: AdoptionApplicationRecord | null) => setActiveAppId(app?.id ?? null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
+  // Keeps its reference, as the table's columns depend on it: rebuilt columns mount every row's
+  // buttons again, and the dialog then has no button to give the focus back to when it closes.
+  const openApplication = useCallback((app: AdoptionApplicationRecord) => {
+    setActiveAppId(app.id);
+    setIsDetailOpen(true);
+  }, []);
   const [deleteCandidate, setDeleteCandidate] = useState<AdoptionApplicationRecord | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   // Decisions saved but not emailed, by application id. Apart from `statusError`, which the next
@@ -204,27 +209,6 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
   const dismissClosedNotice = (id: string) =>
     setClosedNotices((current) => current.filter((notice) => notice.id !== id));
 
-  const handleQuickStatus = (id: string, nextStatus: ApplicationStatus) => {
-    setStatusError(null);
-    const emailOwed = emailsOwed[id] || undefined;
-    runChange({ id, patch: { status: nextStatus } }, () => serverUpdateStatus({ id, status: nextStatus, emailOwed }))
-      .then((serverRes) => {
-        if (serverRes && !serverRes.success) {
-          setStatusError(serverRes.error || "Failed to update application status.");
-        } else if (serverRes?.nothingToEmail) {
-          // Someone else made this change first. Shown where a refusal is: this board was out of date.
-          setStatusError("The application already had that status, so no email was sent.");
-        } else {
-          recordEmail(id, serverRes?.warning);
-        }
-        recordClosed(id, serverRes?.closed);
-      })
-      .catch((err) => {
-        console.warn("Background server action sync:", err);
-        setStatusError(err instanceof Error ? err.message : "Failed to update application status.");
-      });
-  };
-
   /**
    * The decision dialog's save. Applied on screen at once, but the answer is the
    * server's: the dialog waits for it, so a refused transition is reported where it was
@@ -303,13 +287,12 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
       setGlobalFilter,
       setStatusFilter,
       setSorting,
-      setActiveAppForDetail,
+      openApplication,
       setIsDetailOpen,
       setDeleteCandidate,
       setStatusError,
       setEmailWarning,
       dismissClosedNotice,
-      handleQuickStatus,
       handleUpdateStatusWithNotes,
       confirmDelete,
       handleExportCsv,
