@@ -11,6 +11,9 @@ import type { AdoptionFormValues } from "@/lib/validations/application";
  * The label / control / error-message triple was previously written out in full
  * for every field, fifteen times, which is why three of them silently rendered
  * no validation message at all. Here it exists once.
+ *
+ * A control names its hint and its error by their ids, `<id>-hint` and `<id>-error`, in
+ * `aria-describedby`.
  */
 export function Field({
   id,
@@ -33,8 +36,8 @@ export function Field({
         {label}
       </Label>
       {children}
-      {hint && <p className="text-xs text-muted-foreground leading-relaxed">{hint}</p>}
-      {error && <p role="alert" className="mt-1 text-sm font-medium text-destructive">{error}</p>}
+      {hint && <p id={`${id}-hint`} className="text-xs text-muted-foreground leading-relaxed">{hint}</p>}
+      {error && <p id={`${id}-error`} role="alert" className="mt-1 text-sm font-medium text-destructive">{error}</p>}
     </div>
   );
 }

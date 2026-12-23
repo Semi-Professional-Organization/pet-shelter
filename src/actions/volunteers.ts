@@ -1,11 +1,19 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+
+import { recordAuditLog } from "@/lib/domain/auditLog";
 import { sendVolunteerApplicationAlertEmail } from "@/lib/email";
 import { describeFailureWithoutValues } from "@/lib/failureForLog";
 import { scheduleAfterResponse } from "@/lib/scheduleAfterResponse";
 import { checkAddressRateLimit } from "@/lib/security/clientAddress";
+import { requirePermission } from "@/lib/security/dal";
+import { isAuthorizationError, PERMISSIONS } from "@/lib/security/rbac";
 import { checkSharedRateLimit } from "@/lib/security/sharedRateLimit";
-import { createVolunteerApplication } from "@/lib/server/volunteerApplicationRepository";
+import {
+  createVolunteerApplication,
+  deleteVolunteerApplication,
+} from "@/lib/server/volunteerApplicationRepository";
 import { volunteerApplicationSchema, type VolunteerApplicationInput } from "@/lib/validations/volunteer";
 
 type VolunteerApplicationResult = { success: true } | { success: false; error: string };
@@ -83,4 +91,38 @@ export async function submitVolunteerApplicationAction(
 
   scheduleAfterResponse(() => sendVolunteerApplicationAlertEmail(id));
   return { success: true };
+}
+
+/**
+ * Deletes one volunteer application for good (#264).
+ *
+ * REVIEW_APPLICATIONS, not DELETE_APPLICATIONS: the coordinator answers the people who ask for their
+ * details to be removed. The audit entry holds the id and nothing the applicant typed.
+ */
+export async function deleteVolunteerApplicationAction(id: string): Promise<VolunteerApplicationResult> {
+  try {
+    const session = await requirePermission(PERMISSIONS.REVIEW_APPLICATIONS);
+    // The id comes from the browser, whatever its type here says.
+    if (typeof id !== "string" || id === "") {
+      return { success: false, error: "This application could not be deleted. Reload the page and try again." };
+    }
+
+    const deleted = await deleteVolunteerApplication(id);
+    revalidatePath("/admin/volunteers");
+    if (!deleted) return { success: false, error: "This application has already been deleted." };
+
+    recordAuditLog({
+      actorId: session.id,
+      actorEmail: session.email,
+      actorRole: session.role,
+      action: "VOLUNTEER_APPLICATION_DELETED",
+      entity: "VolunteerApplication",
+      entityId: id,
+    });
+    return { success: true };
+  } catch (err) {
+    if (isAuthorizationError(err)) return { success: false, error: err.message };
+    console.error("[volunteers] An application could not be deleted:", describeFailureWithoutValues(err));
+    return { success: false, error: "This application could not be deleted. Try again in a few minutes." };
+  }
 }

@@ -78,6 +78,12 @@ export const volunteerApplicationSchema = z
   .refine(({ helpTypes, availableDays }) => !helpTypes.includes("shifts") || availableDays.length > 0, {
     message: DAY_MESSAGE,
     path: ["availableDays"],
+    // By default zod skips this while any other field is wrong, so the form would ask for the days
+    // only after everything else was put right.
+    when: ({ value }) => {
+      const form = value as { helpTypes?: unknown; availableDays?: unknown } | undefined;
+      return Array.isArray(form?.helpTypes) && Array.isArray(form?.availableDays);
+    },
   });
 
 export type VolunteerApplicationInput = z.input<typeof volunteerApplicationSchema>;
@@ -91,4 +97,18 @@ export interface NewVolunteerApplication {
   availableDays: Weekday[];
   notes: string | null;
   consentedAt: Date;
+}
+
+/** An application as the coordinator reads it. The database holds the choices as text. */
+export interface VolunteerApplicationRecord {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  helpTypes: string[];
+  availableDays: string[];
+  notes: string | null;
+  createdAt: Date;
+  /** From here on the daily clean-up may delete it. */
+  expiresAt: Date;
 }

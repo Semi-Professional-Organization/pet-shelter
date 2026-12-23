@@ -9,6 +9,7 @@ import {
   ExternalLink,
   FileText,
   HandCoins,
+  HandHeart,
   HelpCircle,
   LogOut,
   PawPrint,
@@ -43,6 +44,7 @@ import {
 const SECTION_ICONS: Record<AdminSectionHref, LucideIcon> = {
   "/admin/pets": Dog,
   "/admin/applications": FileText,
+  "/admin/volunteers": HandHeart,
   "/admin/faqs": HelpCircle,
   "/admin/transparency": Wallet,
   "/admin/donations": HandCoins,

@@ -439,11 +439,10 @@ model ShelterSettings {
   /// without a `Pet.sponsorshipGoalSen` of its own.
   defaultSponsorshipGoalSen Int @default(150000)
 
-  /// Volunteer intake runs through an external Google Form rather than an in-app
-  /// pipeline. `volunteerFormUrl` is the public application form linked from the
-  /// volunteer section of /get-involved; `volunteerFormResponsesUrl` is the
-  /// coordinator-only responses sheet linked from the admin header. Deliberately
-  /// two URLs: the form and its responses live at different addresses.
+  /// Links to the Google Form that took volunteer applications before the site had
+  /// its own form (#264). `volunteerFormUrl`, the public form, is no longer shown to
+  /// visitors. `volunteerFormResponsesUrl`, the responses sheet, is still linked from
+  /// the admin sidebar when it is set. #265 removes both.
   /// Already applied to production, see prisma/sql/2026-09-02-add-volunteer-form-urls.sql
   volunteerFormUrl          String @default("https://docs.google.com/forms/d/e/REPLACE_WITH_YOUR_FORM_ID/viewform")
   volunteerFormResponsesUrl String @default("https://docs.google.com/spreadsheets/d/REPLACE_WITH_YOUR_SHEET_ID/edit")

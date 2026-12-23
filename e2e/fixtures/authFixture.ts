@@ -5,6 +5,7 @@ import { test as base, expect, type BrowserContext, type Page } from "@playwrigh
  * published in this repository, and production refuses them.
  */
 export const SUPER_ADMIN = { email: "admin@hopeforstrays.org", password: "admin123" };
+export const COORDINATOR = { email: "coordinator@hopeforstrays.org", password: "coord123" };
 export const STAFF = { email: "staff@hopeforstrays.org", password: "staff123" };
 
 /** Signs `page` in the way a person does. */

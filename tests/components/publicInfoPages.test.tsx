@@ -4,10 +4,13 @@ import { screen } from "@testing-library/react";
 vi.mock("@/actions/rehabNeeds", () => ({
   getRehabNeedsAction: vi.fn().mockResolvedValue({ success: true, data: [] }),
 }));
+vi.mock("@/actions/volunteers", () => ({ submitVolunteerApplicationAction: vi.fn() }));
 
+import PrivacyPolicyPage from "@/app/privacy/page";
 import { GetInvolvedView } from "@/components/features/get-involved/GetInvolvedView";
 import { RehabNeedsSection } from "@/components/features/needs/RehabNeedsSection";
 import { BulletinsPageIntro } from "@/components/features/bulletins/BulletinsPageIntro";
+import { SHELTER_WHATSAPP_DISPLAY, SHELTER_WHATSAPP_URL } from "@/lib/domain/shelterIdentity";
 import { translations } from "@/lib/i18n/translations";
 import type { RehabNeed } from "@/types/rehab";
 import { renderWithLanguage, setupUser } from "./support/render";
@@ -28,27 +31,36 @@ const sampleNeed: RehabNeed = {
 
 describe("GetInvolvedView", () => {
   it.each(["en", "ms"] as const)("renders bilingual heading, sections, and no nested main in %s", (language) => {
-    renderWithLanguage(<GetInvolvedView volunteerFormUrl="" />, { language });
+    const { container } = renderWithLanguage(<GetInvolvedView />, { language });
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
       language === "en" ? "Get Involved" : "Sertai Kami"
     );
-    expect(screen.getByTestId("volunteer-form-unconfigured")).toBeInTheDocument();
+    const apply = language === "en" ? "Apply to volunteer" : "Mohon jadi sukarelawan";
+    expect(screen.getByRole("heading", { level: 3, name: apply })).toBeInTheDocument();
+    const target = screen.getByRole("link", { name: apply }).getAttribute("href")!;
+    expect(container.querySelector(`${target} form`)).not.toBeNull();
     expect(screen.getByTestId("volunteer-whatsapp-cta")).toBeInTheDocument();
     expect(screen.queryByRole("main")).not.toBeInTheDocument();
   });
+});
 
-  it("shows the Google Form link when configured", () => {
-    renderWithLanguage(
-      <GetInvolvedView volunteerFormUrl="https://forms.gle/example123" />,
-      { language: "en" }
-    );
+describe("the privacy notice", () => {
+  it("sends people to WhatsApp, not to the email address nobody reads", () => {
+    const { container } = renderWithLanguage(<PrivacyPolicyPage />);
 
-    expect(screen.getByTestId("volunteer-apply-cta")).toHaveAttribute(
+    expect(screen.getByRole("link", { name: SHELTER_WHATSAPP_DISPLAY })).toHaveAttribute(
       "href",
-      "https://forms.gle/example123"
+      SHELTER_WHATSAPP_URL
     );
-    expect(screen.queryByTestId("volunteer-form-unconfigured")).not.toBeInTheDocument();
+    expect(container.innerHTML).not.toContain("hopeforstrays.org");
+  });
+
+  it("says why volunteers' details are kept and for how long", () => {
+    renderWithLanguage(<PrivacyPolicyPage />);
+
+    expect(screen.getByText(/Contacting people who apply to volunteer/)).toBeInTheDocument();
+    expect(screen.getByText(/remove volunteer applications from our website about one month/)).toBeInTheDocument();
   });
 });
 

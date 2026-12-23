@@ -78,11 +78,14 @@ export const PERMISSIONS = {
   MANAGE_PETS: "MANAGE_PETS",
   /** Gallery photos, uploads, QR codes. */
   MANAGE_PET_MEDIA: "MANAGE_PET_MEDIA",
-  /** Read adoption / volunteer applications. */
+  /** Read adoption applications. */
   VIEW_APPLICATIONS: "VIEW_APPLICATIONS",
-  /** Advance application state, add review notes, send correspondence. */
+  /**
+   * Advance adoption application state, add review notes, send correspondence. Also opens the
+   * volunteer applications, to read and to delete.
+   */
   REVIEW_APPLICATIONS: "REVIEW_APPLICATIONS",
-  /** Permanently remove an application record. */
+  /** Permanently remove an adoption application. */
   DELETE_APPLICATIONS: "DELETE_APPLICATIONS",
   /** FAQs, transparency figures, community bulletins. */
   MANAGE_CONTENT: "MANAGE_CONTENT",

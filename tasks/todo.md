@@ -1,3 +1,36 @@
+# The volunteer form and the coordinator's list: #264 (2026-12-23)
+
+**Branch:** `feat/264-volunteer-form` · one PR. The second half of #138, in the family "Volunteers" (#374).
+
+**Scope, fixed before the code:** the form on `/get-involved` in English and Malay, `/admin/volunteers`
+with a delete, the privacy notice, the FAQ answer, the Settings text and the comments this makes false.
+**Ceiling:** no schema change, no schedule, no "contacted" mark, no reply email, no export. The Google
+Form settings and their columns stay for #265. Anything else a review finds goes to `tasks/open/`.
+
+- [x] Plan, attacked by critics, revised with the owner's five answers, attacked once more
+- [x] Tests for the form, the list and the delete
+- [x] Form, list, delete action, section table, page texts
+- [x] Nine deliberate faults, each caught by a test
+- [x] Screens looked at in both languages, at 320 and 1280 pixels
+- [ ] CI green, Postgres and Playwright included
+- [ ] Code-review pass
+- [ ] The owner's steps before and after the merge: `tasks/open/volunteer-applications-wait-on-owner-answers.md`
+
+## Review
+
+- The last critic's four points: the list no longer hides rows older than a month, the steps for the owner
+  moved out of the hand-off into the ledger, the person behind the WhatsApp number is now part of those
+  steps, and the FAQ answer lost "13 to 17" and the section that no longer exists. Orientation and the
+  four-hour shift stay in it, because nobody has said that they are wrong.
+- A test found a real fault: where focus went after a delete depended on whether the new list had
+  arrived. It now depends on whether a delete was sent.
+- The site also prints info@hopeforstrays.org, on the same domain as the address that reaches nobody.
+  It is left alone here and listed in #468.
+- **Not run on this machine:** the Postgres test and the send, read and delete journey in Playwright.
+  Building a local database needs a Prisma command that this repository denies to agents. CI runs both.
+
+---
+
 # Rate-limit keys and writes: #284, #283, #285 (2026-12-23)
 
 **Branch:** `fix/rate-limit-keys-and-writes` · one PR for three issues in the family "Security,

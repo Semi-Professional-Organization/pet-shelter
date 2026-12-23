@@ -14,8 +14,8 @@ import type { ImpactStatRecord } from "@/lib/domain/transparency";
  *     is `@default(true)` — counting it counts every row nobody has set.
  *   - **Rehabilitated.** `PetStatus.In_Rehabilitation` is a *current* state, and
  *     there is no status-transition history to count completions from.
- *   - **Volunteers.** `User` is staff-only; volunteers are handled off-platform
- *     through `ShelterSettings.volunteerFormUrl`.
+ *   - **Volunteers.** `User` is staff-only, and `VolunteerApplication` holds people who
+ *     applied in the last month, not people who helped.
  *   - **Collaborations.** There is no partner or corporate model in the schema.
  *
  * Deriving these from the pet table would publish a much smaller, wrong number
