@@ -200,6 +200,12 @@ function perRuntimeIntegrity() {
 		const references = pathsUnder(root, { includeUntracked: true }).filter(
 			(rel) => isPerRuntime(rel) && !requiredBodies.has(rel),
 		);
+		if (root === CANONICAL) {
+			const codex = "midwife/references/codex.md";
+			const path = abs(root, codex);
+			if (!lstatSync(path, { throwIfNoEntry: false })?.isFile() || !readFileSync(path, "utf8").trim())
+				problems.push(`${root}/${codex} must contain the required Codex instructions.`);
+		}
 		// Runtime-owned untracked files must satisfy the same integrity checks before commit.
 		const binary = binaryPaths(root, references);
 		for (const rel of references) {

@@ -111,7 +111,6 @@ export function githubApi(repository = repositoryName()) {
 			return {
 				head: raw.head?.sha ?? null,
 				base: raw.base?.sha ?? null,
-				baseRef: raw.base?.ref ?? null,
 			};
 		},
 		/**
@@ -161,29 +160,6 @@ function ensureCommits(repository, commits, fetchFrom) {
 		if (!hasCommit(repository, commit))
 			throw new Error(`commit ${commit} is not in this clone`);
 	}
-}
-
-/**
- * { sha, note }: the tip of the base branch. The base commit that the API names can be older than
- * the branch, and then the merge of newer base commits into the head would read as code that
- * nobody reviewed. When the fetch of the branch fails, `sha` is that API base, which only makes a
- * refusal more likely, and `note` says so for the message of a refusal. Otherwise `note` is "".
- */
-function baseTip(repository, pull, fetchFrom) {
-	if (fetchFrom && pull.baseRef) {
-		const fetched = spawnSync(
-			"git",
-			["fetch", "--quiet", "--no-tags", fetchFrom, pull.baseRef],
-			{ cwd: repository, timeout: 120_000 },
-		);
-		if (fetched.status === 0)
-			return { sha: gitText(repository, ["rev-parse", "FETCH_HEAD"]).trim(), note: "" };
-		return {
-			sha: pull.base,
-			note: ` The base branch ${pull.baseRef} could not be fetched from ${fetchFrom}, so the base commit ${pull.base ? shortHash(pull.base) : "(none)"} that the API names was used: a file named here can be base code that the head merged. Fetch ${pull.baseRef} and run post again.`,
-		};
-	}
-	return { sha: pull.base, note: "" };
 }
 
 /** The paths of the diff, both sides of a rename, with the lines of no file read. */
@@ -260,7 +236,8 @@ export function check(
 ) {
 	const pull = api.pull(number);
 	head ??= pull.head;
-	base ??= baseTip(repository, pull, fetchFrom).sha;
+	// A fork’s origin can have a different branch with the same name.
+	base ??= pull.base;
 	if (!head || !base)
 		throw new Error(`the API gave no head or base commit for pull request ${number}`);
 	ensureCommits(repository, [head, base], fetchFrom);
@@ -320,7 +297,7 @@ export function post(
 		);
 	ensureCommits(repository, [commit, head], fetchFrom);
 	if (commit !== head) {
-		const { sha: base, note } = baseTip(repository, pull, fetchFrom);
+		const base = pull.base;
 		if (!base)
 			throw new Error(`the API gave no base commit for pull request ${number}`);
 		ensureCommits(repository, [base], fetchFrom);
@@ -332,7 +309,7 @@ export function post(
 		);
 		if (changed.length > 0)
 			throw new Error(
-				`a push after the pass on ${shortHash(commit)} changed ${nameFiles(changed)}: run the pass at the head ${shortHash(head)}.${conflicted.length > 0 ? ` A merge with the base branch has a conflict in ${nameFiles(conflicted)}, and nobody reviewed its resolution.` : ""}${note}`,
+				`a push after the pass on ${shortHash(commit)} changed ${nameFiles(changed)}: run the pass at the head ${shortHash(head)}.${conflicted.length > 0 ? ` A merge with the base branch has a conflict in ${nameFiles(conflicted)}, and nobody reviewed its resolution.` : ""}`,
 			);
 	}
 	const state = open === 0 ? "success" : "failure";

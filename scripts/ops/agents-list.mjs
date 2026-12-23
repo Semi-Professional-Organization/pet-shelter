@@ -25,6 +25,7 @@ const ROSTER_HEADER =
 const AGENT_IDS_HEADER = "| Specialist | Agent ID |";
 
 function section(markdown, title) {
+	markdown = markdown.replaceAll("\r\n", "\n");
 	const heading = `\n## ${title}\n`;
 	const start = markdown.indexOf(heading);
 	if (start === -1) throw new Error(`docs/bench.md has no '## ${title}' section`);
