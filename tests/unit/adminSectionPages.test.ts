@@ -7,7 +7,12 @@ import { STAFF_SESSION_COOKIE_NAME, endStaffSession } from "@/lib/server/auth";
 import { requireAdminSection } from "@/lib/security/adminSectionGate";
 import { getCurrentSession } from "@/lib/security/session";
 import { CANONICAL_ROLES, ROLES, type Role } from "@/lib/security/permissions";
-import { ADMIN_SECTIONS, canOpenAdminSection, type AdminSectionHref } from "@/lib/security/adminSections";
+import {
+  ADMIN_SECTIONS,
+  canOpenAdminSection,
+  groupAdminSections,
+  type AdminSectionHref,
+} from "@/lib/security/adminSections";
 
 /**
  * Who may open each admin section, and what everyone else gets.
@@ -94,6 +99,10 @@ async function open(href: AdminSectionHref): Promise<string> {
 const sections = ADMIN_SECTIONS.map((section) => section.href);
 
 describe("the sidebar labels", () => {
+  it("lists the sections in the order the sidebar's groups show them", () => {
+    expect(groupAdminSections(ADMIN_SECTIONS).flatMap((group) => group.sections)).toEqual(ADMIN_SECTIONS);
+  });
+
   it.each(ADMIN_SECTIONS.map(({ label }) => label))("%s is one to three words", (label) => {
     expect(label.split(" ").length).toBeLessThanOrEqual(3);
   });

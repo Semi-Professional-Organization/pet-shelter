@@ -26,28 +26,45 @@
 
 import { PERMISSIONS, roleHasPermission, type Permission } from "./permissions";
 
+/** The sidebar's groups, in the order it shows them. */
+const GROUPS = ["Animals", "Money", "Website", "Admin"] as const;
+
+type AdminSectionGroup = (typeof GROUPS)[number];
+
 interface AdminSectionDefinition {
   href: `/admin/${string}`;
   /** One to three words, so the sidebar can be scanned. */
   label: string;
+  group: AdminSectionGroup;
   permissions: readonly Permission[];
 }
 
-/** In navigation order, which is also the order a member's landing section is chosen in. */
+/** In navigation order. */
 const SECTIONS = [
-  { href: "/admin/pets", label: "Pets", permissions: [PERMISSIONS.MANAGE_PETS] },
-  { href: "/admin/applications", label: "Applications", permissions: [PERMISSIONS.VIEW_APPLICATIONS] },
-  { href: "/admin/faqs", label: "FAQs", permissions: [PERMISSIONS.MANAGE_CONTENT] },
-  { href: "/admin/transparency", label: "Transparency", permissions: [PERMISSIONS.MANAGE_CONTENT] },
-  { href: "/admin/donations", label: "Donations", permissions: [PERMISSIONS.RECONCILE_SPONSORSHIPS] },
-  { href: "/admin/members", label: "Staff", permissions: [PERMISSIONS.MANAGE_MEMBERS] },
-  { href: "/admin/audit", label: "Audit Log", permissions: [PERMISSIONS.VIEW_AUDIT_LOG] },
+  { href: "/admin/pets", label: "Pets", group: "Animals", permissions: [PERMISSIONS.MANAGE_PETS] },
+  {
+    href: "/admin/applications",
+    label: "Applications",
+    group: "Animals",
+    permissions: [PERMISSIONS.VIEW_APPLICATIONS],
+  },
+  {
+    href: "/admin/donations",
+    label: "Donations",
+    group: "Money",
+    permissions: [PERMISSIONS.RECONCILE_SPONSORSHIPS],
+  },
+  { href: "/admin/transparency", label: "Transparency", group: "Money", permissions: [PERMISSIONS.MANAGE_CONTENT] },
+  { href: "/admin/bulletins", label: "Bulletins", group: "Website", permissions: [PERMISSIONS.MANAGE_CONTENT] },
+  { href: "/admin/faqs", label: "FAQs", group: "Website", permissions: [PERMISSIONS.MANAGE_CONTENT] },
+  { href: "/admin/members", label: "Staff", group: "Admin", permissions: [PERMISSIONS.MANAGE_MEMBERS] },
+  { href: "/admin/audit", label: "Audit Log", group: "Admin", permissions: [PERMISSIONS.VIEW_AUDIT_LOG] },
   {
     href: "/admin/settings",
     label: "Settings",
+    group: "Admin",
     permissions: [PERMISSIONS.MANAGE_SETTINGS, PERMISSIONS.SEND_SHELTER_EMAIL],
   },
-  { href: "/admin/bulletins", label: "Bulletins", permissions: [PERMISSIONS.MANAGE_CONTENT] },
 ] as const satisfies readonly AdminSectionDefinition[];
 
 export type AdminSectionHref = (typeof SECTIONS)[number]["href"];
@@ -77,7 +94,25 @@ export function adminSectionsFor(role: string | null | undefined): AdminSection[
   return ADMIN_SECTIONS.filter((section) => opens(role, section));
 }
 
+/** `sections` under their group headings, without the groups that have none of them. */
+export function groupAdminSections(
+  sections: readonly AdminSection[]
+): { label: AdminSectionGroup; sections: AdminSection[] }[] {
+  return GROUPS.map((label) => ({
+    label,
+    sections: sections.filter((section) => section.group === label),
+  })).filter((group) => group.sections.length > 0);
+}
+
+/**
+ * Tried first when choosing a landing section, ahead of the navigation order. By that order
+ * alone a Content Editor would land on Transparency, because Money comes before Website.
+ */
+const LANDING_FIRST: readonly AdminSectionHref[] = ["/admin/pets", "/admin/applications", "/admin/faqs"];
+
 /** The section `role` lands on when it enters the console, or null when it can open none. */
 export function adminHomeFor(role: string | null | undefined): AdminSectionHref | null {
-  return adminSectionsFor(role)[0]?.href ?? null;
+  return (
+    LANDING_FIRST.find((href) => canOpenAdminSection(role, href)) ?? adminSectionsFor(role)[0]?.href ?? null
+  );
 }

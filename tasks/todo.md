@@ -1,3 +1,19 @@
+# The admin sidebar in four groups (2026-12-24)
+
+**Branch:** `feat/sidebar-groups` · part of #419, from the UI overhaul (#422)
+
+- [x] Animals, Money, Website and Admin; a group the role cannot open does not show
+- [x] Every role lands where it did before (`tasks/decisions/2026-12-24-a-content-editor-still-lands-on-faqs.md`)
+- [x] The top bar's title shows on phones only; the donations screen got the main heading it lacked
+- [ ] The code-review pass
+- [ ] The owner's merge
+
+## Review
+
+- **Verified:** Chromium without a database, signed in as each of the five roles at 1280px; as Super Admin
+  also in dark, with the sidebar collapsed, and at 320px. All nine sections fit at 768px high.
+- **For #473:** its Volunteers section needs a `group` once both are merged. Typecheck fails until it has one.
+
 # Fields look like fields, and labels are readable (2026-12-23)
 
 **Branch:** `feat/readable-fields-and-labels` · part of #419, from the UI overhaul (#422)
@@ -6,7 +22,7 @@
 - [x] Labels, buttons and small headings in sentence case, labels and buttons at 14px
 - [x] Both rules changed in `docs/design-system.md`, each with a guard
 - [x] The code-review passes: two, three Medium findings fixed, nothing above Low at the last
-- [ ] The owner's merge (#490)
+- [x] The owner's merge (#490)
 
 ## Review
 
