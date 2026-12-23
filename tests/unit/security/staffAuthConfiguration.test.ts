@@ -1,3 +1,4 @@
+import { inspect } from "node:util";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeSignature } from "better-auth/crypto";
 import { hashPassword } from "@/lib/security/crypto";
@@ -107,7 +108,8 @@ describe("a production with a bad BETTER_AUTH_SECRET", () => {
       expect.stringContaining("Staff sign-in is unavailable"),
       expect.objectContaining({ name: "SecretConfigurationError" })
     );
-    if (secret) expect(JSON.stringify(logged.mock.calls)).not.toContain(secret);
+    // `inspect`, as the console prints it: `JSON.stringify` drops an Error's message.
+    if (secret) expect(inspect(logged.mock.calls, { depth: 10 })).not.toContain(secret);
   });
 });
 
