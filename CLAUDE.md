@@ -68,23 +68,10 @@ what each returned — announcing "done" without them is not a close.
    rewrite the file — it holds other sessions' streams below yours, and a full-file write deletes
    them. Record what was deliberately *not* done and why: the omissions are the part nobody can
    reconstruct from the code.
-6. **`/code-review` the whole diff against `origin/main` before opening or merging a PR —
-   including every commit that fixed an earlier review's findings.** A fix round is new code that
-   nobody has reviewed, written in a hurry, and it is where the last three defects in this repo's
-   history were: `tasks/lessons/2026-09-08-a-security-fix-needs-an-adversarial-pass-of-its-own-and-its-tests-ar.md`
-   says so, and PR #38 shipped an unreviewed fix commit anyway, because that lesson was in
-   `tasks/lessons/` and not in this list. Its second review found eleven real defects, one of them
-   defeating the PR's headline claim. Verify each finding by probe before accepting or dismissing
-   it; a finding that changes what the PR claims stops the merge.
-
-   **Scope bounds the loop (owner's rule, 2026-10-20).** State in the PR body what done means, what
-   is in scope and what is not; a heuristic gets a `ceiling:` comment saying what it handles and how
-   its accuracy is measured. Triage every finding: fix in-scope correctness bugs; record anything
-   beyond a stated ceiling, any new behaviour and anything out of scope once per class in
-   `tasks/open/`, and decline it; fix wording or style only when trivial. Stop after two
-   consecutive rounds with no in-scope correctness finding. At round 8, or sooner if in-scope
-   findings are not falling, stop and ask the owner. Only the owner widens scope. Why: the first
-   agent-scripts PR ran 25 rounds, most of them on shell spellings a measurement did not need.
+6. **Run the independent code-review pass** when required by `AGENTS.md`. Follow
+   [the shared policy](.github/the-code-review-pass.md) for coverage after fixes, severity,
+   evidence, stopping, escalation and merge checks. State the scope and completion criteria
+   in the PR body. Give each heuristic a `ceiling:` comment explaining its limits.
 7. **Merge-check against current `origin/main`, then commit and push.** `git fetch origin
    main`, then `git merge-tree --write-tree --name-only HEAD origin/main` — a dry run that
    touches no ref and no working tree. A conflicted PR gets no CI run at all, so resolve before

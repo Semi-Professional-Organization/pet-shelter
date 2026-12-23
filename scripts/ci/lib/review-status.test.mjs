@@ -100,6 +100,8 @@ test("same-head approval expires when the base rewinds", t => {
 	const statuses = [];
 	const api = { pull: () => pull, statuses: () => statuses, post: (_, status) => statuses.unshift(status) };
 	const options = { repository: cwd, api };
+	assert.equal(check(7, { ...options, base: head }).exitCode, 1);
+	assert.equal(check(7, { ...options, head: fork }).exitCode, 1);
 	const report = { read: head, pass: 1, open: 0, fork };
 	post(7, report, options);
 	assert.equal(check(7, options).exitCode, 0);

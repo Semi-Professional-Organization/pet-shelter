@@ -24,7 +24,7 @@
  *     Posts `success` ("PR #<pr>, waived by owner: fork <sha>, <reason>") on the current head. Only the owner runs it:
  *     for "no independent pass ran" (point 2), never to clear known blockers. A later push
  *     needs a new waive or a post.
- *   node scripts/ops/review-status.mjs check <pr> [--head <sha>] [--base <rev>] [--fetch-from <remote>]
+ *   node scripts/ops/review-status.mjs check <pr> [--head <sha>] [--base <sha>] [--fetch-from <remote>]
  *     Exit 0 for no changed code or a successful current status for this PR and head.
  *     Exit 1 for missing or failing coverage, 2 for a command error. Run before merge.
  *     Count the highest pass on this head, newest first on ties.
@@ -225,6 +225,8 @@ export function check(
 	base ??= pull.base;
 	if (!head || !base)
 		throw new Error(`the API gave no head or base commit for pull request ${number}`);
+	if (head !== pull.head || base !== pull.base)
+		return { exitCode: 1, message: "The pinned head or base differs from the current PR. Refresh the PR before checking coverage." };
 	ensureCommits(repository, [head, base], fetchFrom);
 	const [fork, other] = mergeBases(repository, base, head);
 	if (other) throw new Error("Ambiguous merge base. Resolve the history before checking review.");
@@ -351,7 +353,7 @@ const USAGE = [
 	"      --sha is the old name of --read.",
 	"      Before posting, it refuses if it sees a higher pass status for this pull request on the head.",
 	"  review-status.mjs waive <pr> --reason <text>   (only the owner runs it; a later push needs a new waive or a post)",
-	"  review-status.mjs check <pr> [--head <sha>] [--base <rev>] [--fetch-from <remote>]",
+	"  review-status.mjs check <pr> [--head <sha>] [--base <sha>] [--fetch-from <remote>]",
 	"      Reads the status of the head for this pull request only (\"PR #<pr>, ...\").",
 ].join("\n");
 
