@@ -119,6 +119,13 @@
       "summary": "Ready-to-run briefs, one per planned pull request: each names its branch, the issues it closes and when it can start, then gives the prompt to paste into a fresh session.",
       "parent": 352,
       "issues": [341, 342, 343, 345]
+    },
+    {
+      "key": "ui-design-language-and-nav",
+      "title": "App-wide UI design language, primitives, and navigation",
+      "summary": "App-wide design language primitives, public navigation overhaul, admin portal sidebar shell, and migration of public and admin screens to the unified cream-and-white system.",
+      "parent": 422,
+      "issues": [414, 415, 416, 417, 418, 419, 420, 421]
     }
   ],
   "standalone": [257, 258, 259, 260, 261, 263, 264, 265, 267, 269, 275, 339, 340]
