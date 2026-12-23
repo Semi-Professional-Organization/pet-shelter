@@ -9,9 +9,9 @@ import type { Pet } from "@/types/pet";
 
 /**
  * Tags are free text, and some carry meaning: a foster placement, a training row, a quiz score.
- * Every reader but the gallery card recognises them by the key in `@/lib/domain/petTags`. The ones it
- * accepts are pinned in `petTraining.test.ts`; this file pins that foster routing and the
- * searches use it, and `matchQuizExperience.test.ts` that the quiz does.
+ * Every reader recognises them by the key in `@/lib/domain/petTags`. The spellings it accepts are
+ * pinned in `petTraining.test.ts`; this file pins that foster routing and the searches use it,
+ * `matchQuizExperience.test.ts` that the quiz does, and `PetCard.test.tsx` that the card does.
  */
 const pets = initialPetsData as unknown as Pet[];
 
@@ -25,6 +25,8 @@ describe("foster routing", () => {
     "Needs  Socialising",
     "NeedsSocialising",
     "needs-socializing",
+    "Needs\u2013Socialising",
+    "Needs Socialising\u200B",
     "Shy, Needs Socialising",
   ])("offers an available pet tagged %j for foster, not adoption", (tag) => {
     expect(getPlacementOptions({ status: "Available", tags: [tag] })).toEqual({ adopt: false, foster: true });
@@ -60,6 +62,9 @@ describe.each([
     ["Housetrained", "house trained"],
     ["House-Trained", "housetrained"],
     ["House-Trained", "house tr"],
+    ["House\u2013Trained", "house trained"],
+    ["House\u200B-Trained", "house trained"],
+    ["House-Trained", "house\u2013trained"],
   ])("finds the tag %j when searching %j", (tag, query) => {
     expect(matches([tag], query)).toBe(true);
   });

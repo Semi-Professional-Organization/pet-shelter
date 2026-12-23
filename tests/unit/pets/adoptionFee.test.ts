@@ -15,6 +15,11 @@ describe("parseAdoptionFee (#64)", () => {
     ["RM 150 (2 cats)", "150"],
     ["RM 80–120", "80"],
     ["RM 1,500.00", "1500.00"],
+    // A comma before two digits is not a thousands separator, so this must not read as 15050.
+    ["RM 150,50", "150"],
+    ["RM 1.5k", "1.5"],
+    ["RM 2k", "2"],
+    ["Percuma", null],
     ["Free", "0"],
     ["free adoption", "0"],
     ["", null],

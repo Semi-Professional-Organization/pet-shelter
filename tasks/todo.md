@@ -1,3 +1,182 @@
+# Notification emails, second batch: #440, #446, #379, #384, #396, #445 (2026-12-23)
+
+**Branch:** `fix/notification-emails-405` · family #405 · **Status: approved by the owner on 2026-12-24,
+every recommendation below. Built in a fresh thread, in this worktree.**
+
+Lane: ROUTINE (no schema, no production write, no sign-in rule changed). Work tier T3 for PR 1: it edits
+`src/actions/auth.ts`, though only the alert sent after a request is stored. Checked at `ec85aab6`; `main` has since moved to
+`1da17bef`, which changes none of these files.
+
+## What the check found
+
+Probe tests, run once and deleted. No email was sent: the provider was a stub.
+
+| Issue | Verdict | Evidence |
+| --- | --- | --- |
+| #440, alert | Real, only if the route is short | Two Super Admins, a silent provider: one EMAIL_FAILED at 8 s, still one at 10 s, two at 16 s |
+| #440, photo update | Real | 250 sponsors, a silent provider: at the page's 60 s, 40 sends begun, 35 recorded, and no closing entry |
+| #440, stalled answer | Real | The provider accepted, then stalled: "No answer from the email provider within 8 seconds", EMAIL_FAILED |
+| #446, tests | Real, both | With the database's text planted in both answers, all 11 tests pass. The failure logs one `warn` and no `error` |
+| #446, in-memory copy | Real | After a lost answer and a second save, the closed application still reads SUBMITTED in an outage |
+| #379 | Real | The sponsor is told "sent", the send has begun and nothing was given to `scheduleAfterResponse` |
+| #384 | Real | Archived meanwhile with the option ticked: plain success, `pet_archived`, no audit entry. Restored meanwhile: plain success, nobody asked to email. The third case is a decision already |
+| #396 | Real | The provider refused the approval's emails; the answer to the board is a success and names no failure |
+| #445 | Real | A save whose answer is lost shows "Failed to fetch" |
+
+**The ten-second belief in #440 is very likely wrong.** Established from documents, not from production:
+
+- Next.js: work given to `after()` runs inside the route's `maxDuration` or the platform's default, is
+  not retried, and stops at that limit. A page's `maxDuration` covers the Server Actions used on it.
+- Vercel (duration page, updated 2026-12-16): with Fluid compute the default is **300 seconds on every
+  plan**, and 300 is also the most a Hobby plan allows. Fluid is on by default for projects created
+  since 2025-04-23; this repository was created on 2026-08-15. `after()` work counts towards the limit.
+- `vercel.json` sets no duration. Three pages set `maxDuration = 60`: applications, donations and pets
+  in the admin. If the default is 300, those lines shorten the time and do not extend it.
+- **Still belief:** that this project has Fluid on and no other default set. The owner can read both in
+  Vercel under Settings, Functions.
+
+| Sends | Route limit | Longest with a provider that never answers | Cut off? |
+| --- | --- | --- | --- |
+| Access-request alert, one Super Admin at a time | default | 8 s each | At 300 s, past 37 Super Admins. At 10 s, the second |
+| Photo update, 5 at a time, at most 250 | 60 s | 400 s | **Yes, past 35 sponsors, whatever the default is** |
+| Applicants closed by an approval, 4 a second | 60 s | 8 s after the last starts | Past about 200 |
+| Every other email | default or 60 s | 8 s | No |
+
+## The state of each wait
+
+- **#354 (sponsorship flag):** open, last commit 2026-12-22, and it conflicts with `main` in 14 files
+  besides `tasks/todo.md`. It touches neither of #379's lines: a trial merge of the fix with #354 is clean in
+  `sponsors.ts`. **#379 can go now.** For #384 the overlap is real but small (`PetDataTable.tsx`, `PetFormDialog.tsx`).
+- **#420 (the board's move):** the board and its dialog moved in #438 and #463. What is left of #420 is
+  the donation and pet screens. **That wait is over**, but the application review family (#474, then its
+  batches C and D) now holds the same files.
+- **#474:** ready, its GitHub checks green, not merged. It rewrites the save in `applicationRepository.ts`.
+
+## Proposal
+
+**PR 1, now: sends that can be cut off. Closes #440 and #379.** About 60 product lines.
+
+- [x] `alertSuperAdmins` sends through the existing `settleWithConcurrency`, five at a time, one email each
+      as now. Up to five Super Admins take eight seconds together, inside even a ten-second route.
+      Test: two recipients, a silent provider, two EMAIL_FAILED entries at eight seconds.
+- [x] The photo update starts no send after 45 seconds. Those left are counted as `notAttempted` in the
+      SPONSOR_PHOTO_UPDATE_DISPATCHED entry, which today is never written when the route is cut off.
+      Test: 250 sponsors, a silent provider, the entry written before 60 seconds and its numbers adding
+      up to 250. A second test reads the page's `maxDuration`, so the two cannot drift apart.
+- [x] `sendRawEmail`: once the provider has answered with success the email is EMAIL_SENT, though its id
+      never arrived or could not be read. The entry says so. A refusal whose text stalls keeps its status
+      code. Tests: a stalled and an unreadable answer after acceptance; a stalled refusal.
+- [x] `submitCaretakerQuestionAction` goes through `scheduleAfterResponse`. Test: the work is handed over
+      and nothing is sent before it runs. The tier is read before, so the email names the standing they asked with.
+- [x] The comment on `EMAIL_SEND_TIMEOUT_MS` and the test named after "the ten seconds a route gets by
+      default" say what is documented. Decision file: why there is no deadline shared by a whole route.
+- Files: `auth.ts` (the loop), `sponsors.ts`, `photoUpdateDispatch.ts`, `types/notifications.ts`, `email.ts`.
+
+**PR 2, after #474 merges: Closes #446.** Tests only, if question 5 is answered as recommended.
+
+- [ ] The refused-decision test compares the whole answer with the repository's own constant in both
+      modes, and says no answer contains the database's text. Proved by planting that fault.
+- [ ] The lost-answer tests silence `console.warn`, once, restored whatever happens.
+- [ ] No repository return shape changes, so no Postgres test needs editing.
+
+**Not mine to build:**
+
+- **#445 to the application review thread, in its batch C.** Same two files, same `catch` blocks.
+- **#384 to the pet edit thread, in its #335 work.** Archiving and restoring both change `updatedAt`, and its
+  approved rule refuses a whole edit when that moved. So the first two cases become a visible refusal,
+  not a lost email. It needs one more test there: archived meanwhile, option ticked, refused. The third case was
+  accepted on 2026-12-23 (#274). If #335 does not land, #384 comes back here.
+- **#396 waits,** now for batches C and D and not for #420.
+
+## Questions for the owner
+
+**Answered 2026-12-24: "agree with all recommendation. then merge and prune and archive this session".** Each
+"Recommended" below is the decision. #445 and #384 were passed to their threads the same day.
+
+1. **#440. No deadline for a whole route; PR 1's three changes instead?** Recommended: yes. Only the photo
+   update can pass its limit on documented numbers, and it gets its own cut-off. The other choice, one
+   deadline handed to every send, touches all 12 send functions, for routes that mostly send one email. I would leave the
+   `maxDuration = 60` lines alone until you have read the setting in Vercel.
+2. **#396. Show a failed decision email on the board, with a way to send it again?** Recommended: yes, but
+   built after batches C and D, and after the mail domain is verified. Until then nearly every applicant
+   email fails, so every decision would show the failure and a second try would fail too. Against a double
+   send: the server resends only when the last entry for that application is EMAIL_FAILED; the button is
+   off while it works; and the send carries an `Idempotency-Key`, with which Resend returns the first
+   answer and sends nothing again for 24 hours. After that the button asks first.
+3. **#445. Replace the browser's text?** Recommended: yes, and let the application review thread do it. Text: "The
+   connection was lost before the server answered, so this change may have been saved. Open the application
+   in another tab and check its status and review notes before trying again."
+4. **#384. Refuse the stale save (through #335) and accept the lost permission as decided?** Recommended: yes.
+   And no option on an archived animal's row, since nobody is ever emailed about one.
+5. **#446, third point. Accept that one server's copy can be behind?** Recommended: yes, as a decision. The copy is
+   read only when the database cannot be, and every other server's copy misses every approval already, so
+   mending this one path would not make the fallback right. Whether an outage should show the copy at all belongs to #183,
+   whose plan (#491) keeps it for the application tracker.
+6. **May I pass #445 and #384 to those two threads** once you agree?
+
+**For the owner:** Resend has no verified domain, so mail to anyone but the account holder fails today.
+None of this changes that. What it does change now is the record: which emails were tried and what happened.
+
+## Where PR 1 meets other branches
+
+- **#496 (security, ready):** the same files, other lines, except two near misses: the
+  refused-answer log line in `email.ts` and the failure loop in `photoUpdateDispatch.ts`. It also gives
+  `scheduleAfterResponse` a second argument, a name for the job. Whoever merges second adds it.
+  If #496 merges first, PR 1 starts from it.
+- **#475 (donations):** other functions in `email.ts`. **#354:** clean for `sponsors.ts`; one line at the
+  top of the dispatcher. **Better Auth step 4:** its hand-off names sign-in and reset, not this alert.
+
+## Out of scope, to record in `tasks/open/`
+
+- The photo update keeps five sends in flight with no pacing. If each is answered in under half a second
+  that passes the ten a second Resend allows, and it refuses the rest. From the code and Resend's
+  documents, not seen.
+- A verified mail domain; a queue that survives a cut-off route; the board.
+
+## Verification and review ceiling
+
+- Every PR 1 test runs locally with the provider stubbed. The Postgres suite runs only in CI and none of its
+  tests changes. Gates: typecheck, lint, docs, api and arch checks, unit, components, integration, build.
+- Each PR: one completion review, then code-review passes at `high` (PR 1 touches `auth.ts`). In-scope
+  correctness bugs are fixed, the rest goes to `tasks/open/`. If in-scope findings are not falling after two rounds,
+  I stop and ask. PR 1 past 120 product lines: I stop and ask.
+
+## Review: PR 1 is #510
+
+- Built as planned, about 70 added product lines. Twelve new tests, each seen failing first.
+- Local: typecheck, changed-file lint, docs, api and arch checks, integration (306) and components (564) pass.
+  Unit: 3237 passed and three timed out while other sessions held the machine. Two passed alone. The
+  third, `adminBoardsSurfaceReadFailures`, still timed out alone, in the `signInAs` hook that
+  `tasks/open/a-suspended-member-test-failed-once-in-a-full-run.md` explains. CI passed all of them, the
+  production build and the Postgres suite included.
+- Diogenes: accepted, two Low points of wording. Code-review pass 1: six Low, none open.
+- Not done here: the comments those reviews corrected are fixed in PR 2, because a push that fixes
+  only Low points would need another pass. Two behaviour points are in
+  `tasks/open/supporters-a-photo-update-did-not-reach-are-only-counted.md`.
+- Not checked: anything on Vercel or against the real mail provider.
+
+# The API check reads the syntax tree, #323 (2026-12-23)
+
+**Branch:** `fix/api-check-reads-the-syntax-tree` · third pull request of the #191 family (#469 holds
+the plan).
+
+- [x] Tests first: 14 failed on the text patterns, one for each shape that got through.
+- [x] `docs/reference/api-standard/conformance.ts`: exported handlers, error bodies (C5) and query
+      reads (C6) come from the syntax tree, with the `typescript` package already installed.
+- [x] The one new finding in the app, the unsubscribe route's error body, is exempted with a reason,
+      as the owner chose.
+
+## Review
+
+C6 is judged per HTTP method, with the helpers it uses from the same file, so a schema parse in one
+handler no longer clears another. Four review passes each found conforming routes that a version
+reported; why the rule ended up this simple is in
+`tasks/decisions/2026-12-24-the-api-check-is-quiet-when-it-cannot-tell.md`. **Not done, on purpose:**
+no new rule, and imports are not followed. The limits are in the `ceiling:` comment at the top of the
+checker.
+
+---
+
 # Secrets script and four settled CI questions (2026-12-23)
 
 **Branch:** `fix/secrets-script-on-windows` · second pull request of the #191 family (the first is
@@ -24,24 +203,24 @@ Windows; Dependabot's new title shape shows at its next weekly update.
 # Production secrets, deploys and CI: the #191 family (2026-12-23)
 
 **Branch:** `chore/ci-and-deploy-issues` for #227; the other pull requests get their own.
-**Status:** plan approved by the owner on 2026-12-23 ("yes to all six"). The owner merges.
+**Status:** plan approved by the owner on 2026-12-23 ("yes to all six"). #469 and #472 are merged, and
+this file's last change came with #478. What is left waits on the owner.
 
-- [ ] 1. Ubuntu 26.04 (#227): the seven `runs-on` lines and the comment about them, nothing else.
-- [ ] 2. `scripts/secrets.mjs` (part of #69): `edit` names the dotenv format, `run` starts npm on
+- [x] 1. Ubuntu 26.04 (#227): the seven `runs-on` lines and the comment about them, nothing else.
+- [x] 2. `scripts/secrets.mjs` (part of #69): `edit` names the dotenv format, `run` starts npm on
       Windows. Carries the ledger updates for #155, #156, #240 and #333, and shorter Dependabot titles.
-- [ ] 3. The API check reads the syntax tree (#323). The unsubscribe route's error body is exempted.
+- [x] 3. The API check reads the syntax tree (#323). The unsubscribe route's error body is exempted.
 - [ ] 4. Node version (#156): pin to what production runs, once the owner has read it.
 - [x] #135 closed as not planned: `SESSION_SECRET` signs no staff session since Better Auth.
 
-**Waits on the owner:** the Node version of a production build, Preview's variables (#158), Vercel's
-production branch and the rule that blocks `master` (#240), `npm run secrets:check` with the age key
-(#69).
+**Waits on the owner:** the Node version of a production build (#156), Preview's variables (#158), and
+`npm run secrets:check` with the age key (#69). Each has an entry in `tasks/open/`.
 
 ## Review
 
 **#227.** The proof is the pull request's own run: all six required checks run from the changed
 files. `ledger-issues.yml` runs on its own when this merges, because a push that changes that file
-triggers it, so nobody has to start it by hand; read that run after the merge. Not done here: the
+triggers it: that run passed on `ubuntu-26.04`. Not done here: the
 comment about Node in `ci.yml` is out of date too, and changes with #156.
 
 ---
@@ -699,6 +878,104 @@ planned pull requests do not touch the four locale calls.
   row in `.github/issue-fields.json`; that file counts as code, so it goes in PR 2 with the listing.
 
 ---
+
+# Public pet pages, second round: #423, #424, #426, #427, #428, #430 (2026-12-23)
+
+**Branch:** `fix/public-pet-pages-186` · family #186 · **Status: approved by the owner on 2026-12-23. PR 1 is #476; PR 2 is #484, on `fix/gallery-address-bar-430`.**
+
+Checked at `d4d42e6e` with throwaway tests (deleted), a production build with no database, Chrome and
+Playwright's WebKit 27.2.
+
+## Verdicts
+
+| Item | Verdict | Evidence |
+| --- | --- | --- |
+| #423 | Fix | Fails in a test. Reachable: a successful application on `/pets` returned the whole pet list to the open gallery. |
+| #428, 3 points | Fix | Three spellings and a combined tag stay chips; a NULL tag throws at `PetCard.tsx:275`. |
+| #426.1 comma splits a qualified tag | Accept | Real. The owner chose part-by-part reading on 2026-12-23. #428 brings it to the card too. |
+| #426.2 search across word boundaries | Accept | Real ("is a" finds "Disabled"). Only widens a search. |
+| #426.3 NULL tag in Postgres | New entry | CI observed it: Prisma refuses the row, so one NULL fails the read of every pet. The guard is a migration. |
+| #426.4 plain separators in tests | Fix (test only) | En dash and zero-width space work today; no test holds them. |
+| #426.5 false comment in `PetCard.tsx` | Fix | #428 makes it true. |
+| #426, two unnumbered notes | New entry | "Friendly" preset on new pets; "Ongoing care" for any medical note. Admin and sponsor code. |
+| #424.1 comma rule not pinned | Fix (test only) | "RM 150,50" is the only row that tells the two rules apart (150, not 15050). |
+| #424.2 "RM 1.5k" | Accept | Reads as 1.5. Machine-readable price only. |
+| #424.3 "Percuma" | Accept; meaning waits on #124 | Gives no offer, which is safe. |
+| #424.4 no offer, no rich result | Accept | Google: a Product needs one of offers, review, aggregateRating. No ranking penalty is stated. Test tool not run. |
+| #424.5 one failed photo remembered | Accept | Fails in a test. Costs one more failed request. |
+| #427 cat outline | Owner; recommend the scoop | On a card the icon has no visible label with a mouse. |
+| #430.1 open gallery not refreshed | Owner; recommend accept | It does refresh after a successful application, not after a refused one. |
+| #430.2 Safari history limit | Fix | Observed, and worse than recorded: 2 history calls per key, so the page is replaced by an error screen after about 50 keys in 10 s. |
+| #430.3 JavaScript off | Fix | Observed on the production build: `/pets` shows its spinner; `/pets/pet-001` shows only the sponsor panel. |
+| #430.4 e2e count | Fix | The `networkidle` wait adds nothing; specs run on `next dev`, so prefetches do not arise. |
+| #430.5a navigation during a pending write | Fix (test only) | With the check weakened all 72 existing cases pass; a new case fails. |
+| #430.5b mocked `useSearchParams` | Accept | No test needs it. |
+| #430.6 stale text | Fix two, accept the tutorials | The tutorials teach an early design; their other paths are gone too. |
+| #430.7 home build guard | Accept | Note beside the existing comment in `src/app/page.tsx`. |
+
+## Pull requests
+
+**PR 1, what a card reads from a pet: #423, #428, #426, #424, #427.** ROUTINE. Tiers: #426 T3, others T2.
+- [x] `PetCard.tsx`: photo from `pet.image`, remembering only a failed source; icons by `petTagKey`;
+      combined tags by `petTagParts`, split when every part is known, else only the training taken out.
+- [x] `pet-icons.ts`: the scoop, as chosen. `ceiling:` lines in `petTags.ts`, `adoptionFee.ts`,
+      `PetDetailDialog.tsx`.
+- [x] Tests first: `PetCard.test.tsx`, `petTags.test.ts`, `adoptionFee.test.ts`, `pets.postgres.test.ts`.
+- Ceiling: about 50 product lines. Out: fee policy, admin form, quiz scoring, sponsor view.
+
+**PR 2, the gallery's address bar and HTML: #430.** ROUTINE, T3.
+- [x] `usePetGalleryFilters.ts`: the box and grid change at once; the address bar is written at most
+      every 250 ms, last value always landing, and a navigation cancels a waiting write.
+- [x] `/pets` and `/pets/[id]`: remove the Suspense wrappers. Built: the profile still prerenders.
+- [x] Remove `HomeGalleryLoading`, its key and test; correct the `petSearch.ts` comment.
+- [x] Tests first: controller tests (write rate, last value, navigation while waiting), an e2e case with
+      JavaScript off, the e2e count. Then the WebKit probe again by hand.
+- Ceiling: about 60 product lines. Out: polling, paging, server filtering.
+
+Accepted items go to one `tasks/decisions/` entry and `ceiling:` comments. All six ledger entries are then deleted.
+
+## The owner's answers (2026-12-23: "approve both PRs with your recommendations")
+
+- Both PRs as scoped. #427: icon B, the scoop in the tray.
+- #430.1: an open gallery does not refresh its animals; accepted as a limit.
+- Every item marked Accept above is accepted as a stated limit.
+- Ours go before #354, and one comment on #354 may explain the overlap. Merging still needs the owner's word.
+- The work continues in a fresh thread.
+
+## Review of PR 1
+
+- The first Postgres run turned item #426.3 round. The plan expected the mapper to drop a NULL tag; it
+  never gets the row. The test now pins the failure, two comments that said otherwise are corrected,
+  and `tasks/open/one-null-tag-in-the-database-fails-every-catalogue-read.md` holds the rest.
+- The first review pass found that splitting any combined tag with one known part turned "No cats, dogs
+  or kids" into a "no cats" icon and a chip "dogs or kids". The card now shows such a tag as typed.
+- The second pass found the same fault when the tag also names training. Only the training is now
+  taken out. Its lesser points (two spellings, two missing `ceiling:` lines, the decision's wording)
+  went in with it.
+- The third pass found six Low points and nothing above. They are in
+  `tasks/open/how-pet-pages-show-tags-has-small-gaps.md`, not fixed, so that no code changed after it.
+- Main then changed the age line in `PetCard.tsx`, so the merge needed a fourth pass. It found two Low
+  points: one more for that entry, and a wrong count of failing tests in the description, corrected.
+- Deliberately not done: a CHECK constraint on `pets.tags` (a production migration, for the owner).
+- Running the unit and integration suites side by side on a busy machine gave 21 timeouts in files
+  this change does not touch. One after the other they pass (3,236 and 291), as in CI.
+
+## Review of PR 2
+
+- The first review found that a late render on a slow phone put older text back in the box. The first
+  fix did not work when measured (4 of 7 rounds); the second did (0 of 27, against 3 of 12 before).
+- The second review and Diogenes found only Low points. They are in
+  `tasks/open/the-gallery-search-box-can-outlive-a-quick-navigation.md` and in the entry on the profile
+  that redraws the whole page; both arrive with #484. The owner agreed on 2026-12-24 to merge with them open.
+- Over its limit: 84 added product lines against about 60.
+- Not seen: a real iPhone or Safari, a phone, Malay, a Vercel preview.
+
+## Order with other work
+
+- #354 (theshueeee) already conflicts with main. Ours first: both PRs touch a few of its lines. Its
+  `visiblePetTags` compares the whole tag its own way, so with sponsorship off it would miss
+  "sponsor-needed" and a combined tag, which PR 1 would then draw as the sponsor icon.
+- `feat/264-volunteer-form` has an uncommitted comment edit in `src/app/pets/page.tsx`. No clash expected.
 
 # Fields look like fields, and labels are readable (2026-12-23)
 
