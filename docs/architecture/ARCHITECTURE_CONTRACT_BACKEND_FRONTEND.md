@@ -82,8 +82,7 @@ export interface Pet {
     donorName: string;
     donorEmail: string;
     donorPhone?: string;
-    tierId: string;
-    tierName: string;
+    tierId: string; // the server names the tier from this
     amountMYR: number;
     frequency: 'one_time' | 'monthly';
     targetPetId?: string;

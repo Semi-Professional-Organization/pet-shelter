@@ -76,6 +76,11 @@ describe("uniqueViolationOn reads the error PostgreSQL really raises", () => {
     expect(uniqueViolationOn(err, "pledgeRef")).toBe(true);
     // The guard that was dead code for two commits: it must tell these apart.
     expect(uniqueViolationOn(err, "receiptNumber")).toBe(false);
+    // By column list, which is exact. Matching by constraint name is the weaker fallback: see the
+    // `ceiling:` in `uniqueViolation.ts`, which has to change if this does.
+    expect(err).toMatchObject({
+      meta: { driverAdapterError: { cause: { constraint: { fields: ['"pledgeRef"'] } } } },
+    });
   });
 
   it("names the receipt number when that is the unique that was hit", async () => {

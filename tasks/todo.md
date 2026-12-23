@@ -16,7 +16,7 @@ The review for issue 132 ran in a fresh context: no Critical or High, one Medium
   interpolated donor value in the three donation emails' text bodies.
   Ceiling: `validations/donation.ts`, `actions/donations.ts` (pledge), `domain/donationPledge.ts`,
   `email.ts` (those three mails), `useSponsorshipController.ts`, tests, notes.
-- [ ] **PR B, receipt records and export (issues 310, 277, 278, 132, README part of 238).** Two CSV
+- [x] **PR B, receipt records and export (issues 310, 277, 278, 132, README part of 238).** Two CSV
   columns, the source read from `PetSponsorship.receiptNumber`; explicit fields in the three memory
   branches; one acknowledgement type; comments and a fixture for `uniqueViolation.ts`.
   Ceiling: no migration, no email change, no admin screen change.
@@ -34,6 +34,17 @@ The review for issue 132 ran in a fresh context: no Critical or High, one Medium
 - **Not done, on purpose:** the HTML halves keep the donor's text as typed, because a newline cannot
   start a row there. Gifts already in the queue keep the tier name they were recorded with. The
   donation form still sends a tier name, which the server drops: that file is on PR 354's list.
+
+## Review, PR B
+
+- **Seen failing first:** 9 cases, for the export (5), the three memory ledgers (3) and the read that
+  tells a sponsorship's receipt from a gift's (1).
+- **One type is left, not an alias:** `DonationReceiptDTO` had two importers, so it is gone.
+- **Issue 132:** the reviewer read the Postgres adapter as sometimes reporting an index name. That was
+  not confirmed. The comment no longer claims that the fallback is never reached, and the Postgres
+  suite now asserts the column list that it relies on.
+- **Not done, on purpose:** `Donation` still does not say which lane it came from. That would need a
+  migration, and the sponsorship table answers it.
 
 # The raw-session guard reads JavaScript files again (2026-12-23)
 

@@ -109,9 +109,10 @@ function namesFrom(meta: unknown): ViolationNames {
  * names, and there it can only match by the `_<column>_key` suffix, because the
  * table name is not known here. A compound unique ending in the column asked
  * about (`t_petId_pledgeRef_key` for `pledgeRef`) therefore reads as `true` on
- * that path. On this stack the adapter always supplies the column list, so the
- * fallback is not reached; a caller on a client that does not must pass the full
- * constraint name it expects instead of trusting the suffix.
+ * that path. The violation captured above carries the column list, and the Postgres
+ * suite asserts that it still does. That is one error, not a promise about every
+ * other, so before a table gains such a compound unique, pass the full constraint
+ * name instead of trusting the suffix.
  */
 export function uniqueViolationOn(err: unknown, column: string): boolean | "unnamed" {
   if (typeof err !== "object" || err === null) return false;
