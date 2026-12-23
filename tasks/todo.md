@@ -65,6 +65,55 @@ option costs all caching and still serves it English.
 - The match quiz prints sex, size and energy in English on the Malay site.
 - "Meet Our Animals" has three Malay wordings across the hero, navbar, gallery and transparency page.
 
+# The raw-session guard reads JavaScript files again (2026-12-23)
+
+**Branch:** `test/raw-session-guard-lists-js` · no issue; follows the review of the pull request for #147 and #154, part of #192
+
+Problem: moving `verifiedSessionOnly.test.ts` onto the shared file listing dropped `.js` and `.jsx`
+from what it scans. The bundler builds and serves a JavaScript file under `src/` as it does a
+TypeScript one, so such a file reading the raw session would have passed the guard.
+
+- [x] The guard lists every kind of module under `src/` (eight extensions), with the reason beside the list
+- [x] A case that runs the same scan over a fixture folder holding one file of each kind
+- [x] Seen failing: a planted `src/lib/*.js` reading `getCurrentSession` passes the guard as it
+      stood on main (9 of 9) and fails the fixed one
+- [x] Gates, the PR, the review pass, the status post
+
+## Review
+
+- **Verified:** typecheck, lint, docs and arch checks. The unit, integration and component tiers
+  passed on the first version (232 files, 4,052 tests). On the corrected tree three full runs each
+  failed one to four unrelated tests on a ten-second hook timeout, with the machine at 100% CPU
+  from other sessions; every failed file passed alone, and so does the guard (10 of 10). CI is
+  the clean run. The timeouts are in
+  `tasks/open/a-suspended-member-test-failed-once-in-a-full-run.md`.
+- **Why a fixture folder:** `src/` holds no JavaScript file, so no committed file there can show
+  the scan reaches one. `tests/fixtures/rawSessionScan/` holds one file of each kind, and the
+  guard runs the same `scan` function over it. Narrowing the list, or dropping it from the call,
+  fails that case; a planted `src/lib/*.mjs` fails the guard itself.
+- **Changed by the review:** the first version put back `.js` and `.jsx` only and pinned the list
+  to `allowJs`. Both were wrong, see the review lines below and
+  `tasks/decisions/2026-12-23-the-raw-session-guard-scans-every-kind-of-module.md`.
+- **Not done, on purpose:** the four other loose ends from the earlier review stay in
+  `tasks/open/the-restored-upload-and-walker-tests-have-loose-ends.md`. The known limit of the
+  fixture is in the decision entry.
+- **Not verified:** the Postgres tier, which this does not touch. No `next build`: one test file
+  changed and nothing the build reads.
+- **Review, pass 1** (a fresh general-purpose agent, the code-review skill at medium, read
+  `c729325c`): one Medium and four Low. The Medium: the new case compared the list of extensions
+  with itself, so it could not fail if the scan stopped using the list. Fixed with the fixture.
+  The Lows, fixed in the same batch: the comment tied the need to `allowJs`, which governs type
+  checking and not what is served; `.mjs`, `.cjs`, `.mts` and `.cts` were not scanned; the earlier
+  decision entry had become false, now amended by a new one; and this line was a placeholder.
+- **Review, pass 2:** a second fresh agent, same skill and level, read `54a24d60`: three Low, none
+  higher. Two were in this stream and are fixed here: the problem paragraph still gave the
+  `allowJs` reason, and this line was a placeholder again. The third is a test change, not pushed
+  for a minor point: the fixture case writes out its own list of eight kinds, so a kind added to
+  the guard's list needs no fixture. It is item 5 in
+  `tasks/open/the-restored-upload-and-walker-tests-have-loose-ends.md`.
+
+---
+
 # Applications are reviewed in the dialog, and fit a phone (2026-12-23)
 
 **Branch:** `feat/applications-review-flow` · part of #419, from the UI overhaul (#422)
@@ -82,6 +131,7 @@ option costs all caching and still serves it English.
 - **Not done, on purpose:** the other admin tables on phones; the board still returns to page one
   after a change (`tasks/open/the-applications-board-returns-to-page-one-after-a-change.md`).
 
+---
 
 # Rate-limit keys and writes: #284, #283, #285 (2026-12-23)
 
