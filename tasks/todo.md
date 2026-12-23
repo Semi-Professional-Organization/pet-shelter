@@ -48,10 +48,12 @@ Found while building A, same files and same fault:
 
 - The settings reader queried twice, and the second failure was answered with the defaults marked as saved. One query now.
 - A save that never got an answer said nothing either. It now shows a message.
-- A ledger that did not load was drawn as "No expenses recorded yet". The tabs stay hidden until there is a ledger.
+- A ledger whose load was rejected or refused was drawn as "No expenses recorded yet". The tabs now stay hidden then.
+  A failed database read is answered differently and still draws it, under a warning.
 
-Not done in A, on purpose: the settings with no database column (mail key, storage) still come from this browser,
-as before; and a failed re-read after a transparency save still says the change "may not have been saved".
+Not done in A, on purpose: the settings that the repository does not store (mail key, sender, storage) still come from
+this browser, as before. Review of A: Diogenes accepted it, and pass 1 found nine Low points. They are in
+`tasks/open/small-points-left-by-the-silent-screens-review.md`; Low points alone do not earn another code push.
 
 **PR B: timers and dialogs.** Closes #350, Part of #171 (section 3). T2, no access rule. Both live in
 `useMemberTableController.ts`, so one PR. Also `MemberDataTable.tsx`, `InviteMemberDialog.tsx`, `login/page.tsx`.
@@ -93,20 +95,9 @@ findings, stop and ask. Anything else goes to `tasks/open/`.
   settings form and the audit hook; the pet-dates branch edits the transparency editor. Small overlaps, expect merges.
 - Bulletins: no file shared, since #168.4 needs no change.
 
-## Questions for the owner, with a recommendation each
+## Questions for the owner
 
-**Answered 2026-12-24: the owner agreed with every recommendation below, and with building in a fresh thread.**
-
-1. **Boards when their own query fails (#168.6):** show the section's error page (recommended), keep the demo
-   records, or keep them with a label. This narrows the 2026-10-27 decision's "display only" for the admin boards.
-2. **Receipts export (#168.2):** `VIEW_AUDIT_LOG` (recommended: the button is on that page, whose own export
-   already holds the donation entries) or `RECONCILE_SPONSORSHIPS`. The same two roles hold both today.
-3. **Suspended invitee (#171.2):** back to INVITED with a new link (recommended), or refused, which leaves no
-   way in because Invite also refuses the address.
-4. **VOLUNTEER rows (#171.1):** in code, one at a time (recommended), or a one-time SQL change by the owner,
-   which would let every such account read applicants' personal details without anybody choosing it.
-5. **The split and order:** A, B, C, D (recommended).
-6. **#171.4:** accept as a non-fix (recommended)?
+All six answered on 2026-12-24: `tasks/decisions/2026-12-24-how-the-admin-console-family-is-settled.md`.
 
 # Production secrets, deploys and CI: the #191 family (2026-12-23)
 
