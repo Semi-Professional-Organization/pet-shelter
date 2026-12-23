@@ -1,8 +1,6 @@
 import { Metadata } from "next";
-import { Suspense } from "react";
 import { PetGallery } from "@/components/features/pets/PetGallery";
 import { getPublicPets } from "@/actions/pets";
-import { Loader2 } from "lucide-react";
 
 /**
  * Kept dynamic explicitly.
@@ -44,19 +42,12 @@ export default async function PetsDirectoryPage() {
     <div className="min-h-screen bg-card pb-20">
       {/* Directory Gallery */}
       <div className="mx-auto w-full max-w-7xl px-6 sm:px-8 lg:px-12 pt-8 sm:pt-10">
-        <Suspense
-          fallback={
-            <div className="flex min-h-[360px] items-center justify-center p-12 text-muted-foreground">
-              <Loader2 className="size-8 animate-spin mr-2" />
-              <span>Loading adoptable animals...</span>
-            </div>
-          }
-        >
-          <PetGallery
-            initialPets={initialPets}
-            showFilters={true}
-          />
-        </Suspense>
+        {/* No Suspense boundary: the server sends a large one as its fallback, and the animals in a
+            hidden block that only a script can show. */}
+        <PetGallery
+          initialPets={initialPets}
+          showFilters={true}
+        />
       </div>
 
     </div>

@@ -1,4 +1,4 @@
-import { cache, Suspense } from "react";
+import { cache } from "react";
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getPets, getPetById } from "@/actions/pets";
@@ -118,9 +118,9 @@ export default async function PetProfilePage({ params }: PetPageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
-      <Suspense fallback={<div className="min-h-screen bg-card" />}>
-        <PetDetailView initialPet={pet} />
-      </Suspense>
+      {/* No Suspense boundary: a large one is sent as its fallback, which hides the animal when
+          scripts are off. */}
+      <PetDetailView initialPet={pet} />
 
       {/* Sponsor-exclusive media. Fetched client-side from a Route Handler so this
           page keeps its generateStaticParams prerendering and locked media never
