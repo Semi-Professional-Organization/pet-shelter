@@ -156,10 +156,12 @@ function canonicalPaths(purpose) {
 	};
 }
 
-// The exemption must fail closed if a runtime loses its loadable body.
+// Validate the narrow Midwife header used by all three runtimes.
+// ceiling: support the current two-field folded format. Use a YAML parser
+// if the runtime definitions need other frontmatter forms.
 function hasBody(text) {
-	const match = /^---\r?\n[\s\S]*?\r?\n---\r?\n([\s\S]*)$/.exec(text);
-	return Boolean(match?.[1].trim());
+	const match = /^---\nname: midwife\ndescription: >\n((?:  [^\n]+\n)+)---\n([\s\S]*)$/.exec(text);
+	return Boolean(match && match[1].trim() && match[2].trim());
 }
 
 function perRuntimeIntegrity() {
@@ -190,7 +192,7 @@ function perRuntimeIntegrity() {
 				continue;
 			}
 			const body = readFileSync(path, "utf8");
-			if (!hasBody(body)) problems.push(`${root}/${rel} has no skill body.`);
+			if (!hasBody(body)) problems.push(`${root}/${rel} needs a Midwife header (name and folded description) and a nonempty body.`);
 			if (body.includes("\r")) {
 				problems.push(
 					`${root}/${rel} contains CR. .gitattributes pins LF for skill trees; a runtime ` +
@@ -304,7 +306,9 @@ function selfTest() {
 	eq("truncated header", hasBody("---\nname: midwife\n"), false);
 	eq("empty body", hasBody("   "), false);
 	eq("frontmatter alone", hasBody("---\nname: midwife\n---\n"), false);
-	eq("body", hasBody("---\nname: midwife\n---\nInstructions"), true);
+	eq("invalid header", hasBody("---\nname: [\n---\nInstructions"), false);
+	eq("empty description", hasBody("---\nname: midwife\ndescription: >\n---\nInstructions"), false);
+	eq("body", hasBody("---\nname: midwife\ndescription: >\n  Guide work.\n---\nInstructions"), true);
 	const m = (pairs) => new Map(pairs);
 	const hashOf = (...buffers) => m(buffers.map((b, i) => [`f${i}`, sha256(b)]));
 
