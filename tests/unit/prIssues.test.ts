@@ -60,6 +60,36 @@ describe("readPullRequest", () => {
     expect(read(p(`Part of ${issue(1)}, ${issue(2)} and ${issue(3)}<br>\nRefs: ${issue(4)}, and ${issue(5)}`)).uncovered).toEqual([]);
   });
 
+  // A pull request number, or another repository's issue, is rendered as plain text.
+  it.each([
+    `Refs ${pr(330)}, ${issue(1)}`,
+    `Part of ${issue(1)}, ${pr(330)} and ${issue(2)}`,
+    `Refs <a href="https://github.com/other/repo/issues/5">other/repo#5</a>, ${issue(1)}`,
+    `Refs ${issue(1)} &amp; ${issue(2)}`,
+    `Refs ${issue(1)} / ${issue(2)}`,
+    `Refs ${issue(1)}/${issue(2)}`,
+  ])("reads on through the list %j", (inner) => {
+    expect(read(p(inner)).uncovered).toEqual([]);
+  });
+
+  it("does not take a list of pull requests alone as part of an issue", () => {
+    expect(read(p(`Part of ${pr(330)}`)).declared).toBe(false);
+  });
+
+  // GitHub lists nothing for another base, so the keyword is read as written, for the retarget.
+  it("reads a closing keyword itself for another base, one per number", () => {
+    const stacked = (html: string) => readPullRequest({ title: "fix: a thing", html, closing: [], isDefault: false }, REPO);
+    expect(stacked(p(`Closes ${issue(1)}<br>\nfixes: ${issue(2)}, resolved ${issue(3)}`))).toEqual({ declared: true, uncovered: [] });
+    expect(stacked(p(`Closes ${issue(1)}, ${issue(2)}`)).uncovered).toEqual([2]);
+    expect(stacked(p(`Discloses ${issue(1)}`))).toEqual({ declared: false, uncovered: [1] });
+    const unticked = `<ul>\n<li class="task-list-item"><input type="checkbox" disabled=""> Closes ${issue(1)}</li>\n</ul>`;
+    expect(stacked(unticked)).toEqual({ declared: false, uncovered: [1] });
+  });
+
+  it("leaves a closing keyword to GitHub's list on the default branch", () => {
+    expect(read(p(`Closes ${issue(1)}`))).toEqual({ declared: false, uncovered: [1] });
+  });
+
   it("does not join a keyword to a number across code", () => {
     expect(read(p(`Refs <code class="notranslate">x</code> ${issue(1)}`)).uncovered).toEqual([1]);
   });
@@ -124,9 +154,10 @@ describe("check", () => {
   });
 
   it("says that a pull request into another branch closes nothing", () => {
-    const found = check(9, REPO, github({ html: p(`Closes ${issue(1)}`), base: "feat/below" }));
+    const found = check(9, REPO, github({ html: p(issue(1)), base: "feat/below" }));
     expect(found.at(-1)).toContain("merges into feat/below");
-    expect(found.join(" ")).not.toContain("Closes #N");
+    expect(found.join(" ")).toContain("Closes #N");
+    expect(check(9, REPO, github({ html: p(`Closes ${issue(1)}`), base: "feat/below" }))).toEqual([]);
     expect(check(9, REPO, github({ html: p("No issue"), base: "feat/below" }))).toEqual([]);
   });
 

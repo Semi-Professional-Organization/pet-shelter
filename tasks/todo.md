@@ -13,6 +13,10 @@ it. It now reads GitHub's rendering and GitHub's own list of what a merge closes
 timed on a throwaway draft pull request (#386): current 83 ms after opening, and within about two
 seconds of an edit.
 
+A later round found two false failures, both fixed: `Closes` on a stacked pull request was
+rejected, so the keyword is now read from the text for a non-default base; and a `Refs` or `Part of`
+list ended at a pull request number.
+
 Not done, on purpose:
 - Nothing closes an issue itself. GitHub does that from the keyword.
 - No PR template, and no audit of open issues against the code.

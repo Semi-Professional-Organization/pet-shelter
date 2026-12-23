@@ -15,7 +15,7 @@ on:
 
 permissions:
   contents: read
-  # Read by the last step alone, which is the only one given the token.
+  # For the last step, which reads the pull request and the issues it names.
   pull-requests: read
   issues: read
 

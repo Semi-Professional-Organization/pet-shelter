@@ -25,15 +25,16 @@ export function check(number, repo, github) {
   // Dependabot's description is release notes, full of other repositories' numbers. Other apps,
   // coding agents among them, write their own and are held to the rule.
   if (pull.user?.login === "dependabot[bot]") return [];
-  const read = readPullRequest({ title: pull.title, html: pull.body_html, closing: github.closing(number) }, repo);
+  const base = pull.base?.ref;
+  const isDefault = base === pull.base?.repo?.default_branch;
+  const read = readPullRequest({ title: pull.title, html: pull.body_html, closing: github.closing(number), isDefault }, repo);
   const open = new Set(
     read.uncovered.filter((n) => {
       const issue = github.issue(n);
       return issue !== null && !issue.pull_request && issue.state === "open";
     }),
   );
-  const base = pull.base?.ref;
-  return problems(read, open, { base, isDefault: base === pull.base?.repo?.default_branch });
+  return problems(read, open, { base, isDefault });
 }
 
 function reader(repo) {
