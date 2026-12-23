@@ -48,6 +48,7 @@ in no group until a follow-up pull request.
   recorded, not fixed: `tasks/open/the-pull-request-issue-check-has-two-small-gaps.md`. The third
   was new with this change, a `Refs` list running on across a table cell; the owner asked for it
   fixed here, with a test seen failing first, and a second pass reads that fix.
+
 # Volunteer applications, the server half, #263 (2026-12-23)
 
 **Branch:** `feat/263-volunteer-intake` · part of #138 · GRAVE for its migration and personal data, T3
