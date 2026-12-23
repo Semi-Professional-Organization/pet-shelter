@@ -140,7 +140,6 @@ export function useSponsorshipController({
         donorEmail: donorEmail.trim().toLowerCase(),
         donorPhone: donorPhone.trim() || undefined,
         tierId: isCustomTier ? "custom" : selectedTier.id,
-        tierName: isCustomTier ? "Custom Rescue Donation" : selectedTier.name,
         amountMYR: finalAmount,
         frequency,
         notes: notes.trim() || undefined,
