@@ -15,8 +15,8 @@ import { renderWithLanguage } from "./support/render";
  * dead: `nav.sponsorWall` and `nav.sponsorPortal` existed in neither
  * dictionary, so their fallback WAS the shipped text, and removing it would
  * have rendered the literal path. That distinction was established by checking
- * each key, not by reading the call. Both are real keys now (#125), and
- * `tests/unit/translationKeysExist.test.ts` checks every literal key in `src`.
+ * each key, not by reading the call. Both are real keys now (#125), and `t`
+ * takes only keys the dictionary has.
  *
  * The registration line is the reason this file exists: its call changed
  * shape, with the interpolation params moving from the third argument to the
