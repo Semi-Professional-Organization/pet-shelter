@@ -34,9 +34,10 @@ function rateLimitRefusal(
  * `success: true` means Postgres confirmed the row. The email goes out after the answer, so a mail
  * outage never loses an application, and never stops one.
  *
- * ceiling: every stored application sends one email, so many addresses together can still fill the
- * inbox and spend the mail provider's daily limit. Send one "applications are waiting" alert per
- * window, as `alertSuperAdmins` does, if that ever happens.
+ * ceiling: every stored application sends one email, and no budget covers a day. One address that
+ * keeps changing its email can send 120 an hour, which can fill the inbox and spend the mail
+ * provider's daily limit, as the adoption form's budgets also allow. Send one "applications are
+ * waiting" alert per window, as `alertSuperAdmins` does, if that ever happens.
  *
  * ceiling: a repeat is stored again, for example after an answer that was lost on the way. The email
  * budget bounds it, and the coordinator sees the same person twice rather than not at all.

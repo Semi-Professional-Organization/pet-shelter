@@ -81,8 +81,11 @@ describe("a valid volunteer application", () => {
     expect(data.consentedAt.getTime()).toBeGreaterThanOrEqual(before);
   });
 
-  it("needs no days for fostering or a CSR day, and stores a missing note as null", async () => {
-    const result = await submit({ helpTypes: ["csr", "fostering"], availableDays: undefined, notes: "  " });
+  it.each([
+    ["left out", undefined],
+    ["blank", "  "],
+  ])("needs no days for fostering or a CSR day, and stores a note that is %s as null", async (_label, notes) => {
+    const result = await submit({ helpTypes: ["csr", "fostering"], availableDays: undefined, notes });
 
     expect(result).toStrictEqual({ success: true });
     expect(db.volunteerApplication.create.mock.calls[0][0].data).toMatchObject({
@@ -150,6 +153,8 @@ describe("a database that cannot store it", () => {
     ["is not configured", ""],
   ])("refuses, emails nobody and prints no details when it %s", async (_label, url) => {
     vi.stubEnv("DATABASE_URL", url);
+    // As in production. The suite's strict mode would also stop a fallback to memory.
+    vi.stubEnv("STRICT_PERSISTENCE", "false");
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
     db.volunteerApplication.create.mockRejectedValue(
       new Error('Failing row contains (vol-1, "Aisyah Rahman", aisyah@example.test)')
@@ -174,9 +179,14 @@ describe("an application that is refused before it is stored", () => {
     ["with consent that is only truthy", { consent: "true" }, /consent/i],
     ["with consent left out", { consent: undefined }, /consent/i],
     ["with no name", { name: " \n " }, /name/i],
+    ["with a name nobody can see", { name: "\u200B\u200B" }, /name/i],
+    ["with a name past the limit", { name: "x".repeat(101) }, /100/],
     ["with a bad email", { email: "aisyah@" }, /email/i],
+    ["with an email past the limit", { email: `${"x".repeat(60)}@${"y".repeat(60)}.${"z".repeat(60)}.${"w".repeat(60)}.example.test` }, /email/i],
     ["with a phone number nobody can call", { phone: "call me maybe" }, /phone/i],
     ["with too few digits", { phone: "+60 12" }, /phone/i],
+    ["with too many digits", { phone: "1".repeat(16) }, /phone/i],
+    ["with a phone number padded past the limit", { phone: `012-345 6789${"-".repeat(20)}` }, /phone/i],
     ["with no kind of help", { helpTypes: [] }, /way to help/i],
     ["with an unknown kind of help", { helpTypes: ["admin"] }, /way to help/i],
     ["for shifts on no day", { availableDays: [] }, /day/i],
@@ -224,6 +234,8 @@ describe("the rate limits", () => {
 
     expect((await submit()).success).toBe(true);
     expect(db.$queryRaw).toHaveBeenCalledTimes(2);
+    // Each for ten minutes, bound in seconds.
+    for (const [, ...bound] of db.$queryRaw.mock.calls) expect(bound).toContain(600);
   });
 
   it("refuses, and stores nothing, when a budget cannot be read", async () => {
