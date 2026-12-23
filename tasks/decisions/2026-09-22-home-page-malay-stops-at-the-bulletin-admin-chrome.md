@@ -112,8 +112,7 @@ on the Malay site. *(Corrected 2026-10-15.)* It now lives in #103's shared
 `BULLETIN_CATEGORY_PRESENTATION` table beside the admin editor's English `label`, not in a second
 map inside the feed: #103 lifted that table out precisely so two copies could not drift. (It began as a
 per-namespace `BulletinKey` alias; the aliases were dropped for one dictionary-derived type —
-`tasks/open/translation-keys-the-dictionary-does-not-have.md` explains why `t` itself is not yet
-typed.) **No string in `BulletinFeed` carries an English fallback**:
+`t` itself takes the same type since 2026-12-23.) **No string in `BulletinFeed` carries an English fallback**:
 `LanguageProvider` already falls through to the `en` dictionary when a key is missing from the
 active one, so a literal argument could only ever be a second copy of the label — unreachable, and
 free to drift from the one a translator edits.
