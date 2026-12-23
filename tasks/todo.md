@@ -108,6 +108,628 @@ findings, stop and ask. Anything else goes to `tasks/open/`.
 5. **The split and order:** A, B, C, D (recommended).
 6. **#171.4:** accept as a non-fix (recommended)?
 
+# Production secrets, deploys and CI: the #191 family (2026-12-23)
+
+**Branch:** `chore/ci-and-deploy-issues` for #227; the other pull requests get their own.
+**Status:** plan approved by the owner on 2026-12-23 ("yes to all six"). The owner merges.
+
+- [ ] 1. Ubuntu 26.04 (#227): the seven `runs-on` lines and the comment about them, nothing else.
+- [ ] 2. `scripts/secrets.mjs` (part of #69): `edit` names the dotenv format, `run` starts npm on
+      Windows. Carries the ledger updates for #155, #156, #240 and #333, and shorter Dependabot titles.
+- [ ] 3. The API check reads the syntax tree (#323). The unsubscribe route's error body is exempted.
+- [ ] 4. Node version (#156): pin to what production runs, once the owner has read it.
+- [x] #135 closed as not planned: `SESSION_SECRET` signs no staff session since Better Auth.
+
+**Waits on the owner:** the Node version of a production build, Preview's variables (#158), Vercel's
+production branch and the rule that blocks `master` (#240), `npm run secrets:check` with the age key
+(#69).
+
+## Review
+
+**#227.** The proof is the pull request's own run: all six required checks run from the changed
+files. `ledger-issues.yml` runs on its own when this merges, because a push that changes that file
+triggers it, so nobody has to start it by hand; read that run after the merge. Not done here: the
+comment about Node in `ci.yml` is out of date too, and changes with #156.
+
+---
+
+# Adoption application review: the family under #371 (2026-12-23)
+
+**Branch:** `fix/371-application-review` · four batches, one PR each. Applicant records and the audit
+log are sensitive: every edit by a T3 model or better.
+
+**Status: plan approved by the owner 2026-12-23. Batch A is PR #474. Batch B is built by the planning
+thread in its own worktree. #463 is merged, so C waits only for A, and D only for B.**
+
+## What was observed on main `d4d42e6e`
+
+Probe tests and raw SQL, run once and kept out of the tree. "PG" ran on a throwaway Postgres 14 with
+hand-written tables, replaying the repository's statements; the repository's own code has not run
+against Postgres here.
+
+| Issue | Verdict | Evidence |
+| --- | --- | --- |
+| #355, #443 | Real, one fault. #355's index half was fixed by #395 | Mirror and row differ: the entry says `before: SUBMITTED` for a row that was Under Review, and the older applicant name (`applicationRepository.ts`, `currentApp`) |
+| #398 | Real | Scheduling wrote APPROVED and marked the animal adopted |
+| #359 | Real, with a second route | A failed column write answered success and sent the invitation. A time like "2pm" does the same |
+| #389 | Real (PG); its "raw database error" is outdated since #400 | `40P01`, also for an animal already Adopted. Locking the animal first: one approved, one refused |
+| #364 | Real (PG) | A colleague's notes were overwritten; a note saved from a stale board undid an approval |
+| #368 | Real (PG) | jsonb refuses NUL (`22P05`) and half an emoji (`22P02`) |
+| #357 | Real | A visit in 2999 was accepted, and the tracker lights the step without a date |
+| #358 | Real | No refresh after a refused save or delete. A failed delete also says "Application not found" |
+| #363, #388, #367, #301 | Real | Page 2 returns to page 1; no warning for a status or message; 250 entries and escaped text; both dictionaries hold the old id |
+| #399 | Real on main, closed by #463 | #463 removes the menu and deletes the entry |
+| #58 | No fix needed, one manual look | The page lights step 4 from a visit. Production serves `b3ead162`, which has the control |
+
+## Batch A: the save transaction. Now, in this worktree
+
+Closes #355, #398, #359 and #389; Part of #443 and #364. Work tier T3.
+Files: `src/lib/server/applicationRepository.ts`, `src/actions/applications.ts`, the parameter type of
+`sendInterviewInvitationEmail` in `src/lib/email.ts`, tests, one new decision.
+
+- [x] Tests first, each seen failing. In the double, #398 switches the row when `$transaction` starts, and
+      #359 asserts the three columns are in the guarded write and `update` is never called
+- [x] One private core; `atomicUpdateApplicationStatus` stays its wrapper with the same answer, and
+      `scheduleApplicationMeeting` answers with `status` and `petId` too
+- [x] Order: read, work out and validate the status, lock the animal (`FOR NO KEY UPDATE`) if this
+      approves, write where id, status and notes are as read, then the animal and the siblings
+- [x] Scheduling moves only a stored Submitted, and writes the note and the interview columns together
+- [x] Audit entries, duplicates check, recipient and mirror all use the transaction's row. Both reads
+      before the transaction go when there is a database
+- [x] A date or time that does not parse is refused before anything is written
+- [x] A successful answer always carries `application` (a union type), and a test saves with `emailOwed`
+- [x] The unconfirmed-meeting text drops "may still show an earlier meeting", which can no longer happen
+- [x] Postgres tests: two approvals blocked on a held animal, and a schedule blocked on a held notes
+      edit. A fresh Available animal, the exact refusal text, `countBlockedWrites`, holder timeout 20 s and
+      released in `finally`, test timeout 30 s
+
+Existing tests that change: the exact `where` in `staleMirrorDoesNotRefuseADecision` and
+`rbacAuthorization`; `anUnconfirmedSaveSaysWhatWasSkipped`; the mocked refusal in
+`applicationInterviewScheduling`; nine cases whose `Once` mocks feed the removed read, in
+`aSaveThatChangesNothingSendsNoEmail`, `reviewNotesStayWithTheReviewers` and
+`anApprovalEmailsTheApplicantsItCloses`.
+Out of scope: the dialog, and #443's last point (comments and a `warning` nothing sends), in batch C.
+
+## Batch B: small separate files. Own worktree, beside A
+
+Closes #368 and #301; Refs #58. Tier T2, edit minimum T3 for the audit log.
+Files: `src/lib/domain/auditLog.ts`, a small shared module, the import in
+`src/lib/validations/application.ts`, two strings in `translations.ts`, `e2e/pages/TrackingPage.ts`, one
+new e2e spec.
+
+- [ ] `auditLogCreateData` drops NUL and half surrogates from every string in the details, with a Postgres test
+- [ ] Both placeholders show `HFS-APP-202609-K7QM`; the e2e page finds the field by its label
+- [ ] The e2e spec records a visit in the dialog and sees step 4 on the tracking page
+- Out of scope: the rest of the dictionaries, and any other audit field
+
+## Batch C: the review dialog. After A and #463 are on main
+
+Closes #364, #358, #388, #357 and #443. Tier T3.
+Files: the dialog, `useApplicationTableController.ts`, `validations/application.ts`, the action, the
+repository, their tests.
+
+- [ ] Save and schedule send the status and notes the reviewer saw, frozen at their first entry on
+      status, notes or message. Until then they follow the list. They move on only after a refusal has
+      shown the newer values, a success or a reopening
+- [ ] The transaction refuses a stored value that is neither what was seen nor what this write, worked
+      out from what was seen, would store. So a retry after a lost answer works
+- [ ] A refusal keeps the typed text and shows the stored notes and status
+- [ ] A refusal the database answered refreshes the list. An unconfirmed failure does not: that read can
+      fall back to the bundled sample applications. A failed delete no longer says "not found"
+- [ ] If the row is gone, the message goes to the board, from scheduling too
+- [ ] The Schedule tab's warning covers status and message, and amends its decision
+- [ ] A visit later than now in Malaysia is refused in the form and the action, and the form's default is
+      never in the future. The Postgres suite records a visit in 2999 and changes with this
+- [ ] The `warning` nothing sends goes, with its comments
+- [ ] An approval is refused while another application for the animal is approved (owner, 2026-12-24):
+      `tasks/open/a-second-application-can-be-approved-for-an-adopted-animal.md`
+- [ ] The small points in `tasks/open/small-points-left-by-the-save-transaction.md`, and the date helper in
+      `tasks/open/the-interview-date-helper-reads-some-times-it-should-refuse.md`
+
+Tests first: a list refresh by recording a visit while notes are typed; a retry after a lost answer; a
+row deleted during a schedule. Out of scope: #335.
+
+## Batch D: the two tables. After B and #463, and not beside #420
+
+Closes #363 and #367. Tier T2, edit minimum T3 for the audit reader.
+Files: `ApplicationDataTable.tsx`; `AuditLogViewer.tsx`, `useAuditLogController.ts`,
+`src/actions/audit.ts`, the read side of `auditLog.ts`.
+
+- [ ] A change on page 2 stays there; search and filter go to page 1; the page is clamped when rows go.
+      #463's test "gives the focus to the board when a save takes the row off the shown page" relies on
+      the jump, so it takes the row away with a filter instead
+- [ ] The viewer can ask for one application's entries whatever their age, and shows notes and the
+      message as typed. No index on `targetId`: that is a schema change
+- Out of scope: other viewers and the CSV
+
+## Collisions
+
+- **#463** (merged as `4f08a018`; open when this was planned): the dialog, table, hook, audit viewer and hook, `email.ts`
+  (another function), the #364 entry, `tasks/todo.md`. C and D follow it; A meets it only in the ledger.
+- **#354:** `translations.ts`, other lines; `tasks/todo.md`. **#420** (no PR yet): `ApplicationDataTable.tsx`.
+- **Better Auth step 4:** none found.
+- **#335** (two admins, one animal): the same rule can serve both, that a write carries what the screen
+  showed and is refused when that moved. The code cannot be shared: an application has two values to
+  compare, an animal a whole form. Only #364 is built here.
+
+## What enforces each rule in production
+
+| Rule | Today | After |
+| --- | --- | --- |
+| One approval per animal at a time | Row locks in an order that deadlocks | The animal's row lock, in the transaction |
+| Notes not overwritten | Nothing | The guarded write (A), then the comparison with what was seen (C), in the transaction |
+| Meeting note and date agree | Two separate writes | One statement |
+| Scheduling never approves | A read before the transaction | The transaction |
+| No future visit | Nothing | The action; the form only helps. No constraint |
+| Audit text can be stored | jsonb refuses it and the entry is lost | The write function cleans it; jsonb still refuses |
+| Audit entry for every decision | Best effort, after the commit | Unchanged |
+| Confirm before approving | Nothing | Only the browser (#463's dialog) |
+
+## The owner's answers, 2026-12-23
+
+"Yes to all your recommendations, start the save transaction PR."
+
+1. The plan is approved. A starts first; B may run beside it.
+2. C and D wait for #463 to be merged, which also settles #399.
+3. #364: a save is refused when a colleague changed the status or the notes meanwhile. The typed text
+   stays and the newer version is shown. Scheduling is refused too when the status changed.
+4. #357: a future home visit is refused.
+5. #388: scheduling warns about an unsaved status or message, and does not block.
+6. #368: audit entries drop the two characters Postgres cannot store.
+7. #301: the example becomes `HFS-APP-202609-K7QM` in both languages.
+8. The full schema may be loaded into a throwaway Postgres container on this machine, for tests only.
+9. The work goes on in a fresh thread, in the same worktree.
+
+## Review
+
+- **Plan review:** one Diogenes pass, 2026-12-23. A, B and D accepted with changes, C sent back; eight
+  findings, all taken in above. One was extended here: "what this write would store" is worked out
+  from the status seen, or scheduling on a decided application would always pass.
+- **Batch A, tests first:** pushed as a commit of their own (`b9fa19c2`), so CI ran them on the unfixed
+  code. On Postgres the two approvals ended in `40P01`, and the meet and greet was accepted over a
+  colleague's note. 16 more failed without a database.
+- **Not possible here:** loading the schema into this session's own Postgres container was refused by a
+  permission check. It was not worked around: the container was removed and CI ran the Postgres tests.
+- **Left out of A on purpose:** the date helper reads `2026-02-31` and `2:00 pm` as other values. New open
+  entry. The page cannot send either.
+- **Code review, pass 1** (high, `f1cc0089`): five Low in scope, none higher, so it stopped. Three were in
+  documents and are fixed. Two are code comments and are in
+  `tasks/open/small-points-left-by-the-save-transaction.md` for batch C. Two older faults it met are in
+  open entries.
+- **Not done:** anything on the live site, and a Diogenes completion review, which was not authorized.
+
+# Remove the Google Form settings: #265, and what the volunteers family waits on (2026-12-23)
+
+**Branch:** `chore/remove-volunteer-google-form-265` · plan approved 2026-12-24, nothing built · lane GRAVE, because two
+production columns are dropped · kill conditions: `tasks/open/CLAIM-remove-volunteer-google-form-columns.md`
+
+**Verdict:** #265 is real and is the only volunteer issue an agent can build. It cannot start until PR #473
+(the in-site form, #264) is merged and live. Nothing useful can go before that: ten files here are also
+changed by #473, and `/get-involved` on `main` still reads the link.
+
+## Who reads the two fields
+
+Searched the whole repository, not only `src` and `prisma/schema.prisma`, on `main` at `1da17bef` and on a
+trial merge of #473 (`51e2f2ac`) into it.
+
+| Reader | `main` | with #473 |
+|---|---|---|
+| `prisma/schema.prisma`, two columns | yes | yes, comment reworded |
+| `src/lib/volunteerFormUrl.ts`, defaults and link checks | yes | yes |
+| `src/lib/server/settingsRepository.ts`, defaults, read, both halves of the save | yes | yes |
+| `src/lib/validations/settings.ts`, two fields and re-exports | yes | yes |
+| `src/lib/client/settingsStore.ts`, browser defaults (**not in #138's table**) | yes | yes |
+| `src/actions/settings.ts`, `getVolunteerFormLinks` and two comments that lean on its text | yes | yes |
+| `src/app/admin/layout.tsx`, fetches the responses link | yes | yes |
+| `src/components/layout/AdminShell.tsx`, sidebar shortcut | yes | yes |
+| `src/app/admin/settings/ShelterSettingsForm.tsx`, section 4 | yes | yes, without the warning |
+| `src/app/get-involved/page.tsx`, `GetInvolvedView.tsx` | yes | **gone** |
+| `src/lib/domain/metrics.ts` | a comment only, never a metric | **gone** |
+| Tests: `AdminLayout`, `AdminLayoutOutage`, `AdminLayoutSessionCheck`, `AdminSettingsPage`, `volunteerForm`, `emptyReadersAreAnswers`, `settingsAndContent.postgres` | yes | yes |
+| Test: `publicInfoPages` | yes | **gone** |
+| `prisma/sql/2026-09-02-add-volunteer-form-urls.sql`, the record of adding them | yes | yes |
+
+Nothing in the seed (`prisma/seed.ts` leaves both to the column defaults), `src/data`, `scripts`, `e2e` or
+`docs`. There is no settings export. `sponsorshipLedger.ts` reads the same table but names its one column.
+Only the audit log also holds the values: each Settings save records the whole form, before and after.
+
+**Two facts the brief did not have:**
+
+- **The Settings page does not show what is stored.** `HYDRATED_SETTING_KEYS` leaves both links out, so the
+  form shows this browser's copy or the placeholder, and any save writes that over the stored link. So
+  looking at Settings proves nothing, and a real link may have been overwritten already. The audit log
+  would normally show it, so the owner's query reads both. An empty answer is strong, not proof: an audit
+  entry can be lost, so the coordinator is asked as well.
+- **Dropping the columns under an old build fails quietly.** The settings read names every column, fails,
+  and in production is answered from the built-in defaults with no log line. Donation QR codes go blank on
+  the public site and a Settings save fails. Production has met this before with other columns
+  (`20260922_settings_and_defaults/migration.sql`).
+
+## Order, and what is live at each step
+
+One pull request, two production steps, as `20261105_drop_receipt_tax_columns` was. No expand step is
+needed: both columns are NOT NULL with a default, so a save that leaves them out works.
+
+| # | Step | Who | Live afterwards |
+|---|---|---|---|
+| 0 | Run the query below on production, look at which database Vercel gives previews, and ask the coordinator whether a Google Form was ever used | owner | unchanged |
+| 1 | #473 merges and is seen live | owner, its thread | in-site form; old links only in the admin area |
+| 2 | Merge `main` here, build, review. Repeat the query, because this removes the only screen that edits a link. Merge | agent, then owner | code without the links, columns still there. Old and new builds both work |
+| 3 | Early hint that the drop is near: GitHub's deployment list and `git merge-base --is-ancestor` with the squash commit | agent | unchanged |
+| 4 | Try `migration.sql` on a throwaway Neon branch | owner | unchanged |
+| 5 | **In the same sitting as the drop:** in Vercel, the deployment marked Current, and the one the Instant Rollback dialog offers, both contain this change, and no rollback is active. Read the commit in that dialog, then **close it without confirming**. The agent tests both commits. Then snapshot, look at the donation code (below), run `migration.sql` on production, and look again | owner, agent | columns gone |
+| 6 | `npm run db:check-drift` from an up-to-date `main`: the Target line names production and nothing names `shelter_settings`. Close #265 by hand | owner | done |
+
+**Why step 5 and not GitHub's list.** After a rollback, new merges still build but do not go live, so a new
+successful deployment in that list may never have served anybody. Only Vercel shows what is live. Instant
+Rollback on this plan goes back one deployment, so once both have the change, it offers no build that reads
+the columns. Leave one working day after step 2 as well: an unused column does no harm.
+
+**After the drop, never redeploy or promote a build from before this change** (an old deployment, an old
+preview) unless `rollback.sql` has run first. Do not drop the columns on a separate previews' branch: the
+new code works with them, and previews of older pull requests still need them.
+
+**Looking at the donation code:** reload `/pets`, press the Sponsor button at the top of the page, not one on an
+animal, and compare the code. Submit nothing. After the drop, reload before looking again: a page already open
+keeps the old code. The words "Sample image" where there was a real code mean that the drop broke it. If no
+payment code is stored, this proves nothing: say so and rely on step 6.
+
+**If the donation code disappears after the drop,** or an old build went live: 1. Undo the Vercel rollback, or
+promote the newer build; that is enough, and needs no SQL. 2. If that cannot be done, run `rollback.sql`.
+3. Pages under `/pets/<animal>` stay blank until a redeploy of current `main` or a Settings save; the
+others recover in about five minutes. **Before anybody saves Settings, reload the page and see the real
+payment codes in it.** A tab opened during the fault holds blank or old codes, and saving it afterwards
+writes them over the real ones (#433).
+
+**Known side effects.** From step 2 to step 6 `db:check-drift` on `main` lists the two DROP COLUMNs as
+destructive, so `db:push` refuses, and a migration whose header says "anything else: stop" would stop. The
+pull request adds a `tasks/open/` entry that names the two lines, deleted when they are gone. After step 5 a
+branch from before step 2 sees them as columns to add, and there `db:push` would add them: update the main
+checkout and every open branch that edits `prisma/schema.prisma` first. A staff tab left open over the deploy
+in step 2 may fail to save without saying so: reload Settings after it.
+
+"Merged" is not "live" today: `main` is at `1da17bef`, and the newest successful production
+deployment GitHub lists is `a8cd1deb`, four commits behind, because Vercel is rate limited (2026-12-23).
+
+Nobody has recorded which database previews use
+(`tasks/open/which-database-vercel-previews-use-is-unverified.md`). If it is production's, previews of pull
+requests without this change show blank payment codes after the drop.
+
+## The build, tests first
+
+- [ ] Failing first: the sidebar has no responses shortcut and the admin layout calls no settings action; the
+      Settings page has no link fields; a save that still carries both fields, as a browser's old saved copy
+      does, succeeds and passes neither to Prisma.
+- [ ] Remove the readers above. Delete `volunteerFormUrl.ts` and `tests/unit/volunteerForm.test.ts` (every
+      case tests something that goes). Move the reasoning in `getVolunteerFormLinks`, why a server action
+      must not return the whole settings object, to `loadShelterSettings`, which two comments point to.
+- [ ] Take section 4 out of the Settings form and renumber what follows it.
+- [ ] `prisma/migrations/manual/<date>_drop_volunteer_form_links/`: `migration.sql`,
+      `rollback.sql`, `rehearse.mjs`. The header says "Run AFTER the pull request is live", the reverse of the
+      runbook's usual order, and holds step 5's check, the query and the statement that clears a link.
+      Add a line to `prisma/sql/2026-09-02-…` saying not to run it again.
+- [ ] Settle point 5 of `small-points-left-by-the-volunteer-form-review.md` as far as it concerns #265.
+- [ ] The pull request says `Part of #265`, `Part of #138`, `Part of #374`, and opens with the production
+      steps and who does them.
+
+**Proof.** Unit, component and integration tests; `typecheck` after `db:generate` finds a missed reader.
+`settingsAndContent.postgres.test.ts` runs the real client on a real Postgres without the columns, in CI.
+Locally the same file runs against pglite-socket on `::1`, on a port of my own, once with the columns and
+once after `migration.sql`, each with and without a stored row (K2, K3). `rehearse.mjs` compares the result with Prisma's own DDL. Wide search
+again at the end. No browser proof beyond the component tests: a section and a menu entry disappear.
+
+**Done:** the wide search finds only history (`tasks/`, the 2026-09-02 file, the new folder), the columns are
+gone from production, and the drift check names nothing in `shelter_settings`.
+
+**Not in scope:** the Settings page saving over real values after a failed load (#433); how settings reads
+answer an outage; anything in #331, #452, #454, #468.
+
+**Review ceiling:** one Diogenes completion review and code-review passes at `high`. In-scope correctness
+bugs are fixed; the rest goes to `tasks/open/`. After two rounds in which in-scope findings do not fall: stop
+and ask.
+
+**Tier:** T2 by `work-tier.mjs`, T3 minimum for the edit because it is a migration. This session runs on Opus
+5.6, a strong reasoning model, and makes the edit itself.
+
+## Draft SQL
+
+Run on 2026-12-23 in memory (pglite, PostgreSQL 17.5) against the real 2026-09-02 file on a cut-down
+`shelter_settings`: 16 checks passed. They cover the state between the two steps, a second run, a refusal
+for each real link, rollback to the exact column definitions, and re-applying. **Not yet run** on the full
+schema or through Prisma, so it is a draft.
+
+**The owner's query (steps 0 and 2). Reads only.** Expect one line, "stored now", with `real_link` false. Any
+"audit log" line is a real link that somebody once saved, and counts as much as a stored one (K7).
+
+```sql
+WITH links AS (
+  SELECT 'stored now' AS source, s."updatedAt" AS at,
+         s."volunteerFormUrl" AS form_link, s."volunteerFormResponsesUrl" AS responses_link
+    FROM "public"."shelter_settings" s
+  UNION ALL
+  SELECT 'audit log, ' || side, a."createdAt",
+         a."metadata" -> side ->> 'volunteerFormUrl', a."metadata" -> side ->> 'volunteerFormResponsesUrl'
+    FROM "public"."audit_logs" a CROSS JOIN (VALUES ('before'), ('after')) v(side)
+   WHERE a."action" = 'SETTINGS_UPDATED'
+), judged AS (
+  SELECT *,
+         btrim(COALESCE(form_link, '')) NOT IN ('', 'https://docs.google.com/forms/d/e/REPLACE_WITH_YOUR_FORM_ID/viewform')
+      OR btrim(COALESCE(responses_link, '')) NOT IN ('', 'https://docs.google.com/spreadsheets/d/REPLACE_WITH_YOUR_SHEET_ID/edit')
+         AS real_link
+    FROM links
+)
+SELECT * FROM judged WHERE real_link OR source = 'stored now' ORDER BY at DESC;
+```
+
+If a real link turns up, tell the agent "yes", never the link: this file and the issues are public. Then
+step 2 waits. The owner opens the form and the sheet, closes the form to new answers, sees to anybody who
+applied there, and decides how long the sheet is kept: `/privacy` will say about a month. A stored link is
+then cleared on purpose, because the migration refuses it. This resets both links and leaves no audit entry,
+so save a real one somewhere private first:
+`UPDATE "public"."shelter_settings" SET "volunteerFormUrl" = DEFAULT, "volunteerFormResponsesUrl" = DEFAULT;`
+
+**`migration.sql`.** One statement, so it cannot be half applied. It refuses while either column holds
+anything but blank or the shipped placeholder.
+
+```sql
+DO $$
+DECLARE
+  col text;
+  placeholder text;
+  real_links bigint;
+BEGIN
+  PERFORM set_config('lock_timeout', '5s', true);
+  PERFORM pg_advisory_xact_lock(4210771001);
+  -- Lock before looking: a link saved between the check and the drop would be lost.
+  LOCK TABLE "public"."shelter_settings" IN ACCESS EXCLUSIVE MODE;
+
+  FOR col, placeholder IN
+    VALUES ('volunteerFormUrl', 'https://docs.google.com/forms/d/e/REPLACE_WITH_YOUR_FORM_ID/viewform'),
+           ('volunteerFormResponsesUrl', 'https://docs.google.com/spreadsheets/d/REPLACE_WITH_YOUR_SHEET_ID/edit')
+  LOOP
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'shelter_settings' AND column_name = col) THEN
+      EXECUTE format('SELECT count(*) FROM "public"."shelter_settings" WHERE btrim(%I) NOT IN ('''', %L)', col, placeholder)
+        INTO real_links;
+      IF real_links > 0 THEN
+        RAISE EXCEPTION 'shelter_settings.% holds a real link. Nothing was dropped. See the header.', col;
+      END IF;
+    END IF;
+  END LOOP;
+
+  ALTER TABLE "public"."shelter_settings"
+    DROP COLUMN IF EXISTS "volunteerFormUrl",
+    DROP COLUMN IF EXISTS "volunteerFormResponsesUrl";
+END $$;
+```
+
+**`rollback.sql`.** Brings the columns back with the placeholder. Because the migration refuses a real link,
+nothing but a placeholder or a blank can have been lost, and old builds treat those two alike. It cannot
+bring back a link that the owner cleared to let the migration run.
+
+```sql
+DO $$ BEGIN
+  PERFORM set_config('lock_timeout', '5s', true);
+  PERFORM pg_advisory_xact_lock(4210771001);
+  ALTER TABLE "public"."shelter_settings"
+    ADD COLUMN IF NOT EXISTS "volunteerFormUrl" TEXT NOT NULL
+      DEFAULT 'https://docs.google.com/forms/d/e/REPLACE_WITH_YOUR_FORM_ID/viewform',
+    ADD COLUMN IF NOT EXISTS "volunteerFormResponsesUrl" TEXT NOT NULL
+      DEFAULT 'https://docs.google.com/spreadsheets/d/REPLACE_WITH_YOUR_SHEET_ID/edit';
+END $$;
+```
+
+## Neighbours
+
+| Who | Where we meet | Who goes first |
+|---|---|---|
+| #473, volunteer form | ten files | #473, always |
+| `fix/admin-console-family-189` (#433), nothing committed yet | the Settings form, its load and save | them: it guards payment codes. I delete one section afterwards |
+| #490, fields and labels | Settings form section 4, `admin/layout.tsx`, `AdminShell.tsx` | merged on 2026-12-24 |
+| #496, database errors | `settings.ts`, `settingsRepository.ts`, other lines | either |
+| #493, bulletins | `schema.prisma` and `settingsAndContent.postgres.test.ts`, other lines | either |
+| #491, outage | `persistenceMode.ts`, not the settings reads | no overlap in files |
+| #469, #472, CI | neither adds a drift check job | no overlap |
+
+## What waits on a person
+
+| Item | Who | The exact step |
+|---|---|---|
+| #264, PR #473 | owner | In Vercel's Production settings: `RESEND_API_KEY` is set, `SHELTER_NOTIFICATION_EMAIL` is the address that owns the Resend account, `NEXT_PUBLIC_APP_URL` is the site's address, `EMAIL_FROM` does not exist |
+| #264, PR #473 | owner | One morning before 3pm, in Vercel Observability: the volunteer clean-up route shows one call and no error |
+| #264, PR #473 | owner | Read the Malay of the consent, under-18 and privacy sentences |
+| #264, PR #473 | owner | Tell whoever answers the shelter's WhatsApp that the form is opening, then say "merge" |
+| #454, the same day | owner | Send one application, open the link in the email, read it in the list, delete it. Copy the new `faq-014` answer into the FAQ editor in both languages |
+| #454 | owner or coordinator | Say whether orientation is still the first Saturday, whether a four-hour shift a month is still asked, whether a month of keeping is enough, and whether `/privacy` needs Malay |
+| #452 | coordinator | Send last week's rota in any form, and answer: Mondays or before 10am? how many people per shift, cats and dogs apart? orientation first? |
+| #331 | coordinator | Name the schedule to back up, one person who owns the backup, and how often it is refreshed. The sheet stays private |
+| #468 | owner | Send a message to `info@hopeforstrays.org` and see whether it arrives. If not, choose an address that somebody reads |
+| #265 | owner | Now: step 0's query, and in Vercel's settings the host of `DATABASE_URL` for Preview. Later: steps 4 to 6 |
+| #265 | coordinator | Say whether a Google Form for volunteers was ever used, and by whom it is owned |
+
+**A suggestion, not planned:** once the coordinator has named the schedule, an agent could write #331's
+recovery steps and a dry run with made-up entries. #468 becomes a small code change once there is an address.
+
+## Questions for the owner, answered on 2026-12-24
+
+The owner agreed with every recommendation below. That approves the build once #473 is live, in a fresh thread.
+It does not approve the merge of the code, or anything run on production: each is asked for when it is due.
+
+1. **When may the build start?** Recommended: after #473 is merged and seen live, as #265 says. Going earlier
+   means rebuilding on ten files that #473 changes, for no gain.
+2. **One pull request or two?** Recommended: one, holding the code and the reviewed SQL, with the drop run by
+   hand later. Section 3 of the release runbook asks for separate pull requests, so that an old build can
+   still run. Step 5 gives the same protection, #251 was done this way, and a second one would hold only SQL.
+   **How long between?** At least one working day, and until step 5's check passes.
+3. **Who runs the drop, and with a snapshot?** Recommended: you, in Neon's SQL editor, with a snapshot. The
+   free plan keeps one manual snapshot, so check first that the Better Auth work no longer needs the last one.
+   Skipping it risks little here, because the migration refuses to delete a real link.
+4. **Keep the old links anywhere?** Recommended: no. The audit log normally has any link saved through
+   Settings. If the query shows a real one, keep it in the shelter's own password manager or notes, never
+   in this repository.
+
+## Decision review
+
+Two independent reviews on 2026-12-23, by agents that had not seen the reasoning behind the plan.
+
+- **Diogenes: revise, narrowly.** The reader lists, the missing expand step, the SQL, the rollback claim, one
+  pull request and deleting the old tests all held. Accepted: GitHub's list cannot show what is live and the
+  check has to sit next to the drop (step 5); a safe recovery order; a header that says when to run the file;
+  leaving a previews' branch alone; an audit line counts as a real link (K7).
+- **Heraclitus: safe with conditions.** Raised the first two as well. Accepted: redeploying or promoting an old
+  build; comparing the donation code before and after; the query uses the migration's own test and is
+  repeated; what the known drift does to others.
+- **Not taken:** Diogenes would keep the other volunteer issues out of this stream. The owner asked for that
+  list.
+- **Diogenes on the corrected steps: accept with reservations.** Its five findings are resolved. Two faults in the
+  correction itself are fixed above: how to look at the donation code, and closing the rollback dialog. It asked
+  for no further review.
+
+# Test suite family, #192: plan for #344, #145, #148, #152 and #142 (2026-12-23)
+
+**Status: the owner approved every recommendation below on 2026-12-23.** Branch
+`test/test-suite-family-192` carries the first pull request. Line numbers at `a8cd1deb`.
+
+- [x] PR 1: #344, #460 and #453, each new test seen failing against its fault
+- [ ] PR 2: #142 and #462
+- [ ] PR 3: #148 and #152
+- [ ] #247: prove the setting, correct the title, start new runs (#145)
+
+## Verdicts, checked against `a8cd1deb`
+
+- **#344 real.** FAST, T2. `tests/components/useAdminAuth.test.tsx:106` is the only storage spy in
+  `tests/` that is not placed on the owner of the method. The product code is right:
+  `forgetCachedUser` (`src/lib/client/adminAuth.ts:36`) catches the throw. Measured on
+  jsdom's storage: `removeItem` replaced on the object stores an item of that name and does not
+  throw; replaced on the prototype it throws. The test passes in both storage modes (7 of 7).
+- **#145 real, and #247 is the right two lines.** It has not merged because its checks never ran.
+  It comes from a first-time contributor's fork. Both runs hold zero jobs and were closed as
+  failures 30 days to the minute after they were created, which fits runs that waited for a
+  maintainer's approval and expired. It would also fail the commit-message check today: the title
+  needs a capital after the prefix, and is 69 characters. The red Vercel status is not a required
+  check. No comment or review asks for anything. The last 8 runs on main had no flaky test (38 or 39
+  passed, 0 flaky), so turning it on should not block anyone at once.
+- **#148 real, all four calls still there.** ROUTINE, T2. `RehabNeedsSection.tsx:236`,
+  `AuditLogViewer.tsx:219` and `:221`, `src/lib/validations/bulletin.ts:43`. None has been given a
+  locale. The other display calls in `src/` already name one, mostly `en-MY`, with `ms-MY` for
+  Malay. Measured: a browser set to German shows the public wishlist price RM 2,400 as `RM 2.400`.
+  A US browser shows audit dates as `12/23/2026`, where a Malaysian one shows `23/12/2026`.
+- **#152 can be settled as written; the brief doubted it.** Its condition has a second arm: five more
+  `npm test` runs beside `npm run build` that pass. Two things have changed since: the build skips
+  `prisma generate` when the client is current, and Vitest went from 4 to 5 (`26f2ecda`).
+- **#142 real, and its blocker is half gone.** GRAVE by the triage rule, because it runs `db push`,
+  though only against a container it creates. T3. Docker is running now (engine 29.8.1, four
+  containers up). Port 5432 is `m2s-postgres`, another project's Postgres 14, so today's
+  `npm run test:db` and `db:push:local` both point at it. The environment scrub the issue asks for is
+  done: #327 did it and deleted the entry the issue names. `Bash(npx prisma db push*)` is still
+  denied to agents in `.claude/settings.json`.
+- **Loose ends from #455:** one entry holding five items (#460), not five entries. Beside it are
+  #459, #461 and #462, and two older test entries, #453 and #446. #446 is grouped under the
+  notification emails; the other five are in no group (the plan first said six). #467 has merged, so its entry may be edited again.
+
+## Pull requests, in order
+
+1. **Tests that could not fail (#344, with #460 and #453 if the owner agrees).** `tests/` only.
+   - #344: spy on whichever object owns `removeItem`, and assert that the spy was called, so a spy
+     that never installed fails the test.
+   - #460: the five items as listed in the entry. #453: render the logged calls with `inspect`.
+   - Proof: with the `try/catch` in `forgetCachedUser` removed, the old #344 test passes on jsdom's
+     storage and the new one fails, in both storage modes; restored, it passes in both. Each other
+     test is seen failing against the defect its entry names, then passing.
+   - Ceiling: no change under `src/`, no new helper unless a third test needs the spy.
+2. **One command for the database tier (#142, #462).**
+   - `docker-compose.test.yml`: `postgres:17`, data in `tmpfs` (the image otherwise makes a volume),
+     published on `127.0.0.1` at a free port that Docker picks, so two worktrees can run at once.
+   - `npm run test:db:docker` runs `scripts/test-db-docker.mjs`: start and wait, `prisma db push`,
+     seed, the `integration-db` project, remove. It builds `DATABASE_URL` itself from the published
+     port, passes it to each step, reads no dotenv file, blanks the `ALLOW_REMOTE_*` switches, removes
+     the container on failure and on Ctrl+C, and exits with the tests' code.
+   - Text made false by it: the runbook, the error text in `tests/integration/db/support/database.ts`,
+     the test-harness skill and its mirror, and "Docker cannot start" in the two agent files of each
+     runtime and `triage-rules.md`.
+   - Proof: a unit test of the URL and of the clean-up when a step fails, with the commands faked; the
+     container started, reached and removed for real; then one full run (question 4).
+   - Ceiling: no CI change, no change to the development database, no Playwright database.
+3. **Locale and the sponsor file (#148, #152), as the answers allow.**
+   - #148: `"en-MY"` at the four calls, and a guard test that refuses a `toLocale*String()` with no
+     locale under `src/`. The guard is what proves it: here and on CI the two number calls render the
+     same with or without the locale, so an output test alone could not fail.
+   - #152: five `npm test` runs, one after another, each beside a build, output kept whole. All five
+     pass: delete the entry and write a decision. Any failure: the error goes in the entry, which
+     stays open.
+   - Ceiling: four calls and one guard. No time zone change, and no shared formatter.
+
+#145 needs no pull request of ours. `.github/issue-groups.json` gains the five entries in the first
+pull request if the owner agrees; `--apply` is run after the merge.
+
+**Review ceiling, each pull request:** one pass in a fresh context, `medium` only at 3 or fewer code
+files and 100 or fewer lines, otherwise `high`. In-scope Critical, High and Medium are fixed; the
+rest goes to `tasks/open/`. If in-scope findings are not falling after two rounds, stop and ask.
+
+## Questions for the owner
+
+1. **#148: which path?** Recommended: name `en-MY` at the four calls. What people see: nothing changes
+   for a browser set to Malaysian English. Any other browser gets `RM 2,400`, `23/12/2026` and
+   `9:05:09 am`. The Malay site needs no `ms-MY` here: the public one is a number, and both write it
+   the same way. The alternatives: pin the harness, which leaves the price fault, or accept and record.
+2. **#145: finish #247 as it stands?** Recommended. I would correct the title and close and reopen
+   the pull request, which starts new runs; you then press "Approve and run" on GitHub. The author
+   keeps the credit. I would first prove the setting with a throwaway spec that passes only on
+   retry. The alternative is a copy of our own.
+3. **#152: run the five loaded runs and close it if they pass?** Recommended. It loads this
+   machine for a while, and other sessions are using it.
+4. **#142: may I run `npm run test:db:docker` here once built?** Recommended. It runs `prisma db push`
+   inside a script, which the deny rule would not catch, so I will not do it without your yes. It
+   can reach only the container it has just started. The alternative: you run that one command and
+   paste the result. I also propose that the development database's own move to Postgres 17 stays
+   out of scope, as the issue says.
+5. **The split:** three pull requests as above, with #460 and #453 joined to #344 so one review
+   covers all the small test fixes? Or #344 alone first? And may I group the ungrouped entries under #192?
+
+## Not taken, on purpose
+
+- **#459** (hook timeouts under load): the loaded runs for #152 may catch it with its error; if so
+  the text goes in that entry.
+- **#461** (the guards' own parsers): a refactor, and no guard is wrong today.
+- **#446** (unconfirmed save): one of its three items is product code, and #474 is editing one of
+  its test files.
+
+## Neighbours
+
+#469 and #471 edit none of these files. #474 edits `applications.postgres.test.ts` and #473 the
+volunteer database test, neither of which PR 2 needs to change. `feat/better-auth-sign-in` edits
+`verifiedSessionOnly.test.ts`, which #460's fifth item also changes. The language thread's three
+planned pull requests do not touch the four locale calls.
+
+## Review: PR 1
+
+- **#344 was worse than recorded.** The entry said the test works on a developer machine. It does not
+  now: component tests get jsdom's own `Storage` here too, so the shim that made it work is never
+  installed. With the `try/catch` in `forgetCachedUser` removed, the old test passed 7 of 7 here and
+  under CI's storage option. The new one fails in both, and with the shim forced on.
+  The stale shim is in `tasks/open/the-component-tests-storage-shim-no-longer-installs.md`.
+- **Proof.** Faults planted together, the old and new version of each file run side by side, every
+  file restored. The old tests passed the raw error logged by `auth.ts` and `error.tsx`, a secret quoted
+  in its own error, a volunteer's deletion refused with the wrong code, an empty file accepted, and a
+  file read twice. The new ones fail each. The guard's fixture case fails when a kind is dropped from
+  the list and when one is added with no file.
+- **`sourceTree.test.ts`** now proves the `node_modules` rule on a committed fixture that has one of its
+  own, added past `.gitignore` on purpose. One case still lists the whole repository, to keep the
+  `"."` root covered, and can fail when a build removes a folder during the walk:
+  `tasks/open/the-source-listing-test-walks-the-whole-repository.md`.
+- **No product code changed.**
+- **Verified:** typecheck, lint, docs and arch checks; the unit, integration and component tiers in one
+  run at 100% CPU, 4,060 passed, 4 failed, all timeouts in files this branch does not touch. One passed when
+  run again. The other three failed again and pass with a longer hook limit, so the cause was looked for: the
+  first sign-in of a file loads `better-auth` inside a ten-second hook. It is written into the entry of
+  #459 with a one-line fix that was tried and taken back, because #459 is not in this batch.
+- **Not verified:** the Postgres tier, which this does not touch. No `next build`: nothing it reads changed.
+- **Review, pass 1** (a fresh general-purpose agent, the code-review skill at high, read `04669dc7`): two
+  Low, nothing higher, so the review stopped. This stream said that listing the root costs time and not
+  correctness, which is wrong while a build runs; corrected, and recorded. The newly grouped issues have no
+  row in `.github/issue-fields.json`; that file counts as code, so it goes in PR 2 with the listing.
+
+---
 
 # Fields look like fields, and labels are readable (2026-12-23)
 
@@ -1034,7 +1656,8 @@ Not done, on purpose: showing a failed send on the board
 (`tasks/open/a-failed-decision-email-is-only-in-the-audit-log.md`), a time limit on sends, a confirm
 step on the table's status menu (settled since by `tasks/decisions/2026-12-23-applications-are-decided-in-the-dialog-only.md`), a rejection text of its own for this case,
 wording in the email's plain-text half (`tasks/open/a-rejection-email-in-plain-text-says-only-rejected.md`),
-and scheduling's own way to approve (`tasks/open/scheduling-can-approve-again-without-telling-anyone.md`).
+and scheduling's own way to approve (settled since by
+`tasks/decisions/2026-12-23-a-save-works-from-the-row-its-transaction-read.md`).
 
 # #295, #296, #293: decryption, refused-write logs, preference links (2026-12-23)
 
