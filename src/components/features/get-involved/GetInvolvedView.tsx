@@ -22,6 +22,7 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { IconTile } from "@/components/ui/icon-tile";
 import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 
 function WhatsAppLink({ text, label, testId }: { text: string; label: string; testId?: string }) {
@@ -31,7 +32,10 @@ function WhatsAppLink({ text, label, testId }: { text: string; label: string; te
       target="_blank"
       rel="noopener noreferrer"
       data-testid={testId}
-      className={buttonVariants({ variant: "outline", className: "gap-2 bg-work-panel" })}
+      className={cn(
+        buttonVariants({ variant: "outline" }),
+        "gap-2 bg-work-panel dark:bg-work-panel"
+      )}
     >
       <MessageCircle className="size-4 tone-success tone-ink" aria-hidden="true" />
       {label}
@@ -150,7 +154,7 @@ export function GetInvolvedView({ volunteerFormUrl }: { volunteerFormUrl: string
                   target="_blank"
                   rel="noopener noreferrer"
                   data-testid="volunteer-apply-cta"
-                  className={buttonVariants({ className: "gap-2" })}
+                  className={cn(buttonVariants(), "gap-2")}
                 >
                   <ExternalLink className="size-4" aria-hidden="true" />
                   {isMs

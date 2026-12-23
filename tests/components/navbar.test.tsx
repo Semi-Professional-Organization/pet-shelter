@@ -290,4 +290,12 @@ describe("the trimmed public navbar", () => {
       "/get-involved#corporate"
     );
   });
+
+  it("merges the desktop Donate focus outline and caps button width for wrapping", () => {
+    renderWithLanguage(<Navbar />, { language: "en" });
+    const donateLink = screen.getByRole("link", { name: translations.en.nav.donateShort });
+    expect(donateLink.className).toContain("focus-visible:outline-primary-foreground");
+    expect(donateLink.className).not.toContain("focus-visible:outline-ring");
+    expect(donateLink.className).toContain("max-w-full");
+  });
 });

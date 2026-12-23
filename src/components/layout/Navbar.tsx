@@ -213,11 +213,10 @@ export function Navbar() {
 
             <Link
               href="/donate"
-              className={buttonVariants({
-                variant: "contrast",
-                size: "xs",
-                className: "gap-1.5 px-3 focus-visible:outline-primary-foreground",
-              })}
+              className={cn(
+                buttonVariants({ variant: "contrast", size: "xs" }),
+                "gap-1.5 px-3 focus-visible:outline-primary-foreground"
+              )}
             >
               <Heart className="size-3.5" aria-hidden="true" />
               {t("nav.donateShort")}
@@ -317,9 +316,7 @@ export function Navbar() {
                     <Link
                       href="/pets"
                       onClick={() => setIsMobileOpen(false)}
-                      className={buttonVariants({
-                        className: "mt-2 w-full justify-center",
-                      })}
+                      className={cn(buttonVariants(), "mt-2 w-full justify-center")}
                     >
                       {isMs ? "Semua Haiwan" : "Browse All Animals"}
                     </Link>
