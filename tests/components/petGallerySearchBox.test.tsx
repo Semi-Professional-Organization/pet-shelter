@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { PetGallery } from "@/components/features/pets/PetGallery";
@@ -20,7 +20,9 @@ describe("the gallery's search box", () => {
     await setupUser().type(searchBox(), "husky mix");
 
     expect(searchBox()).toHaveValue("husky mix");
-    expect(window.location.search).toBe("?search=husky+mix");
+    // The address follows the box at intervals, so the last letters reach it a moment later.
+    await waitFor(() => expect(window.location.search).toBe("?search=husky+mix"));
+    expect(searchBox()).toHaveValue("husky mix");
     expect(screen.getByRole("heading", { level: 3, name: "Luna" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { level: 3, name: "Rex" })).not.toBeInTheDocument();
   });
