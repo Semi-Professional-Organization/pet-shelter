@@ -1,3 +1,17 @@
+# One home for the home page's standards, and no unread keys: #122 (2026-12-23)
+
+**Branch:** `fix/unused-copy-keys-122` · third of three pull requests for #187
+
+- [x] `tests/unit/translationKeysHaveReaders.test.ts`, seen failing with 92 unread keys.
+- [x] `HomeStandardsSection` reads its eight keys. The dictionary took the page's Malay, so the section's
+      HTML is identical before and after in both languages (compared with a throwaway test).
+- [x] The other 84 keys deleted from the type and both languages: 370 keys become 286.
+- [x] Two tests that read deleted keys now read live ones or name the label.
+
+**Not done, on purpose:** thirteen places repeat a live key word for word, and three phrases have different
+Malay in place and in the dictionary. The first group needs a look at each, the second a person's choice.
+Both are listed in `tasks/open/home-page-copy-is-duplicated-outside-the-dictionary.md`, so #122 stays open.
+
 # The raw-session guard reads JavaScript files again (2026-12-23)
 
 **Branch:** `test/raw-session-guard-lists-js` · no issue; follows the review of the pull request for #147 and #154, part of #192
