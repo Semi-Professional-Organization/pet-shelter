@@ -31,7 +31,19 @@ import {
   House,
 } from "lucide-react";
 import { recordApplicationHomeVisit, scheduleApplicationInterview } from "@/actions/applications";
-import { splitInterviewDateTime } from "@/lib/domain/applicationWorkflow";
+import { LOST_ANSWER_MESSAGE, type DecisionToSave } from "@/hooks/useApplicationTableController";
+import {
+  combineInterviewDateTime,
+  isAfterNowAtTheShelter,
+  shelterClock,
+  splitInterviewDateTime,
+} from "@/lib/domain/applicationWorkflow";
+import {
+  HOME_VISIT_NOT_YET_MESSAGE,
+  type ApplicationChangeRefusal,
+  type SeenApplication,
+  type UpdateApplicationStatusResult,
+} from "@/lib/validations/application";
 import { CANONICAL_ROLES, PERMISSIONS, ROLE_LABELS, roleHasPermission } from "@/lib/security/permissions";
 import {
   APPLICATION_STATUS_SEQUENCE,
@@ -46,10 +58,15 @@ const REVIEWER_ROLES = new Intl.ListFormat("en", { type: "disjunction" }).format
   )
 );
 
-/** Today's date on this device's calendar, as `YYYY-MM-DD`: not `toISOString`, which is the UTC day. */
-function localDayString(now = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+/** As `LOST_ANSWER_MESSAGE`, for a visit, which shows on neither the status nor the notes. */
+const LOST_VISIT_MESSAGE =
+  "The connection was lost before the server answered, so this visit may have been recorded. Open the application in another tab and check its Home Visit tab before trying again.";
+
+/** The visit on record, or today at ten, or now when that is still to come: a visit has happened (#357). */
+function homeVisitDefault(recordedAt: string | null | undefined): { date: string; time: string } {
+  const recorded = recordedAt && !isAfterNowAtTheShelter(recordedAt) ? splitInterviewDateTime(recordedAt) : null;
+  const now = shelterClock();
+  return recorded ?? { date: now.date, time: now.time < "10:00" ? now.time : "10:00" };
 }
 
 const DEFAULT_MEETING_LOCATION = "Hope for Strays Shelter, No. 18 Jalan SS 2/72, Petaling Jaya";
@@ -63,24 +80,14 @@ interface ApplicationDetailDialogProps {
   application: AdoptionApplicationRecord | null;
   /** A change to this application is still in flight, so the form waits for the row it leaves. */
   changing: boolean;
-  /** Its last decision was saved but not emailed, so the next save with the box ticked sends it. */
+  /** An approval closed it without an email, so the next save with the box ticked sends it. */
   emailOwed: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /**
-   * Resolves with the server's answer, which the dialog waits for before it reports. `notes`
-   * are the reviewers' own and never reach the applicant, and are left out when unchanged, which
-   * keeps the stored ones; `applicantMessage` is what the
-   * decision email says to them, kept only in the audit log. A `warning` comes with a decision
-   * that was saved but not emailed, `nothingToEmail` with one that had nothing to tell them.
-   */
-  onUpdateStatus: (
-    id: string,
-    status: ApplicationStatus,
-    notes: string | undefined,
-    notifyApplicant?: boolean,
-    applicantMessage?: string
-  ) => Promise<{ success: boolean; error?: string; warning?: string; nothingToEmail?: true }>;
+  /** Resolves with the server's answer, which the dialog waits for before it reports. */
+  onUpdateStatus: (id: string, decision: DecisionToSave) => Promise<UpdateApplicationStatusResult>;
+  /** The application no longer exists, so the board says so: this dialog has nothing left to show. */
+  onGone: (application: AdoptionApplicationRecord) => void;
   /**
    * REVIEW_APPLICATIONS. Without it the decision, scheduling and home visit tabs are not
    * offered: all three actions refuse a member who may only read applications.
@@ -97,16 +104,21 @@ export function ApplicationDetailDialog({
   open,
   onOpenChange,
   onUpdateStatus,
+  onGone,
   canReview,
   finalFocus,
 }: ApplicationDetailDialogProps) {
   const [activeTab, setActiveTab] = useState<"review" | "interview" | "homeVisit">("review");
-  // What the reviewer has entered, or null until they do. An untouched field shows, and saves,
-  // the application as the board's list has it now: held from when the dialog opened, a save
-  // after the server closed the application would have reopened it.
+  // What the reviewer has entered, or null until they do.
   const [enteredStatus, setEnteredStatus] = useState<ApplicationStatus | null>(null);
   const [enteredNotes, setEnteredNotes] = useState<string | null>(null);
   const [applicantMessage, setApplicantMessage] = useState("");
+  // The status and notes the reviewer began from, held from their first entry. Until then the fields
+  // follow the board's list; after it, a list that moved underneath must not be saved over unread
+  // (#364). A refusal, which shows the stored values, moves it on.
+  const [heldSeen, setHeldSeen] = useState<SeenApplication | null>(null);
+  // What a refusal said is stored now.
+  const [storedNow, setStoredNow] = useState<SeenApplication | null>(null);
   const [notifyApplicant, setNotifyApplicant] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -141,6 +153,8 @@ export function ApplicationDetailDialog({
       setClosing(false);
       setEnteredStatus(null);
       setEnteredNotes(null);
+      setHeldSeen(null);
+      setStoredNow(null);
       setApplicantMessage("");
       setNotifyApplicant(true);
       setInterviewTime("14:00");
@@ -156,10 +170,9 @@ export function ApplicationDetailDialog({
       tomorrow.setDate(tomorrow.getDate() + 1);
       setInterviewDate(tomorrow.toISOString().split("T")[0]);
 
-      // A home visit is recorded once it has happened: today, or the visit already on record.
-      const recorded = application.homeVisitAt ? splitInterviewDateTime(application.homeVisitAt) : null;
-      setHomeVisitDate(recorded?.date ?? localDayString());
-      setHomeVisitTime(recorded?.time ?? "10:00");
+      const visit = homeVisitDefault(application.homeVisitAt);
+      setHomeVisitDate(visit.date);
+      setHomeVisitTime(visit.time);
     }
   }
 
@@ -181,11 +194,20 @@ export function ApplicationDetailDialog({
     closeTimer.current = setTimeout(() => onOpenChange(false), ms);
   };
 
-  const status = enteredStatus ?? application.status;
-  const notes = enteredNotes ?? application.adminReviewNotes ?? "";
+  const listed: SeenApplication = { status: application.status, adminReviewNotes: application.adminReviewNotes ?? "" };
+  const seen = heldSeen ?? listed;
+  const status = enteredStatus ?? seen.status;
+  const notes = enteredNotes ?? seen.adminReviewNotes;
+  /** Called with every entry on the review tab; only the first one holds. */
+  const holdSeen = () => setHeldSeen((held) => held ?? listed);
   // An approval closes the animal's other open applications. One that names no animal closes none.
-  const approving = status === "APPROVED" && application.status !== "APPROVED" && !!application.petId;
-  const hasUnsavedNotes = notes !== (application.adminReviewNotes ?? "");
+  const approving = status === "APPROVED" && seen.status !== "APPROVED" && !!application.petId;
+  const hasUnsavedNotes = notes !== seen.adminReviewNotes;
+  const unsaved = [
+    status !== seen.status && "the status",
+    hasUnsavedNotes && "the review notes",
+    applicantMessage.trim() !== "" && "the message to the applicant",
+  ].filter((name) => name !== false);
 
   const trackingUrl =
     typeof window !== "undefined"
@@ -208,27 +230,37 @@ export function ApplicationDetailDialog({
     `Hi ${application.applicantName}, this is Hope for Strays regarding your adoption application for ${application.petName} (Ref: ${application.id}). You can track your status live at: ${trackingUrl}`
   )}`;
 
-  const handleSave = async () => {
+  const clearAnswer = () => {
     setErrorMessage(null);
     setSuccessMessage(null);
+    setStoredNow(null);
+  };
+
+  /** Shows a refusal, keeping everything typed. */
+  const showRefusal = ({ error, gone, stored }: Omit<Partial<ApplicationChangeRefusal>, "success">, fallback: string) => {
+    if (gone) return onGone(application);
+    setErrorMessage(error || fallback);
+    if (stored) {
+      setStoredNow(stored);
+      setHeldSeen(stored);
+    }
+  };
+
+  const handleSave = async () => {
+    clearAnswer();
     setSaving(true);
     let nothingToEmail = false;
     try {
-      const result = await onUpdateStatus(
-        application.id,
+      const result = await onUpdateStatus(application.id, {
         status,
-        // Only what the reviewer changed: the box may show notes older than the stored ones.
-        hasUnsavedNotes ? notes : undefined,
+        // Only what the reviewer changed, so notes left alone keep the stored ones.
+        notes: hasUnsavedNotes ? notes : undefined,
+        seen,
         notifyApplicant,
-        notifyApplicant ? applicantMessage : undefined
-      );
+        applicantMessage: notifyApplicant ? applicantMessage : undefined,
+      });
       if (!result.success) {
-        setErrorMessage(result.error || "Failed to update status.");
-        return;
-      }
-      if (result.warning) {
-        // Left open, with the message still in its box: saving again sends the email.
-        setErrorMessage(result.warning);
+        showRefusal(result, "Failed to update status.");
         return;
       }
       nothingToEmail = !!result.nothingToEmail;
@@ -249,8 +281,7 @@ export function ApplicationDetailDialog({
 
   const handleScheduleInterview = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMessage(null);
-    setSuccessMessage(null);
+    clearAnswer();
 
     if (!interviewDate || !interviewTime || !location.trim()) {
       setErrorMessage("Please complete all required date, time, and location fields.");
@@ -267,10 +298,11 @@ export function ApplicationDetailDialog({
         location,
         coordinatorNotes: interviewNotes,
         notifyApplicant,
+        seen: { status: seen.status },
       });
 
       if (!res.success) {
-        setErrorMessage(res.error || "Failed to schedule interview.");
+        showRefusal(res, "Failed to schedule interview.");
       } else {
         setSuccessMessage(
           notifyApplicant
@@ -281,10 +313,13 @@ export function ApplicationDetailDialog({
         // shows them from its refreshed list. A status save here would be a second write.
         setEnteredStatus(null);
         setEnteredNotes(null);
+        setApplicantMessage("");
+        setHeldSeen(null);
         closeAfter(800);
       }
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : "Error scheduling interview");
+      console.warn("Scheduling got no answer:", err);
+      setErrorMessage(LOST_ANSWER_MESSAGE);
     } finally {
       setScheduling(false);
     }
@@ -296,11 +331,16 @@ export function ApplicationDetailDialog({
    */
   const handleRecordHomeVisit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMessage(null);
-    setSuccessMessage(null);
+    clearAnswer();
 
     if (!homeVisitDate || !homeVisitTime) {
       setErrorMessage("Please enter the date and time of the home visit.");
+      return;
+    }
+
+    const visitAt = combineInterviewDateTime(homeVisitDate, homeVisitTime);
+    if (visitAt && isAfterNowAtTheShelter(visitAt)) {
+      setErrorMessage(HOME_VISIT_NOT_YET_MESSAGE);
       return;
     }
 
@@ -313,13 +353,14 @@ export function ApplicationDetailDialog({
       });
 
       if (!res.success) {
-        setErrorMessage(res.error || "Failed to record the home visit.");
+        showRefusal(res, "Failed to record the home visit.");
       } else {
         setSuccessMessage("Home visit recorded.");
         // Left open: a visit saves nothing from the other tabs, which may hold unsaved work.
       }
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : "Error recording the home visit");
+      console.warn("Recording a home visit got no answer:", err);
+      setErrorMessage(LOST_VISIT_MESSAGE);
     } finally {
       setRecordingHomeVisit(false);
     }
@@ -380,6 +421,23 @@ export function ApplicationDetailDialog({
             <XCircle className="size-4 shrink-0" aria-hidden="true" />
             <span>{errorMessage}</span>
           </div>
+        )}
+
+        {storedNow && (
+          <section
+            aria-label="What is stored now"
+            className="space-y-1.5 rounded-sm border border-border bg-muted/40 p-3 text-xs text-foreground"
+          >
+            <p>
+              <strong>Status now:</strong> {getApplicationStatusPresentation(storedNow.status).label}
+            </p>
+            <p className="whitespace-pre-wrap wrap-anywhere">
+              <strong>Review notes now:</strong> {storedNow.adminReviewNotes || "None"}
+            </p>
+            {hasUnsavedNotes && (
+              <p className="text-muted-foreground">Saving a decision replaces these notes with the ones you typed.</p>
+            )}
+          </section>
         )}
 
         {successMessage && (
@@ -526,7 +584,10 @@ export function ApplicationDetailDialog({
                       <button
                         key={option}
                         type="button"
-                        onClick={() => setEnteredStatus(option)}
+                        onClick={() => {
+                          holdSeen();
+                          setEnteredStatus(option);
+                        }}
                         aria-pressed={status === option}
                         className={`rounded-sm border px-3 py-2 text-xs font-semibold transition ${
                           status === option
@@ -550,7 +611,10 @@ export function ApplicationDetailDialog({
                   rows={3}
                   placeholder="Housing verification, reference calls, concerns for the review team..."
                   value={notes}
-                  onChange={(e) => setEnteredNotes(e.target.value)}
+                  onChange={(e) => {
+                    holdSeen();
+                    setEnteredNotes(e.target.value);
+                  }}
                 />
               </div>
 
@@ -588,7 +652,10 @@ export function ApplicationDetailDialog({
                   disabled={!notifyApplicant}
                   placeholder="Optional. Added to the status update email, with a copy in the audit log."
                   value={applicantMessage}
-                  onChange={(e) => setApplicantMessage(e.target.value)}
+                  onChange={(e) => {
+                    holdSeen();
+                    setApplicantMessage(e.target.value);
+                  }}
                 />
               </div>
 
@@ -699,10 +766,10 @@ export function ApplicationDetailDialog({
 
               {/* Scheduling adds the meeting to the stored notes and closes the dialog. Kept open, the
                   next save would write the text typed before the meeting over it (#362). */}
-              {hasUnsavedNotes && (
+              {unsaved.length > 0 && (
                 <p role="status" className="tone-soft tone-warning rounded-sm border p-3 text-xs">
-                  The review notes you typed are not saved, and scheduling will discard them. To keep them, save them
-                  on the Review &amp; Decision tab first.
+                  What you entered on the Review &amp; Decision tab is not saved, and scheduling will discard{" "}
+                  {new Intl.ListFormat("en").format(unsaved)}. To keep what you entered, save it there first.
                 </p>
               )}
 

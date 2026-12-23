@@ -2,10 +2,13 @@
 
 **Branch:** `fix/371-review-dialog` for batch C; batch D gets its own from `main`. The approved plan, its
 checklists and the owner's answers are the stream "Adoption application review: the family under #371"
-below. This stream holds only what differs from it. Read at `cabf83c3`; nothing is built yet.
+below. This stream holds only what differs from it. Read at `cabf83c3`.
 
-**C is free to start:** #474 merged as `cabf83c3`. **D waits for #487.** The rest of #420 is the pets and
-donations screens, and no open pull request restyles D's two tables.
+**C is pull request #517. D is free to start:** #487 merged as `971d5eb1`. The rest of #420 is the pets
+and donations screens, and no open pull request restyles D's two tables.
+
+**The owner's answers, 2026-12-24 ("yes to all your recommendations"):** a second approval is refused only
+while the animal is still Adopted; scheduling is refused only when the status changed; #445 is in C.
 
 ## What differs from the plan
 
@@ -42,15 +45,15 @@ helper: a copy of it turned `2026-02-31` into 3 March and `2:00 pm` into 02:00.
 
 C, as one pull request:
 
-- [ ] Repository, with the in-memory copy and the row disagreeing: stored status or notes not as seen, refused
+- [x] Repository, with the in-memory copy and the row disagreeing: stored status or notes not as seen, refused
       and nothing written; a retry after a lost answer, accepted; a second approval, refused; the same
       approval given again, accepted; a deletion audited from the row
-- [ ] Postgres, pushed red first: a colleague's note kept, and a second approval refused after the wait for
+- [x] Postgres, pushed red first: a colleague's note kept, and a second approval refused after the wait for
       the animal's lock. The visit in 2999 changes to one in the past
-- [ ] Action: a visit later than now in Malaysia refused, one a minute ago accepted, on both sides of the UTC
+- [x] Action: a visit later than now in Malaysia refused, one a minute ago accepted, on both sides of the UTC
       day; a refusal refreshes the list and an unconfirmed failure does not
-- [ ] Date helper: `2026-02-31` and `2:00 pm` refused
-- [ ] Board: the list refreshed by recording a visit while notes are typed, and the save still sends what was
+- [x] Date helper: `2026-02-31` and `2:00 pm` refused
+- [x] Board: the list refreshed by recording a visit while notes are typed, and the save still sends what was
       first seen; a refusal keeps the text and shows the newer notes; a row deleted during a schedule puts
       the message on the board; the Schedule tab warns of a status and of a message; a lost answer
 
@@ -59,6 +62,17 @@ Then D, as one pull request:
 - [ ] A change on page 2 stays there; search and filter go to page 1; the last row of the last page goes
 - [ ] One application's entries older than the newest 250; an empty answer stays empty; line breaks and
       quotes shown as typed; a member without the permission refused
+
+## Review of batch C
+
+- **Red first:** the tests alone were pushed as `0d1de8bf`. CI failed on them, four on Postgres included.
+- **Closed beyond the plan's list:** #445, #504, #505 and #506. #470 keeps its second point.
+- **Found on the way:** an existing component test held a delete and never answered it. React then keeps
+  every later change in that file unsettled, which looked like a form that stays locked after a refusal.
+- **Not done, on purpose:** merging a colleague's notes with the typed ones; a search for animals that
+  already have two approvals; clearing visits already recorded in the future; #335.
+- **Not covered:** a meeting whose answer was lost and which is scheduled again is noted twice, as before.
+  The new message says to check first.
 # Production secrets, deploys and CI: the #191 family (2026-12-23)
 
 **Branch:** `chore/ci-and-deploy-issues` for #227; the other pull requests get their own.
@@ -159,23 +173,22 @@ Closes #364, #358, #388, #357 and #443. Tier T3.
 Files: the dialog, `useApplicationTableController.ts`, `validations/application.ts`, the action, the
 repository, their tests.
 
-- [ ] Save and schedule send the status and notes the reviewer saw, frozen at their first entry on
+- [x] Save and schedule send the status and notes the reviewer saw, frozen at their first entry on
       status, notes or message. Until then they follow the list. They move on only after a refusal has
       shown the newer values, a success or a reopening
-- [ ] The transaction refuses a stored value that is neither what was seen nor what this write, worked
+- [x] The transaction refuses a stored value that is neither what was seen nor what this write, worked
       out from what was seen, would store. So a retry after a lost answer works
-- [ ] A refusal keeps the typed text and shows the stored notes and status
-- [ ] A refusal the database answered refreshes the list. An unconfirmed failure does not: that read can
+- [x] A refusal keeps the typed text and shows the stored notes and status
+- [x] A refusal the database answered refreshes the list. An unconfirmed failure does not: that read can
       fall back to the bundled sample applications. A failed delete no longer says "not found"
-- [ ] If the row is gone, the message goes to the board, from scheduling too
-- [ ] The Schedule tab's warning covers status and message, and amends its decision
-- [ ] A visit later than now in Malaysia is refused in the form and the action, and the form's default is
+- [x] If the row is gone, the message goes to the board, from scheduling too
+- [x] The Schedule tab's warning covers status and message, and amends its decision
+- [x] A visit later than now in Malaysia is refused in the form and the action, and the form's default is
       never in the future. The Postgres suite records a visit in 2999 and changes with this
-- [ ] The `warning` nothing sends goes, with its comments
-- [ ] An approval is refused while another application for the animal is approved (owner, 2026-12-24):
-      `tasks/open/a-second-application-can-be-approved-for-an-adopted-animal.md`
-- [ ] The small points in `tasks/open/small-points-left-by-the-save-transaction.md`, and the date helper in
-      `tasks/open/the-interview-date-helper-reads-some-times-it-should-refuse.md`
+- [x] The `warning` nothing sends goes, with its comments
+- [x] An approval is refused while another application for the animal is approved (owner, 2026-12-24):
+      `tasks/decisions/2026-12-24-one-approved-application-while-an-animal-is-adopted.md`
+- [x] The small points left by the save transaction (#505), and the date helper (#506)
 
 Tests first: a list refresh by recording a visit while notes are typed; a retry after a lost answer; a
 row deleted during a schedule. Out of scope: #335.

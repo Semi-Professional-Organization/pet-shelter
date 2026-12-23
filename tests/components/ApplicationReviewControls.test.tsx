@@ -767,8 +767,8 @@ describe("the board after a change", () => {
   });
 
   it("does not offer a refused status as the open application's own", async () => {
-    // Never answered, which keeps the refused change on the board (React ends both together).
-    holdDelete();
+    // Answered only at the end, which keeps the refused change on the board (React ends both together).
+    const answerDelete = holdDelete();
     actions.updateApplicationStatus.mockResolvedValueOnce({ success: false, error: "Refused by the server." });
     render(boardOf([APPLICATION, SIBLING]));
     const user = setupUser();
@@ -781,6 +781,9 @@ describe("the board after a change", () => {
 
     const pill = within(screen.getByRole("dialog")).getByRole("button", { name: /^Submitted$/i });
     expect(pill).toHaveAttribute("aria-pressed", "true");
+
+    // Left unanswered, it would keep every later change in this file from settling.
+    await answerDelete({ success: true });
   });
 
   it("keeps the status and notes the reviewer entered when the server's copy changes", async () => {
@@ -963,7 +966,7 @@ describe("a save from a dialog the list has moved under", () => {
 
     const alert = await within(dialog).findByRole("alert");
     silenced.mockRestore();
-    expect(alert).toHaveTextContent(/connection was lost before the server answered.*may have been saved/i);
+    expect(alert).toHaveTextContent(/connection was lost before the server answered.*may have been (saved|recorded)/i);
     expect(alert).toHaveTextContent(check);
     expect(alert).not.toHaveTextContent(/Failed to fetch/);
   });

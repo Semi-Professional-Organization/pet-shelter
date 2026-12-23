@@ -261,10 +261,14 @@ describe("the board after a refusal", () => {
   const moved = { status: "UNDER_REVIEW" as const, seen: { status: "SUBMITTED" as const, adminReviewNotes: "" } };
 
   it.each([
-    ["a decision made on an older view", () => save(moved)],
-    ["a transition the graph refuses", () => save({ status: "SUBMITTED", seen: { ...NOW, status: "UNDER_REVIEW" } }), "APPROVED"],
-    ["a meeting for a status that changed", () => scheduleApplicationInterview({ ...MEETING, seen: { status: "REJECTED" } })],
-  ] as const)("is refreshed after %s", async (_label, change, status) => {
+    ["a decision made on an older view", () => save(moved), undefined],
+    ["a transition the graph refuses", () => save({ status: "SUBMITTED", seen: { ...NOW, status: "UNDER_REVIEW" } }), "APPROVED" as const],
+    [
+      "a meeting for a status that changed",
+      () => scheduleApplicationInterview({ ...MEETING, seen: { status: "REJECTED" } }),
+      undefined,
+    ],
+  ])("is refreshed after %s", async (_label, change, status) => {
     if (status) double.adoptionApplication.findUnique.mockResolvedValue({ ...ROW, status });
 
     expect(await change()).toMatchObject({ success: false });

@@ -160,7 +160,7 @@ describe("scheduleApplicationInterview", () => {
     // them. The lookup carries no review notes at all since 2026-12-18 (owner's decision on
     // PR #334), so the whole answer is searched rather than one field.
     await insertServerApplication(application("app-meet-5", "SUBMITTED"));
-    await scheduleApplicationInterview({ applicationId: "app-meet-5", ...MEETING });
+    await scheduleApplicationInterview({ applicationId: "app-meet-5", ...MEETING, seen: { status: "SUBMITTED" } });
 
     const lookup = await lookupApplicationStatusAction({
       referenceId: "app-meet-5",

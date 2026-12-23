@@ -201,8 +201,7 @@ describe("RBAC on the Server Action surface", () => {
 
       const result = await deleteApplication(SUBMITTED_APPLICATION.id);
 
-      expect(result.success).toBe(false);
-      expect(result.error).toMatch(/not authorized/i);
+      expect(result).toEqual({ success: false, error: expect.stringMatching(/not authorized/i) });
       expect(databaseCalls()).toBe(0);
     });
 
