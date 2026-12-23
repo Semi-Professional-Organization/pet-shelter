@@ -297,7 +297,7 @@ function GalleryView({
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  <Dog className="size-4" aria-hidden="true" />
+                  <Dog className="size-4 max-[360px]:hidden" aria-hidden="true" />
                   {t("common.dogs", "Dogs")}
                 </button>
                 <button
@@ -309,7 +309,7 @@ function GalleryView({
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  <Cat className="size-4" aria-hidden="true" />
+                  <Cat className="size-4 max-[360px]:hidden" aria-hidden="true" />
                   {t("common.cats", "Cats")}
                 </button>
               </div>

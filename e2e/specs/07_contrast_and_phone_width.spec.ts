@@ -89,6 +89,15 @@ test.describe("phone width", () => {
   }
 
   for (const language of ["en", "ms"] as const) {
+    test(`the species buttons stay inside their frame at 320px (${language})`, async ({ page }) => {
+      await open(page, "/pets", "light", language);
+      const frame = page.getByRole("group", { name: "Filter by species" });
+      await expect(frame).toBeVisible();
+      expect(await frame.evaluate((group) => group.scrollWidth - group.clientWidth)).toBeLessThanOrEqual(0);
+    });
+  }
+
+  for (const language of ["en", "ms"] as const) {
     test(`the donate button shows its whole label at 320px (${language})`, async ({ page }) => {
       await open(page, "/donate", "light", language);
       const submit = page.getByRole("button", { name: /— RM \d+/ });
