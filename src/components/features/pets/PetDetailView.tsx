@@ -9,7 +9,7 @@ import { SponsorshipModal } from "./SponsorshipModal";
 import { MedicalTimeline } from "./MedicalTimeline";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { SHELTER_WHATSAPP_URL } from "@/lib/domain/shelterIdentity";
+import { fosterInquiryUrl } from "@/lib/domain/shelterIdentity";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import {
   Heart,
@@ -233,9 +233,7 @@ export function PetDetailView(props: PetDetailViewProps) {
                   "foster". Animals under care get neither — sponsorship below. */}
               {placement.foster && (
                 <a
-                  href={`${SHELTER_WHATSAPP_URL}?text=${encodeURIComponent(
-                    `Hi Hope for Strays, I would like to foster ${pet.name}.`
-                  )}`}
+                  href={fosterInquiryUrl(pet.name)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={cn(
@@ -726,6 +724,30 @@ export function PetDetailView(props: PetDetailViewProps) {
                     >
                       <MessageCircle className="size-3.5" />
                       {t("petDetail.fosterWhatsAppBtn", "Inquire via WhatsApp")}
+                    </a>
+                  </div>
+                ) : placement.foster ? (
+                  <div className="border border-border bg-background p-5 rounded-2xl space-y-3 shadow-xs">
+                    <div className="flex items-center gap-2 text-success-text font-bold text-xs uppercase tracking-wider">
+                      <Heart className="size-4" />
+                      {t("petDetail.applyToFoster", "Apply to Foster")}
+                    </div>
+                    <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                      {isMs
+                        ? `${pet.name} masih membina keyakinan dengan manusia dan memerlukan rumah asuhan dahulu.`
+                        : `${pet.name} is still building confidence around people and needs a foster home first.`}
+                    </p>
+                    <a
+                      href={fosterInquiryUrl(pet.name)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={buttonVariants({
+                        size: "sm",
+                        className: "font-bold text-xs uppercase tracking-wider gap-1.5 rounded-xl cursor-pointer",
+                      })}
+                    >
+                      <Heart className="size-3.5" />
+                      {t("petDetail.applyToFoster", "Apply to Foster")}
                     </a>
                   </div>
                 ) : (

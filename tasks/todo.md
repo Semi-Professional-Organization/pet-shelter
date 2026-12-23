@@ -153,6 +153,10 @@ Diogenes checked the fixes on `1eed8c3d` and accepted them, with no new defect i
 - Medium, older than this change and filed: `pet-profiles-show-vet-records-nobody-made.md`.
 - Low: two comments corrected with the fix; the other five are recorded, three of them before.
 
+**From #492.** The owner deferred one Medium to this branch: a "Needs Socialising" tag set by staff did
+not reach the profile or the quiz of an animal whose id is in the bundled file. Deleting the browser
+copy closes it, and a test pins it on the profile.
+
 **Not done, on purpose.**
 
 - Archive and status stay enabled on a new row until it is stored, and are refused as "Pet not found"
@@ -184,6 +188,160 @@ are fixed; the rest goes to `tasks/open/`. If in-scope findings are not falling 
 stop and ask.
 
 ---
+
+# Adoption and pet status guards: #425, #207 (2026-12-23)
+
+**Branch:** `fix/status-guards-184` · family #184 · **Status: approved by the owner on 2026-12-23 with every recommendation, and built.**
+
+Lane: ROUTINE (no one-way door: no schema, no production write). Work tier T2; the sponsorship caller
+is on a money path, so its edit needs T3 or above. Checked at `a8cd1deb`, which was `origin/main`.
+
+## What the check found
+
+**Reproduced with throwaway tests (deleted).** For an Available animal tagged "Needs Socialising":
+`submitApplication` returned success and wrote the row; the quick view and the profile's Support tab
+both showed an enabled "Apply to Adopt"; the adoption form preselected the animal. The quiz button is
+read from the code only. `createPetSponsorshipAction` accepted an Available, a Pending, an Adopted and
+an In Rehabilitation animal, and an adopted animal's profile showed an enabled "Sponsor Care".
+
+**#425 is larger than its entry.** The server and the quick view are as described, but the entry says
+`PetDetailView` follows the placement rule, and only its top button does. Every place that decides
+"may apply to adopt":
+
+| Place | Rule today | Foster-only animal |
+| --- | --- | --- |
+| `submitApplication` (server) | `isAdoptable` | accepted: defect |
+| `PetDetailDialog.tsx:53,213` quick view | `isAdoptable` | offered: defect |
+| `PetDetailView.tsx:743` profile, Support tab | `isAdoptable` | offered: defect, not in the entry |
+| `PetMatchQuiz.tsx:529` quiz result | `status === "Available"` | offered: defect, not in the entry |
+| `useAdoptionFormController.ts:78,87,124,136` the form, `/adopt` and `?petId=` | `isPetAdoptable` | listed and preselected: defect, not in the entry |
+| `PetCard`, `PetDetailView.tsx:234-251`, `PetGallery.tsx:471` | `getPlacementOptions` | right |
+
+"May foster" is decided only by `getPlacementOptions(pet).foster` (card, profile, gallery filter). No
+server path takes a foster application; the buttons open WhatsApp.
+
+**#207 is as described: three copies, no fourth.** `readPetForEdit` in `src/actions/pets.ts` checks the
+exact id only, on purpose: staff may edit an archived animal. `getPublicPets` is the list form.
+
+| Difference between the copies | Intended? |
+| --- | --- |
+| Page reads the display reader, the two writes read `findPetForWriteAsync` | Yes, `2026-10-27-fixture-animals-are-display-only-during-an-outage.md`. Kept by a flag. |
+| Page answers "not found" for an archived animal; the writes say it is archived | Yes. The function returns the reason, each caller keeps its own words. |
+| Outage: page may show the mirror, the writes refuse | Yes, same decision. The error passes through; each caller keeps its `catch`. |
+| Only `submitApplication` checks status | Yes for the page. For sponsorship, open: question 3. |
+
+## Design
+
+- **Visibility and placement stay apart.** "May the public see this animal" is the shared reader;
+  "what may they apply for" is `getPlacementOptions`, a pure function the browser also uses. In one
+  reader, the page would have to opt out of the placement half.
+- `findVisiblePetById(id, { forWrite })` gives the pet, or the reason `missing` or `archived`. It goes
+  in a **new file**, `src/lib/server/visiblePet.ts`, not in `petRepository.ts`: two existing tests
+  replace the whole of `petRepository` with a double holding only `findPetForWriteAsync`, so a new
+  export there would force an edit to tests that #207 says must pass unchanged.
+- `isPetAdoptable` returns `getPlacementOptions(pet).adopt`. That one line corrects the form.
+- Quick view, Support tab and quiz read the same rule. The first two show "Apply to Foster" instead, as
+  the card does. That would be the third and fourth copy of the WhatsApp link, so the address becomes
+  one helper.
+
+## Work, tests first
+
+- [x] **#425 server.** `adoptionSubmissionGuards.test.ts`, new cases: a foster-only animal is refused
+      **with its own message** and nothing is written; both spellings of the tag; "Playful" still goes
+      through. The message is asserted so a later refusal cannot answer for this one.
+- [x] **#425 browser.** Quick view, Support tab, quiz and form: no enabled adopt button, not in the
+      form's list, a foster link where one belongs, and an untagged animal unchanged.
+- [x] **#207.** Run the guard tests before and after, unedited: `adoptionSubmissionGuards`,
+      `outageRefusesWritesOnFixtureAnimals`, `petMissingRowIsAnAnswer`, `softDeleteFiltering`,
+      `contributionEmailLifecycle`, `sponsorshipActionWriteFailureCopy`. New #425 cases go in after the
+      "before" run and existing cases are not touched.
+- [x] Delete both `tasks/open/` entries, correct the comments that name them, write the decision entry.
+- [x] Gates, PR #492, first review pass.
+- [x] The owner's answer on the Medium finding: deferred to PR #498 (#307), 2026-12-24.
+- [ ] The owner's merge.
+
+**Only in CI:** `tests/integration/db/applications.postgres.test.ts` and `pets.postgres.test.ts`. No
+repository function changes what it returns, so no database test needs editing.
+
+**Out of scope:** the admin pet form, the application's missing "foster" type, approving a stored
+application, the sponsorship status rule (question 3), what the readers return in an outage (#183),
+and two small foster-only wordings on the profile ("WhatsApp Us" says adopting; the price data says
+in stock), which go to `tasks/open/`.
+
+**Ceiling:** about 90 product lines in 9 files, one PR. Review at `high` (more than 3 code files). Stop
+after two rounds with no in-scope correctness bug; if in-scope findings are not falling after two
+rounds, stop and ask.
+
+## Neighbours (open PRs read twice today)
+
+- **#474 (application review, PR A)** changes `src/actions/applications.ts` from line 371 down and one
+  import block. This changes `submitApplication`, lines 181-255, and nearby imports. Either order; a
+  small import conflict is possible. It does not touch `submitApplication`.
+- **#354 (sponsorship flag)** adds a line at the top of `createPetSponsorshipAction` and an import. I
+  merged a mock-up of the one-call edit with its copy of the file: no conflict. #354 already conflicts
+  with main in 15 other files, `PetDetailDialog.tsx` among them.
+- **#475 (donations)** does not touch `sponsorships.ts`.
+- **#476 (public pet pages)** leaves #425's button half undone: one comment in `PetDetailDialog`, and
+  photo and tags in `PetCard`. The helper needs one line of `PetCard`, away from those.
+- **#477 (pet ages in Malay)** opened while this was written. It edits `PetCard`, `PetDetailDialog` and
+  `PetDetailView` for the age text, not the buttons. Whichever lands second merges main first.
+- **Outage thread (#183)** has no commits yet. It meets this at `findServerPetByIdAsync`, which the
+  shared function calls and does not change; whatever it returns or throws passes through.
+- **Pet edit and date threads** have no change under `src/actions/` yet. This touches `getPetById` only.
+
+## Questions for the owner (answered 2026-12-23: "Go with your recommendations")
+
+1. **Is an animal tagged "Needs Socialising" only for foster?** The rule was marked interim on
+   2026-10-03 and this was left for the shelter to answer. The fix makes the server enforce it.
+   *Recommended: yes, keep foster only. If the answer is "either", the card and profile change instead.*
+2. **What is the visitor told?** Recommended: "{name} needs a foster home first, so we are not taking
+   adoption applications for them right now. Please message us on WhatsApp to ask about fostering."
+   English only, like every other server refusal.
+   **Applications already stored:** recommended, change nothing; staff decide them by hand, and approval
+   does not check the tag. To see whether there are any, run this read-only query:
+
+   ```sql
+   SELECT a."referenceCode", a.status, a."createdAt", p.id, p.name
+   FROM adoption_applications a JOIN pets p ON p.id = a."petId"
+   WHERE a.status IN ('SUBMITTED', 'UNDER_REVIEW') AND p.status = 'Available'
+     AND EXISTS (SELECT 1 FROM unnest(p.tags) t, regexp_split_to_table(t, '[,;]') part
+                 WHERE regexp_replace(lower(part), '[[:space:]_-]+', '', 'g')
+                       IN ('needssocialising', 'needssocializing'))
+   ORDER BY a."createdAt";
+   ```
+
+3. **May a visitor sponsor an animal that is adopted, pending or foster only?** Today the server accepts
+   all of them. The card offers nothing for an adopted animal, and the profile offers "Sponsor Care".
+   Recommended: refuse adopted only. Recommended timing: record the answer now, build it after #354. A
+   refusal on the server alone would reach a supporter who may already have paid by QR, so the profile
+   button must go in the same change, and #354 rewrites those lines.
+4. **Does #207's sponsorship caller wait for #354?** Recommended: no. It is one call with no conflict,
+   and #207 cannot close without it.
+
+## Review
+
+- **Verified:** typecheck, lint, docs, layer check and the production build. Component tier 571 of 571.
+  Guard tests unedited: 63 integration and 8 unit cases before, 67 (4 new) and 8 after. The full local
+  unit and integration runs failed, nearly all on timeouts, on a machine shared with other sessions;
+  every failed file passed on a rerun with fewer workers. CI passed in full, Postgres and Playwright
+  included. Vercel's preview was rate limited. Not looked at in a browser.
+- **Size:** 166 product lines added in 11 files, against a plan of about 90 in 9.
+- **Reviews:** a code-review pass at `high` and Diogenes, both in fresh contexts on `b7bff3e5`. Both
+  found the same Medium and nothing higher. The profile and the match quiz read a browser copy of the
+  animals, seeded from `pets.json`, so for the eight live animals whose ids match it a tag staff set
+  never arrives, and both still offer adoption. The server refuses, after the visitor has filled in the
+  form. The fault is older than this change; `fix/pet-edit-faults` (#307, `40e77b71`) removes the browser
+  copy. Not repeated here. When both land, the store double in
+  `fosterOnlyIsNotOfferedForAdoption.test.tsx` must become the quiz's `pets` prop.
+- **Eight Lows:** four were wrong records and are corrected. The rest are in
+  `tasks/open/the-profile-speaks-of-adoption-for-a-foster-only-pet.md`.
+- **Merge with #491 (2026-12-24):** the profile page now refuses during an outage, so the "may show the
+  mirror" rows above no longer hold. The merge conflicted in `getPetById`; `findVisiblePetById` took the
+  new rule. Three of #491's cases failed on the old guard and pass on the new one.
+- **Second review pass**, on `27c03c5d` after that merge: the same deferred Medium, six Lows, nothing new
+  that blocks. One Low was not recorded before:
+  `tasks/open/an-adopted-pets-support-tab-says-it-is-ready-for-a-home.md`. CI passed in full there.
+- **Not done, on purpose:** refusing sponsorship for an adopted animal waits for #354.
 
 # Notification emails, second batch: #440, #446, #379, #384, #396, #445 (2026-12-23)
 
@@ -1333,6 +1491,8 @@ Both are listed in `tasks/open/home-page-copy-is-duplicated-outside-the-dictiona
 **Review:** two counted passes, the second after a merge of main. The first had six Low findings. Five were ledger wording and are fixed; the sixth, and the second pass's only one, are in
 `tasks/open/loose-ends-from-the-translation-and-pet-age-reviews.md`. All gates pass. One unrelated unit
 file timed out in the full run and passed alone.
+
+---
 
 # Malay pet ages, and where the language choice lives: #49, #123 (2026-12-23)
 

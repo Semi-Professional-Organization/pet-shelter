@@ -37,6 +37,15 @@ describe("a profile whose id is also in the bundled file", () => {
     expect(screen.queryByText(bundled.description)).not.toBeInTheDocument();
   });
 
+  it("offers foster and not adoption once staff tag the animal, which the file never says", () => {
+    const tagged = makePet({ ...bundled, tags: ["Needs Socialising"] });
+
+    renderWithLanguage(<PetDetailView initialPet={tagged} />);
+
+    expect(screen.getByRole("link", { name: /apply to foster/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /apply to adopt/i })).not.toBeInTheDocument();
+  });
+
   it("ignores a copy an earlier visit left in the browser", () => {
     localStorage.setItem(
       "hope_for_strays_pets_v1",

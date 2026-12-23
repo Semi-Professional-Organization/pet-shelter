@@ -11,6 +11,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { isPetAdoptable } from "@/lib/presentation/petStatusPresentation";
 import {
   Compass,
   Home,
@@ -542,7 +543,7 @@ export function PetMatchQuiz(props: UsePetMatchQuizControllerProps) {
 
                         {/* Actions */}
                         <div className="flex flex-wrap items-center gap-2 pt-1">
-                          {pet.status === "Available" && (
+                          {isPetAdoptable(pet) && (
                             <Button
                               size="sm"
                               onClick={() => handleApplyForPet(pet)}
