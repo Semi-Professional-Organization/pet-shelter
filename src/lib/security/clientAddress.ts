@@ -94,11 +94,11 @@ type AddressLimit = { limited: false } | { limited: true; retryAfterSeconds: num
  *
  * `shared: true` spends the budget in Postgres (`checkSharedRateLimit`), so every
  * server instance counts it together, and refuses with `unavailable` when that
- * budget cannot be read. Registration uses it.
+ * budget cannot be read. Registration and volunteer applications use it.
  *
  * ceiling: without `shared`, `checkRateLimit` is a per-process Map, so on a
  * serverless host each warm instance counts separately and a distributed caller
- * is not bounded. Only registration has moved so far (#213).
+ * is not bounded. Only registration (#213) and volunteer applications (#263) have moved so far.
  */
 export async function checkAddressRateLimit(
   name: string,

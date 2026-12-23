@@ -398,6 +398,31 @@ model AuditLog {
   @@map("audit_logs")
 }
 
+/// Someone who asked to volunteer, from the public form (#263).
+///
+/// Written once and never edited by the app. A row exists only if the person consented:
+/// `consentedAt` is the server's clock when they did. `helpTypes` and `availableDays` are the lists in
+/// `src/lib/validations/volunteer.ts`, checked there and not by the database.
+///
+/// `availableDays` says which weekdays suit someone. It is not a shift or a booking: nothing in this
+/// schema holds a rota.
+///
+/// Added in production by hand: `prisma/migrations/manual/20261223_volunteer_applications`.
+model VolunteerApplication {
+  id            String   @id @default(cuid())
+  name          String
+  email         String
+  phone         String
+  helpTypes     String[]
+  availableDays String[]
+  /// The applicant's own words: times that suit them, or a group's name and size.
+  notes         String?
+  consentedAt   DateTime
+  createdAt     DateTime @default(now())
+
+  @@map("volunteer_applications")
+}
+
 model ShelterSettings {
   id                 String  @id @default("default-settings")
   shelterName        String  @default("Hope for Strays")

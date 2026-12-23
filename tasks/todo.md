@@ -1,3 +1,27 @@
+# Volunteer applications, the server half, #263 (2026-12-23)
+
+**Branch:** `feat/263-volunteer-intake` · part of #138 · GRAVE for its migration and personal data, T3
+
+Problem: the site cannot take a volunteer application. The only route is a WhatsApp link.
+Claim: one action stores a valid application in Postgres or tells the applicant it did not, and only a
+stored one is emailed.
+
+Before the change:
+
+- **Acceptance:** stored and emailed; a database failure is an error on the screen, never a success; no
+  consent, no row; both rate limits shared between instances.
+- **One-way door:** the production table. The owner applies `migration.sql`; this branch never ran
+  anything against a hosted database.
+- **Undo:** roll back the code. Older builds ignore the table. `rollback.sql` refuses while it holds rows.
+
+- [x] Tests first, seen failing
+- [x] Model, validator, repository, action, email
+- [x] `migration.sql`, `rollback.sql` and a rehearsal; both also run on a real PostgreSQL 17
+- [x] Decision, two open entries, the layer guide
+- [ ] Gates
+- [ ] Independent review
+- [ ] Owner: apply the migration, then merge
+
 # Better Auth, step 3: switch sign-in (2026-12-23)
 
 **Branch:** `feat/better-auth-sign-in` · plan `docs/tasks/TARGET_BETTER_AUTH_MIGRATION.md`, claim and

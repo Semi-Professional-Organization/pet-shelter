@@ -12,6 +12,7 @@ import {
 import { getApplicationStatusPresentation } from "@/lib/presentation/applicationStatusPresentation";
 import { escapeHtml } from "@/lib/presentation/escapeHtml";
 import { SHELTER_PHONE_DISPLAY } from "@/lib/domain/shelterIdentity";
+import type { NewVolunteerApplication, VolunteerHelpType, Weekday } from "@/lib/validations/volunteer";
 
 export interface EmailResult {
   success: boolean;
@@ -1463,5 +1464,68 @@ Reply directly to this email to answer the sponsor.
     html,
     template: "CARETAKER_QUESTION",
     entity: "Sponsor",
+  });
+}
+
+const HELP_TYPE_LABELS: Record<VolunteerHelpType, string> = {
+  shifts: "Regular shifts",
+  fostering: "Fostering",
+  csr: "Company or group (CSR) day",
+};
+
+const WEEKDAY_LABELS: Record<Weekday, string> = {
+  mon: "Monday",
+  tue: "Tuesday",
+  wed: "Wednesday",
+  thu: "Thursday",
+  fri: "Friday",
+  sat: "Saturday",
+  sun: "Sunday",
+};
+
+/**
+ * Tells the staff inbox that somebody applied to volunteer (#263). A reply goes to the applicant.
+ *
+ * The subject carries the application's id and not the person's name: every subject is copied into
+ * the audit log, which nothing can be removed from.
+ */
+export async function sendVolunteerApplicationAlertEmail(
+  application: NewVolunteerApplication & { id: string }
+): Promise<EmailResult> {
+  // Both halves of the mail are built from these rows, so they cannot disagree.
+  const rows: Array<[label: string, value: string]> = [
+    ["Name", application.name],
+    ["Email", application.email],
+    ["Phone", application.phone],
+    ["Can help with", application.helpTypes.map((type) => HELP_TYPE_LABELS[type]).join(", ")],
+    ["Available on", application.availableDays.map((day) => WEEKDAY_LABELS[day]).join(", ") || "Not given"],
+    ["Note", application.notes ?? "None"],
+  ];
+
+  const text = [
+    "New volunteer application",
+    "",
+    ...rows.map(([label, value]) => `${label}: ${value}`),
+    "",
+    "Reply to this email to answer the applicant.",
+  ].join("\n");
+
+  const html = wrapEmailHtml(`
+    <h2 style="margin-top:0; font-size: 18px; color: ${EMAIL_BRAND.primaryInk};">New volunteer application</h2>
+    <div class="card">
+      ${rows.map(([label, value]) => `<strong>${label}:</strong> ${escapeHtml(value)}`).join("<br/>\n      ")}
+    </div>
+    <p>Reply to this email to answer the applicant.</p>
+  `);
+
+  return sendRawEmail({
+    to: SHELTER_EMAIL,
+    replyTo: application.email,
+    subject: `[New Volunteer] Application ${application.id}`,
+    text,
+    html,
+    template: "VOLUNTEER_APPLICATION_ALERT",
+    entity: "VolunteerApplication",
+    entityId: application.id,
   });
 }
