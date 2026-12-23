@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { codeChangedSince, kindOf, numstat } from "./pr-facts.mjs";
+import { codeChangedSince, kindOf, measure, numstat } from "./pr-facts.mjs";
 
 import { readFileSync } from "node:fs";
 import { parseRoster, parseAgentIds } from "../../ops/agents-list.mjs";
@@ -146,4 +146,14 @@ test("waivers expire with the merge base and cannot hide a higher pass", t => {
 	post(7, { read: head, pass: 3, open: 0, fork }, options);
 	waive(7, { reason: "offline" }, options);
 	assert.throws(() => post(7, { read: head, pass: 2, open: 1, fork }, options), /older pass/);
+});
+
+test("moving source into docs counts removed code without inflating additions", t => {
+	const { cwd, git, commit } = repository(t);
+	const base = commit({ "src/tracker.js": "run();\n" });
+	git("mv", "src/tracker.js", "tracker.md");
+	const head = commit({});
+	const result = measure(numstat(cwd, base, head).files);
+	assert.equal(result.deletedByKind.product, 1);
+	assert.equal(result.addedByKind.product ?? 0, 0);
 });

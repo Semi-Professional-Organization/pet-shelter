@@ -340,29 +340,36 @@ export function numstat(repository, base, head) {
 		...new Set(files.flatMap((file) => [file.path, file.from].filter(Boolean))),
 	]);
 	const kindAt = (file) => markedKind(kindOf(file), marks.get(file));
-	for (const file of files) file.kind = kindAt(file.path);
+	for (const file of files) {
+		file.kind = kindAt(file.path);
+		if (file.from) file.fromKind = kindAt(file.from);
+	}
 	// A file that moves into a kind that counts, from a kind that does not, counts all its lines: a
 	// reviewer reads it as new. So does a file that moves into product from any other kind.
 	const counts = (kind) => CODE_KINDS.includes(kind);
 	const inFull = files.filter((file) => {
 		if (!file.from) return false;
-		const from = kindAt(file.from);
+		const from = file.fromKind;
 		return (
 			(file.kind === "product" && from !== "product") ||
 			(counts(file.kind) && !counts(from))
 		);
 	});
-	if (inFull.length > 0) {
+	// The reverse move removes the entire source from the code count.
+	const removed = files.filter(file => counts(file.fromKind) && !counts(file.kind));
+	if (inFull.length || removed.length) {
 		// The whole diff again, without rename detection, and no paths on the command line: a path
 		// can read as a glob or as pathspec magic, and thousands of them pass the length limit.
 		const whole = new Map(
 			parseDiff(diff("--numstat", "--no-renames").stdout).files.map((file) => [
 				file.path,
-				file.added,
+				file,
 			]),
 		);
 		for (const file of inFull)
-			if (whole.has(file.path)) file.added = whole.get(file.path);
+			if (whole.has(file.path)) file.added = whole.get(file.path).added;
+		for (const file of removed)
+			if (whole.has(file.from)) file.deleted = whole.get(file.from).deleted;
 	}
 	const candidates = files.filter((file) => {
 		const entry = objects.get(file.path);
@@ -469,7 +476,8 @@ export function measure(files) {
 		const kind = kindOfFile(file);
 		const added = file.added ?? 0;
 		addedByKind[kind] = (addedByKind[kind] ?? 0) + added;
-		deletedByKind[kind] = (deletedByKind[kind] ?? 0) + (file.deleted ?? 0);
+		const oldKind = file.fromKind ?? (file.from ? kindOf(file.from) : kind);
+		deletedByKind[oldKind] = (deletedByKind[oldKind] ?? 0) + (file.deleted ?? 0);
 		if (kind === "product" && added > 0)
 			productFiles.push({ path: file.path, added });
 		if (kind === "product" && file.counted)

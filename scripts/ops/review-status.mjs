@@ -251,7 +251,7 @@ export function check(
 		? status.description.startsWith(prefix(number) + WAIVER_PREFIX + `fork ${fork}, `)
 		: status.description.includes(`, fork ${fork},`);
 	if (!current)
-		return { exitCode: 1, message: "Review status lacks the current merge base. Run a fresh pass." };
+		return { exitCode: 1, message: "Review status lacks the current merge base. Repost a covering pass with its original --fork or run a fresh pass." };
 	if (status.state !== "success")
 		return {
 			exitCode: 1,
