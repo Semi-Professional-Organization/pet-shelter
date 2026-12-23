@@ -44,16 +44,16 @@ export function FinancialReportsTable({
         </caption>
         <thead>
           <tr className="bg-muted/40 text-left">
-            <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            <th scope="col" className="px-4 py-3 text-sm font-semibold text-muted-foreground">
               {isMs ? "Tempoh" : "Period"}
             </th>
-            <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            <th scope="col" className="px-4 py-3 text-sm font-semibold text-muted-foreground">
               {isMs ? "Dokumen" : "Document"}
             </th>
-            <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            <th scope="col" className="px-4 py-3 text-sm font-semibold text-muted-foreground">
               {isMs ? "Diterbitkan" : "Published"}
             </th>
-            <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            <th scope="col" className="px-4 py-3 text-right text-sm font-semibold text-muted-foreground">
               {isMs ? "Muat turun" : "Download"}
             </th>
           </tr>
