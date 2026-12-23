@@ -7,7 +7,7 @@
 since that decision, `createPetSponsorshipAction` in `src/actions/sponsorships.ts` each check that
 the resolved pet exists, carries exactly the requested id and is not archived. The comment at the
 second copy said a third would want a repository reader instead. The copies already differ in
-which reader they use (display versus write) and in whether they check status, and the status
+how they read (the profile throws when the read fails, the two write paths refuse with a message) and in whether they check status, and the status
 question for sponsorship belongs to the status-guards work, so the extraction was not done in the
 same pull request.
 

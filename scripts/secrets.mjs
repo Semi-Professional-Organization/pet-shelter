@@ -3,6 +3,7 @@ import { spawnSync, execSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import { resolveCommand } from "./lib/npmCommand.mjs";
 
 // Cross-platform helper to locate SOPS binary if not in global process.env.PATH
 function findSopsBinary() {
@@ -182,8 +183,12 @@ switch (command) {
       console.error(`File ${fileToEdit} does not exist. Create or encrypt it first.`);
       process.exit(1);
     }
+    refuseCrlf(fileToEdit);
     console.log(`Opening ${fileToEdit} with SOPS editor...`);
-    const proc = spawnSync(SOPS_BIN, [fileToEdit], { stdio: "inherit" });
+    // sops guesses the format from the extension, and reads `.enc` as JSON.
+    const proc = spawnSync(SOPS_BIN, ["--input-type", "dotenv", "--output-type", "dotenv", fileToEdit], {
+      stdio: "inherit",
+    });
     if (proc.error) console.error(proc.error.message);
     if (proc.signal) console.error(`Stopped by ${proc.signal}.`);
     process.exit(proc.status ?? 1);
@@ -249,11 +254,7 @@ switch (command) {
       ...parseDotenv(result.stdout),
     };
 
-    let [cmd, ...args] = cmdArgs;
-    const isWindows = process.platform === "win32";
-    if (isWindows && (cmd === "npm" || cmd === "npx" || cmd === "yarn" || cmd === "pnpm")) {
-      cmd = `${cmd}.cmd`;
-    }
+    const [cmd, args] = resolveCommand(cmdArgs[0], cmdArgs.slice(1));
 
     const proc = spawnSync(cmd, args, {
       stdio: "inherit",

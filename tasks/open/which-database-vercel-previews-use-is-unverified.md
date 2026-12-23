@@ -2,8 +2,8 @@
 
 **Status:** open · opened 2026-10-20
 
-Every pull request into `master` now has to pass its Vercel preview build (the `Vercel` required
-check), and a preview is what a reviewer clicks through. Whether Vercel's Preview environment sets
+Vercel builds a preview of every pull request, and a preview is what a reviewer clicks through.
+(Its `Vercel` status is not a required check.) Whether Vercel's Preview environment sets
 `DATABASE_URL`, and to which Neon branch, cannot be seen from the repository or from CI.
 
 If Preview shares the production URL, then anything submitted on a preview writes production
