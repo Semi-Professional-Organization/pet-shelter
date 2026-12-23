@@ -1,7 +1,16 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { REPO_ROOT, readRepoFile, repoFiles, sourceFiles } from "../support/sourceTree";
+
+// The real module, with its reads counted.
+vi.mock("node:fs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs")>();
+  return { ...actual, readFileSync: vi.fn(actual.readFileSync) };
+});
+
+/** Committed with a `node_modules` of its own, so no case depends on what is installed at the root. */
+const FIXTURE = "tests/fixtures/sourceTree";
 
 /**
  * The file listing every source-scanning guard shares (#154). A fault here is a fault in all of
@@ -29,15 +38,15 @@ describe("the shared source listing", () => {
   it("leaves out what is not source by default, and includes it when asked", () => {
     expect(sourceFiles()).not.toContain("src/data/pets.json");
     expect(repoFiles("src", ["json"])).toContain("src/data/pets.json");
-    // An extension is the text after the last dot: `.ts` does not take in `.mts`.
-    expect(repoFiles(".", ["ts"]).filter((file) => file.endsWith(".mts"))).toEqual([]);
     expect(repoFiles(".", ["mts"])).toContain("vitest.config.mts");
+    // An extension is the text after the last dot: `.ts` does not take in `.mts`.
+    expect(repoFiles(FIXTURE, ["mts"])).toEqual([`${FIXTURE}/module.mts`]);
+    expect(repoFiles(FIXTURE, ["ts"])).not.toContain(`${FIXTURE}/module.mts`);
   });
 
   it("never descends into node_modules", () => {
-    // The repo root holds one with thousands of `.ts` files; listing from there reaches it.
-    expect(existsSync(join(REPO_ROOT, "node_modules"))).toBe(true);
-    expect(repoFiles(".", ["ts"]).filter((file) => file.includes("node_modules"))).toEqual([]);
+    expect(existsSync(join(REPO_ROOT, FIXTURE, "node_modules/installed/index.ts"))).toBe(true);
+    expect(repoFiles(FIXTURE, ["ts"])).toEqual([`${FIXTURE}/kept.ts`, `${FIXTURE}/nested/kept.ts`]);
   });
 
   it("refuses a folder that holds no such file, instead of returning an empty list", () => {
@@ -45,8 +54,11 @@ describe("the shared source listing", () => {
     expect(() => repoFiles("no-such-folder")).toThrow();
   });
 
-  it("reads a file by its repo-relative path", () => {
+  it("reads a file by its repo-relative path, and from the disk only once", () => {
+    vi.mocked(readFileSync).mockClear();
+
     expect(readRepoFile("tests/support/sourceTree.ts")).toContain("export function repoFiles");
-    expect(readRepoFile("tests/support/sourceTree.ts")).toBe(readRepoFile("tests/support/sourceTree.ts"));
+    expect(readRepoFile("tests/support/sourceTree.ts")).toContain("export function repoFiles");
+    expect(readFileSync).toHaveBeenCalledTimes(1);
   });
 });
