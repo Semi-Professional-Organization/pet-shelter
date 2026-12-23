@@ -65,3 +65,37 @@ line does not name them, the gate is not filled.>
   converts a check into a plan, and it checks nothing. If you escalated mid-flight and genuinely
   built first, label it `retroactive:` — an honest retroactive gate is worth something; a
   retroactive gate pretending to be prospective is worth less than none.
+
+# Decision and completion record
+
+Use these sections at their actual times in the existing task record. GRAVE work records the
+pre-change decision; ROUTINE work can state it briefly in the task update. Completion evidence is
+filled after implementation. No final-diff review is required before that diff exists.
+
+## Before a consequential change
+
+- Outcome and acceptance behavior:
+- Approach and material constraints:
+- Important unknowns, evidence, and any necessary experiment:
+- Guards affected and how their purpose is preserved:
+- Reversibility and authority for any irreversible step:
+- Required decision review and resulting disposition:
+
+An unchecked uncertainty must be evaluated for its consequence, not treated as automatic rejection.
+Do not proceed through an irreversible step without the evidence or authority it needs.
+
+## Before completion and delivery
+
+- Required behavior delivered:
+- Relevant checks, observed results, and what remains unverified:
+- Reviewed state (commit/base or saved diff) and independent completion review:
+- Code-review pass covering the pushed head, status posted and merge checks completed with both the head and target tip pinned per [point 9](../../.github/the-code-review-pass.md), when required:
+- Rendered UI or other specialist evidence, where relevant:
+- Material findings and dispositions: fixed / rebutted with evidence / deferred with reason:
+- Changes after review and the affected verification/re-review, if needed:
+- Requested delivery: applicable flags, push/merge/deploy, smoke checks, and cleanup:
+- Remaining work or accepted limitations:
+
+Keep minor notes concise. A bookkeeping update does not require another whole-feature review.
+Review reservations are not unfinished implementation unless their consequence actually blocks
+the task. Record incomplete verification honestly; a test command being dispatched is not a pass.
