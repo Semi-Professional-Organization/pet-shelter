@@ -192,11 +192,15 @@ describe("the daily deletion", () => {
 
   // A wrong path would answer 404 every night, and the free plan refuses to deploy anything more
   // frequent than once a day.
-  it("is scheduled once a day, at a route that exists", () => {
-    expect(crons).toHaveLength(1);
-    expect(crons[0].schedule).toMatch(/^\d+ \d+ \* \* \*$/);
-    expect(crons[0].path).toContain("expired-volunteer-applications");
-    expect(existsSync(`src/app${crons[0].path}/route.ts`)).toBe(true);
+  it("is scheduled once a day at a route that exists, and so is every other daily job", () => {
+    expect(crons.map(({ path }) => path).sort()).toEqual([
+      "/api/cron/expired-access-requests",
+      "/api/cron/expired-volunteer-applications",
+    ]);
+    for (const { path, schedule } of crons) {
+      expect(schedule).toMatch(/^\d+ \d+ \* \* \*$/);
+      expect(existsSync(`src/app${path}/route.ts`), path).toBe(true);
+    }
   });
 });
 
