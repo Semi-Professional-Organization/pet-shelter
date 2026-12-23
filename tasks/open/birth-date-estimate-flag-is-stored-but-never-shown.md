@@ -19,14 +19,11 @@ database and invisible everywhere it would matter.
 
 This was a deliberate stopping point, not an oversight: displaying it touches `PetCard`,
 `PetDetailDialog`, `PetDetailView`, `PetChooserCarousel`, `PetMatchQuiz`, `PetDataTable` and the
-CSV export, and it needs a Malay string for every English one it adds — which runs straight into
-`tasks/open/ages-render-in-english-on-malay-site.md`, where `formatAgeString` already returns
-`{ en, ms }` and every caller takes `.en`. Adding a second locale-sensitive age string before that
-one is resolved would double the defect rather than halve it.
+CSV export, and it needs a Malay string for every English one it adds. The public pages show the age
+in the reader's language through `petAgeLabel` since 2026-12-23, so that is the place to add it.
 
 The cheapest honest version is probably a prefix on the derived age — "~2 years" / "±2 tahun" —
-resolved at render from the same `{ en, ms }` pair, so it lands as part of that fix rather than
-beside it.
+resolved at render in `petAgeLabel`.
 
 **Settles when:** the estimate flag changes what a visitor sees for at least the pet card and the
 detail view, in both locales — or someone decides that an estimated age and a known one should
