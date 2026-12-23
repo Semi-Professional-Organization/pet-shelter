@@ -1,3 +1,146 @@
+# Notification emails, second batch: #440, #446, #379, #384, #396, #445 (2026-12-23)
+
+**Branch:** `fix/notification-emails-405` · family #405 · **Status: approved by the owner on 2026-12-24,
+every recommendation below. Built in a fresh thread, in this worktree.**
+
+Lane: ROUTINE (no schema, no production write, no sign-in rule changed). Work tier T3 for PR 1: it edits
+`src/actions/auth.ts`, though only the alert sent after a request is stored. Checked at `ec85aab6`; `main` has since moved to
+`1da17bef`, which changes none of these files.
+
+## What the check found
+
+Probe tests, run once and deleted. No email was sent: the provider was a stub.
+
+| Issue | Verdict | Evidence |
+| --- | --- | --- |
+| #440, alert | Real, only if the route is short | Two Super Admins, a silent provider: one EMAIL_FAILED at 8 s, still one at 10 s, two at 16 s |
+| #440, photo update | Real | 250 sponsors, a silent provider: at the page's 60 s, 40 sends begun, 35 recorded, and no closing entry |
+| #440, stalled answer | Real | The provider accepted, then stalled: "No answer from the email provider within 8 seconds", EMAIL_FAILED |
+| #446, tests | Real, both | With the database's text planted in both answers, all 11 tests pass. The failure logs one `warn` and no `error` |
+| #446, in-memory copy | Real | After a lost answer and a second save, the closed application still reads SUBMITTED in an outage |
+| #379 | Real | The sponsor is told "sent", the send has begun and nothing was given to `scheduleAfterResponse` |
+| #384 | Real | Archived meanwhile with the option ticked: plain success, `pet_archived`, no audit entry. Restored meanwhile: plain success, nobody asked to email. The third case is a decision already |
+| #396 | Real | The provider refused the approval's emails; the answer to the board is a success and names no failure |
+| #445 | Real | A save whose answer is lost shows "Failed to fetch" |
+
+**The ten-second belief in #440 is very likely wrong.** Established from documents, not from production:
+
+- Next.js: work given to `after()` runs inside the route's `maxDuration` or the platform's default, is
+  not retried, and stops at that limit. A page's `maxDuration` covers the Server Actions used on it.
+- Vercel (duration page, updated 2026-12-16): with Fluid compute the default is **300 seconds on every
+  plan**, and 300 is also the most a Hobby plan allows. Fluid is on by default for projects created
+  since 2025-04-23; this repository was created on 2026-08-15. `after()` work counts towards the limit.
+- `vercel.json` sets no duration. Three pages set `maxDuration = 60`: applications, donations and pets
+  in the admin. If the default is 300, those lines shorten the time and do not extend it.
+- **Still belief:** that this project has Fluid on and no other default set. The owner can read both in
+  Vercel under Settings, Functions.
+
+| Sends | Route limit | Longest with a provider that never answers | Cut off? |
+| --- | --- | --- | --- |
+| Access-request alert, one Super Admin at a time | default | 8 s each | At 300 s, past 37 Super Admins. At 10 s, the second |
+| Photo update, 5 at a time, at most 250 | 60 s | 400 s | **Yes, past 35 sponsors, whatever the default is** |
+| Applicants closed by an approval, 4 a second | 60 s | 8 s after the last starts | Past about 200 |
+| Every other email | default or 60 s | 8 s | No |
+
+## The state of each wait
+
+- **#354 (sponsorship flag):** open, last commit 2026-12-22, and it conflicts with `main` in 14 files
+  besides `tasks/todo.md`. It touches neither of #379's lines: a trial merge of the fix with #354 is clean in
+  `sponsors.ts`. **#379 can go now.** For #384 the overlap is real but small (`PetDataTable.tsx`, `PetFormDialog.tsx`).
+- **#420 (the board's move):** the board and its dialog moved in #438 and #463. What is left of #420 is
+  the donation and pet screens. **That wait is over**, but the application review family (#474, then its
+  batches C and D) now holds the same files.
+- **#474:** ready, its GitHub checks green, not merged. It rewrites the save in `applicationRepository.ts`.
+
+## Proposal
+
+**PR 1, now: sends that can be cut off. Closes #440 and #379.** About 60 product lines.
+
+- [x] `alertSuperAdmins` sends through the existing `settleWithConcurrency`, five at a time, one email each
+      as now. Up to five Super Admins take eight seconds together, inside even a ten-second route.
+      Test: two recipients, a silent provider, two EMAIL_FAILED entries at eight seconds.
+- [x] The photo update starts no send after 45 seconds. Those left are counted as `notAttempted` in the
+      SPONSOR_PHOTO_UPDATE_DISPATCHED entry, which today is never written when the route is cut off.
+      Test: 250 sponsors, a silent provider, the entry written before 60 seconds and its numbers adding
+      up to 250. A second test reads the page's `maxDuration`, so the two cannot drift apart.
+- [x] `sendRawEmail`: once the provider has answered with success the email is EMAIL_SENT, though its id
+      never arrived or could not be read. The entry says so. A refusal whose text stalls keeps its status
+      code. Tests: a stalled and an unreadable answer after acceptance; a stalled refusal.
+- [x] `submitCaretakerQuestionAction` goes through `scheduleAfterResponse`. Test: the work is handed over
+      and nothing is sent before it runs. The tier is read before, so the email names the standing they asked with.
+- [x] The comment on `EMAIL_SEND_TIMEOUT_MS` and the test named after "the ten seconds a route gets by
+      default" say what is documented. Decision file: why there is no deadline shared by a whole route.
+- Files: `auth.ts` (the loop), `sponsors.ts`, `photoUpdateDispatch.ts`, `types/notifications.ts`, `email.ts`.
+
+**PR 2, after #474 merges: Closes #446.** Tests only, if question 5 is answered as recommended.
+
+- [ ] The refused-decision test compares the whole answer with the repository's own constant in both
+      modes, and says no answer contains the database's text. Proved by planting that fault.
+- [ ] The lost-answer tests silence `console.warn`, once, restored whatever happens.
+- [ ] No repository return shape changes, so no Postgres test needs editing.
+
+**Not mine to build:**
+
+- **#445 to the application review thread, in its batch C.** Same two files, same `catch` blocks.
+- **#384 to the pet edit thread, in its #335 work.** Archiving and restoring both change `updatedAt`, and its
+  approved rule refuses a whole edit when that moved. So the first two cases become a visible refusal,
+  not a lost email. It needs one more test there: archived meanwhile, option ticked, refused. The third case was
+  accepted on 2026-12-23 (#274). If #335 does not land, #384 comes back here.
+- **#396 waits,** now for batches C and D and not for #420.
+
+## Questions for the owner
+
+**Answered 2026-12-24: "agree with all recommendation. then merge and prune and archive this session".** Each
+"Recommended" below is the decision. #445 and #384 were passed to their threads the same day.
+
+1. **#440. No deadline for a whole route; PR 1's three changes instead?** Recommended: yes. Only the photo
+   update can pass its limit on documented numbers, and it gets its own cut-off. The other choice, one
+   deadline handed to every send, touches all 12 send functions, for routes that mostly send one email. I would leave the
+   `maxDuration = 60` lines alone until you have read the setting in Vercel.
+2. **#396. Show a failed decision email on the board, with a way to send it again?** Recommended: yes, but
+   built after batches C and D, and after the mail domain is verified. Until then nearly every applicant
+   email fails, so every decision would show the failure and a second try would fail too. Against a double
+   send: the server resends only when the last entry for that application is EMAIL_FAILED; the button is
+   off while it works; and the send carries an `Idempotency-Key`, with which Resend returns the first
+   answer and sends nothing again for 24 hours. After that the button asks first.
+3. **#445. Replace the browser's text?** Recommended: yes, and let the application review thread do it. Text: "The
+   connection was lost before the server answered, so this change may have been saved. Open the application
+   in another tab and check its status and review notes before trying again."
+4. **#384. Refuse the stale save (through #335) and accept the lost permission as decided?** Recommended: yes.
+   And no option on an archived animal's row, since nobody is ever emailed about one.
+5. **#446, third point. Accept that one server's copy can be behind?** Recommended: yes, as a decision. The copy is
+   read only when the database cannot be, and every other server's copy misses every approval already, so
+   mending this one path would not make the fallback right. Whether an outage should show the copy at all belongs to #183,
+   whose plan (#491) keeps it for the application tracker.
+6. **May I pass #445 and #384 to those two threads** once you agree?
+
+**For the owner:** Resend has no verified domain, so mail to anyone but the account holder fails today.
+None of this changes that. What it does change now is the record: which emails were tried and what happened.
+
+## Where PR 1 meets other branches
+
+- **#496 (security, ready):** the same files, other lines, except two near misses: the
+  refused-answer log line in `email.ts` and the failure loop in `photoUpdateDispatch.ts`. It also gives
+  `scheduleAfterResponse` a second argument, a name for the job. Whoever merges second adds it.
+  If #496 merges first, PR 1 starts from it.
+- **#475 (donations):** other functions in `email.ts`. **#354:** clean for `sponsors.ts`; one line at the
+  top of the dispatcher. **Better Auth step 4:** its hand-off names sign-in and reset, not this alert.
+
+## Out of scope, to record in `tasks/open/`
+
+- The photo update keeps five sends in flight with no pacing. If each is answered in under half a second
+  that passes the ten a second Resend allows, and it refuses the rest. From the code and Resend's
+  documents, not seen.
+- A verified mail domain; a queue that survives a cut-off route; the board.
+
+## Verification and review ceiling
+
+- Every PR 1 test runs locally with the provider stubbed. The Postgres suite runs only in CI and none of its
+  tests changes. Gates: typecheck, lint, docs, api and arch checks, unit, components, integration, build.
+- Each PR: one completion review, then code-review passes at `high` (PR 1 touches `auth.ts`). In-scope
+  correctness bugs are fixed, the rest goes to `tasks/open/`. If in-scope findings are not falling after two rounds,
+  I stop and ask. PR 1 past 120 product lines: I stop and ask.
+
 # Adoption application review: the family under #371 (2026-12-23)
 
 **Branch:** `fix/371-application-review` · four batches, one PR each. Applicant records and the audit
