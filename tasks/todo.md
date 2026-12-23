@@ -503,7 +503,8 @@ this browser, as before.
 
 Review of A: Diogenes accepted it, and pass 1 found nine Low points. Then a test failed once in CI and showed a real
 gap: Save switched on one render before the loaded values were in the form. That fix needed another pass anyway, so the
-simple Low points went with it. The rest are in `tasks/open/small-points-left-by-the-silent-screens-review.md`.
+simple Low points went with it. Pass 2 found one Medium: a failed re-read after a transparency change took the
+tabs away, and any half-typed entry with them. The last good ledger now stays on screen. The rest are in `tasks/open/small-points-left-by-the-silent-screens-review.md`.
 
 **PR B: timers and dialogs.** Closes #350, Part of #171 (section 3). T2, no access rule. Both live in
 `useMemberTableController.ts`, so one PR. Also `MemberDataTable.tsx`, `InviteMemberDialog.tsx`, `login/page.tsx`.
@@ -1319,6 +1320,7 @@ option costs all caching and still serves it English.
 - The match quiz prints sex, size and energy in English on the Malay site.
 - "Meet Our Animals" has three Malay wordings across the hero, navbar, gallery and transparency page.
 
+
 # The raw-session guard reads JavaScript files again (2026-12-23)
 
 **Branch:** `test/raw-session-guard-lists-js` · no issue; follows the review of the pull request for #147 and #154, part of #192
@@ -1407,6 +1409,7 @@ edited by a T3 model. The family's plan is in the stream of `fix/371-application
 - **Not done, on purpose:** the audit entry's other columns
   (`tasks/open/text-with-a-nul-is-still-refused-outside-audit-details.md`); the live look for
   #58, which is the owner's.
+
 
 # Rate-limit keys and writes: #284, #283, #285 (2026-12-23)
 
@@ -1587,7 +1590,6 @@ this section and the plan above disagree, this section wins.
   stopped. Three Low, all sentences in this branch's own ledger files, corrected. CI at that
   head: the Postgres suite passed, 12 of 12 on this table, and the blocked spend gave up after
   3,091 ms with Postgres's own "statement timeout".
-
 # Test suite: restored tests and one source walker, #147 and #154 (2026-12-23)
 
 **Branch:** `test/local-postgres-and-shared-walker` · closes #147 and #154, part of #192
@@ -1666,7 +1668,6 @@ guards each walked the source tree with a walker of their own, in three spelling
   first is the raw-session guard, which no longer lists `.js` and `.jsx` while `allowJs` is on.
 
 ---
-
 # Issue and ledger scripts: five small fixes (2026-12-23)
 
 **Branch:** `fix/issue-and-ledger-scripts` · closes #161, #216, #217, #392, #413
@@ -2958,7 +2959,6 @@ moving any other budget, and a scheduled sweep (one call in fifty deletes expire
 - [x] Decision entry; `open/two-acknowledgement-payload-builders.md` settled and deleted
 - **Deliberately not done:** an archive table before the drop (see the decision); renaming
   `receiptNumber`/`ReceiptSequence`, which still number acknowledgements.
-
 # Remove registration numbers and receipt wording (#249, #250)
 
 **Branch:** `claude/remove-registration-and-receipt-wording` · opened 2026-11-05 · stacked on #253
@@ -3581,7 +3581,6 @@ Deliberately not done: the receipt feature's remaining 44(6) claims (step 2 of
 adoption for an animal tagged Needs Socialising (the branch never touched it); WhatsApp numbers
 disagree (`60123456789` in the page links, `60127876543` in the profile controller). The "UM"
 wordmark and the visuals are overhaul work, not merge work.
-
 # Every role lands on, is shown and is offered only what it can use
 
 **Branch:** `claude/project-thread-fdaf2l` · opened 2026-10-19 · base `4396078`
@@ -3756,7 +3755,6 @@ with the claim file. There was no third round, per the owner's scope rule relaye
 - The API conformance linter (5 errors on `master`) and the always-green "Layer boundaries" step
   were left to the scripts thread's catalogue of unwired checks.
 - The hash cache was dropped once #141 merged first, by a merge commit rather than a rewrite.
-
 # The test suite runs hermetic and pays only for what a test uses
 
 **Branch:** `claude/project-thread-jdktt3` · opened 2026-10-20 · base `f1f448a`
@@ -3905,6 +3903,8 @@ Mutants are tabulated in the decision entry.
 - The rate limiter stays per-process, so it does not bound guessing on serverless hosts.
 - Quoted invite codes of 8-15 characters inside prose are not scanned by the guard; that is the
   stated ceiling.
+
+
 
 # Parser fixes from PR #42's review — overflow clamp, `withDerivedAge` type
 
@@ -4405,6 +4405,8 @@ public editor could only damage the visitor's own browser. Now there is a real s
 pages, so the `requirePermission` calls in `src/actions/bulletins.ts` are the only thing standing
 between an anonymous POST and the shelter's public notices. That is where the denial tests point.
 
+
+
 # Donation receipts wait for reconciliation
 
 **Branch:** `worktree-donation-receipt-reconciliation-boundary` · opened 2026-09-22
@@ -4643,6 +4645,9 @@ production FAQ edit in `/admin/faqs`.
   on the row, and it should be closed for `settleSponsorship` at the same time - both functions
   carry the note.
 
+
+
+
 # Pet form birth date — critique PR #42, then yield it to PR #94
 
 **Branch:** `feat/pet-form-birth-date` · PR #42 · picked up 2026-09-22
@@ -4745,7 +4750,6 @@ master was not checked.
   expand session, refused at the migration so no production row carries it — but still wrong on
   the fixture path. Left alone deliberately: anchoring that regex changes the very referent all
   three implementations just agreed on, and it deserves its own change, not a ride-along.
-
 # Pet birth date — production conversion and the form that feeds it
 
 **Branch:** `worktree-pet-birth-date-migration` · opened 2026-09-22
@@ -4858,7 +4862,6 @@ other branch adversarially found two real defects in this one, because its edge-
   `db:check-drift` will report one statement. Said out loud rather than hidden.
 - **No e2e coverage added.** `e2e/pages/AdminPetsPage.ts` has no field fillers and the pet
   lifecycle spec never opens the form; building that out is its own task.
-
 # An approval marks the id it asks for
 
 **Branch:** `worktree-pet-mirror-ordering` · opened 2026-09-22 · ROUTINE lane
@@ -5117,7 +5120,6 @@ true for `Available` alone, so the server now agrees with the button rather than
 - **No component test for the `defaultPet === null` render.** The dialog title already branched on
   it and `allPets` is empty on a cold `/adopt` render, so the state was reachable before this
   change; the new behaviour is covered at the unit level instead.
-
 # A pet the database lacks stops being served from the fixture
 
 **Branch:** `worktree-pet-missing-row-is-an-answer` · opened 2026-09-22 · ROUTINE lane
@@ -5297,7 +5299,6 @@ elsewhere.
 
 Three of the five were, again, prose asserting something about code — the failure this stream
 already wrote a lesson about, found twice more after writing it.
-
 # `pets.age` → `birthDate`: the production migration — the other half of the schema drift
 
 **Branch:** `fix/pets-birth-date-production-migration` · opened 2026-09-22 · cut from
