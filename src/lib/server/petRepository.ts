@@ -25,6 +25,7 @@ import {
   versionOf,
   type PetHistoryReplacement,
 } from "./petMappers";
+import { describeFailureWithoutValues } from "@/lib/failureForLog";
 import { registerStateReset } from "@/lib/stateResets";
 
 /**
@@ -140,7 +141,7 @@ function failWrite(context: string, id: string, err: unknown): void {
   // JSON-quoted: the id is caller-supplied, so a newline in it cannot forge a log line.
   console.error(
     `[Database Store] ${context} failed for ${JSON.stringify(id)}; nothing was saved:`,
-    err instanceof Error ? err.message : err
+    describeFailureWithoutValues(err)
   );
   throw new PetWriteFailedError(err);
 }
@@ -154,7 +155,7 @@ function refuseUnreadable(id: string, err: unknown): never {
   if (isStrictPersistence()) throw err;
   console.error(
     `[Database Store] Pet read failed for ${JSON.stringify(id)}:`,
-    err instanceof Error ? err.message : err
+    describeFailureWithoutValues(err)
   );
   throw new PetStoreUnavailableError(id, err);
 }
@@ -476,7 +477,7 @@ export async function updateServerPet(
       if (isStrictPersistence()) throw err;
       console.warn(
         `[Database Store] Pet update matched no row for ${JSON.stringify(storedId)}:`,
-        err instanceof Error ? err.message : err
+        describeFailureWithoutValues(err)
       );
       return null;
     }

@@ -235,7 +235,7 @@ export async function createPetSponsorshipAction(
   // The pledge is already durable, so mail failure cannot undo it. Register the
   // promise with the request lifecycle so a serverless instance is not frozen
   // while the acknowledgement is still in flight.
-  scheduleAfterResponse(() => sendSponsorshipWelcomeEmail(dto));
+  scheduleAfterResponse(() => sendSponsorshipWelcomeEmail(dto), "sponsorship welcome email");
 
   return { success: true, data: dto };
 }
@@ -436,7 +436,7 @@ export async function reconcilePetSponsorshipAction(
     },
   });
 
-  scheduleAfterResponse(() => sendDonationReceiptEmail(toDonationReceiptDTO(donation), "sponsorship"));
+  scheduleAfterResponse(() => sendDonationReceiptEmail(toDonationReceiptDTO(donation), "sponsorship"), "sponsorship receipt email");
 
   return {
     success: true,

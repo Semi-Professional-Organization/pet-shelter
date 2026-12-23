@@ -1,200 +1,3 @@
-# Admin pet edits: #307, #335, #324 (2026-12-23)
-
-**Branch:** `fix/pet-edit-faults` · one PR, family "Admin pet form and birth dates" (#185). Lane
-ROUTINE; work tier T3.
-
-**Status: built; waits for the owner's merge word.** Approved by the owner on 2026-12-23, every
-recommendation below.
-
-**No database migration.** `pets.updatedAt` has been in the schema since 2026-08-26 and Prisma sets
-it on every write to the row, an approval's included.
-
-## What was observed (phase 1)
-
-Nine probe tests were run once and deleted; each failed as the fault predicts. The Prisma client was
-a double holding one row, so #335 has not been seen on a real Postgres.
-
-| Issue | Verdict | Evidence |
-| --- | --- | --- |
-| #307 | Real | An edit to an animal only the database holds never reaches the store, and nothing says so. A saved animal without `medical` makes an edit throw. A saved value that is not a list crashes the public profile |
-| #307 | Wider than filed | Given the server's "RM 150, Adopted", the profile hook answered "Free, Available" with empty browser storage. The quiz ranked all 10 bundled animals; 2 of them (Tuah, Comel) are not published on the live site |
-| #335 | Real | Two edits from one copy both succeeded, and the second put the first admin's description back to the old text |
-| #324 | Real in the code, no effect today | One request sent twice wrote two files. With S3 selected the route answers success and stores nothing |
-
-**#307 is wider than its entry.** The public profile (`usePetDetailViewController`) shows the browser
-store's copy of an animal instead of the server's whenever the store has that id. The store starts
-from the bundled `src/data/pets.json`, so this happens to every visitor, not only in an admin's
-browser. Read from the live site on 2026-12-23:
-
-- All 8 published animals have ids that are in the bundled file, so all 8 profiles show the file.
-- The database holds fees of RM 80 to RM 180. All 8 profiles show "Free (RM 0)".
-- Daisy's edited description and rescue story are in the database and not on her profile.
-- The database holds no progress updates and no medical events. The profiles show the file's samples.
-- A status change made by staff would not show on these profiles either (from the code, not seen live).
-
-The match quiz ranks the bundled animals for every visitor, from the same store. The gallery falls
-back to the store only without `initialPets`, and both its callers pass them.
-
-**#335 has a trap in its own upgrade path.** The entry says each write should adopt the version it
-gets back. The version alone is not enough: if B saves a description and A then changes the status,
-A's row would hold the new version beside the old description, and A's next edit would pass the check
-and erase B's text. The row has to adopt the server's whole copy.
-
-**#324: nothing retries, and nothing is stored in production.** The three callers (`ImageUpload`,
-`QrImageUpload`, the transparency editor) send once and show an error. The S3 and Cloudinary providers
-return a URL without uploading, and the local provider writes to a disk that is read-only on Vercel
-(`docs/tasks/TARGET_UPLOAD_STORAGE_STUBS.md`). So a second copy costs one unused file on a
-development machine. The failed production upload is the larger fault, and has no issue.
-
-## Questions for the owner
-
-**Answered 2026-12-23: "yes approve all recommendation and do in fresh thread".** Each "Recommended"
-below is the decision. The fees and Daisy's texts are the owner's to correct, before the merge.
-
-1. **#307, fees.** With the fix, the profiles show the database: RM 80 to RM 180, while the site
-   promises free adoption (`tasks/open/the-site-promises-free-adoption-while-fees-are-configurable.md`).
-   The quick view, the adoption form and the search-engine data already use the database's fee.
-   Recommended: you correct the 8 fees, and Daisy's two test-looking texts, in the admin before the
-   merge. The code can be built meanwhile.
-2. **#335, a refused save.** Recommended: refuse the whole edit when anything on the animal was saved
-   since the form opened; keep the form open with the typed text, and say "This animal was changed
-   after you opened this form. Nothing was saved. Copy what you need, then close the form and open
-   it again." The form then waits for the server's answer (it closes at once today, and a refusal
-   loses the text). The gallery, main photo and QR are columns of the same edit, so they are covered.
-   Status changes and archiving keep today's rules, so they are not refused for another admin's edit.
-   Other choice: record last-write-wins as acceptable.
-3. **#324.** Recommended: record that duplicates are acceptable, and build no store. A key table
-   would be a migration for a case nothing causes. If uploads get real storage and a retry, the
-   client's key can be the object's name, so the storage itself is the durable store.
-4. **Siblings.** Recommended: none in this PR.
-   - #308: no wrong value today, and it rewrites `src/lib/validations/pet.ts` and the form's defaults,
-     which `fix/pet-date-faults` is editing. Do it after that branch merges.
-   - #105: the entry waits for ages in Malay, which belongs to the language family (#187, in work now).
-     All 8 published birthdays are estimates, so a mark would show on every animal.
-   - #62: all 8 published animals hold "Male" or "Female". Constraining the column is a migration, and
-     the label fix is on public pages. Archived rows were not checked.
-
-## Plan (approved; tests first, each seen failing)
-
-- [x] **#307** Delete `src/lib/client/petStore.ts`. (`40e77b71`)
-  - The admin table keeps only the server's list and its own optimistic rows. "Reset to 8 default"
-    goes: it resets only the store.
-  - The profile shows the server's pet. Its adoption form offers that animal; `/adopt` offers them all.
-  - The quiz takes the gallery's list. Opened from the menu, it loads `getPublicPets()` as the
-    donation page does. If that fails, it says so and offers no bundled animals.
-  - Tests: a profile whose id is in the bundled file shows the server's fee, status and text; an
-    admin edit writes nothing to `localStorage`; the quiz ranks the given list, from both openings.
-  - The three store suites go or move to the table: their history, gallery and QR rules are pinned in
-    `tests/unit/petEdit.test.ts`; I check each case before deleting it.
-- [x] **#335** The version match, for edits.
-  - `Pet` carries `updatedAt`. The form sends the one it opened with; `updatePet` refuses a different
-    one, and the write has it in its `where`. A caller that sends none is not checked, so an admin
-    page open during the deploy keeps working.
-  - Every admin write returns the stored pet, and the table's row takes that copy.
-  - Edit is disabled on a row while its own write is in flight, since that row has no version yet.
-  - Tests: two edits from one copy, the second refused and the first's field kept; the status-change
-    trap above; an admin's own second edit accepted after an edit, a status change and an archive; a
-    refused edit keeps the form open with its text and deletes no photo.
-  - Postgres, seen first in CI: the two-edit case and the approval case on real `updatedAt` values,
-    in `tests/integration/db/pets.postgres.test.ts`.
-  - Decisions: one new entry amending 2026-12-16 (status token) and 2026-10-20 (the form's lock).
-- [x] **#324** A decision entry; delete the open entry; the C9 exemption names the decision.
-- [x] Delete the settled `tasks/open/` files; file the broken production upload as a new entry.
-- [x] Gates, Diogenes, code-review pass, ledger, close-out.
-
-## Review
-
-**What changed from the plan.**
-
-- An edit is no longer shown before it is stored, except its status, and its form waits for the
-  answer. A refusal that
-  arrives after the form has closed loses the typed text, which is the fault itself.
-- The write matches on the version too, not only the action's check before it, so a save made between
-  the read and the write is refused.
-- A refused stale status change also returns the stored animal, so its row is current again.
-
-**Found on the way.**
-
-- #335 closes two of the three cases in `a-photo-email-can-be-dropped-by-an-out-of-date-screen.md`,
-  and the third was already accepted, so the entry is deleted and #384 closes. Tested for an animal archived, and restored, since the form opened.
-- The quiz opened from the menu ends in two buttons that only close it. Confirmed by running it, and
-  filed as `the-menus-match-quiz-buttons-go-nowhere.md`.
-- `npm run test:db` was not run here: port 5432 on this machine belongs to another project, so the
-  cases under "two admins editing one animal (#335)" in `pets.postgres.test.ts` run in CI only. The
-  pull request's first head was the tests without the fix. Four of its five cases failed there, and
-  the microseconds case passed, as it guards against a fix that compares more than milliseconds.
-
-**Completion review (Diogenes, on `aabccd99`): REVISE. It found no order of saves that overwrites
-another admin's.** What came of each finding:
-
-- Fixed, each with a test: a write refused in the database did not return the stored animal; an
-  admin's own status change was refused after they closed the form on a save in progress; a new photo
-  removed while its save was in progress was deleted although the stored animal used it; approving an
-  application did not refresh the animal's own page; nothing tested which version a second try
-  sends; the quiz kept an old list after a failed reload; no Postgres case reached the write's own
-  version match.
-- Not changed: with the database down, the menu's quiz ranks the bundled animals, because
-  `getPublicPets()` serves them by the 2026-10-27 decision. The plan above promised none. #491 keeps
-  that decision for public lists, so this stays true after it merges.
-
-Diogenes checked the fixes on `1eed8c3d` and accepted them, with no new defect in the code.
-
-**Code-review pass 1 (`high`, on `1eed8c3d`): no Critical or High, one Medium, nine Low.**
-
-- Medium, fixed: the quiz now ranks published animals, and those can be adopted already. It leaves
-  them out, and says so when nothing is left to rank. Pending ones and those in rehabilitation stay.
-- Low, fixed with it: four comments or documents this change had made false, and one open entry.
-- Low, listed only: `small-points-left-by-the-pet-edit-review.md`.
-
-**Pass 2 (`high`, on `567f916e`): no Critical or High, two Medium, seven Low.**
-
-- Medium, fixed: text typed after Save was lost when the form closed. The plan had accepted that,
-  because a wrapper would touch the whole form. `inert` on the form does it in one attribute.
-- Medium, older than this change and filed: `pet-profiles-show-vet-records-nobody-made.md`.
-- Low: two comments corrected with the fix; the other five are recorded, three of them before.
-
-**Pass 3 (`high`, on `a45f06a7`): no Critical, High or Medium, five Low.** Two were a comment and a
-guide this change had made false, corrected with the merge of #492. Three are recorded.
-
-**Pass 4 (`high`, on `f751c522`, for the merge of #492): no Critical, High or Medium, two Low,**
-recorded. The review ended there.
-
-**From #492.** The owner deferred one Medium to this branch: a "Needs Socialising" tag set by staff did
-not reach the profile or the quiz of an animal whose id is in the bundled file. Deleting the browser
-copy closes it, and a test pins it on the profile.
-
-**Not done, on purpose.**
-
-- Archive and status stay enabled on a new row until it is stored, and are refused as "Pet not found"
-  in that moment, as before.
-- Public pages now carry each animal's `updatedAt` in their data. It says when the row changed and
-  nothing about who changed it, so it is not stripped.
-
-## Where this meets other branches
-
-- `fix/pet-date-faults` (code written, no PR yet): `PetFormDialog.tsx`, `petMappers.ts` and the #307
-  entry. Mine in the form: the submit handler and the failure message; theirs: the date defaults. I do
-  not touch `src/lib/validations/pet.ts`.
-- `fix/public-pet-pages-186` (code written, no PR yet): `tests/integration/db/pets.postgres.test.ts`, and
-  `matchQuizExperience.test.ts`, whose hook I change. Its card and quick view are not in this plan.
-- #354: `PetFormDialog.tsx`, `PetDataTable.tsx`, `PetDetailView.tsx` and `usePetDetailViewController.ts`,
-  in other lines. Whichever merges second resolves it.
-- #471, #473 and #474 change none of the pet files in this plan.
-- I start from a fresh `main` and merge it again before the PR.
-
-## Out of scope
-
-Real upload storage; the free-adoption promise; #308, #105 and #62; the sample medical history the
-profile invents for an animal with none; two reviewers on one application (#364).
-
-## Review ceiling
-
-Diogenes once at completion, then `/code-review` passes at `high`. In-scope Critical, High and Medium
-are fixed; the rest goes to `tasks/open/`. If in-scope findings are not falling after two rounds, I
-stop and ask.
-
----
-
 # Adoption and pet status guards: #425, #207 (2026-12-23)
 
 **Branch:** `fix/status-guards-184` · family #184 · **Status: approved by the owner on 2026-12-23 with every recommendation, and built.**
@@ -540,6 +343,203 @@ reported; why the rule ended up this simple is in
 `tasks/decisions/2026-12-24-the-api-check-is-quiet-when-it-cannot-tell.md`. **Not done, on purpose:**
 no new rule, and imports are not followed. The limits are in the `ceiling:` comment at the top of the
 checker.
+
+---
+
+# Admin pet edits: #307, #335, #324 (2026-12-23)
+
+**Branch:** `fix/pet-edit-faults` · one PR, family "Admin pet form and birth dates" (#185). Lane
+ROUTINE; work tier T3.
+
+**Status: built; waits for the owner's merge word.** Approved by the owner on 2026-12-23, every
+recommendation below.
+
+**No database migration.** `pets.updatedAt` has been in the schema since 2026-08-26 and Prisma sets
+it on every write to the row, an approval's included.
+
+## What was observed (phase 1)
+
+Nine probe tests were run once and deleted; each failed as the fault predicts. The Prisma client was
+a double holding one row, so #335 has not been seen on a real Postgres.
+
+| Issue | Verdict | Evidence |
+| --- | --- | --- |
+| #307 | Real | An edit to an animal only the database holds never reaches the store, and nothing says so. A saved animal without `medical` makes an edit throw. A saved value that is not a list crashes the public profile |
+| #307 | Wider than filed | Given the server's "RM 150, Adopted", the profile hook answered "Free, Available" with empty browser storage. The quiz ranked all 10 bundled animals; 2 of them (Tuah, Comel) are not published on the live site |
+| #335 | Real | Two edits from one copy both succeeded, and the second put the first admin's description back to the old text |
+| #324 | Real in the code, no effect today | One request sent twice wrote two files. With S3 selected the route answers success and stores nothing |
+
+**#307 is wider than its entry.** The public profile (`usePetDetailViewController`) shows the browser
+store's copy of an animal instead of the server's whenever the store has that id. The store starts
+from the bundled `src/data/pets.json`, so this happens to every visitor, not only in an admin's
+browser. Read from the live site on 2026-12-23:
+
+- All 8 published animals have ids that are in the bundled file, so all 8 profiles show the file.
+- The database holds fees of RM 80 to RM 180. All 8 profiles show "Free (RM 0)".
+- Daisy's edited description and rescue story are in the database and not on her profile.
+- The database holds no progress updates and no medical events. The profiles show the file's samples.
+- A status change made by staff would not show on these profiles either (from the code, not seen live).
+
+The match quiz ranks the bundled animals for every visitor, from the same store. The gallery falls
+back to the store only without `initialPets`, and both its callers pass them.
+
+**#335 has a trap in its own upgrade path.** The entry says each write should adopt the version it
+gets back. The version alone is not enough: if B saves a description and A then changes the status,
+A's row would hold the new version beside the old description, and A's next edit would pass the check
+and erase B's text. The row has to adopt the server's whole copy.
+
+**#324: nothing retries, and nothing is stored in production.** The three callers (`ImageUpload`,
+`QrImageUpload`, the transparency editor) send once and show an error. The S3 and Cloudinary providers
+return a URL without uploading, and the local provider writes to a disk that is read-only on Vercel
+(`docs/tasks/TARGET_UPLOAD_STORAGE_STUBS.md`). So a second copy costs one unused file on a
+development machine. The failed production upload is the larger fault, and has no issue.
+
+## Questions for the owner
+
+**Answered 2026-12-23: "yes approve all recommendation and do in fresh thread".** Each "Recommended"
+below is the decision. The fees and Daisy's texts are the owner's to correct, before the merge.
+
+1. **#307, fees.** With the fix, the profiles show the database: RM 80 to RM 180, while the site
+   promises free adoption (`tasks/open/the-site-promises-free-adoption-while-fees-are-configurable.md`).
+   The quick view, the adoption form and the search-engine data already use the database's fee.
+   Recommended: you correct the 8 fees, and Daisy's two test-looking texts, in the admin before the
+   merge. The code can be built meanwhile.
+2. **#335, a refused save.** Recommended: refuse the whole edit when anything on the animal was saved
+   since the form opened; keep the form open with the typed text, and say "This animal was changed
+   after you opened this form. Nothing was saved. Copy what you need, then close the form and open
+   it again." The form then waits for the server's answer (it closes at once today, and a refusal
+   loses the text). The gallery, main photo and QR are columns of the same edit, so they are covered.
+   Status changes and archiving keep today's rules, so they are not refused for another admin's edit.
+   Other choice: record last-write-wins as acceptable.
+3. **#324.** Recommended: record that duplicates are acceptable, and build no store. A key table
+   would be a migration for a case nothing causes. If uploads get real storage and a retry, the
+   client's key can be the object's name, so the storage itself is the durable store.
+4. **Siblings.** Recommended: none in this PR.
+   - #308: no wrong value today, and it rewrites `src/lib/validations/pet.ts` and the form's defaults,
+     which `fix/pet-date-faults` is editing. Do it after that branch merges.
+   - #105: the entry waits for ages in Malay, which belongs to the language family (#187, in work now).
+     All 8 published birthdays are estimates, so a mark would show on every animal.
+   - #62: all 8 published animals hold "Male" or "Female". Constraining the column is a migration, and
+     the label fix is on public pages. Archived rows were not checked.
+
+## Plan (approved; tests first, each seen failing)
+
+- [x] **#307** Delete `src/lib/client/petStore.ts`. (`40e77b71`)
+  - The admin table keeps only the server's list and its own optimistic rows. "Reset to 8 default"
+    goes: it resets only the store.
+  - The profile shows the server's pet. Its adoption form offers that animal; `/adopt` offers them all.
+  - The quiz takes the gallery's list. Opened from the menu, it loads `getPublicPets()` as the
+    donation page does. If that fails, it says so and offers no bundled animals.
+  - Tests: a profile whose id is in the bundled file shows the server's fee, status and text; an
+    admin edit writes nothing to `localStorage`; the quiz ranks the given list, from both openings.
+  - The three store suites go or move to the table: their history, gallery and QR rules are pinned in
+    `tests/unit/petEdit.test.ts`; I check each case before deleting it.
+- [x] **#335** The version match, for edits.
+  - `Pet` carries `updatedAt`. The form sends the one it opened with; `updatePet` refuses a different
+    one, and the write has it in its `where`. A caller that sends none is not checked, so an admin
+    page open during the deploy keeps working.
+  - Every admin write returns the stored pet, and the table's row takes that copy.
+  - Edit is disabled on a row while its own write is in flight, since that row has no version yet.
+  - Tests: two edits from one copy, the second refused and the first's field kept; the status-change
+    trap above; an admin's own second edit accepted after an edit, a status change and an archive; a
+    refused edit keeps the form open with its text and deletes no photo.
+  - Postgres, seen first in CI: the two-edit case and the approval case on real `updatedAt` values,
+    in `tests/integration/db/pets.postgres.test.ts`.
+  - Decisions: one new entry amending 2026-12-16 (status token) and 2026-10-20 (the form's lock).
+- [x] **#324** A decision entry; delete the open entry; the C9 exemption names the decision.
+- [x] Delete the settled `tasks/open/` files; file the broken production upload as a new entry.
+- [x] Gates, Diogenes, code-review pass, ledger, close-out.
+
+## Review
+
+**What changed from the plan.**
+
+- An edit is no longer shown before it is stored, except its status, and its form waits for the
+  answer. A refusal that
+  arrives after the form has closed loses the typed text, which is the fault itself.
+- The write matches on the version too, not only the action's check before it, so a save made between
+  the read and the write is refused.
+- A refused stale status change also returns the stored animal, so its row is current again.
+
+**Found on the way.**
+
+- #335 closes two of the three cases in `a-photo-email-can-be-dropped-by-an-out-of-date-screen.md`,
+  and the third was already accepted, so the entry is deleted and #384 closes. Tested for an animal archived, and restored, since the form opened.
+- The quiz opened from the menu ends in two buttons that only close it. Confirmed by running it, and
+  filed as `the-menus-match-quiz-buttons-go-nowhere.md`.
+- `npm run test:db` was not run here: port 5432 on this machine belongs to another project, so the
+  cases under "two admins editing one animal (#335)" in `pets.postgres.test.ts` run in CI only. The
+  pull request's first head was the tests without the fix. Four of its five cases failed there, and
+  the microseconds case passed, as it guards against a fix that compares more than milliseconds.
+
+**Completion review (Diogenes, on `aabccd99`): REVISE. It found no order of saves that overwrites
+another admin's.** What came of each finding:
+
+- Fixed, each with a test: a write refused in the database did not return the stored animal; an
+  admin's own status change was refused after they closed the form on a save in progress; a new photo
+  removed while its save was in progress was deleted although the stored animal used it; approving an
+  application did not refresh the animal's own page; nothing tested which version a second try
+  sends; the quiz kept an old list after a failed reload; no Postgres case reached the write's own
+  version match.
+- Not changed: with the database down, the menu's quiz ranks the bundled animals, because
+  `getPublicPets()` serves them by the 2026-10-27 decision. The plan above promised none. #491 keeps
+  that decision for public lists, so this stays true after it merges.
+
+Diogenes checked the fixes on `1eed8c3d` and accepted them, with no new defect in the code.
+
+**Code-review pass 1 (`high`, on `1eed8c3d`): no Critical or High, one Medium, nine Low.**
+
+- Medium, fixed: the quiz now ranks published animals, and those can be adopted already. It leaves
+  them out, and says so when nothing is left to rank. Pending ones and those in rehabilitation stay.
+- Low, fixed with it: four comments or documents this change had made false, and one open entry.
+- Low, listed only: `small-points-left-by-the-pet-edit-review.md`.
+
+**Pass 2 (`high`, on `567f916e`): no Critical or High, two Medium, seven Low.**
+
+- Medium, fixed: text typed after Save was lost when the form closed. The plan had accepted that,
+  because a wrapper would touch the whole form. `inert` on the form does it in one attribute.
+- Medium, older than this change and filed: `pet-profiles-show-vet-records-nobody-made.md`.
+- Low: two comments corrected with the fix; the other five are recorded, three of them before.
+
+**Pass 3 (`high`, on `a45f06a7`): no Critical, High or Medium, five Low.** Two were a comment and a
+guide this change had made false, corrected with the merge of #492. Three are recorded.
+
+**Pass 4 (`high`, on `f751c522`, for the merge of #492): no Critical, High or Medium, two Low,**
+recorded. The review ended there.
+
+**From #492.** The owner deferred one Medium to this branch: a "Needs Socialising" tag set by staff did
+not reach the profile or the quiz of an animal whose id is in the bundled file. Deleting the browser
+copy closes it, and a test pins it on the profile.
+
+**Not done, on purpose.**
+
+- Archive and status stay enabled on a new row until it is stored, and are refused as "Pet not found"
+  in that moment, as before.
+- Public pages now carry each animal's `updatedAt` in their data. It says when the row changed and
+  nothing about who changed it, so it is not stripped.
+
+## Where this meets other branches
+
+- `fix/pet-date-faults` (code written, no PR yet): `PetFormDialog.tsx`, `petMappers.ts` and the #307
+  entry. Mine in the form: the submit handler and the failure message; theirs: the date defaults. I do
+  not touch `src/lib/validations/pet.ts`.
+- `fix/public-pet-pages-186` (code written, no PR yet): `tests/integration/db/pets.postgres.test.ts`, and
+  `matchQuizExperience.test.ts`, whose hook I change. Its card and quick view are not in this plan.
+- #354: `PetFormDialog.tsx`, `PetDataTable.tsx`, `PetDetailView.tsx` and `usePetDetailViewController.ts`,
+  in other lines. Whichever merges second resolves it.
+- #471, #473 and #474 change none of the pet files in this plan.
+- I start from a fresh `main` and merge it again before the PR.
+
+## Out of scope
+
+Real upload storage; the free-adoption promise; #308, #105 and #62; the sample medical history the
+profile invents for an animal with none; two reviewers on one application (#364).
+
+## Review ceiling
+
+Diogenes once at completion, then `/code-review` passes at `high`. In-scope Critical, High and Medium
+are fixed; the rest goes to `tasks/open/`. If in-scope findings are not falling after two rounds, I
+stop and ask.
 
 ---
 
@@ -1480,6 +1480,74 @@ another pass.
 - The first local run was not clean (timeouts on a shared machine). A later one, at `f1d82490`, was: only
   one unit file timed out, and it passed alone. CI ran everything clean.
 
+# Dates in the admin pet form: #146, #111, #118, #126 (2026-12-23)
+
+**Branch:** `fix/pet-date-faults` · one PR, family "Admin pet form and birth dates" (#185).
+
+**Status: built, PR open. Not merged; the owner merges.**
+
+## What was observed (phase 1, probe tests run once and deleted)
+
+- **#146 is real.** With the clock at 01:00 on 23 December in Malaysia, the pet form's intake date
+  is 22 December and the meeting's "tomorrow" is 23 December.
+- **#111 is not as filed.** The pet form has no control for the intake date and never had one
+  (`git log -S` on `src`), so nobody can type a mother's intake date. A new record gets the day it
+  is entered, which is on or after any true birthday. The one birthday refused is today's, entered
+  before 08:00 in Malaysia, and that is #146.
+- **#118 is real.** 5,324 of the strings probed get different answers, all in years 0 to 99.
+- **#126 is real and does not last.** The browser store's mount effect replaces the derived list
+  with the saved one, so the reading survives one render. The estimate rule also disagrees:
+  true, true, false for an empty birthday stored with `false`.
+- Contract rehearsal before any change: 85 passed, 0 failed.
+
+## What was done (phase 2, approved by the owner on 2026-12-23)
+
+- [x] #146: one `localDayString` in `src/lib/domain/calendarDay.ts` for both defaults, and in place
+      of the copy in `TransparencyEditor`. Tested at 01:00 Malaysia time.
+- [x] #111: the rule stays (`tasks/decisions/2026-12-23-a-birthday-after-the-intake-date-stays-refused.md`).
+      The owner allowed a read of production: 8 pets, 0 stranded, 0 with an intake date a day early.
+- [x] #118: `isoDateSchema` calls `isIsoDate`.
+- [x] #126: the parser is unchanged, with its limits stated
+      (`tasks/decisions/2026-12-23-the-age-parser-stays-a-closed-list-of-spellings.md`). The estimate
+      flag now comes from `deriveBirthDate` everywhere.
+
+Five new tests failed before the change and pass after it.
+
+## Gates
+
+typecheck, lint (0 errors), docs:check, build and integration (291) pass; components 543 pass; the
+contract rehearsal is unchanged at 85 passed. Unit: 3,220 of 3,225 passed in the full run made with
+the component suite beside it, and four of the other five passed on a rerun. The last one,
+`suspendedMemberContentActions`, is a hook timeout that main has too
+(`tasks/open/a-suspended-member-test-failed-once-in-a-full-run.md`).
+
+## Review
+
+Pass 1, fresh context, level `high`, at `dd792e79`: 0 Critical, 0 High, 0 Medium, 2 Low. One Low was
+a wrong claim in a ledger entry of this branch, corrected there. The other was a weak reason in a code
+comment, corrected with the next change. No Diogenes review ran (size M, 155 added lines): the brief
+authorized the code-review pass.
+
+Then main gained `petAgeLabel` (pull request 477), which used `deriveBirthDate` as a string. Git
+merged it without a conflict and typecheck failed. Fixed in the merge commit, which needed pass 2, at
+`0e217b57`: 0 Critical, 0 High, 0 Medium, 2 Low, both older than this branch. One showed that a
+decision entry here claimed too much, corrected. Both are recorded in `tasks/open/`.
+
+## Left out on purpose
+
+- An intake date field: `tasks/open/staff-cannot-enter-or-correct-an-intake-date.md`.
+- The UTC day on an application and in the exports:
+  `tasks/open/an-application-is-dated-by-the-utc-day.md`.
+- The hook timeout above: outside these four issues.
+
+---
+
+---
+
+---
+
+---
+
 # One home for the home page's standards, and no unread keys: #122 (2026-12-23)
 
 **Branch:** `fix/unused-copy-keys-122` · third of three pull requests for #187
@@ -1757,6 +1825,140 @@ TypeScript one, so such a file reading the raw session would have passed the gua
   for a minor point: the fixture case writes out its own list of eight kinds, so a kind added to
   the guard's list needs no fixture. It is item 5 in
   `tasks/open/the-restored-upload-and-walker-tests-have-loose-ends.md`.
+
+---
+
+# Security, privacy and rate limits: #394, #346, #349, #294 (2026-12-23)
+
+**Branch:** `fix/security-privacy-372` · **Status: approved by the owner on 2026-12-23, with all six
+recommendations. PR 1 is built.** Planned at `a8cd1deb`. GRAVE: one part deletes production rows for good.
+Tiers: #394 and #349 are T3 by rule 3, #346 and #294 are T2 by rule 5, and every edit needs T3 at least.
+
+## Verdicts
+
+- **#394 is real and its list is complete.** I read every server `console` call and every returned
+  `err.message` in `src/` again: 29 log lines in 16 files and 16 returns in 6 files, the same ones the
+  entry names. The lines added since (#408, #442) already use `describeFailureWithoutValues`.
+- **#346 is real, and wider than it says.** Deleting the `users` row does not delete the person: the
+  audit log keeps the email of every request (`AUTH_ACCESS_REQUESTED`) and the name and email of every
+  rejected one (`MEMBER_REQUEST_REJECTED`), and nothing ever deletes an audit row.
+- **#349 lists six limits, not five.** One is worth fixing, five are fair to accept (question 4).
+- **#294's condition has already happened, against the brief.** #408 moved staff sessions into the
+  database, and signing out deletes the row. What is missing is the test the entry asks for.
+  Sponsor sessions and email-preference links are still signed tokens nobody can revoke.
+
+A probe file, run once and removed: a staff cookie with every character percent-encoded opens the
+session while it is live and is refused after sign-out (#294), and `scheduleAfterResponse` prints a
+failed job's error text (#394). The other log lines and returns were read, not run.
+
+## Plan: three pull requests, tests first
+
+**PR 1: logs and messages, plus #294 (part of #394, closes #294).**
+- [x] 20 log lines through `describeFailureWithoutValues`: every file on the list except `donations.ts`
+      and `sponsorships.ts`. `members.ts` also logs which operation failed.
+- [x] `scheduleAfterResponse` takes a job name. Without the message its line would say
+      nothing about which job failed. (Required for every job since the first review pass.)
+- [x] `faqs.ts`, `audit.ts` and `settings.ts` (8 returns) answer as `updateApplicationStatus` does: our
+      own refusals and the first input problem in words, else a fixed message, with the failure logged.
+- [x] The related lines, whose details the audit log already holds (`EMAIL_FAILED`): the photo-update
+      line drops the sponsor's address, the mail provider's refusal logs its status and template, and the "no
+      mail key" line leaves recipients out in production.
+- [x] #294: a percent-encoded copy of a signed-out session cookie is refused. Entry deleted, and a
+      decision entry says revocation of the other two tokens must key on the decoded value.
+
+**PR 2: the access-request purge (closes #346 and #349), after questions 1 to 4.**
+- [ ] One conditional delete in `memberStore.ts`: `PENDING` with `accessRequestExpiresAt` before the
+      cutoff, or `REJECTED` with `updatedAt` before it. Rejecting is the last write such a row gets, so
+      `updatedAt` is when it was declined. **No migration.** Every other status is out of reach, and a
+      request renewed a moment earlier no longer matches.
+- [ ] A route beside the volunteer one, `/api/cron/expired-access-requests`, and a second line in
+      `vercel.json`. Separate, so one failing does not stop the other. It takes no input, returns
+      nothing and needs no secret, for the reasons in the volunteer decision of 2026-12-23.
+- [ ] The texts that say a rejected request stays: the Reject dialog, the message after it, comments.
+- [ ] #349 limit 6: the invitation email opens "Hello," without the typed name.
+- [ ] Decision entries for the retention period and for the accepted limits.
+
+**PR 3: the rest of #394 (closes it).** 9 log lines and 1 return in `donations.ts` and
+`sponsorships.ts`, and the 7 returns in `applications.ts` and `pets.ts`. After #474 and the donations
+branch merge.
+
+## Tests that prove it, each seen failing first
+
+- Each log line: the call fails with an error whose text holds a marker; the logged arguments, rendered
+  with `inspect` (JSON hides an error's message), must not hold it, and must still hold the error's code.
+- Each return: the same marker is not in the answer, and our own refusals still are.
+- Purge, unit: the exact condition, and that a failed delete is an error, not a success.
+- Purge, Postgres (`accessRequests.postgres.test.ts`, **red and green in CI only**): lapsed and rejected
+  rows go after the period and not a day before; live, invited, active and suspended rows of any age
+  stay. Before the PR I also run the condition on in-memory PGlite, as the #322 migration was rehearsed.
+- The schedule test covers both daily jobs. It pins exactly one today.
+
+## Questions for the owner
+
+1. **#346, how long?** Recommended: 31 days after a request is declined or lapses, the volunteer
+   period. After that a declined person can ask again; today they never can.
+2. **#346, delete the row or blank it?** Recommended: delete. The email is what identifies the person,
+   and a blanked row would have to keep it or serve no purpose. This cannot be undone. The form
+   merged on 2026-12-19, so nothing is old enough to delete before 19 January 2027.
+3. **#346, the copies in the audit log?** Recommended: leave them and file an entry, because no audit
+   row has a retention rule and that is a wider choice. Until then the purge removes the note and the
+   account row, not every trace. Other choice: stop writing the name and email for new requests, which
+   leaves the log unable to say who was turned down.
+4. **#349?** Recommended: fix 6, accept the rest in one decision entry.
+   - 1, a flood fills the list: it drains in 7 days, and staff can be invited directly.
+   - 2, unannounced requests: staff email has no verified domain yet, and the Members page is right.
+   - 3 and 4, slow signals: each try costs a request or one of 25 places, and shows only that an
+     address is known.
+   - 5, filing in someone's name: today a rejected one blocks the address for good. The purge ends that
+     after question 1's period.
+5. **#394, what do staff lose?** An error from our own code or Node is logged by name and code, without
+   its sentence. Recommended: accept, since the line itself says which operation failed.
+6. **#294?** Recommended: add the test and close it, as above. No revocation is built.
+
+## Neighbours
+
+- #354 edits `sponsorships.ts` and `photoUpdateDispatch.ts`, but not the lines I change, so I would not
+  wait for it. I push nothing to it.
+- `fix/donations-family-190` and #474 both edit `email.ts`; I change three log lines and one greeting.
+- `fix/bulletins-family-188` will edit `bulletins.ts` and its repository, away from the catch blocks.
+- Two UI branches (`feat/readable-fields-and-labels`, `feat/admin-ui-primitives`) edit
+  `AccessRequestsPanel.tsx`; I change one sentence. `fix/admin-console-family-189` has no changes yet.
+- `vercel.json` is on no open pull request and in no other worktree. #469 touches workflows only.
+- Better Auth step 4 will edit `auth.ts` and `members.ts`. It has not started.
+
+## Out of scope
+
+- Revoking sponsor sessions or preference links; a CAPTCHA; any change to a rate limit or the cap of 25.
+- To file in `tasks/open/`: audit rows have no retention rule; an approved request whose invitation is
+  never used keeps its row; the privacy notice says nothing about access requests (#473 is editing it).
+- A guard test that scans for raw errors in logs: the lines written since the entry got it right.
+
+## Ceiling
+
+Per PR: the files named above and their tests. Review at `high`, per `.github/the-code-review-pass.md`:
+stop at the first counted pass with no open Critical or High and every Medium fixed or deferred by the
+owner. If in-scope findings are not falling after two rounds, stop and ask. PR 2 also gets a Diogenes
+review of the delete before it is relied on. Nothing merges until the owner says so.
+
+## Review, PR 1
+
+- **Seen failing first:** 32 of the first 33 cases in `tests/unit/errorTextStaysOutOfLogsAndAnswers.test.ts`. The
+  other pins that development still prints the recipient. The two photo-update cases, one of them new,
+  failed again before the sponsorship was added. The #294 test passed at once, because #408
+  had already built what it checks.
+- **Not done, on purpose:** the four files of PR 3. `getFaqByIdAction` and `rehabNeeds.ts` still return
+  an error's message; both read memory only.
+- **Not verified locally:** the Postgres tier, which runs in CI. I wrote that it was safe because this PR
+  changes no query. That was wrong: one of its tests asserted the text of a changed log line, and CI
+  failed on it (`lessons/2026-12-23-a-suite-you-cannot-run-can-still-assert-the-line-you-changed.md`).
+- **Fixed after review pass 1:** that test; all ten put-off emails now name their job, and the compiler
+  asks for it. That adds a few words to `applications.ts`, `donations.ts` and `sponsorships.ts`, and
+  a trial merge with #354, #473, #474 and #475 finds no new conflict in code. A failed photo update names the sponsorship. Two assertions that could no
+  longer fail can again, and four sentences in the runbook and the ledger were made true.
+- **Review pass 2:** five Low findings, no other. Three were ledger wording, now corrected. One is
+  older than this change and is in the email entry below. The fifth, the cause a raw query's outage
+  loses, is on the open entry's list for PR 3.
+- **Filed:** `open/an-email-that-cannot-be-sent-logs-the-mail-clients-own-text.md`, on lines not changed here.
 
 ---
 

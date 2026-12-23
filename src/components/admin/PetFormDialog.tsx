@@ -24,6 +24,7 @@ import { AlertCircle, Plus, X, Loader2, Star, Eye, Send } from "lucide-react";
 import type { PhotoNotificationOptions } from "@/actions/pets";
 import { PetEditRefusedError } from "@/lib/domain/petEdit";
 import { CANONICAL_ROLES, PERMISSIONS, ROLE_LABELS, roleHasPermission } from "@/lib/security/permissions";
+import { localDayString } from "@/lib/domain/calendarDay";
 import {
   AGE_BANDS,
   computeAgeCategory,
@@ -114,7 +115,7 @@ export function PetFormDialog({
       image: "https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=800&q=80",
       tags: ["Vaccinated", "House-Trained"],
       featured: false,
-      intakeDate: new Date().toISOString().split("T")[0],
+      intakeDate: localDayString(),
       customQrUrl: "",
       vaccinated: true,
       microchipped: true,
@@ -244,7 +245,7 @@ export function PetFormDialog({
         image: defaultImg,
         tags: ["Vaccinated", "Friendly"],
         featured: false,
-        intakeDate: new Date().toISOString().split("T")[0],
+        intakeDate: localDayString(),
         customQrUrl: "",
         rehabStage: undefined,
         rehabStageMs: undefined,

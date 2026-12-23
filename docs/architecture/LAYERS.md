@@ -164,7 +164,7 @@ Zod 4. The rule (Blueprint Tenet 3): **every value crossing into a Server Action
 |---|---|
 | **Files** | `src/lib/security/{session,crypto,rbac,rateLimit,sharedRateLimit,idempotency,secrets,adminSession}.ts` |
 | **Owns** | Authentication, authorization, abuse control |
-| **May import** | L-B4, and L-B2 for `session.ts` (`auth.ts`), `dal.ts` (member lookups) and `sharedRateLimit.ts` (`rateLimitBuckets.ts`, plus `scheduleAfterResponse` for its sweep) |
+| **May import** | L-B4, and L-B2 for `session.ts` (`auth.ts`), `dal.ts` (member lookups) and `sharedRateLimit.ts` (`rateLimitBuckets.ts`, plus `scheduleAfterResponse` for its sweep). `dal.ts` and `sharedRateLimit.ts` also use `failureForLog`, which imports nothing |
 
 - **Sessions** — not JWT. A staff session is a row in `auth_sessions`, kept by Better Auth (`src/lib/server/auth.ts`), and ends 24 h after sign-in. `session.ts` writes the HTTP-only `hope_staff_session` cookie, which holds the row's token signed with `BETTER_AUTH_SECRET`. Delete the row and that browser is signed out. The session says who is signed in; `dal.ts` re-reads their role and status on every guarded request. The library's HTTP route is not mounted. Sponsor sessions are separate: the cookie is the whole session, signed with `SESSION_SECRET` (`sponsorSession.ts`).
 - **Passwords** — `crypto.scrypt`, 16-byte random salt, 64-byte derived key, compared with `timingSafeEqual`. *(The README says bcrypt. The code is scrypt — verified.)*

@@ -2,7 +2,7 @@
 
 **Status:** CONFIRMED · opened 2026-12-24 · read from the code in the review of #335
 
-Ten Low findings about an edit whose form waits for the server, and what is said around it. No other
+Eleven Low findings about an edit whose form waits for the server, and what is said around it. No other
 admin's save is lost in any of them.
 
 - **Closing the form does not cancel a save already sent.** The form is locked while an edit is saved,
@@ -34,5 +34,8 @@ admin's save is lost in any of them.
 - **Two comments name the wrong parser.** `src/lib/domain/petEdit.ts` and `src/lib/validations/pet.ts`
   say the admin form parses with `petFormSchema`, which fills defaults. It uses `petEditSchema`, which
   fills none, so the table's new row does need the defaults in `buildNewPet`.
+- **A comment in `src/lib/domain/petAge.ts` names a caller that is gone.** The one above the age
+  spellings says a browser's saved copy can still reach the parser. Nothing reads such a copy since
+  #307, and the app never reaches the parser with a real animal.
 
 **Settles when:** each is fixed, or accepted on record.
