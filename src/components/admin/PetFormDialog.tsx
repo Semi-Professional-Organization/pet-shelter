@@ -139,6 +139,11 @@ export function PetFormDialog({
   // pass; the state is what locks the button.
   const submittedRef = useRef(false);
   const [submitted, setSubmitted] = useState(false);
+  // Set by the first submit and kept until the dialog opens again, a failed save included: its
+  // answer may be what failed, and the server may hold what was sent.
+  // ceiling: after a save the server refused, a photo uploaded here and then removed leaves its file
+  // unused. Upgrade path: clear this on a definite refusal.
+  const [sent, setSent] = useState(false);
   // Why `onSave` did not take the form, shown so a retry is a decision, not a guess.
   const [saveFailed, setSaveFailed] = useState<string | null>(null);
   // Which opening this is, so a save that settles after the dialog was closed and
@@ -158,6 +163,7 @@ export function PetFormDialog({
     setPrevKey(currentKey);
     if (currentKey !== null) {
       setSubmitted(false);
+      setSent(false);
       setSaveFailed(null);
     }
     // Reset alongside every other per-pet field. Without this, a caregiver note
@@ -350,6 +356,7 @@ export function PetFormDialog({
     if (submittedRef.current) return;
     submittedRef.current = true;
     setSubmitted(true);
+    setSent(true);
     setSaveFailed(null);
     const opening = openingRef.current;
     // Update with current image selections
@@ -611,6 +618,7 @@ export function PetFormDialog({
                 <Label className="text-sm font-semibold mb-3 block">Primary Photo for Listing *</Label>
                 <ImageUpload
                   maxImages={1}
+                  keepRemovedFiles={sent}
                   onImagesChange={(images) => {
                     if (images.length > 0) {
                       setPrimaryImage(images[0].url);
@@ -643,6 +651,7 @@ export function PetFormDialog({
                 <Label className="text-sm font-semibold mb-3 block">Gallery Photos (up to 3 additional)</Label>
                 <ImageUpload
                   maxImages={3}
+                  keepRemovedFiles={sent}
                   onImagesChange={setGalleryImages}
                   initialImages={galleryImages}
                   label=""

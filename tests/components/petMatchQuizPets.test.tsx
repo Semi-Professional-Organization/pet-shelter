@@ -76,6 +76,28 @@ describe("the animals the match quiz ranks", () => {
     for (const name of bundledNames) expect(screen.queryByText(name)).not.toBeInTheDocument();
   });
 
+  it("are not an earlier opening's when a later load fails, and a retry does not start as failed", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(getPublicPets)
+      .mockResolvedValueOnce(published)
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockReturnValueOnce(new Promise(() => {}));
+    const user = setupUser();
+    const quiz = (open: boolean) => <PetMatchQuiz open={open} onOpenChange={vi.fn()} />;
+    const view = renderWithLanguage(quiz(true));
+    await finishQuiz(user);
+    expect(ranked()).toHaveLength(2);
+
+    view.rerender(quiz(false));
+    view.rerender(quiz(true));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(ranked()).toEqual([]);
+
+    view.rerender(quiz(false));
+    view.rerender(quiz(true));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("are waited for: a visitor quicker than the server is told, then shown the matches", async () => {
     let answer!: (pets: typeof published) => void;
     vi.mocked(getPublicPets).mockReturnValue(new Promise((resolve) => (answer = resolve)));

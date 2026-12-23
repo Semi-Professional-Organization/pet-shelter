@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { prisma, disconnectPrisma } from "@/lib/server/prisma";
 import { createPet, toggleArchivePet, updatePet, updatePetStatus } from "@/actions/pets";
-import { findServerPetByIdAsync, getServerPetsAsync } from "@/lib/server/petRepository";
+import { findServerPetByIdAsync, getServerPetsAsync, updateServerPet } from "@/lib/server/petRepository";
 import { flushAuditLogWrites } from "@/lib/domain/auditLog";
 import { petFormSchema, type PetFormInput } from "@/lib/validations/pet";
 import type { Pet } from "@/types/pet";
@@ -213,6 +213,21 @@ describe("two admins editing one animal (#335)", () => {
     expect(result.success).toBe(false);
     expect(result.error).toMatch(/changed after you opened this form/);
     expect((await row(id)).status).toBe("Adopted");
+  });
+
+  it("matches on the version in the write itself, not only in the check before it", async () => {
+    const id = await newProbe();
+    const read = await screenCopy(id);
+    expect((await updatePet(id, form({ description: "Typed by admin B." }))).success).toBe(true);
+    const actor = { id: "usr-probe-pets", email: "probe.pets@example.test", name: "Probe Admin", role: "ADMIN" as const, expiresAt: Date.now() + 60_000 };
+
+    // As an edit whose read came before B's save and whose write comes after it. "No row matched"
+    // is rethrown in this tier, which runs under strict persistence.
+    await expect(
+      updateServerPet(id, { ...read, description: "Typed by admin A." }, actor, {}, { baseline: read })
+    ).rejects.toMatchObject({ code: "P2025" });
+
+    expect((await row(id)).description).toBe("Typed by admin B.");
   });
 
   it("returns another admin's newer text with a status change", async () => {

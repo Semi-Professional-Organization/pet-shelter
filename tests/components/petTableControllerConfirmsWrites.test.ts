@@ -330,7 +330,7 @@ describe("an edit waits for the server, and the row is the server's copy (#335)"
     return refusal;
   }
 
-  it("shows nothing of an edit until it is stored, and holds the row's Edit meanwhile", async () => {
+  it("shows only an edit's status until it is stored, and holds the row's Edit meanwhile", async () => {
     const answer = deferred();
     vi.mocked(actions.updatePet).mockReturnValue(answer.promise);
     const { result } = renderHook(() => usePetTableController([row()]));
@@ -407,8 +407,30 @@ describe("an edit waits for the server, and the row is the server's copy (#335)"
     expect(shown(result)).toMatchObject({ description: "Typed by B.", updatedAt: SAVED, applicationCount: 2 });
     expect(result.current.state.savingIds.size).toBe(0);
 
+    // Save again in the form still open: the row is B's copy now, but the form is not, so it
+    // names the version it opened with and is refused again.
+    await act(async () => {
+      await result.current.handlers.handleFormSubmit(form({ description: "Typed by A." })).catch(() => {});
+    });
+    expect(vi.mocked(actions.updatePet).mock.calls[1][3]).toEqual({ status: "Available", updatedAt: OPENED });
+
     act(() => result.current.handlers.handleOpenEdit(shown(result)));
     expect(result.current.state.statusError).toBeNull();
+  });
+
+  // Cancelled while saving, the form no longer covers the row. The server stores the edit first, so
+  // a status change that named the old status would be refused as stale: the admin's own write.
+  it("names an unanswered edit's status in a status change sent after it", async () => {
+    const answer = deferred();
+    vi.mocked(actions.updatePet).mockReturnValue(answer.promise);
+    const { result } = renderHook(() => usePetTableController([row()]));
+    act(() => result.current.handlers.handleOpenEdit(shown(result)));
+    act(() => void result.current.handlers.handleFormSubmit(form({ status: "Pending" })).catch(() => {}));
+    act(() => result.current.handlers.setIsFormOpen(false));
+
+    await act(async () => result.current.handlers.handleStatusChange("db-row", "Adopted"));
+
+    expect(actions.updatePetStatus).toHaveBeenCalledWith("db-row", "Adopted", { status: "Pending" });
   });
 
   it("says an edit with no answer may have been saved, and keeps the row", async () => {

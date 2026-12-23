@@ -27,8 +27,10 @@ export function usePetMatchQuizController({
   const pets = givenPets ?? loadedPets;
 
   // On every opening, so a visitor who leaves the page open sees the current animals, and one whose
-  // load failed can close the quiz and open it again. No `src/data/pets.json` fallback: it offered
-  // animals the shelter does not publish (#307).
+  // load failed can close the quiz and open it again. No `src/data/pets.json` fallback here: it
+  // offered animals the shelter does not publish (#307). While the database is down `getPublicPets`
+  // may itself answer with them, as the gallery does
+  // (`tasks/decisions/2026-10-27-fixture-animals-are-display-only-during-an-outage.md`).
   const mustLoad = open && !givenPets;
   useEffect(() => {
     if (!mustLoad) return;
@@ -41,10 +43,13 @@ export function usePetMatchQuizController({
       })
       .catch((err) => {
         console.error("[Match Quiz] Could not load the animals to rank:", err);
-        if (!closed) setLoadFailed(true);
+        if (closed) return;
+        setLoadedPets(null);
+        setLoadFailed(true);
       });
     return () => {
       closed = true;
+      setLoadFailed(false);
     };
   }, [mustLoad]);
 

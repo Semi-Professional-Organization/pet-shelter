@@ -168,7 +168,9 @@ export function usePetTableController(initialPets: TableRow[]) {
   /**
    * Saves an edit of the animal the form opened with, and waits for the server: it refuses an edit
    * of a copy that is no longer the stored one, and a form that had already closed would have lost
-   * the typed text (#335). The table shows the edit once it is stored.
+   * the typed text (#335). The table shows the edit once it is stored, except its status, which it
+   * shows at once: a form cancelled while saving leaves the row's status menu usable, and a change
+   * made there has to name the status this edit is about to store.
    *
    * It does not close the form. The dialog closes itself, and knows if this is still its opening.
    */
@@ -178,7 +180,9 @@ export function usePetTableController(initialPets: TableRow[]) {
       setStatusError(message);
       throw new PetEditRefusedError(message);
     };
-    const settle = trackWrite(pets.find((p) => p.id === opened.id) ?? opened, (pet) => pet);
+    const settle = trackWrite(pets.find((p) => p.id === opened.id) ?? opened, (pet) =>
+      withStatus(pet, data.status)
+    );
 
     let res: PetWriteResult;
     try {

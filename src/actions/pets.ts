@@ -148,7 +148,7 @@ async function getAdminActorOrThrow(): Promise<SessionUser> {
   throw new UnauthorizedError("Unauthorized: Admin authorization required");
 }
 
-/** An edit or status write that matched no row: see `updateServerPet`. */
+/** A status write that matched no row: see `updateServerPet`. */
 const PET_CHANGED_WHILE_SAVING = "This pet was changed or removed while saving. Reload and try again.";
 
 /**
@@ -328,8 +328,12 @@ export async function updatePet(
       baseline: existing,
     });
     if (!stored) {
-      // Deleted, or changed in any way, between the read and the write.
-      return { success: false, error: PET_CHANGED_WHILE_SAVING };
+      // Deleted, or changed in any way, between the read and the write. Answered as the check above
+      // answers, so the text is kept and the form opened next starts from the animal as it stands.
+      const current = await readPetForEdit(id);
+      return current
+        ? { success: false, error: PET_CHANGED_SINCE_OPENED, current }
+        : { success: false, error: "Pet not found" };
     }
 
     // Only *newly added* gallery photos trigger supporter mail. Saving the form
@@ -427,7 +431,8 @@ export async function updatePetStatus(
       // The write is conditional on the status read above, so this is a row deleted or a status
       // changed (an approval, another admin) between that read and the write. One message covers
       // both. A table already stale when the admin clicked is refused above instead.
-      return { success: false, error: PET_CHANGED_WHILE_SAVING };
+      const current = (await readPetForEdit(id)) ?? undefined;
+      return { success: false, error: PET_CHANGED_WHILE_SAVING, current };
     }
 
     revalidatePath("/pets");

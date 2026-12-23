@@ -447,6 +447,9 @@ export async function updateApplicationStatus(
       revalidatePath("/admin/applications");
       revalidatePath("/admin/pets");
       revalidatePath("/pets");
+      // The animals' own pages, which are saved and which `/pets` does not cover: an approval marks
+      // one adopted.
+      if (validated.status === "APPROVED") revalidatePath("/pets/[id]", "page");
       revalidatePath("/");
     } catch {
       // Safe outside Next.js runtime

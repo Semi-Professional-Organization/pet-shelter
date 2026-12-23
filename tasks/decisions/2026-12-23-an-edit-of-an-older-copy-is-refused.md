@@ -19,7 +19,8 @@ form submits every field and only the status was compared. Now:
   refusal because the screen was stale returns the stored animal too, so the form opened next starts
   from it.
 - **An edit waits for the server.** The form used to close at once and the row to show the edit
-  before it was stored, so a refusal lost the text. A new animal is still shown at once: sending one
+  before it was stored, so a refusal lost the text. The row still shows the edit's status at once, so
+  a status change sent from the row while the edit is unanswered names the right one. A new animal is still shown at once: sending one
   again after a lost answer would store it twice. Edit is disabled on a row while a write of its own
   is in flight, since that row is not a stored copy.
 

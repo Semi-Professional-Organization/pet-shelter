@@ -118,8 +118,22 @@ below is the decision. The fees and Daisy's texts are the owner's to correct, be
   which is narrowed to the third.
 - The quiz opened from the menu ends in two buttons that only close it. Confirmed by running it, and
   filed as `the-menus-match-quiz-buttons-go-nowhere.md`.
-- `npm run test:db` was not run here: port 5432 on this machine belongs to another project. The five
-  cases under "two admins editing one animal (#335)" in `pets.postgres.test.ts` run in CI only.
+- `npm run test:db` was not run here: port 5432 on this machine belongs to another project, so the
+  cases under "two admins editing one animal (#335)" in `pets.postgres.test.ts` run in CI only. The
+  pull request's first head was the tests without the fix. Four of its five cases failed there, and
+  the microseconds case passed, as it guards against a fix that compares more than milliseconds.
+
+**Completion review (Diogenes, on `aabccd99`): REVISE. It found no order of saves that overwrites
+another admin's.** What came of each finding:
+
+- Fixed, each with a test: a write refused in the database did not return the stored animal; an
+  admin's own status change was refused after they closed the form on a save in progress; a new photo
+  removed while its save was in progress was deleted although the stored animal used it; approving an
+  application did not refresh the animal's own page; nothing tested which version a second try
+  sends; the quiz kept an old list after a failed reload; no Postgres case reached the write's own
+  version match.
+- Not changed: with the database down, the menu's quiz ranks the bundled animals, because
+  `getPublicPets()` serves them. That is the 2026-10-27 decision, and #491 is editing it.
 
 **Not done, on purpose.**
 

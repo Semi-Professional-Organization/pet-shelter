@@ -133,6 +133,8 @@ function statusWriteCall() {
 }
 
 const CHANGED_WHILE_SAVING = "This pet was changed or removed while saving. Reload and try again.";
+const CHANGED_SINCE_OPENED =
+  "This animal was changed after you opened this form. Nothing was saved. Copy what you need, then close the form and open it again.";
 
 describe("when the mirror and the database disagree", () => {
   it("is arranged so the mirror really holds the older copy", () => {
@@ -279,7 +281,7 @@ describe("a write that writes nothing", () => {
 
     const result = await updatePet(PET_ID, { ...editForm(), status: "Pending" as const });
 
-    expect(result).toEqual({ success: false, error: CHANGED_WHILE_SAVING });
+    expect(result).toMatchObject({ success: false, error: CHANGED_SINCE_OPENED });
     expect(petUpdateCall().where).toMatchObject({ id: PET_ID, status: "Available" });
     expect(double.auditLog.create).not.toHaveBeenCalled();
     // The row may still exist, so the mirror keeps the copy as read, without the refused edit.
@@ -296,7 +298,8 @@ describe("a write that writes nothing", () => {
 
     const result = await updatePetStatus(PET_ID, "Pending");
 
-    expect(result).toEqual({ success: false, error: CHANGED_WHILE_SAVING });
+    // The row as it stands comes back, so the table's next write starts from it.
+    expect(result).toMatchObject({ success: false, error: CHANGED_WHILE_SAVING, current: { id: PET_ID } });
     expect(statusWriteCall().where).toEqual({ id: PET_ID, status: "Available" });
     expect(double.auditLog.create).not.toHaveBeenCalled();
     // The row still exists, so its mirror copy (the database's, as read) is not dropped, and not
@@ -562,9 +565,6 @@ describe("an edit from a stale row of an archived animal (#306, #305)", () => {
 });
 
 describe("two admins editing one animal (#335)", () => {
-  const CHANGED_SINCE_OPENED =
-    "This animal was changed after you opened this form. Nothing was saved. Copy what you need, then close the form and open it again.";
-
   /** The animal as an admin's table shows it: the server's copy, read when their page loaded. */
   const screenCopy = async () => (await findServerPetByIdAsync(PET_ID))!;
 
@@ -649,8 +649,23 @@ describe("two admins editing one animal (#335)", () => {
 
     const result = await updatePet(PET_ID, editForm(), undefined, openedWith(shared));
 
-    expect(result).toMatchObject({ success: false, error: CHANGED_WHILE_SAVING });
+    // The same answer as a check that saw it: the text is kept, and the next form is current.
+    expect(result).toMatchObject({
+      success: false,
+      error: CHANGED_SINCE_OPENED,
+      current: { description: "Typed by B, between the read and the write." },
+    });
     expect(held.read().description).toBe("Typed by B, between the read and the write.");
+  });
+
+  it("says an animal deleted while its edit was saving is not found", async () => {
+    const shared = await screenCopy();
+    double.pet.update.mockRejectedValue(Object.assign(new Error("Record to update not found."), { code: "P2025" }));
+    double.pet.findUnique.mockResolvedValueOnce(held.read()).mockResolvedValueOnce(null);
+
+    const result = await updatePet(PET_ID, editForm(), undefined, openedWith(shared));
+
+    expect(result).toEqual({ success: false, error: "Pet not found" });
   });
 
   it("accepts an admin's own next edit after an edit, a status change, an archive and a restore", async () => {

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import { getPrismaDouble, makeDbApplication, resetPrismaDouble, type PrismaDouble } from "./support/prismaDouble";
 import { signInAs } from "../setup/authSession";
+import { getRevalidatedPaths } from "../setup/nextMocks";
 
 vi.mock("@/lib/server/prisma", async () => {
   const { createPrismaDouble } = await import("./support/prismaDouble");
@@ -102,6 +103,13 @@ describe("an approval that closes other applications", () => {
 
     expect(rejections()).toHaveLength(2);
     expect(JSON.stringify(rejections())).not.toMatch(/Collect Milo|Winning Wendy|Best match|evasive|Automatically closed/);
+  });
+
+  // The profile is a saved page, so without this it kept offering an adopted animal (#307).
+  it("refreshes the animal's own page as well as the lists", async () => {
+    expect((await approve()).success).toBe(true);
+
+    expect(getRevalidatedPaths()).toContainEqual({ path: "/pets/[id]", type: "page" });
   });
 
   it("emails none of them when the box is unticked, and says so", async () => {
