@@ -8,9 +8,11 @@ import {
   handlePersistenceError,
   handleReadFailure,
   isDatabasePersistent,
+  isRecordNotFound,
   type OnOutage,
 } from "@/lib/persistenceMode";
-import { markCachedPetAdopted } from "./petRepository";
+import type { ApplicationChangeRefusal, SeenApplication } from "@/lib/validations/application";
+import { findServerPetById, markCachedPetAdopted } from "./petRepository";
 import { normalizeEmail } from "@/lib/notificationTokens";
 import { registerStateReset } from "@/lib/stateResets";
 
@@ -19,7 +21,32 @@ import { registerStateReset } from "@/lib/stateResets";
  * database is unreachable". The former is a user-facing answer, as is the `DomainValidationError`
  * of an illegal transition; the latter routes through handlePersistenceError.
  */
-class TransitionError extends Error {}
+class TransitionError extends Error {
+  constructor(
+    message: string,
+    readonly detail: Pick<ApplicationChangeRefusal, "gone" | "stored"> = {}
+  ) {
+    super(message);
+  }
+}
+
+const applicationGone = () => new TransitionError("Application not found", { gone: true });
+
+function toSeen({ status, adminReviewNotes }: { status: string; adminReviewNotes?: string | null }): SeenApplication {
+  return { status: status as ApplicationStatus, adminReviewNotes: adminReviewNotes ?? "" };
+}
+
+/** Refuses a change made from an older view. No reload is asked for: it would lose what was typed. */
+const applicationMoved = (stored: Parameters<typeof toSeen>[0]) =>
+  new TransitionError(
+    "Someone else changed this application while you had it open, so nothing was saved. What you typed is still here. Check what is stored now before you try again.",
+    { stored: toSeen(stored) }
+  );
+
+const alreadyAdopted = (petName: string, applicantName: string) =>
+  new TransitionError(
+    `${petName} already has an approved application, from ${applicantName}, so this one was not approved. If ${petName} has come back to the shelter, set the animal to Available first.`
+  );
 
 /**
  * What staff are told when a status save failed for any reason not written for them. The error's
@@ -34,6 +61,13 @@ class TransitionError extends Error {}
  */
 export const APPLICATION_CHANGE_UNCONFIRMED_MESSAGE =
   "We could not confirm that this change was saved. Before trying again, open the application in another tab and check its status and review notes. If the change is there, nothing that follows a save was done: the audit log has no entry for it, and no email went to the applicant or to any applicant an approval closed. Saving the same decision again adds the decision to the audit log, though not an animal it marked adopted or the applications it closed. An unchanged decision is normally not emailed, so write a message to the applicant to send them one.";
+
+/** A delete that failed may have happened too, but nothing follows one except its audit entry. */
+const APPLICATION_DELETE_UNCONFIRMED_MESSAGE =
+  "We could not confirm that this application was deleted. Before trying again, open the board in another tab and check whether it is still there. If it is gone, the audit log has no entry for the deletion.";
+
+const HOME_VISIT_UNCONFIRMED_MESSAGE =
+  "We could not confirm that this visit was recorded. Before trying again, open the application in another tab and check its Home Visit tab. If the visit is there, the audit log has no entry for it: recording the same visit again adds one.";
 
 /**
  * A configured database refused or could not take a new application. Thrown
@@ -341,23 +375,39 @@ export async function insertServerApplication(newApp: AdoptionApplicationRecord)
  *
  * Separate from the status write on purpose: a milestone is not a status transition, so it is not
  * run through the FSM and cannot be refused by the transition graph.
+ *
+ * The write itself says whether there is such an application. A read before it could fail and answer
+ * from this instance's mirror, which lacks most rows, so a live application was reported deleted.
  */
-export async function recordHomeVisitMilestone(applicationId: string, homeVisitAt: string): Promise<boolean> {
+export async function recordHomeVisitMilestone(
+  applicationId: string,
+  homeVisitAt: string
+): Promise<
+  | { success: true; application: { petId: string | null; petName: string; applicantName: string } }
+  | RefusedChange
+> {
+  const gone = { success: false, error: "Application not found", gone: true } as const;
+  let application;
+
   if (isDatabasePersistent()) {
     try {
-      await prisma.adoptionApplication.update({
+      application = await prisma.adoptionApplication.update({
         where: { id: applicationId },
         data: { homeVisitAt: new Date(homeVisitAt) },
       });
     } catch (err) {
+      if (isRecordNotFound(err)) return gone;
       handlePersistenceError("Prisma application milestone update", err, "write");
-      return false;
+      return { success: false, error: HOME_VISIT_UNCONFIRMED_MESSAGE, unconfirmed: true };
     }
+  } else {
+    application = serverApplications.find((a) => a.id === applicationId);
+    if (!application) return gone;
   }
 
   serverApplications = serverApplications.map((a) => (a.id === applicationId ? { ...a, homeVisitAt } : a));
 
-  return true;
+  return { success: true, application };
 }
 
 /**
@@ -417,7 +467,11 @@ export interface MeetingColumns {
   interviewMeetingType: string;
 }
 
+/** What the reviewer saw. Scheduling gives no notes: it adds to them, so it cannot lose any. */
+type Seen = Pick<SeenApplication, "status"> & Partial<SeenApplication>;
+
 interface ApplicationChange {
+  seen?: Seen;
   /** Worked out from the status the store holds, never from one read earlier. */
   nextStatus: (stored: ApplicationStatus) => ApplicationStatus;
   notes: ReviewNotesChange;
@@ -434,18 +488,33 @@ interface AppliedChange {
   closed: Array<ApplicantContact & { adminReviewNotes: string | null }>;
 }
 
-type RefusedChange = {
-  success: false;
-  error: string;
+type RefusedChange = ApplicationChangeRefusal & {
   /** The one failure that may have been saved, such as a connection lost after the commit. */
   unconfirmed?: true;
 };
 
+/**
+ * Refuses a stored value that is neither what the reviewer saw nor what this change, worked out from
+ * what they saw, would store. The second is a retry after the first try's answer was lost.
+ */
+function assertAsSeen(before: AdoptionApplicationRecord, { seen, nextStatus, notes }: ApplicationChange): void {
+  if (!seen) return;
+  const stored = toSeen(before);
+  const statusKnown = stored.status === seen.status || stored.status === nextStatus(seen.status);
+  const notesKnown =
+    seen.adminReviewNotes === undefined ||
+    stored.adminReviewNotes === seen.adminReviewNotes ||
+    stored.adminReviewNotes === applyReviewNotesChange(seen.adminReviewNotes, notes);
+  if (!statusKnown || !notesKnown) throw applicationMoved(before);
+}
+
 function applyChange(
   before: AdoptionApplicationRecord,
-  { nextStatus, notes, meeting }: ApplicationChange,
+  change: ApplicationChange,
   today: string
 ): AdoptionApplicationRecord {
+  assertAsSeen(before, change);
+  const { nextStatus, notes, meeting } = change;
   const status = nextStatus(before.status);
   validateApplicationTransition(before.status, status);
   return {
@@ -470,7 +539,7 @@ function petToAdopt(before: AdoptionApplicationRecord, after: AdoptionApplicatio
 function changeInDatabase(id: string, change: ApplicationChange, today: string): Promise<AppliedChange> {
   return prisma.$transaction(async (tx) => {
     const row = await tx.adoptionApplication.findUnique({ where: { id } });
-    if (!row) throw new TransitionError("Application not found");
+    if (!row) throw applicationGone();
 
     // Mapped before anything is written, so a row the mapper cannot read refuses the save.
     const before = {
@@ -481,7 +550,16 @@ function changeInDatabase(id: string, change: ApplicationChange, today: string):
     const petId = petToAdopt(before, after);
 
     // Approvals for one animal queue here, before either holds an application the other must close.
-    if (petId) await tx.$queryRaw`SELECT id FROM "pets" WHERE id = ${petId} FOR NO KEY UPDATE`;
+    if (petId) {
+      await tx.$queryRaw`SELECT id FROM "pets" WHERE id = ${petId} FOR NO KEY UPDATE`;
+      // After the lock, so an approval that was ahead in that queue is seen. Only while the animal is
+      // Adopted: one that came back is Available again, and its old approval must not stop the next.
+      const holder = await tx.adoptionApplication.findFirst({
+        where: { petId, id: { not: id }, status: "APPROVED", pet: { status: "Adopted" } },
+        select: { applicantName: true },
+      });
+      if (holder) throw alreadyAdopted(before.petName, holder.applicantName);
+    }
 
     const updated = await tx.adoptionApplication.updateMany({
       where: { id, status: before.status, adminReviewNotes: row.adminReviewNotes },
@@ -493,7 +571,8 @@ function changeInDatabase(id: string, change: ApplicationChange, today: string):
       },
     });
     if (updated.count === 0) {
-      throw new TransitionError("Application was modified concurrently; reload and retry");
+      const now = await tx.adoptionApplication.findUnique({ where: { id } });
+      throw now ? applicationMoved(now) : applicationGone();
     }
     if (!petId) return { before, after, adoptedPetId: null, closed: [] };
 
@@ -538,11 +617,18 @@ function changeInDatabase(id: string, change: ApplicationChange, today: string):
 /** With no database the mirror is the store, and takes the change under the transaction's own rules. */
 function changeInMirror(id: string, change: ApplicationChange, today: string): AppliedChange {
   const before = serverApplications.find((app) => app.id === id);
-  if (!before) throw new TransitionError("Application not found");
+  if (!before) throw applicationGone();
 
   const after = applyChange(before, change, today);
   const petId = petToAdopt(before, after);
   if (!petId) return { before, after, adoptedPetId: null, closed: [] };
+
+  const holder = serverApplications.find(
+    (other) => other.id !== id && other.petId === petId && other.status === "APPROVED"
+  );
+  if (holder && findServerPetById(petId)?.status === "Adopted") {
+    throw alreadyAdopted(before.petName, holder.applicantName);
+  }
 
   const append = autoRejectionNote(before.petName, today);
   return {
@@ -571,7 +657,7 @@ function changeInMirror(id: string, change: ApplicationChange, today: string): A
  * instance's mirror, which another instance can have left behind: the status the change starts
  * from, the audit entries, who to write to, and what the mirror holds afterwards. The write is
  * conditional on the status and the notes still being the ones read, so of two writers one is
- * refused.
+ * refused. What was read is compared with what the reviewer saw, when the caller says (#364).
  *
  * If the transaction fails nothing else is touched, neither the mirror nor the audit log.
  *
@@ -592,9 +678,8 @@ async function changeApplication(
   try {
     applied = persistent ? await changeInDatabase(id, change, today) : changeInMirror(id, change, today);
   } catch (err) {
-    if (err instanceof TransitionError || err instanceof DomainValidationError) {
-      return { success: false, error: err.message };
-    }
+    if (err instanceof TransitionError) return { success: false, error: err.message, ...err.detail };
+    if (err instanceof DomainValidationError) return { success: false, error: err.message };
     handlePersistenceError("Prisma application status transaction", err, "write");
     return { success: false, error: APPLICATION_CHANGE_UNCONFIRMED_MESSAGE, unconfirmed: true };
   }
@@ -673,7 +758,8 @@ export async function atomicUpdateApplicationStatus(
   targetStatus: ApplicationStatus,
   notes: ReviewNotesChange,
   actor: SessionUser,
-  applicantMessage?: string
+  applicantMessage?: string,
+  seen?: SeenApplication
 ): Promise<
   | {
       success: true;
@@ -686,7 +772,7 @@ export async function atomicUpdateApplicationStatus(
 > {
   const change = await changeApplication(
     applicationId,
-    { nextStatus: () => targetStatus, notes },
+    { seen, nextStatus: () => targetStatus, notes },
     actor,
     applicantMessage
   );
@@ -717,13 +803,15 @@ export async function scheduleApplicationMeeting(
   applicationId: string,
   meeting: MeetingColumns,
   note: string,
-  actor: SessionUser
+  actor: SessionUser,
+  seen?: Pick<SeenApplication, "status">
 ): Promise<
   { success: true; application: ApplicantContact; status: ApplicationStatus; petId: string } | RefusedChange
 > {
   const change = await changeApplication(
     applicationId,
     {
+      seen,
       nextStatus: (stored) => (stored === "SUBMITTED" ? "UNDER_REVIEW" : stored),
       notes: { append: note },
       meeting,
@@ -736,27 +824,31 @@ export async function scheduleApplicationMeeting(
   return { success: true, application: toContact(after), status: after.status, petId: after.petId };
 }
 
-export async function deleteServerApplication(id: string, actor: SessionUser): Promise<boolean> {
-  let removed: AdoptionApplicationRecord | undefined = serverApplications.find((a) => a.id === id);
+/**
+ * Deletes an application. The database's own answer to the delete says whether there was one, and
+ * names who it was from for the audit entry, never this instance's mirror.
+ */
+export async function deleteServerApplication(
+  id: string,
+  actor: SessionUser
+): Promise<{ success: true } | RefusedChange> {
+  let removed: Pick<AdoptionApplicationRecord, "applicantName" | "petName"> | undefined;
 
   if (isDatabasePersistent()) {
     try {
-      if (!removed) {
-        const dbApp = await prisma.adoptionApplication.findUnique({ where: { id } });
-        removed = dbApp ? mapDbApplicationToRecord(dbApp as unknown as DbApplicationRecord) : undefined;
-      }
-      if (!removed) return false;
-
-      await prisma.adoptionApplication.delete({ where: { id } });
+      removed = await prisma.adoptionApplication.delete({ where: { id } });
     } catch (err) {
-      handlePersistenceError("Prisma application delete", err, "write");
-      return false;
+      if (!isRecordNotFound(err)) {
+        handlePersistenceError("Prisma application delete", err, "write");
+        return { success: false, error: APPLICATION_DELETE_UNCONFIRMED_MESSAGE, unconfirmed: true };
+      }
     }
-  } else if (!removed) {
-    return false;
+  } else {
+    removed = serverApplications.find((a) => a.id === id);
   }
 
   serverApplications = serverApplications.filter((a) => a.id !== id);
+  if (!removed) return { success: false, error: "Application not found", gone: true };
 
   recordAuditLog({
     actorId: actor.id,
@@ -768,5 +860,5 @@ export async function deleteServerApplication(id: string, actor: SessionUser): P
     details: { applicantName: removed.applicantName, petName: removed.petName },
   });
 
-  return true;
+  return { success: true };
 }

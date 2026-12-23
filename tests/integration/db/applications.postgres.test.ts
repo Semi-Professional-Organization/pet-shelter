@@ -20,6 +20,7 @@ import {
   lookupApplicationStatusAction,
   scheduleApplicationInterview,
   recordApplicationHomeVisit,
+  updateApplicationStatus,
 } from "@/actions/applications";
 import {
   atomicUpdateApplicationStatus,
@@ -77,6 +78,7 @@ const MEETING = {
   location: "Hope for Strays Shelter, Petaling Jaya",
   coordinatorNotes: "Bring the resident dog.",
   notifyApplicant: true,
+  seen: { status: "UNDER_REVIEW" as const },
 };
 
 function probeApplicationId(): string {
@@ -122,7 +124,7 @@ async function countBlockedWrites(): Promise<number> {
 
 const MOVED_MEANWHILE = {
   success: false,
-  error: "Application was modified concurrently; reload and retry",
+  error: expect.stringMatching(/^Someone else changed this application/),
 };
 
 async function createProbePet(id: string): Promise<void> {
@@ -151,7 +153,7 @@ async function createProbePet(id: string): Promise<void> {
 async function createRowInPostgres(overrides: {
   petId: string | null;
   petName: string;
-  status: "SUBMITTED" | "UNDER_REVIEW";
+  status: "SUBMITTED" | "UNDER_REVIEW" | "APPROVED";
   adminReviewNotes?: string;
 }): Promise<string> {
   const id = probeApplicationId();
@@ -341,18 +343,18 @@ describe("an application from submission to approval, on Postgres", () => {
 
     const recorded = await recordApplicationHomeVisit({
       applicationId: app.id,
-      homeVisitDate: "2999-02-08",
+      homeVisitDate: "2026-01-08",
       homeVisitTime: "10:30",
     });
 
     expect(recorded).toEqual({ success: true });
     const row = await prisma.adoptionApplication.findUnique({ where: { id: app.id } });
-    expect(row?.homeVisitAt?.toISOString()).toBe("2999-02-08T10:30:00.000Z");
+    expect(row?.homeVisitAt?.toISOString()).toBe("2026-01-08T10:30:00.000Z");
 
     const lookup = await lookupApplicationStatusAction({ referenceId: app.referenceCode!, email: EMAIL });
     expect(lookup.data).toMatchObject({
       milestone: "HOME_VISIT",
-      homeVisitAt: "2999-02-08T10:30:00.000Z",
+      homeVisitAt: "2026-01-08T10:30:00.000Z",
     });
   });
 
@@ -508,7 +510,9 @@ describe("two reviewers at once, on Postgres", () => {
     const results = await Promise.all(approvals);
 
     expect(results.filter((result) => result.success)).toHaveLength(1);
-    expect(results.filter((result) => !result.success)).toEqual([MOVED_MEANWHILE]);
+    expect(results.filter((result) => !result.success)).toEqual([
+      { success: false, error: expect.stringMatching(/already has an approved application, from Applicant probe-/) },
+    ]);
     expect(Object.values(await statusesInPostgres([first, second])).sort()).toEqual(["APPROVED", "REJECTED"]);
     const pet = await prisma.pet.findUnique({ where: { id: petId }, select: { status: true } });
     expect(pet?.status).toBe("Adopted");
@@ -531,10 +535,60 @@ describe("two reviewers at once, on Postgres", () => {
       }
     );
 
-    expect(await scheduling).toEqual(MOVED_MEANWHILE);
+    expect(await scheduling).toEqual({
+      ...MOVED_MEANWHILE,
+      stored: { status: "UNDER_REVIEW", adminReviewNotes: "Reference call done." },
+    });
     const row = await prisma.adoptionApplication.findUnique({ where: { id } });
     expect(row).toMatchObject({ status: "UNDER_REVIEW", adminReviewNotes: "Reference call done.", interviewAt: null });
   }, 30_000);
+});
+
+describe("a save made from an older view, on Postgres", () => {
+  /** An application whose notes and status a colleague changed after the reviewer opened it (#364). */
+  it("keeps the colleague's note and decision, and answers with them", async () => {
+    const id = await createRowInPostgres({ petId: null, petName: TWIN, status: "APPROVED", adminReviewNotes: "Approved by phone." });
+
+    const saved = await updateApplicationStatus({
+      id,
+      status: "UNDER_REVIEW",
+      adminReviewNotes: "Called twice.",
+      seen: { status: "UNDER_REVIEW", adminReviewNotes: "" },
+    });
+
+    expect(saved).toEqual({ ...MOVED_MEANWHILE, stored: { status: "APPROVED", adminReviewNotes: "Approved by phone." } });
+    const row = await prisma.adoptionApplication.findUnique({ where: { id } });
+    expect(row).toMatchObject({ status: "APPROVED", adminReviewNotes: "Approved by phone." });
+  });
+});
+
+describe("a second approval for one animal, on Postgres", () => {
+  const approve = (id: string) => atomicUpdateApplicationStatus(id, "APPROVED", undefined, TEST_ADMIN_ACTOR);
+
+  it("is refused while the first adoption stands, and allowed once the animal has come back", async () => {
+    const petId = `probe-2999-pet-${crypto.randomUUID()}`;
+    trackedPetIds.add(petId);
+    await createProbePet(petId);
+    const first = await createRowInPostgres({ petId, petName: TWIN, status: "UNDER_REVIEW" });
+    expect(await approve(first)).toMatchObject({ success: true });
+    // Reopened or received after the approval, which closed the applications of its own time.
+    const second = await createRowInPostgres({ petId, petName: TWIN, status: "UNDER_REVIEW" });
+
+    expect(await approve(second)).toEqual({
+      success: false,
+      error: expect.stringContaining(`from Applicant ${first}`),
+    });
+    expect(await statusesInPostgres([first, second])).toEqual({ [first]: "APPROVED", [second]: "UNDER_REVIEW" });
+
+    // The same approval, taken back and given again.
+    await atomicUpdateApplicationStatus(first, "UNDER_REVIEW", undefined, TEST_ADMIN_ACTOR);
+    expect(await approve(first)).toMatchObject({ success: true });
+
+    // That closed the second. The animal is returned, and its next family is considered.
+    await prisma.pet.update({ where: { id: petId }, data: { status: "Available" } });
+    const third = await createRowInPostgres({ petId, petName: TWIN, status: "UNDER_REVIEW" });
+    expect(await approve(third)).toMatchObject({ success: true });
+  });
 });
 
 describe("approving a legacy application with no animal, on Postgres", () => {

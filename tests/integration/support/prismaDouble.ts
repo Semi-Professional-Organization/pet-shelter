@@ -29,8 +29,7 @@ export interface PrismaDouble {
     findMany: ReturnType<typeof vi.fn>;
     /**
      * Every single-row read by id: `findServerApplicationByIdAsync`, the re-read inside
-     * `atomicUpdateApplicationStatus`'s transaction, and `deleteServerApplication`
-     * for a row the mirror lacks.
+     * `changeInDatabase`, and the one after a guarded write that matched nothing.
      */
     findUnique: ReturnType<typeof vi.fn>;
     /** The public tracking lookup, `findServerApplicationByReferenceAsync`. */

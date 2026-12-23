@@ -84,6 +84,22 @@ describe("an approval with no database", () => {
     expect(findServerApplicationById("unit-unnoted")?.adminReviewNotes?.startsWith(closing)).toBe(true);
   });
 
+  /** #504, by the rule the transaction applies: only while the animal is still marked Adopted. */
+  it("refuses a second approval for an animal it already marked adopted", async () => {
+    const animal = { petId: "pet-001", petName: "Barnaby" };
+    await insertServerApplication(application("unit-first", animal));
+    await insertServerApplication(application("unit-second", animal));
+    await atomicUpdateApplicationStatus("unit-first", "APPROVED", undefined, TEST_ADMIN_ACTOR);
+    expect(findServerPetById("pet-001")?.status).toBe("Adopted");
+    await atomicUpdateApplicationStatus("unit-second", "UNDER_REVIEW", undefined, TEST_ADMIN_ACTOR);
+
+    expect(await atomicUpdateApplicationStatus("unit-second", "APPROVED", undefined, TEST_ADMIN_ACTOR)).toEqual({
+      success: false,
+      error: expect.stringMatching(/already has an approved application, from Applicant unit-first/),
+    });
+    expect(findServerApplicationById("unit-second")?.status).toBe("UNDER_REVIEW");
+  });
+
   it("closes nothing when the approved application has no petId", async () => {
     await insertServerApplication(application("unit-legacy-approve", { petId: "" }));
     await insertServerApplication(application("unit-legacy-other", { petId: "", petName: "Luna" }));

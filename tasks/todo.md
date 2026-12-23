@@ -1,3 +1,89 @@
+# Adoption application review, batches C and D: the check before building (2026-12-24)
+
+**Branch:** `fix/371-review-dialog` for batch C; batch D gets its own from `main`. The approved plan, its
+checklists and the owner's answers are the stream "Adoption application review: the family under #371"
+below. This stream holds only what differs from it. Read at `cabf83c3`.
+
+**C is pull request #517. D is free to start:** #487 merged as `971d5eb1`. The rest of #420 is the pets
+and donations screens, and no open pull request restyles D's two tables.
+
+**The owner's answers, 2026-12-24 ("yes to all your recommendations"):** a second approval is refused only
+while the animal is still Adopted; scheduling is refused only when the status changed; #445 is in C.
+
+## What differs from the plan
+
+Every fault in C and D is still in the code, in the files the plan names. Read, not run, except the date
+helper: a copy of it turned `2026-02-31` into 3 March and `2:00 pm` into 02:00.
+
+- **A returned animal (question 1).** Staff may move an animal from Adopted back to Available, and nothing
+  then touches its approved application. "Refused while another application for the animal is approved",
+  taken literally, would refuse the next family until somebody reopened the old approval.
+- **Scheduling and a colleague's notes (question 2).** The owner's answer 3 refuses scheduling when the
+  status changed. The checklist sends the notes too. Scheduling only adds to the notes, so it loses none.
+- **#445 joins C (question 3).** Agreed with the owner in the notification emails thread, by its own
+  stream. The home visit and delete `catch` blocks show the browser's text in the same way.
+- **The `warning` is more than comments.** It feeds the board's banner and its state, and nine mocks in
+  `ApplicationReviewControls.test.tsx` return it. The tests of a still-owed email move to an approval that
+  closed applicants without emailing them, the one way left to owe one.
+- **A failed delete** needs `deleteServerApplication` to answer more than true or false: "no such row" and
+  "the write failed" are both false today.
+- **Points 1 and 3 of `small-points-left-by-the-applications-review-flow.md`** are in lines C rewrites:
+  notes typed and undone, and one comment. C settles those and leaves point 2.
+- **For D:** `getAuditLogsAsync` answers an empty read from memory. The read for one application must not.
+
+## Neighbours
+
+- **#491** makes the board's read throw in an outage, so a refresh would replace the dialog and its typed
+  text with the error page. That is a stronger reason for the plan's rule: no refresh when unconfirmed.
+- **#486** moves the dialog's day helper to `calendarDay.ts`, in the lines C changes for the visit's
+  default. **#498** edits the #364 entry, which C deletes. **#492** and **#496** edit other lines of the action.
+- **D meets three in `useAuditLogController.ts` or `AuditLogViewer.tsx`:** #473 (one filter line), the
+  admin console family's PR D (the export), and #148 (the two date lines). Small, but D checks each first.
+- **#396** waits for C and D. Batch B's browser test records a visit two days ago, so C's rule allows it.
+
+## Order, and the tests written first
+
+C, as one pull request:
+
+- [x] Repository, with the in-memory copy and the row disagreeing: stored status or notes not as seen, refused
+      and nothing written; a retry after a lost answer, accepted; a second approval, refused; the same
+      approval given again, accepted; a deletion audited from the row
+- [x] Postgres, pushed red first: a colleague's note kept, and a second approval refused after the wait for
+      the animal's lock. The visit in 2999 changes to one in the past
+- [x] Action: a visit later than now in Malaysia refused, one a minute ago accepted, on both sides of the UTC
+      day; a refusal refreshes the list and an unconfirmed failure does not
+- [x] Date helper: `2026-02-31` and `2:00 pm` refused
+- [x] Board: the list refreshed by recording a visit while notes are typed, and the save still sends what was
+      first seen; a refusal keeps the text and shows the newer notes; a row deleted during a schedule puts
+      the message on the board; the Schedule tab warns of a status and of a message; a lost answer
+
+Then D, as one pull request:
+
+- [ ] A change on page 2 stays there; search and filter go to page 1; the last row of the last page goes
+- [ ] One application's entries older than the newest 250; an empty answer stays empty; line breaks and
+      quotes shown as typed; a member without the permission refused
+
+## Review of batch C
+
+- **Red first:** the tests alone were pushed as `0d1de8bf`. CI failed on them, four on Postgres included.
+- **Closed beyond the plan's list:** #445, #504, #505 and #506. #470 keeps its second point.
+- **Found on the way:** an existing component test held a delete and never answered it. React then keeps
+  every later change in that file unsettled, which looked like a form that stays locked after a refusal.
+- **Not done, on purpose:** merging a colleague's notes with the typed ones; a search for animals that
+  already have two approvals; clearing visits already recorded in the future; #335.
+- **Review pass 1 and Diogenes, on `0c7907f3`:** three Mediums, nothing higher. Two are fixed, each with a
+  test that failed first: an entry typed and put back overwrote the colleague's after a refusal, and a
+  failed read made a home visit report a live application as deleted. The third follows from the owner's
+  rule: `tasks/open/an-approval-given-again-after-a-return-is-refused.md`. The Lows left are in
+  `tasks/open/small-points-left-by-the-check-of-what-a-reviewer-saw.md`.
+- **Review pass 2, on `d4f60055`:** both fixes hold. One new Medium, fixed test first: a status that moved
+  while the Schedule tab was open passed as seen. Two Lows joined the same open entry.
+- **Review pass 3, on `24fe877a`:** one Medium, the same fault by another way in: the Home Visit tab hides
+  the status too, and recording a visit there refreshes the list. **Not fixed yet.** Mediums went 3, 1, 1,
+  so work stopped for the owner, as the plan says.
+- **Not covered:** a meeting whose answer was lost and which is scheduled again is noted twice, as before.
+  The new message says to check first.
+
 # Adoption and pet status guards: #425, #207 (2026-12-23)
 
 **Branch:** `fix/status-guards-184` · family #184 · **Status: approved by the owner on 2026-12-23 with every recommendation, and built.**
@@ -369,6 +455,7 @@ Windows; Dependabot's new title shape shows at its next weekly update.
 
 ---
 
+
 # Production secrets, deploys and CI: the #191 family (2026-12-23)
 
 **Branch:** `chore/ci-and-deploy-issues` for #227; the other pull requests get their own.
@@ -525,23 +612,22 @@ Closes #364, #358, #388, #357 and #443. Tier T3.
 Files: the dialog, `useApplicationTableController.ts`, `validations/application.ts`, the action, the
 repository, their tests.
 
-- [ ] Save and schedule send the status and notes the reviewer saw, frozen at their first entry on
+- [x] Save and schedule send the status and notes the reviewer saw, frozen at their first entry on
       status, notes or message. Until then they follow the list. They move on only after a refusal has
       shown the newer values, a success or a reopening
-- [ ] The transaction refuses a stored value that is neither what was seen nor what this write, worked
+- [x] The transaction refuses a stored value that is neither what was seen nor what this write, worked
       out from what was seen, would store. So a retry after a lost answer works
-- [ ] A refusal keeps the typed text and shows the stored notes and status
-- [ ] A refusal the database answered refreshes the list. An unconfirmed failure does not: that read can
+- [x] A refusal keeps the typed text and shows the stored notes and status
+- [x] A refusal the database answered refreshes the list. An unconfirmed failure does not: that read can
       fall back to the bundled sample applications. A failed delete no longer says "not found"
-- [ ] If the row is gone, the message goes to the board, from scheduling too
-- [ ] The Schedule tab's warning covers status and message, and amends its decision
-- [ ] A visit later than now in Malaysia is refused in the form and the action, and the form's default is
+- [x] If the row is gone, the message goes to the board, from scheduling too
+- [x] The Schedule tab's warning covers status and message, and amends its decision
+- [x] A visit later than now in Malaysia is refused in the form and the action, and the form's default is
       never in the future. The Postgres suite records a visit in 2999 and changes with this
-- [ ] The `warning` nothing sends goes, with its comments
-- [ ] An approval is refused while another application for the animal is approved (owner, 2026-12-24):
-      `tasks/open/a-second-application-can-be-approved-for-an-adopted-animal.md`
-- [ ] The small points in `tasks/open/small-points-left-by-the-save-transaction.md`, and the date helper in
-      `tasks/open/the-interview-date-helper-reads-some-times-it-should-refuse.md`
+- [x] The `warning` nothing sends goes, with its comments
+- [x] An approval is refused while another application for the animal is approved (owner, 2026-12-24):
+      `tasks/decisions/2026-12-24-one-approved-application-while-an-animal-is-adopted.md`
+- [x] The small points left by the save transaction (#505), and the date helper (#506)
 
 Tests first: a list refresh by recording a visit while notes are typed; a retry after a lost answer; a
 row deleted during a schedule. Out of scope: #335.
@@ -610,8 +696,8 @@ Files: `ApplicationDataTable.tsx`; `AuditLogViewer.tsx`, `useAuditLogController.
 - **Left out of A on purpose:** the date helper reads `2026-02-31` and `2:00 pm` as other values. New open
   entry. The page cannot send either.
 - **Code review, pass 1** (high, `f1cc0089`): five Low in scope, none higher, so it stopped. Three were in
-  documents and are fixed. Two are code comments and are in
-  `tasks/open/small-points-left-by-the-save-transaction.md` for batch C. Two older faults it met are in
+  documents and are fixed. Two are code comments, settled with
+  batch C (#505). Two older faults it met are in
   open entries.
 - **Not done:** anything on the live site, and a Diogenes completion review, which was not authorized.
 
@@ -2225,7 +2311,7 @@ entries and emails were never made, or that saving again would not make them.
 - **Not done, on purpose:** the large version, which would check the database and complete the
   steps (`tasks/decisions/2026-12-23-an-unconfirmed-save-tells-the-reviewer-and-completes-nothing.md`).
   The second half of #401, an answer lost between server and browser, needs the board changed and
-  is now `tasks/open/a-lost-answer-to-the-browser-shows-the-browsers-own-error.md`; the board is
+  was #445, settled with #517; the board is
   being moved to new primitives (#420). Under strict persistence, which production does not use,
   scheduling still shows the error's own text; that is already in
   `tasks/open/other-log-lines-print-a-database-errors-own-text.md`.
@@ -2268,7 +2354,7 @@ no email and the reviewer was told to save again.
   addressed from this instance's in-memory copy of the application, not the row the transaction
   read, so a corrected address in the database was ignored. Fixed, with a test where the two
   disagree. Four Low: two became true with the fix, and two are recorded in
-  `tasks/open/a-status-save-reads-this-instances-copy-for-its-audit-entry.md`.
+  #443, since settled.
 - **Review, pass 2:** the fix holds on every path; nothing Medium or above. Three Low, recorded in
   the same entry or corrected in the PR description. The gates were run again on the fixed tree:
   integration is 246, the rest unchanged.
@@ -2829,7 +2915,7 @@ from `tasks/open/HANDOFF-urgent-applications-and-tracking-batch.md` (deleted at 
 - **Round 3:** one finding, concurrent writes to one application's notes losing one of them.
   Traced against `main`: scheduling replaced the notes there, so every interleaving lost as much
   or more; the append adds no loss. Recorded as
-  `tasks/open/two-reviewers-writing-one-application-is-last-write-wins.md`, declined (a refusal
+  #364, declined (a refusal
   path is new behaviour). Rounds 2 and 3: no in-scope correctness finding.
 - **Round 4:** two findings. The decision-email class again, declined as above. A nit: the old
   localStorage copy is cleared only where the adoption form is opened again; the comment said so

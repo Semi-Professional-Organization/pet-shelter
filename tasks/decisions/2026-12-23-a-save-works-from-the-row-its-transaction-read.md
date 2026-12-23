@@ -14,11 +14,12 @@ A decision and a scheduled meet and greet are now one change, `changeApplication
   need the other's, and Postgres ended one with a deadlock. Now the second waits, finds its
   application closed, and is refused. `NO KEY` leaves a new application for the animal free to arrive.
 - **Refused, not retried or merged.** The write is conditional on the status and the notes as read. If
-  either moved in between, the reviewer is told to reload and retry. An append could have been retried
+  either moved in between, the reviewer was told to reload and retry; since
+  2026-12-24 the refusal shows what is stored instead. An append could have been retried
   safely, but a decision could not, and one answer for both is easier to trust.
 - **One statement for a meeting.** The note and the interview columns are written together, so neither
-  can be saved without the other. They still differ for the few malformed values in
-  `tasks/open/the-interview-date-helper-reads-some-times-it-should-refuse.md`.
+  can be saved without the other. The few malformed values that still made
+  them differ are refused since 2026-12-24 (#506).
 - **A date or time that cannot be read is refused before anything is written.** It used to be written
   into the notes and emailed, while the tracking page kept the earlier meeting.
 
@@ -27,7 +28,8 @@ unconfirmed meet and greet can no longer leave the tracking page on an earlier m
 stopped saying so. The "before" status of a repeated save now comes from the database.
 
 Not covered: notes or a status that changed while the dialog was open. The transaction compares with
-what it read, not with what the reviewer saw. That is what is left of #364.
+what it read, not with what the reviewer saw. That was the
+rest of #364, settled in `2026-12-24-a-save-is-compared-with-what-the-reviewer-saw.md`.
 
 Pinned by `tests/integration/aSaveReportsTheRowItWrote.test.ts` and, on PostgreSQL, by "two reviewers at
 once" in `tests/integration/db/applications.postgres.test.ts`.

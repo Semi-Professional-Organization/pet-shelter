@@ -94,7 +94,7 @@ describe("Database & Persistence Integration Layer", () => {
     expect(foundAsync?.applicantName).toBe("Integration Test Applicant");
 
     const deleted = await deleteServerApplication(testApp.id, mockAdminActor);
-    expect(deleted).toBe(true);
+    expect(deleted).toEqual({ success: true });
 
     const foundAfterDelete = findServerApplicationById(testApp.id);
     expect(foundAfterDelete).toBeNull();
@@ -103,6 +103,6 @@ describe("Database & Persistence Integration Layer", () => {
     expect(foundAsyncAfterDelete).toBeNull();
 
     const deleteAgain = await deleteServerApplication(testApp.id, mockAdminActor);
-    expect(deleteAgain).toBe(false);
+    expect(deleteAgain).toEqual({ success: false, error: "Application not found", gone: true });
   });
 });

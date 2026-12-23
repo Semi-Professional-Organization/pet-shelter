@@ -62,8 +62,12 @@ const save = (extra: Partial<Parameters<typeof updateApplicationStatus>[0]> = {}
     status: "APPROVED",
     adminReviewNotes: "Collected the carrier.",
     notifyApplicant: true,
+    seen: { status: "APPROVED", adminReviewNotes: "" },
     ...extra,
   });
+
+/** For a save from a page that still showed the application under review. */
+const SEEN_UNDER_REVIEW = { status: "UNDER_REVIEW" as const, adminReviewNotes: "" };
 
 describe("a save that changes neither the status nor the message", () => {
   it("saves the note, emails nobody and says so", async () => {
@@ -85,7 +89,7 @@ describe("a save that changes neither the status nor the message", () => {
     expect(sendApplicationStatusUpdateEmail).not.toHaveBeenCalled();
   });
 
-  it("raises no skipped-email warning when the application could not be read: none was due", async () => {
+  it("says no email was due when only the transaction could read the application", async () => {
     onlyTheTransactionCanRead(ROW);
     expect(await save()).toEqual({ success: true, nothingToEmail: true });
   });
@@ -125,7 +129,7 @@ describe("a save with something to tell the applicant", () => {
       double.adoptionApplication.findUnique.mockResolvedValue({ ...ROW, status: "UNDER_REVIEW" })
     );
 
-    expect(await save()).toEqual({ success: true });
+    expect(await save({ seen: SEEN_UNDER_REVIEW })).toEqual({ success: true });
     expect(sendApplicationStatusUpdateEmail).toHaveBeenCalledTimes(1);
   });
 });
@@ -137,7 +141,7 @@ describe("a decision whose application only the transaction could read (#380)", 
   ])("is emailed %s from the row the save wrote, with no warning", async (_label, applicantMessage) => {
     onlyTheTransactionCanRead({ ...ROW, status: "UNDER_REVIEW" });
 
-    expect(await save({ applicantMessage })).toEqual({ success: true });
+    expect(await save({ applicantMessage, seen: SEEN_UNDER_REVIEW })).toEqual({ success: true });
     expect(sendApplicationStatusUpdateEmail).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         id: ROW.id,
@@ -162,7 +166,7 @@ describe("a decision whose application only the transaction could read (#380)", 
     });
     double.adoptionApplication.findUnique.mockResolvedValue(corrected);
 
-    expect(await save({ id: "app-001", status: "REJECTED" })).toEqual({ success: true });
+    expect(await save({ id: "app-001", status: "REJECTED", seen: SEEN_UNDER_REVIEW })).toEqual({ success: true });
     expect(sendApplicationStatusUpdateEmail).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ id: "app-001", email: "corrected@db.test", applicantName: "Corrected Name" }),
       "REJECTED",
@@ -173,7 +177,7 @@ describe("a decision whose application only the transaction could read (#380)", 
   it("hands the email no review notes", async () => {
     onlyTheTransactionCanRead({ ...ROW, status: "UNDER_REVIEW" });
 
-    await save();
+    await save({ seen: SEEN_UNDER_REVIEW });
 
     const [application] = vi.mocked(sendApplicationStatusUpdateEmail).mock.calls[0];
     expect(Object.keys(application).sort()).toEqual(["applicantName", "email", "id", "petName", "phone"]);
