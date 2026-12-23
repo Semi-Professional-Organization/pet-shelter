@@ -28,6 +28,12 @@ When the database cannot be reached, a raw query's error says so only in the dri
 fixed word such as `DatabaseNotReachable`. `describeFailureWithoutValues` does not read it, so the shared
 rate limit logs `P2010` alone during an outage. Add `kind`, with a test of a raw query that cannot connect.
 
+## An outage an editor cannot tell apart
+
+`actionFailureMessage` (`src/lib/actionFailure.ts`) gives one fixed sentence for every failure, so an FAQ
+editor is not told that the database is down and the change can be saved later. The bulletins and
+transparency editors are, through `isDatabaseUnavailable`. Give the helper the same check.
+
 ## Actions that return `err.message` to the browser
 
 - `src/actions/donations.ts`: `fetchDonationReceiptsAction`, the receipt export, in any mode.
