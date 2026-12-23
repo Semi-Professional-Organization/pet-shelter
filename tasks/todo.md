@@ -26,7 +26,7 @@ Before the change:
 - [x] The pass over the second version: one Medium and one Low, both settled
 - [x] Third version: the deletion runs once a day, not after the next application
 - [x] The pass over the third version: nothing Medium or above
-- [ ] Owner: apply `migration.sql` to production, then merge
+- [x] `migration.sql` applied to production on 2026-12-23, with the owner's go
 
 ## Review
 
@@ -49,12 +49,16 @@ Before the change:
 - **Pass 3 found nothing Medium or above.** Its one Low was disproved. A separate look at the daily job
   found two mistakes in the open entry, both corrected: the free plan keeps logs for one hour, so the
   check it described would have shown nothing, and its example date was a day early.
+- **In production (PostgreSQL 18.7):** a scripted runner first ran the migration and undid it, then
+  applied it. The table is empty and has the right columns, key and owner; no other table changed;
+  `db:check-drift` reports none. The owner agreed to go without the runbook's snapshot, because the
+  change only adds an empty table. The undone run took the place of the runbook's trial branch.
 - **Not done, on purpose:** a daily budget per address, because the adoption form allows as much on the
   same mail account; a retry for a failed email; a check for repeats; the form and the coordinator's
   list (#264); any table of shifts, because no source says what the shifts are. Kept against a critic's
   advice: `consentedAt`, because #263 asks for the consent to be recorded, and the per-email budget,
   because it is the only one where no address can be trusted.
-- **Not verified:** anything on Vercel, Preview or production, so not that Vercel calls the route; a
+- **Not verified:** that Vercel calls the route, because cron jobs run only in production; a
   real email; whether production sets `SHELTER_NOTIFICATION_EMAIL` and can send to it. Playwright was not run: no page calls the action.
 
 # An unconfirmed save says what was skipped (2026-12-23)
