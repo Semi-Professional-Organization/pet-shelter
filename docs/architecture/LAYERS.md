@@ -93,6 +93,8 @@ Row mappers (`DbPetRecord` → `Pet`, `DbApplicationRecord` → `AdoptionApplica
 - The whole app, admin portal, and test suite run with **no `DATABASE_URL` at all**.
 - **DB errors are swallowed** (a development-only `console.warn`). If a write reports success but does not persist, suspect the fallback path before suspecting the caller.
 
+**Some reads refuse instead.** A caller passes `onOutage: "refuse"` where demo records would be taken for the shelter's own (the pets and applications boards) or saved by Next.js past the outage (`/pets/[id]`). With a `DATABASE_URL`, the reader then throws (`tasks/decisions/2026-12-23-a-failed-read-is-not-shown-as-records.md`).
+
 **Staff sign-in does not fall back.** With a `DATABASE_URL`, sessions exist only in the database. During an outage `getVerifiedSession` throws `SessionCheckUnavailableError`: nobody can sign in, every admin action is refused, and nobody is signed out (`tasks/decisions/2026-12-23-a-database-outage-closes-the-admin-area.md`). With no `DATABASE_URL`, and never in production, `auth.ts` uses an in-memory store holding the five demo accounts.
 
 `atomicUpdateApplicationStatus` is the one transactional path; treat it as the template for any future multi-row mutation.

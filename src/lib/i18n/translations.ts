@@ -149,6 +149,9 @@ export interface TranslationDictionary {
     showingResults: string;
   };
   petDetail: {
+    unavailableTitle: string;
+    unavailableDesc: string;
+    unavailableRetry: string;
     adoptionFee: string;
     intakeDate: string;
     weight: string;
@@ -548,6 +551,10 @@ export const translations: Record<Language, TranslationDictionary> = {
       showingResults: "Showing adoptable pets",
     },
     petDetail: {
+      unavailableTitle: "We can't show this animal right now",
+      unavailableDesc:
+        "Our records are out of reach. This does not mean the animal has been adopted or removed. Please wait a few minutes and try again.",
+      unavailableRetry: "Try again",
       adoptionFee: "Adoption Fee",
       intakeDate: "Rescue Intake Date",
       weight: "Weight",
@@ -947,6 +954,10 @@ export const translations: Record<Language, TranslationDictionary> = {
       showingResults: "Memaparkan haiwan sedia diadopsi",
     },
     petDetail: {
+      unavailableTitle: "Kami tidak dapat memaparkan haiwan ini buat masa ini",
+      unavailableDesc:
+        "Rekod kami tidak dapat dicapai. Ini tidak bermakna haiwan ini telah diadopsi atau dikeluarkan. Sila tunggu beberapa minit dan cuba lagi.",
+      unavailableRetry: "Cuba lagi",
       adoptionFee: "Yuran Adopsi",
       intakeDate: "Tarikh Penyelamatan / Kemasukan",
       weight: "Berat Badan",

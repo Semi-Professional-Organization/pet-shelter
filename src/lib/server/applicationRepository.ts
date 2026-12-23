@@ -4,7 +4,12 @@ import { DomainValidationError, validateApplicationTransition } from "@/lib/doma
 import { recordAuditLog } from "@/lib/domain/auditLog";
 import { SessionUser } from "@/lib/security/session";
 import { prisma } from "@/lib/server/prisma";
-import { handlePersistenceError, isDatabasePersistent } from "@/lib/persistenceMode";
+import {
+  handlePersistenceError,
+  handleReadFailure,
+  isDatabasePersistent,
+  type OnOutage,
+} from "@/lib/persistenceMode";
 import { markCachedPetAdopted } from "./petRepository";
 import { normalizeEmail } from "@/lib/notificationTokens";
 import { registerStateReset } from "@/lib/stateResets";
@@ -158,8 +163,13 @@ function mapDbApplicationToRecord(a: DbApplicationRecord): AdoptionApplicationRe
  * fixtures are reached only when the query throws or no database is configured.
  * Serving them after an empty read would put demo applicants on the staff
  * board. Pinned by `tests/integration/emptyReadersAreAnswers.test.ts` (#65).
+ *
+ * For the same reason the boards pass `"refuse"`, so a thrown query is not answered with the
+ * fixtures either (#271).
  */
-export async function getServerApplicationsAsync(): Promise<AdoptionApplicationRecord[]> {
+export async function getServerApplicationsAsync({
+  onOutage = "mirror",
+}: { onOutage?: OnOutage } = {}): Promise<AdoptionApplicationRecord[]> {
   if (isDatabasePersistent()) {
     try {
       const dbApps = await prisma.adoptionApplication.findMany({
@@ -167,7 +177,7 @@ export async function getServerApplicationsAsync(): Promise<AdoptionApplicationR
       });
       return dbApps.map((a) => mapDbApplicationToRecord(a as unknown as DbApplicationRecord));
     } catch (err) {
-      handlePersistenceError("Prisma applications query", err, "read");
+      handleReadFailure("Prisma applications query", err, onOutage);
       return serverApplications;
     }
   }

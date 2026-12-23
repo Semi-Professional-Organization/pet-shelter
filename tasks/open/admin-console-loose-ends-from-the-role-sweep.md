@@ -15,15 +15,6 @@ today and would drift apart if that permission were granted to another role.
 The bulletin editor's outage text names a migration directory, and the transparency editor's
 sample-data notice says to run `npm run db:push`.
 
-## 6. In a database outage the boards still show demo records
-
-The pets and applications pages no longer catch their read's failure, but in a deployment without
-`STRICT_PERSISTENCE` the repositories do it a level down: `getServerApplicationsAsync` answers a
-failed query with its in-memory mirror, and the pet reads fall back the same way. So during an
-outage the boards show whatever the mirror holds — the bundled demo records on a fresh instance —
-with nothing to say they are not the shelter's. Same family as
-`tasks/decisions/2026-10-27-fixture-animals-are-display-only-during-an-outage.md`, which settled the public write and payment paths and left display as it is.
-
 ## 8. Smaller ones
 
 - "Export Audit Trail" ignores a filter or tab that matches nothing: it exports every loaded entry
