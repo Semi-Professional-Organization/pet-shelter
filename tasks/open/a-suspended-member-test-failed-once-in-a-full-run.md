@@ -20,8 +20,13 @@ four tests with `HookTimeoutError: Hook timed out in 10000ms`, always the first 
 this one, `donationEarmarkIsDonorNote`, `donationQrAudit`, `donationReconciliationBoundary` and
 `volunteerForm`. Each file passed when run alone. The machine read 100% CPU with 49 `node` and
 `claude` processes from other sessions at the time. So it is a hook, not an assertion, and it is
-not this file: it is whichever file a worker starts while the machine is saturated. Which hook, and
-what it waits on for ten seconds, is still not known.
+not this file: it is whichever file a worker starts while the machine is saturated.
+
+**A third session saw it with this file run alone,** soon after `npm ci`: six of seven runs on a
+branch that does not touch this path, and one of two on an unmodified copy of main. For this file the
+hook is the first `beforeEach`, which signs a member in and so loads the auth stack. It took 11 to
+20 seconds. With `hookTimeout` at 60 seconds, on that copy of main, all 17 tests passed. The config
+raises `testTimeout` to 20 seconds and leaves `hookTimeout` at its default of 10.
 
 **The hook and what it waits on, found later the same evening.** Three of those files failed again, in a
 full run and then again when only four files were run, with the machine at 100% CPU. The hook is each
