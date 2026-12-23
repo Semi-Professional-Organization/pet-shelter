@@ -6,17 +6,17 @@ edited by a T3 model. The family's plan is in the stream of `fix/371-application
 - [x] An audit entry's details lose a NUL or half an emoji instead of losing the whole entry
 - [x] The tracking page's example is a reference code, in English and Malay
 - [x] A browser test records a home visit in the dialog and sees the fourth step on the tracking page
-- [ ] The code-review pass
+- [x] The code-review pass: one, six Low findings, filed in `tasks/open/`
 - [ ] The owner's merge
 
 ## Review
 
 - **Verified:** the unit and integration tests were seen failing first. The browser specs 01, 04 and 07
   ran without a database; the other gates are listed in the pull request.
-- **First run in CI:** `tests/integration/db/auditLog.postgres.test.ts`, and the browser test against
+- **First run in CI, and green there:** `tests/integration/db/auditLog.postgres.test.ts`, and the browser test against
   PostgreSQL. The schema load into a local throwaway database was refused by the permission check.
 - **Not done, on purpose:** the audit entry's other columns
-  (`tasks/open/a-sign-in-attempt-with-a-nul-in-its-email-leaves-no-audit-entry.md`); the live look for
+  (`tasks/open/text-with-a-nul-is-still-refused-outside-audit-details.md`); the live look for
   #58, which is the owner's.
 
 
