@@ -42,7 +42,9 @@ function notice(id: string): Bulletin {
   return {
     id,
     title: `Notice ${id}`,
+    titleMs: `Notice ${id}`,
     content: "Body copy.",
+    contentMs: "Body copy.",
     category: "announcement",
     targetPage: "all",
     mediaType: "none",

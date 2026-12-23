@@ -47,10 +47,11 @@ deleting or renumbering it; that decision belongs to the owner.
 On `/admin/audit`:
 
 - **Export Donations CSV** reads the donation ledger and writes one row per recorded donation:
-  record number, date, donor, amount, tier, rail, frequency and "Dedication / Sponsored Pet".
-  That last column is the donor's own dedication on a general gift and the sponsored animal on a
-  sponsorship; nothing on the row says which. It has no tax columns. If the ledger is empty or capped, the screen says so; read that notice before relying
-  on the file.
+  record number, date, donor, amount, tier, rail, frequency, "Donor's Dedication (unchecked)" and
+  "Sponsored Pet". A general gift fills only the dedication, which is the donor's own note and is
+  checked against no animal. A sponsorship fills only the sponsored pet, which was verified at
+  checkout. The file has no tax columns. If the ledger is empty or capped, the screen says so; read
+  that notice before relying on the file.
 - **Export Audit Trail** writes the append-only audit log as it stands.
 
 ## 4. In-kind drop-offs

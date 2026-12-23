@@ -32,11 +32,17 @@ import type { DonationRecord } from "@/lib/server/donationLedger";
  */
 
 const listDonationsOrThrow = vi.fn();
+const sponsorshipReceiptNumbers = vi.fn();
 const findMemberAuthStateById = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/server/donationLedger", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/server/donationLedger")>();
   return { ...actual, listDonationsOrThrow };
+});
+
+vi.mock("@/lib/server/sponsorshipLedger", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/server/sponsorshipLedger")>();
+  return { ...actual, sponsorshipReceiptNumbers };
 });
 
 vi.mock("@/lib/server/memberStore", async (importOriginal) => {
@@ -108,6 +114,7 @@ function cell(csv: string, header: string): string {
 
 beforeEach(() => {
   listDonationsOrThrow.mockReset();
+  sponsorshipReceiptNumbers.mockReset().mockResolvedValue(new Set());
   findMemberAuthStateById.mockReset().mockImplementation(async (id: string) => memberRowForId(id));
 });
 
@@ -231,5 +238,56 @@ describe("fetchDonationReceiptsAction", () => {
 
     expect(res.success).toBe(false);
     expect(res.error).toContain("ledger unreachable");
+  });
+
+  it("prints a gift's dedication and a sponsored pet in their own columns", async () => {
+    await signInAsAdmin();
+    listDonationsOrThrow.mockResolvedValue([
+      record({ receiptNumber: "HFS-DON-202608-0008", targetPetName: "Tuah" }),
+      record({ receiptNumber: "HFS-DON-202608-0007", targetPetName: "Kopi" }),
+    ]);
+    sponsorshipReceiptNumbers.mockResolvedValue(new Set(["HFS-DON-202608-0007"]));
+    const { fetchDonationReceiptsAction } = await import("@/actions/donations");
+
+    const res = await fetchDonationReceiptsAction();
+
+    expect(res.data!.map((r) => [r.receiptNumber, r.lane])).toEqual([
+      ["HFS-DON-202608-0008", "general_gift"],
+      ["HFS-DON-202608-0007", "sponsorship"],
+    ]);
+    const gift = generateReceiptsCsvString([res.data![0]]);
+    expect(cell(gift, "Donor's Dedication (unchecked)")).toBe("Tuah");
+    expect(cell(gift, "Sponsored Pet")).toBe("");
+    const sponsorship = generateReceiptsCsvString([res.data![1]]);
+    expect(cell(sponsorship, "Donor's Dedication (unchecked)")).toBe("");
+    expect(cell(sponsorship, "Sponsored Pet")).toBe("Kopi");
+  });
+
+  it("exports nothing when it cannot tell gifts from sponsorships", async () => {
+    // Without that read every row would come out as a gift, and a sponsored animal would be
+    // printed as an unchecked note.
+    await signInAsAdmin();
+    listDonationsOrThrow.mockResolvedValue([record()]);
+    sponsorshipReceiptNumbers.mockRejectedValue(new Error("sponsorships unreachable"));
+    const { fetchDonationReceiptsAction } = await import("@/actions/donations");
+
+    const res = await fetchDonationReceiptsAction();
+
+    expect(res.success).toBe(false);
+    expect(res.data).toBeUndefined();
+    expect(res.error).toContain("sponsorships unreachable");
+  });
+
+  it("asks only about the receipts it returns", async () => {
+    await signInAsAdmin();
+    listDonationsOrThrow.mockResolvedValue([
+      record({ receiptNumber: "HFS-DON-202608-0009" }),
+      record({ receiptNumber: "HFS-DON-202608-0008" }),
+    ]);
+    const { fetchDonationReceiptsAction } = await import("@/actions/donations");
+
+    await fetchDonationReceiptsAction(1);
+
+    expect(sponsorshipReceiptNumbers).toHaveBeenCalledWith(["HFS-DON-202608-0009"]);
   });
 });

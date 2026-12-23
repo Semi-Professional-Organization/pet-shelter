@@ -12,6 +12,7 @@ import {
 import { getApplicationStatusPresentation } from "@/lib/presentation/applicationStatusPresentation";
 import { escapeHtml } from "@/lib/presentation/escapeHtml";
 import { SHELTER_PHONE_DISPLAY } from "@/lib/domain/shelterIdentity";
+import { toSingleLine } from "@/lib/domain/donationPledge";
 
 export interface EmailResult {
   success: boolean;
@@ -45,12 +46,26 @@ function getTrackingUrl(appId: string, email: string): string {
  * the route has left, and a provider that takes the connection and never answers would hold it
  * until the platform stops the function, leaving neither EMAIL_SENT nor EMAIL_FAILED (#381).
  *
- * ceiling: one limit for every send, sized to fit a route with no `maxDuration` of its own, which
- * is believed to get ten seconds on the current plan; that figure was not measured. An approval
- * sends several emails at once, so they share this limit and do not add up. Raise it only together
- * with the shortest route budget.
+ * ceiling: a limit for each send, not for a route, so sends made one after another add up. Vercel
+ * documents 300 seconds for a route that sets no `maxDuration` (Fluid compute, read 2026-12-23; not
+ * checked for this project). The applications, donations and pets pages in the admin set 60. Why no
+ * deadline is shared by a whole route:
+ * tasks/decisions/2026-12-24-each-email-send-has-a-limit-and-a-route-has-none.md.
  */
 export const EMAIL_SEND_TIMEOUT_MS = 8_000;
+
+/**
+ * The provider's id for an email it accepted, or undefined when its answer stalled or made no sense.
+ * Never throws: the email is on its way by then, and calling it failed invites a second copy.
+ */
+async function readMessageId(accepted: Response): Promise<string | undefined> {
+  try {
+    const data = await accepted.json();
+    return data?.id || undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Deliverability-Optimized Transactional Email Dispatcher.
@@ -152,7 +167,7 @@ async function sendRawEmail({
     });
 
     if (!res.ok) {
-      const errText = await res.text();
+      const errText = await res.text().catch(() => "the provider's explanation could not be read");
       // The provider's answer can quote the recipient. The audit entry below keeps it.
       console.error("[Email Dispatch Error]", res.status, template);
 
@@ -174,7 +189,7 @@ async function sendRawEmail({
       return { success: false, error: `HTTP ${res.status}: ${errText}` };
     }
 
-    const data = await res.json();
+    const messageId = await readMessageId(res);
 
     recordAuditLog({
       actorId: "system_mailer",
@@ -187,12 +202,13 @@ async function sendRawEmail({
         template,
         recipient: primaryRecipient,
         subject,
-        messageId: data.id,
+        messageId,
         simulated: false,
+        ...(messageId ? {} : { note: "The provider accepted this email, but its id could not be read." }),
       },
     });
 
-    return { success: true, messageId: data.id };
+    return { success: true, messageId };
   } catch (err: unknown) {
     const errorMsg = limit.signal.aborted
       ? `No answer from the email provider within ${EMAIL_SEND_TIMEOUT_MS / 1000} seconds`
@@ -762,6 +778,17 @@ export async function sendDonationReceiptEmail(
       "This email acknowledges your gift. It is not a tax receipt and cannot be used to claim tax relief. Reply to this email if you have any questions.",
   };
 
+  // The donor's values as the text half prints them. The HTML half needs only `escapeHtml`: a
+  // newline cannot start a row there.
+  const line = {
+    donorName: toSingleLine(receipt.donorName),
+    donorEmail: toSingleLine(receipt.donorEmail),
+    donorPhone: toSingleLine(fields.donorPhone),
+    tierName: toSingleLine(receipt.tierName),
+    targetPetName: toSingleLine(fields.targetPetName),
+    notes: toSingleLine(fields.notes),
+  };
+
   const subject = `🐾 Thank you, we received your gift of ${fields.amount} - ${receipt.receiptNumber} (${SHELTER_NAME})`;
 
   // One row, placed by lane: with the donor's details for a dedication, with the
@@ -786,13 +813,13 @@ Date: ${receipt.date}
 Contribution Frequency: ${fields.frequencyLabel}
 
 DONOR INFORMATION:
-- Name: ${receipt.donorName}
-- Email: ${receipt.donorEmail}
-${fields.donorPhone ? `- Phone: ${fields.donorPhone}\n` : ""}${fields.targetPetName && lane === "general_gift" ? `- ${fields.targetPetLabel}: ${fields.targetPetName}\n` : ""}
+- Name: ${line.donorName}
+- Email: ${line.donorEmail}
+${line.donorPhone ? `- Phone: ${line.donorPhone}\n` : ""}${line.targetPetName && lane === "general_gift" ? `- ${fields.targetPetLabel}: ${line.targetPetName}\n` : ""}
 SPONSORSHIP ALLOCATION:
-- Allocation: ${receipt.tierName}
-${fields.targetPetName && lane === "sponsorship" ? `- ${fields.targetPetLabel}: ${fields.targetPetName}\n` : ""}- Payment Rail: ${fields.paymentRail}
-${fields.notes ? `- Donor Message: "${fields.notes}"\n` : ""}
+- Allocation: ${line.tierName}
+${line.targetPetName && lane === "sponsorship" ? `- ${fields.targetPetLabel}: ${line.targetPetName}\n` : ""}- Payment Rail: ${fields.paymentRail}
+${line.notes ? `- Donor Message: "${line.notes}"\n` : ""}
 TOTAL RECEIVED: ${fields.amount}
 
 * ${fields.notice}
@@ -899,23 +926,30 @@ export async function sendSponsorshipWelcomeEmail(
     paymentRail: PAYMENT_RAIL_LABELS[pledge.paymentMethod],
   };
 
+  // Read by the text half only, for the reason `sendDonationReceiptEmail` gives.
+  const line = {
+    petName: toSingleLine(pledge.petName),
+    sponsorName: toSingleLine(pledge.sponsorName),
+    tierName: toSingleLine(pledge.tierName),
+  };
+
   const subject = `🐾 We recorded your pledge for ${pledge.petName}`;
 
   const plainText = `
-SPONSORSHIP PLEDGE RECORDED FOR ${pledge.petName.toUpperCase()}
+SPONSORSHIP PLEDGE RECORDED FOR ${line.petName.toUpperCase()}
 ===================================================
 ${SHELTER_NAME}
 ${SHELTER_ADDRESS}
 Phone: ${SHELTER_PHONE} | Email: ${SHELTER_EMAIL}
 
-Dear ${pledge.sponsorName},
+Dear ${line.sponsorName},
 
-We recorded your pledge for ${pledge.petName}. Thank you for standing behind an
+We recorded your pledge for ${line.petName}. Thank you for standing behind an
 animal who needed someone while the shelter matches your transfer.
 
 YOUR SPONSORSHIP:
-- Sponsored Animal: ${pledge.petName}
-- Care Programme: ${pledge.tierName}
+- Sponsored Animal: ${line.petName}
+- Care Programme: ${line.tierName}
 - Commitment: ${fields.amount}${fields.cadence} (${fields.frequencyLabel})
 - Payment Rail: ${fields.paymentRail}
 - Pledge Reference: ${pledge.pledgeRef}
@@ -1070,6 +1104,13 @@ export async function sendDonationPledgeEmail(
     dedication: pledge.targetPetName ?? "",
   };
 
+  // Read by the text half only, for the reason `sendDonationReceiptEmail` gives.
+  const line = {
+    donorName: toSingleLine(pledge.donorName),
+    tierName: toSingleLine(pledge.tierName),
+    dedication: toSingleLine(fields.dedication),
+  };
+
   const subject = `🐾 We recorded your gift of ${fields.amount} — ${pledge.pledgeRef}`;
 
   const plainText = `
@@ -1079,16 +1120,16 @@ ${SHELTER_NAME}
 ${SHELTER_ADDRESS}
 Phone: ${SHELTER_PHONE} | Email: ${SHELTER_EMAIL}
 
-Dear ${pledge.donorName},
+Dear ${line.donorName},
 
 Thank you. We have recorded your intention to give, and your gift now sits with
 our coordinator to be matched against the shelter's bank statement.
 
 YOUR GIFT:
-- Programme: ${pledge.tierName}
+- Programme: ${line.tierName}
 - Amount: ${fields.amount}${fields.cadence} (${fields.frequencyLabel})
 - Payment Rail: ${fields.paymentRail}
-${fields.dedication ? `- Your dedication: ${fields.dedication}\n` : ""}- Pledge Reference: ${pledge.pledgeRef}
+${line.dedication ? `- Your dedication: ${line.dedication}\n` : ""}- Pledge Reference: ${pledge.pledgeRef}
 
 WHAT HAPPENS NEXT:
 ${pledge.reconciliationNotice}

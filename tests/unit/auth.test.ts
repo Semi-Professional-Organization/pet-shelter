@@ -836,6 +836,53 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
       expect(JSON.stringify(vi.mocked(sendAccessRequestAlertEmail).mock.calls)).not.toMatch(/mallory|evil/i);
     });
 
+    it("records the failed alerts of five Super Admins within one send's time limit", async () => {
+      const { sendAccessRequestAlertEmail: realSend, EMAIL_SEND_TIMEOUT_MS } =
+        await vi.importActual<typeof import("@/lib/email")>("@/lib/email");
+      vi.mocked(sendAccessRequestAlertEmail).mockImplementation(realSend);
+      const superAdmins = [1, 2, 3, 4, 5, 6].map((n) => `super${n}@hopeforstrays.org`);
+      vi.mocked(listActiveSuperAdminEmails).mockResolvedValue(superAdmins);
+      vi.stubEnv("RESEND_API_KEY", "test_key");
+      // Takes the request and never answers.
+      vi.stubGlobal("fetch", (_url: string, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        })
+      );
+      const silenced = vi.spyOn(console, "error").mockImplementation(() => {});
+      await requestAccessAction(REQUEST);
+      const [[alert]] = vi.mocked(scheduleAfterResponse).mock.calls;
+
+      vi.useRealTimers();
+      vi.useFakeTimers({ now: NOW });
+      const done = alert();
+      await vi.advanceTimersByTimeAsync(EMAIL_SEND_TIMEOUT_MS);
+
+      const failedSoFar = () =>
+        getAuditLogs(20)
+          .filter((entry) => entry.action === "EMAIL_FAILED")
+          .map((entry) => entry.details?.recipient)
+          .sort();
+      expect(failedSoFar()).toEqual(superAdmins.slice(0, 5));
+
+      await vi.advanceTimersByTimeAsync(EMAIL_SEND_TIMEOUT_MS);
+      await done;
+      expect(failedSoFar()).toEqual(superAdmins);
+      silenced.mockRestore();
+    });
+
+    it("tries every Super Admin when one alert throws, and still reports the throw", async () => {
+      vi.mocked(listActiveSuperAdminEmails).mockResolvedValue(["director@hopeforstrays.org", "deputy@hopeforstrays.org"]);
+      vi.mocked(sendAccessRequestAlertEmail).mockRejectedValueOnce(new Error("template broke"));
+
+      await requestAccessAction(REQUEST);
+      const [[alert]] = vi.mocked(scheduleAfterResponse).mock.calls;
+
+      // scheduleAfterResponse logs what its work throws; a swallowed one would leave no trace.
+      await expect(alert()).rejects.toThrow("template broke");
+      expect(vi.mocked(sendAccessRequestAlertEmail)).toHaveBeenCalledTimes(2);
+    });
+
     it("sends at most one alert per 10 minutes, however many requests arrive", async () => {
       for (const email of ["one@example.org", "two@example.org"]) {
         await requestAccessAction({ ...REQUEST, email });

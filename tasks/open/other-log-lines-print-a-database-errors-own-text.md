@@ -39,7 +39,7 @@ rate limit logs `P2010` alone during an outage. Add `kind`, with a test of a raw
   - `src/actions/pets.ts`: create, update, archive and status change.
 
 Checked, and cannot receive a database error: the failed email to a closed applicant
-(`src/actions/applications.ts`), the caretaker question and the input checks (`src/actions/sponsors.ts`,
+(`src/actions/applications.ts`), the input checks (`src/actions/sponsors.ts`,
 `sponsorships.ts`), the revalidation line in `bulletins.ts`, the refused `after()` in
 `src/lib/domain/auditLog.ts`, the two in `src/app/api/upload/route.ts`, `rehabNeeds.ts`,
 `getFaqByIdAction` and `submitDonationPledgeAction`. The remaining actions return `err.message` only

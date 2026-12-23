@@ -86,6 +86,19 @@ async function afterTheResponse<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Runs a save whose answer is lost, without the warning that reports it. */
+async function withItsAnswerLost<T>(run: () => Promise<T>): Promise<T> {
+  loseTheAnswer();
+  const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const result = await afterTheResponse(run);
+    expect(warned).toHaveBeenCalled(); // or this silences the wrong level
+    return result;
+  } finally {
+    warned.mockRestore();
+  }
+}
+
 const approve = () =>
   updateApplicationStatus({ id: ROW.id, status: "APPROVED", adminReviewNotes: "Home check passed.", notifyApplicant: true });
 
@@ -101,11 +114,7 @@ const schedule = () =>
 
 describe("an approval whose answer was lost", () => {
   it("tells the reviewer what was not done", async () => {
-    loseTheAnswer();
-    const silenced = vi.spyOn(console, "error").mockImplementation(() => {});
-
-    const result = await afterTheResponse(approve);
-    silenced.mockRestore();
+    const result = await withItsAnswerLost(approve);
 
     expect(result).toEqual({ success: false, error: DECISION_UNCONFIRMED });
     // The save itself ran: this is the case the text is about.
@@ -117,10 +126,7 @@ describe("an approval whose answer was lost", () => {
   });
 
   it("says what saving the same decision again does", async () => {
-    loseTheAnswer();
-    const silenced = vi.spyOn(console, "error").mockImplementation(() => {});
-    await afterTheResponse(approve);
-    silenced.mockRestore();
+    await withItsAnswerLost(approve);
     // The first save was committed: the row is approved, and no other application is open.
     double.adoptionApplication.findUnique.mockResolvedValue({ ...ROW, status: "APPROVED" });
     double.adoptionApplication.updateManyAndReturn.mockResolvedValue([]);
@@ -153,11 +159,7 @@ describe("an approval whose answer was lost", () => {
 
 describe("a meet and greet whose answer was lost", () => {
   it("tells the reviewer what was not done", async () => {
-    loseTheAnswer();
-    const silenced = vi.spyOn(console, "error").mockImplementation(() => {});
-
-    const result = await afterTheResponse(schedule);
-    silenced.mockRestore();
+    const result = await withItsAnswerLost(schedule);
 
     expect(result).toEqual({ success: false, error: MEETING_UNCONFIRMED });
     expect(double.adoptionApplication.updateMany).toHaveBeenCalledWith(
