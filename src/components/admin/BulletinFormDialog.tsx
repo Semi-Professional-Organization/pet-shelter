@@ -214,8 +214,8 @@ export function BulletinFormDialog({
           </DialogTitle>
           <DialogDescription>
             Published notices appear immediately on the public feeds. The byline is
-            your own name and is not editable. The Bahasa Malaysia fields are stored
-            but not yet rendered — the public feed is English-only for now.
+            your own name and is not editable. A Bahasa Malaysia field left empty shows
+            its English on the Malay site.
           </DialogDescription>
         </DialogHeader>
 
@@ -352,7 +352,7 @@ export function BulletinFormDialog({
 
           <div className="border-t border-border pt-5 space-y-4">
             <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Bahasa Malaysia (optional, not yet rendered)
+              Bahasa Malaysia (optional)
             </p>
 
             <div>

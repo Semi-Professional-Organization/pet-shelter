@@ -264,20 +264,17 @@ function mapDbBulletin(row: DbBulletinRow): BulletinRecord {
  * check, because the seed and the hand-run migration insert rows without going
  * near the action that validates on write.
  *
- * **There is no Malay resolution in this function, and `Bulletin` carries no
- * Malay fields.** `titleMs`/`contentMs` are stored and editable but not yet
- * read by anything; the public feed is English-only until
- * `tasks/open/bulletin-malay-text-is-stored-but-not-rendered.md` is settled.
- * Whoever settles it adds the fields to `Bulletin` **and** the
- * `titleMs ?? title` fallback here at the same time — `Faq`'s `toFaqItem` is
- * the shape to copy. Adding the field without the fallback ships a blank Malay
- * title for every row that has no translation, which today is all of them.
+ * Missing Malay becomes the English here, field by field, as `toFaqItem` does.
+ * `||` after a trim rather than `??`, because a row inserted past the form can
+ * hold a blank string, which would render as an empty title.
  */
 function toBulletin(record: BulletinRecord): Bulletin {
   return {
     id: record.id,
     title: record.title,
+    titleMs: record.titleMs?.trim() || record.title,
     content: record.content,
+    contentMs: record.contentMs?.trim() || record.content,
     category: record.category,
     targetPage: record.targetPage,
     mediaType: record.mediaType,

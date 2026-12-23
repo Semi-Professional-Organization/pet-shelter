@@ -103,8 +103,7 @@ const EMBED_HOST_MESSAGE =
  * database's to set.
  *
  * Malay fields are optional: staff may publish an English notice and translate
- * it later. Nothing renders them yet — see the note on `Bulletin` in
- * `@/types/bulletin`.
+ * it later. Until they do, the Malay site shows the English.
  */
 export const bulletinFormSchema = z
   .object({

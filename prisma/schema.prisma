@@ -1129,18 +1129,8 @@ model Bulletin {
   /// means a later edit to the English still shows through instead of leaving a
   /// stale duplicate behind — the same reasoning as Faq.questionMs.
   ///
-  /// Unlike Faq, **nothing resolves these yet**: the `Bulletin` type carries no
-  /// Malay fields and the public feed is English-only. Whoever settles
-  /// tasks/open/bulletin-malay-text-is-stored-but-not-rendered.md adds the
-  /// fields and the `titleMs ?? title` fallback in bulletinRepository together.
-  ///
-  /// These columns are written by the editor but not yet rendered: the public
-  /// feed is English-only until
-  /// tasks/open/bulletin-malay-text-is-stored-but-not-rendered.md is settled,
-  /// which owns the render side. They exist now because adding them later would
-  /// mean a second DDL migration against a production branch that has no Prisma
-  /// down path — TARGET_SCHEMA_TYPE_INTEGRITY P-C's warning about baking a
-  /// violation into columns, applied in the cheap direction.
+  /// The public feed reads the English where these are null or blank; the
+  /// fallback is `toBulletin` in bulletinRepository.
   titleMs   String?
   contentMs String? @db.Text
 

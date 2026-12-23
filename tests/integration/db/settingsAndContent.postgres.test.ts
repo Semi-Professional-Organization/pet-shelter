@@ -216,6 +216,10 @@ describe("Bulletin Postgres CRUD round-trip", () => {
 
     expect(created.authorName).toBe(PROBE_ACTOR.name);
 
+    // Saved with no Malay, so the public feed serves the English in its place.
+    const untranslated = (await getPublicBulletins("home")).find((b) => b.id === created.id);
+    expect(untranslated?.titleMs).toBe(`Bulletin ${PROBE_MARKER}`);
+
     const adminList = await listBulletinRecords();
     expect(adminList.some((b) => b.id === created.id)).toBe(true);
 
@@ -232,8 +236,8 @@ describe("Bulletin Postgres CRUD round-trip", () => {
         targetPage: "all",
         title: `Updated Bulletin ${PROBE_MARKER}`,
         content: "Updated body for PostgreSQL bulletin round-trip test.",
-        titleMs: "",
-        contentMs: "",
+        titleMs: `Buletin ${PROBE_MARKER}`,
+        contentMs: "Isi notis untuk ujian PostgreSQL.",
         mediaType: "none",
         mediaUrl: "",
         videoEmbedUrl: "",
@@ -245,6 +249,11 @@ describe("Bulletin Postgres CRUD round-trip", () => {
     );
     expect(updated?.title).toBe(`Updated Bulletin ${PROBE_MARKER}`);
     expect(updated?.authorName).toBe(PROBE_ACTOR.name);
+
+    const translated = (await getPublicBulletins("home")).find((b) => b.id === created.id);
+    expect(translated?.title).toBe(`Updated Bulletin ${PROBE_MARKER}`);
+    expect(translated?.titleMs).toBe(`Buletin ${PROBE_MARKER}`);
+    expect(translated?.contentMs).toBe("Isi notis untuk ujian PostgreSQL.");
 
     const pinned = await setServerBulletinPinned(created.id, true, PROBE_ACTOR);
     expect(pinned?.isPinned).toBe(true);

@@ -707,6 +707,44 @@ describe("getPublicBulletins", () => {
     expect(bulletin.videoEmbedUrl).toBe(ALLOWED_EMBED);
   });
 
+  it("carries the Malay title and body to the feed", async () => {
+    prismaMock.bulletin.findMany.mockResolvedValue([
+      dbRow({ titleMs: "Notis dari pangkalan data", contentMs: "Isi notis dalam Bahasa Malaysia." }),
+    ]);
+    const { getPublicBulletins } = await import("@/lib/server/bulletinRepository");
+
+    const [bulletin] = await getPublicBulletins("all");
+
+    expect(bulletin.titleMs).toBe("Notis dari pangkalan data");
+    expect(bulletin.contentMs).toBe("Isi notis dalam Bahasa Malaysia.");
+    // The English is still there for the English site.
+    expect(bulletin.title).toBe(dbRow().title);
+    expect(bulletin.content).toBe(dbRow().content);
+  });
+
+  it.each([
+    ["null", null],
+    ["blank", "   "],
+  ])("serves the English where the stored Malay is %s", async (_label, stored) => {
+    prismaMock.bulletin.findMany.mockResolvedValue([dbRow({ titleMs: stored, contentMs: stored })]);
+    const { getPublicBulletins } = await import("@/lib/server/bulletinRepository");
+
+    const [bulletin] = await getPublicBulletins("all");
+
+    expect(bulletin.titleMs).toBe(dbRow().title);
+    expect(bulletin.contentMs).toBe(dbRow().content);
+  });
+
+  it("falls back one field at a time", async () => {
+    prismaMock.bulletin.findMany.mockResolvedValue([dbRow({ titleMs: "Tajuk sahaja" })]);
+    const { getPublicBulletins } = await import("@/lib/server/bulletinRepository");
+
+    const [bulletin] = await getPublicBulletins("all");
+
+    expect(bulletin.titleMs).toBe("Tajuk sahaja");
+    expect(bulletin.contentMs).toBe(dbRow().content);
+  });
+
   it("returns nothing when the query succeeds with no rows", async () => {
     // Staff have unpublished everything, or nothing targets this page. That is
     // an answer. Substituting the fixture would resurrect retracted notices and
