@@ -1,3 +1,21 @@
+# The adopt, tracking and transparency pages move to the shared design (2026-12-23)
+
+**Branch:** `feat/public-journey-ui` · part of #418, #419 and #420, from the UI overhaul (#422)
+
+- [x] `/adopt`, `/applications/track` and `/transparency` use the shared shell, header and cards
+- [x] `/adopt` reads in Malay outside the form too
+- [x] The three Low findings left by #438, and sidebar labels of one to three words
+- [x] Phone and desktop widths checked in a browser, in both languages
+- [x] A graded design review, filed in `tasks/open/the-design-review-of-2026-12-23.md`
+- [ ] The code-review pass, then the owner's merge
+
+## Review
+
+- **Not done, on purpose:** the pets, donate and sponsor pages, which wait for #354. Of the design
+  review, only the sidebar labels and the tracking page's WhatsApp button contrast are here; the
+  rest needs the owner's order.
+- **Not verified:** the Malay on `/adopt` is an agent's draft that no speaker has checked.
+
 # An unconfirmed save says what was skipped (2026-12-23)
 
 **Branch:** `fix/unconfirmed-save-says-what-was-skipped` · closes #401, from the notification emails family (#405)

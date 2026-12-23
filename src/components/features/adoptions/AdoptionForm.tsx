@@ -33,7 +33,7 @@ export function AdoptionForm(props: AdoptionFormProps) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl max-h-[92vh] overflow-y-auto p-6 sm:p-8 bg-card border-border">
+      <DialogContent className="sm:max-w-2xl max-h-[92vh] overflow-y-auto p-6 sm:p-8">
         <DialogHeader className="mb-6 pb-3 border-b border-border">
           <DialogTitle className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
             {headlinePet
