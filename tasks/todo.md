@@ -20,6 +20,23 @@ edited by a T3 model. The family's plan is in the stream of `fix/371-application
   #58, which is the owner's.
 
 
+# Malay pet ages, and where the language choice lives: #49, #123 (2026-12-23)
+
+**Branch:** `fix/malay-pet-ages-49` · second of three pull requests for #187; the plan is in the
+stream "Language and site copy, #187".
+
+- [x] `petAgeLabel` beside `formatAgeString`; the card, quick view, pet page and donation picker use it.
+- [x] `tests/components/petAgeMalay.test.tsx`: eight Malay cases failed first, four English ones passed.
+- [x] #123 is settled by a decision entry, in the owner's words, with the cost of each option.
+
+**Changed from the plan: the match quiz is left out.** The plan listed it as a fifth surface. It never
+reads the language, so every word of it is English, and one Malay age there would read worse.
+Recorded in `tasks/open/the-match-quiz-is-in-english-on-the-malay-site.md`.
+
+**Not done:** admin tables and the CSV export keep English ages. The estimate flag is still not shown.
+No Malay speaker has read "tahun" and "bulan" in place; they are on the list in
+`tasks/open/malay-training-labels-are-unchecked.md`.
+
 # Language and site copy, #187: plan (2026-12-23)
 
 **Status: the owner approved the whole plan on 2026-12-23.** Three pull requests, in the order below.
@@ -86,6 +103,7 @@ option costs all caching and still serves it English.
   the gallery and QR.
 - The match quiz prints sex, size and energy in English on the Malay site.
 - "Meet Our Animals" has three Malay wordings across the hero, navbar, gallery and transparency page.
+
 
 # The raw-session guard reads JavaScript files again (2026-12-23)
 
