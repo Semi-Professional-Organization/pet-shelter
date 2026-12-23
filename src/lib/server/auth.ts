@@ -3,7 +3,6 @@ import { memoryAdapter } from "better-auth/adapters/memory";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, isAPIError } from "better-auth/api";
 import { parseSetCookieHeader } from "better-auth/cookies";
-import { APP_BASE_URL } from "@/lib/appUrl";
 import { describeFailureWithoutValues } from "@/lib/failureForLog";
 import { hashPassword, verifyPassword } from "@/lib/security/crypto";
 import { USER_STATUSES } from "@/lib/security/permissions";
@@ -123,8 +122,9 @@ function buildStaffAuth() {
   }
 
   return betterAuth({
-    // Nothing is served from it. Left out, the library reads six environment variables for one.
-    baseURL: APP_BASE_URL,
+    // Nothing is served from it. Left out, the library reads six environment variables for one, and it
+    // refuses to start on a bad address: a typo in NEXT_PUBLIC_APP_URL would close staff sign-in.
+    baseURL: "https://staff-auth.invalid",
     // `secrets`, not `secret`: a BETTER_AUTH_SECRETS variable in the environment beats the singular
     // option, and the secret in use would not be the one `secrets.ts` checked.
     secrets: [{ version: 1, value: getBetterAuthSecret() }],

@@ -45,10 +45,6 @@ import type { CanonicalRole, UserStatus } from "@/lib/security/permissions";
 
 const MEMBERS_PATH = "/admin/members";
 
-/** The invitation page links to the sign-in page beneath this. */
-const ACTIVATED_SIGN_IN_MESSAGE =
-  "Your account is active, but we could not sign you in just now. Please sign in with the password you chose.";
-
 /**
  * Every action returns a discriminated result rather than throwing.
  *
@@ -444,6 +440,13 @@ export async function toggleMemberStatus(
     const requestRefusal = refuseAccessRequestTarget(target);
     if (requestRefusal) return requestRefusal;
 
+    // Somebody else got there first. Writing it again would end the sessions of a member who has been
+    // reactivated and has signed in since.
+    if (target.status === nextStatus) {
+      revalidatePath(MEMBERS_PATH);
+      return { success: true, data: target, status: 200 };
+    }
+
     if (target.id === actor.id && nextStatus === USER_STATUSES.SUSPENDED) {
       return {
         success: false,
@@ -756,14 +759,12 @@ export async function acceptInvitation(input: {
     revalidatePath(MEMBERS_PATH);
 
     // The account is active and the link is spent, whatever happens now. A session that cannot be
-    // started must not read as a failed activation: the way on is the sign-in page.
+    // started is a success without a member in it, and the page then offers the sign-in form.
     const started = await startSession(member.email, parsed.data.password).catch((error: unknown) => {
       if (!isAuthorizationError(error)) console.error("[members action]", describeFailureWithoutValues(error));
       return null;
     });
-    if (!started?.ok) {
-      return { success: false, error: ACTIVATED_SIGN_IN_MESSAGE, status: 503 };
-    }
+    if (!started?.ok) return { success: true, status: 200 };
 
     // The session, as sign-in returns its own: the browser caches it as the
     // console's fallback should its first session check fail.

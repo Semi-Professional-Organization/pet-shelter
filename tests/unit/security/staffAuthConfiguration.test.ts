@@ -147,6 +147,15 @@ describe("a production with no DATABASE_URL", () => {
   );
 });
 
+describe("a production whose NEXT_PUBLIC_APP_URL is not a usable address", () => {
+  // It is for links in emails. It has never been able to stop anybody signing in.
+  it.each(["shelter.example", "ftp://shelter.example", "not a url"])("signs a member in when it is %j", async (url) => {
+    const auth = await loadStaffAuth({ ...PRODUCTION, NEXT_PUBLIC_APP_URL: url });
+
+    await expect(auth.startStaffSession(MEMBER.email, PASSWORD)).resolves.toMatchObject({ ok: true });
+  });
+});
+
 describe("the variables the library reads for itself", () => {
   it("do not replace the secret `secrets.ts` checked", async () => {
     const auth = await loadStaffAuth({

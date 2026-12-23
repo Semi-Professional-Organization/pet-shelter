@@ -2,13 +2,23 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { routerMock, setMockLocation } from "../setup/nextMocks";
 
-const actions = vi.hoisted(() => ({ getCurrentUserAction: vi.fn() }));
-vi.mock("@/actions/auth", () => ({ ...actions, loginAction: vi.fn(), logoutAction: vi.fn() }));
+const actions = vi.hoisted(() => ({ getCurrentUserAction: vi.fn(), logoutAction: vi.fn() }));
+vi.mock("@/actions/auth", () => ({ ...actions, loginAction: vi.fn() }));
 vi.mock("@/actions/settings", () => ({
   getVolunteerFormLinks: vi.fn().mockResolvedValue({ volunteerFormResponsesUrl: "" }),
 }));
 
 import AdminLayout from "@/app/admin/layout";
+import { cacheUser } from "@/lib/client/adminAuth";
+import { setupUser } from "./support/render";
+
+function show() {
+  render(
+    <AdminLayout>
+      <p>section</p>
+    </AdminLayout>
+  );
+}
 
 /**
  * A browser with no cached copy of its member (storage blocked or cleared), when the server cannot say
@@ -21,13 +31,6 @@ describe("the console when the session check fails and the browser knows nobody"
     setMockLocation("/admin/pets");
     actions.getCurrentUserAction.mockReset();
   });
-
-  const show = () =>
-    render(
-      <AdminLayout>
-        <p>section</p>
-      </AdminLayout>
-    );
 
   it("says the sign-in could not be checked, and stays", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -49,6 +52,34 @@ describe("the console when the session check fails and the browser knows nobody"
     show();
 
     await waitFor(() => expect(routerMock.push).toHaveBeenCalledWith("/admin/login"));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * Signing out asks the database, so in an outage it can take as long as the connection timeout. The
+ * browser drops its cookie only when the answer arrives: a sign-in form shown before that tells somebody
+ * on a shared computer they may walk away, and leaves the next person signed in as them.
+ */
+describe("signing out during an outage", () => {
+  it("keeps the console until the server has answered, then goes to the sign-in form", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    setMockLocation("/admin/pets");
+    cacheUser({ id: "usr-1", email: "member@shelter.example", name: "Member", role: "ADMIN" });
+    actions.getCurrentUserAction.mockReset().mockRejectedValue(new Error("masked"));
+    let answer!: (value: { success: boolean }) => void;
+    actions.logoutAction.mockReset().mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    show();
+
+    await setupUser().click(await screen.findByRole("button", { name: "Sign Out" }));
+
+    expect(screen.getByRole("button", { name: "Signing Out..." })).toBeDisabled();
+    expect(routerMock.push).not.toHaveBeenCalled();
+
+    await act(async () => answer({ success: true }));
+
+    expect(routerMock.push).toHaveBeenCalledWith("/admin/login");
+    // It would say "You have not been signed out".
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

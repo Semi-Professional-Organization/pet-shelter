@@ -831,6 +831,20 @@ describe("Member administration actions", () => {
       expect(h.auditLogs.some((l) => l.action === "MEMBER_REACTIVATED")).toBe(true);
     });
 
+    // Somebody else changed it after this administrator's page was loaded.
+    it.each(["ACTIVE", "SUSPENDED"] as const)("changes nothing for a member who is already %s", async (status) => {
+      const target = addUser({ id: "usr-s4", email: "s4@hopeforstrays.org", status });
+      const session = { token: "laptop", userId: target.id };
+      h.sessions.push(session);
+
+      const res = await toggleMemberStatus(target.id, status);
+
+      expect(res).toMatchObject({ success: true, data: { id: target.id, status } });
+      expect(h.sessions).toEqual([session]);
+      expect(h.updates).toEqual([]);
+      expect(h.auditLogs).toEqual([]);
+    });
+
     // Reactivating too: a sign-in that raced the suspension may have left a session behind it.
     it.each([
       { from: "ACTIVE", to: "SUSPENDED" },
@@ -1026,11 +1040,8 @@ describe("Member administration actions", () => {
 
     /** The account is theirs and the link is spent, so the answer must send them to sign in. */
     function expectActiveButSignedOut(res: Awaited<ReturnType<typeof acceptInvitation>>, invited: FakeUser) {
-      expect(res).toEqual({
-        success: false,
-        error: expect.stringMatching(/account is active.*sign in with the password you chose/i),
-        status: 503,
-      });
+      // No member in it: that is how the page knows nobody was signed in.
+      expect(res).toEqual({ success: true, status: 200 });
       expect(invited).toMatchObject({ status: "ACTIVE", inviteTokenHash: null });
       expect(h.auditLogs).toEqual([
         expect.objectContaining({ action: "MEMBER_INVITE_ACCEPTED", targetId: invited.id }),

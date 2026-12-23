@@ -199,6 +199,8 @@ export function useAdminAuth({ syncWithServer = true }: { syncWithServer?: boole
       console.error("Logout error", e);
     }
     setUser(null);
+    // Nobody is what they asked for now, not a check that failed.
+    setCheckFailed(false);
     forgetCachedUser();
     if (typeof window !== "undefined") {
       document.cookie = `hope_admin_token=; path=/; max-age=0; SameSite=Lax`;

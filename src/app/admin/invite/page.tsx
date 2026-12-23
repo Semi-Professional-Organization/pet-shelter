@@ -29,6 +29,7 @@ function AcceptInvitationForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [mustSignIn, setMustSignIn] = useState(false);
 
   const linkIsComplete = token.length > 0 && email.length > 0;
 
@@ -43,6 +44,12 @@ function AcceptInvitationForm() {
 
     setIsSubmitting(true);
     const result = await acceptInvitation({ email, token, password, confirmPassword });
+
+    if (result.success && !result.data) {
+      // Active, but nobody was signed in. The link is spent, so trying it again would be refused.
+      setMustSignIn(true);
+      return;
+    }
 
     if (result.success) {
       setDone(true);
@@ -66,6 +73,24 @@ function AcceptInvitationForm() {
         <span>
           This invitation link is incomplete. Open the link exactly as it appears in
           your email, or ask a Super Admin to resend the invitation.
+        </span>
+      </div>
+    );
+  }
+
+  if (mustSignIn) {
+    return (
+      <div
+        role="status"
+        className="border border-success-border bg-success-surface p-4 text-xs text-success-text flex items-start gap-2"
+      >
+        <CheckCircle2 className="size-4 shrink-0 mt-0.5" />
+        <span>
+          Your account is active, but we could not sign you in just now.{" "}
+          <Link href="/admin/login" className="underline">
+            Sign in
+          </Link>{" "}
+          with the password you chose.
         </span>
       </div>
     );

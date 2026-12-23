@@ -94,14 +94,14 @@ describe("/admin/invite", () => {
   });
 
   it("offers the sign-in page, and caches nobody, when the account is active but nobody was signed in", async () => {
-    // The link is spent by now, so signing in is the only way on.
-    const error = "Your account is active, but we could not sign you in just now.";
-    mocks.acceptInvitation.mockResolvedValue({ success: false, error, status: 503 });
+    mocks.acceptInvitation.mockResolvedValue({ success: true, status: 200 });
 
     await activate();
 
-    expect(screen.getByText(error)).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/your account is active, but we could not sign you in/i);
     expect(screen.getByRole("link", { name: /sign in/i })).toHaveAttribute("href", "/admin/login");
+    // The link is spent: a second try would be told it is not valid.
+    expect(screen.queryByRole("button", { name: /Activate Staff Account/i })).not.toBeInTheDocument();
     expect(mocks.enterAdminConsole).not.toHaveBeenCalled();
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
   });

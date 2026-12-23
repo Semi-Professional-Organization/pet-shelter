@@ -58,6 +58,7 @@ export default function AdminLayout({
     syncWithServer: !isPublicAdminRoute,
   });
   const [volunteerResponsesUrl, setVolunteerResponsesUrl] = useState("");
+  const [isSigningOut, setIsSigningOut] = useState(false);
 
   // Volunteer intake lives in an external Google Form; whoever reviews
   // applications gets a direct shortcut to its responses sheet. Expressed as the
@@ -192,14 +193,17 @@ export default function AdminLayout({
           <Button
             variant="outline"
             size="xs"
+            disabled={isSigningOut}
+            // The browser holds its cookie until the server answers, so the sign-in form waits for that:
+            // the redirect above follows from nobody being signed in.
             onClick={() => {
-              logout();
-              router.push("/admin/login");
+              setIsSigningOut(true);
+              void logout();
             }}
             className="text-xs gap-1 font-semibold text-destructive hover:text-destructive"
           >
             <LogOut className="size-3" />
-            Sign Out
+            {isSigningOut ? "Signing Out..." : "Sign Out"}
           </Button>
         </div>
       </header>
