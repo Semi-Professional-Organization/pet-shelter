@@ -11,6 +11,7 @@ import {
   Cat 
 } from "lucide-react";
 import { Pet } from "@/types/pet";
+import { petAgeLabel } from "@/lib/domain/petAge";
 import { getPetStatusPresentation, getPlacementOptions } from "@/lib/presentation/petStatusPresentation";
 import { genderLabelArgs } from "@/lib/presentation/petLabels";
 import { PetStatusIcon } from "./PetStatusIcon";
@@ -85,7 +86,7 @@ export function PetDetailDialog({
                   {t(status.labelKey, status.labelFallback)}
                 </span>
                 <span className="bg-black/85 px-3 py-1 text-xs font-semibold text-white">
-                  {t(...genderLabelArgs(pet.gender))} • {pet.age}
+                  {t(...genderLabelArgs(pet.gender))} • {petAgeLabel(pet, isMs)}
                 </span>
               </div>
               <h2 className="font-heading text-3xl sm:text-4xl font-bold text-white tracking-tight">

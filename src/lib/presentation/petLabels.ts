@@ -1,3 +1,5 @@
+import type { TranslationKey } from "@/lib/i18n/translations";
+
 /**
  * The `t()` arguments for a pet's sex — spread them: `t(...genderLabelArgs(pet.gender))`.
  *
@@ -21,6 +23,6 @@
  * validation module through other imports anyway — and an earlier version of this comment
  * claimed it did.
  */
-export function genderLabelArgs(gender: string): [key: string, fallback: string] {
+export function genderLabelArgs(gender: string): [key: TranslationKey, fallback: string] {
   return gender === "Male" ? ["common.male", "Male"] : ["common.female", "Female"];
 }

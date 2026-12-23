@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Pet } from "@/types/pet";
+import { petAgeLabel } from "@/lib/domain/petAge";
 import { AdoptionForm } from "@/components/features/adoptions/AdoptionForm";
 import { SponsorshipModal } from "./SponsorshipModal";
 import { MedicalTimeline } from "./MedicalTimeline";
@@ -169,7 +170,7 @@ export function PetDetailView(props: PetDetailViewProps) {
                 )}
               </div>
               <div className="absolute bottom-4 right-4 bg-black/85 px-3 py-1 text-xs font-semibold text-white rounded-md backdrop-blur-xs">
-                {t(...genderLabelArgs(pet.gender))} • {pet.age}
+                {t(...genderLabelArgs(pet.gender))} • {petAgeLabel(pet, isMs)}
               </div>
             </div>
 
