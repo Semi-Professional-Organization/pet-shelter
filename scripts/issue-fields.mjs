@@ -50,8 +50,10 @@ const ISSUES_QUERY = `query($owner: String!, $name: String!, $after: String) {
   }
 }`;
 
-const CATALOG_QUERY = `query($owner: String!, $name: String!) {
-  repository(owner: $owner, name: $name) { labels(first: 100) { totalCount nodes { name } } }
+const LABELS = "labels(first: 100, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { name } }";
+const LABELS_QUERY = `query($owner: String!, $name: String!, $after: String) { repository(owner: $owner, name: $name) { ${LABELS} } }`;
+const CATALOG_QUERY = `query($owner: String!, $name: String!, $after: String) {
+  repository(owner: $owner, name: $name) { ${LABELS} }
   organization(login: $owner) {
     issueTypes(first: 50) { nodes { name isEnabled } }
     issueFields(first: 50) { nodes { ... on IssueFieldSingleSelect { id name options { id name } } } }
@@ -94,8 +96,13 @@ export function readIssues(ask, { owner, name }) {
 
 export function readCatalog(ask, { owner, name }) {
   const { repository, organization } = strict(ask(CATALOG_QUERY, { owner, name }));
-  // ceiling: one page of labels; page through them if the repository ever holds more than 100.
-  if (repository.labels.totalCount > repository.labels.nodes.length) throw new Error("the repository has over 100 labels; readCatalog reads one page");
+  const labels = [];
+  for (let page = repository.labels; ; page = strict(ask(LABELS_QUERY, { owner, name, after: page.pageInfo.endCursor })).repository.labels) {
+    labels.push(...page.nodes.map((label) => label.name));
+    if (!page.pageInfo.hasNextPage) break;
+  }
+  // A plan from part of the list would call a label missing that exists, or miss one that does not.
+  if (labels.length < repository.labels.totalCount) throw new Error(`read ${labels.length} of ${repository.labels.totalCount} labels; nothing was planned`);
   const fields = {};
   for (const [key, title] of Object.entries(FIELDS)) {
     const node = organization.issueFields.nodes.find((field) => field?.name === title);
@@ -104,7 +111,7 @@ export function readCatalog(ask, { owner, name }) {
   }
   return {
     types: organization.issueTypes.nodes.filter((type) => type.isEnabled).map((type) => type.name),
-    labels: repository.labels.nodes.map((label) => label.name),
+    labels,
     priority: fields.priority.options.map((option) => option.name),
     effort: fields.effort.options.map((option) => option.name),
     fields,
