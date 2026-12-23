@@ -1777,6 +1777,8 @@ review of the delete before it is relied on. Nothing merges until the owner says
 - **Review pass 1:** one Medium, now fixed. A staff account given `REJECTED` by hand in SQL keeps its old
   `updatedAt`, so the first run would have deleted it. The job now skips a row that has signed in or been
   invited. This narrows the approved condition. Three Lows fixed with it, all in wording.
+- **Review pass 2:** four Lows and nothing above, so the loop stopped. Two were ledger and pull request
+  text, now corrected. The code ones are in `open/small-points-left-by-the-access-request-deletion.md`.
 - **Changed from the plan:** both jobs run in the same hour. Vercel's free plan runs a daily job at any
   minute of its hour, so a later minute separates nothing.
 - **Not done, on purpose:** the audit log's copies, unused invitations and the privacy notice. Each has

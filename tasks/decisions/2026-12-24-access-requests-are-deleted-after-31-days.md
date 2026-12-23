@@ -15,8 +15,9 @@ request is kept", and "no retention rule for rejected or lapsed rows". The rest 
   writes `INVITED`, and no code turns an account back into a request. A status typed by hand in SQL can,
   and leaves the account's old `updatedAt` in place, so the first run would have deleted it. The job
   therefore also skips every row that has ever signed in or been invited, which a request never has.
-  What is left is an account that was neither, such as a seeded one nobody has used, given one of these
-  statuses by hand.
+  What is left is an account with neither recorded, given one of these statuses by hand: a seeded one
+  nobody has used, or one made with the old invite code whose owner never used the sign-in form.
+  `../open/the-access-request-deletion-has-not-been-seen-running.md` holds a query that finds them.
 - **A declined request is dated by `updatedAt`,** because declining is the last write it gets. A later
   write to it, such as a data fix, would keep it longer, not delete it sooner. No migration was needed.
 - **One conditional `DELETE`.** PostgreSQL checks the condition again after it has waited for a row, so

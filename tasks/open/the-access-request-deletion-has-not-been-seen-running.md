@@ -25,7 +25,7 @@ rows:
 
 ```sql
 SELECT "id", "status"::text, "role"::text FROM "public"."users" u
- WHERE "status" IN ('PENDING', 'REJECTED')
+ WHERE "status" IN ('PENDING', 'REJECTED') AND "lastLoginAt" IS NULL AND "invitedBy" IS NULL
    AND ("role" <> 'STAFF' OR "createdAt" < '2026-12-18'
         OR EXISTS (SELECT 1 FROM "public"."auth_accounts" a WHERE a."userId" = u."id"));
 ```
