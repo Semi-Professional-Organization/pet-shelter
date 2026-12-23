@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { shelterSettingsSchema, ShelterSettingsInput } from "@/lib/validations/settings";
@@ -69,6 +69,7 @@ export function ShelterSettingsForm({
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [defaultsLoadedNotice, setDefaultsLoadedNotice] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "failed">("loading");
   const [showApiKey, setShowApiKey] = useState(false);
 
   // Test Email State. A member without MANAGE_SETTINGS never loads the shelter's
@@ -103,39 +104,40 @@ export function ShelterSettingsForm({
   // `useSettingsStore` is backed by localStorage, so it only knows what this
   // browser last saved. The QR fields now really persist, so a second admin
   // would otherwise open the page with empty QR inputs and blank the saved
-  // codes on their next save. Pull the persisted keys from the server once on
-  // mount, and only when they are authoritative.
+  // codes on their next save. The fields and Save stay off until the server's
+  // values are in the form: a save writes every field, so one made before that,
+  // or after a failed read, would put this browser's copy over the live settings.
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
-  const formRef = useRef(form);
-  formRef.current = form;
+
+  const load = useCallback(async (isCurrent: () => boolean = () => true) => {
+    const read = await loadShelterSettings().catch((err: unknown) => {
+      console.error("[settings] load failed before returning a result", err);
+      return { source: "unavailable" as const };
+    });
+    if (!isCurrent()) return;
+    if (read.source === "unavailable") {
+      setLoadState("failed");
+      return;
+    }
+    const loaded = { ...settingsRef.current, ...read.settings };
+    // Into the form here, in the update that switches Save on. The effect below follows the
+    // store, and runs only after a render that would have Save on over the old values.
+    reset(loaded);
+    saveSettings(loaded);
+    setLoadState("ready");
+  }, [reset, saveSettings]);
 
   useEffect(() => {
     // The read needs MANAGE_SETTINGS and would only be refused.
     if (!canManageSettings) return;
 
-    let cancelled = false;
-
-    loadShelterSettings()
-      .then(({ settings: server, fromDatabase }) => {
-        if (cancelled || !fromDatabase) return;
-        // Do not clobber work in progress: this resolves after mount, and
-        // writing to the store fires the reset effect over the whole form.
-        if (formRef.current.formState.isDirty) return;
-
-        saveSettings({
-          ...settingsRef.current,
-          ...(server as Partial<ShelterSettingsInput>),
-        });
-      })
-      .catch(() => {
-        // Keep the local copy; the save path re-reads before writing.
-      });
-
+    let current = true;
+    void load(() => current);
     return () => {
-      cancelled = true;
+      current = false;
     };
-  }, [saveSettings, canManageSettings]);
+  }, [load, canManageSettings]);
 
   useEffect(() => {
     reset(settings);
@@ -151,7 +153,16 @@ export function ShelterSettingsForm({
     setSaveError(null);
     setDefaultsLoadedNotice(false);
 
-    const res = await updateShelterSettings(data);
+    let res: Awaited<ReturnType<typeof updateShelterSettings>>;
+    try {
+      res = await updateShelterSettings(data);
+    } catch (err) {
+      console.error("[settings] save failed before returning a result", err);
+      setSaveError(
+        "Could not reach the server, so your changes may not have been saved. Reload the page to check before trying again."
+      );
+      return;
+    }
 
     if (!res.success) {
       // Previously the local copy was written first and a failure was
@@ -167,8 +178,7 @@ export function ShelterSettingsForm({
 
   /**
    * Loads shipped default values into the form without writing to localStorage
-   * or the server yet. `keepDefaultValues: true` keeps `isDirty` accurate so an
-   * in-flight server hydration cannot overwrite the staged defaults, and saving
+   * or the server yet. `keepDefaultValues: true` keeps `isDirty` accurate, and saving
    * remains an explicit click so a misclick never wipes live settings or QR codes.
    */
   const handleResetDefaults = () => {
@@ -301,6 +311,30 @@ export function ShelterSettingsForm({
         description="Configure sanctuary identity, standard fees, live announcement banner, transactional emails (Resend), and media storage providers."
       />
 
+      {loadState === "failed" && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-3 rounded-md border border-destructive/30 bg-destructive/10 p-4 text-xs font-semibold text-destructive animate-in"
+        >
+          <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 flex-1">
+            The saved settings could not be loaded, so nothing here can be changed. The values below may not be
+            the ones the site is using.
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            onClick={() => {
+              setLoadState("loading");
+              void load();
+            }}
+          >
+            Try again
+          </Button>
+        </div>
+      )}
+
       {saveError && (
         <div
           role="alert"
@@ -312,7 +346,13 @@ export function ShelterSettingsForm({
       )}
 
       {/* Always mounted: a screen reader announces text put into a live region it already knows. */}
-      <div role="status" className={savedSuccess ? undefined : "sr-only"}>
+      <div role="status" className={savedSuccess || loadState === "loading" ? undefined : "sr-only"}>
+        {loadState === "loading" && (
+          <p className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+            Loading the saved settings…
+          </p>
+        )}
         {savedSuccess && (
           <div className="tone-soft tone-success flex items-center gap-2 rounded-md border p-4 text-xs font-semibold animate-in">
             <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
@@ -376,8 +416,8 @@ export function ShelterSettingsForm({
         </button>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-        
+      <form onSubmit={handleSubmit(onSubmit)}>
+        <fieldset disabled={loadState !== "ready"} className="min-w-0 space-y-6">
         {/* TAB 1: General Sanctuary Identity & Fees */}
         {activeTab === "general" && (
           <Card>
@@ -699,6 +739,7 @@ export function ShelterSettingsForm({
             {isSubmitting ? "Saving..." : "Save All Settings"}
           </Button>
         </div>
+        </fieldset>
       </form>
     </div>
   );

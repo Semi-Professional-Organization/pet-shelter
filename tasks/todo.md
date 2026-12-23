@@ -446,6 +446,110 @@ Files: `ApplicationDataTable.tsx`; `AuditLogViewer.tsx`, `useAuditLogController.
   open entries.
 - **Not done:** anything on the live site, and a Diogenes completion review, which was not authorized.
 
+# Admin console and staff accounts: the family under #189 (2026-12-23)
+
+**Branch:** `fix/admin-console-family-189` for the plan; each pull request gets its own branch from `main`.
+**Status: approved by the owner on 2026-12-24, being built.** The approval covers merging A to D, each once it is
+reviewed, green and up to date with `main`, and nothing else. The findings below were read at `a8cd1deb`.
+Triage: PR A and PR C are GRAVE (payment settings, account status), PR B and PR D are ROUTINE.
+Sensitive: every edit of A, C and D by a T3 model or better (Opus 5.6 is the editor).
+
+## What was observed
+
+Eighteen throwaway tests stated the wanted behaviour; 17 failed, so those faults are real. "Read" means
+read in the code only. No browser was used and nothing ran against Postgres.
+
+| Entry | Verdict | Evidence |
+| --- | --- | --- |
+| #433 settings | Real, and wider than written | After a failed load, Save sent `duitNowQrUrl: ""` |
+| #433 settings, no failure needed | New | `loadShelterSettings` leaves out the two volunteer links, and Save writes them. So a save from a browser that never held them puts the placeholder over the real links |
+| #433 settings, the criterion | Would do harm as written | `fromDatabase: false` also means "no settings row yet", and the first save creates that row. Blocking Save on it would lock a new shelter out |
+| #433 settings, typing early | New, small | What is typed before the load lands is replaced; the `isDirty` check meant to stop that does not |
+| #433 transparency, FAQs, invitation | Real | Spinner stays; the error page replaces the section; the button stays disabled |
+| #350.1 sign-in countdown, #350.2 Members notice | Real | Both reproduced |
+| #350.3 export notice | Fixed by #463 (`4f08a018`) | Its test is in `AuditLogViewer.test.tsx`; #475 corrects the entry |
+| #171.1 VOLUNTEER to STAFF | Real | Answers success and writes nothing |
+| #171.2 suspended invitee | Real | Ends ACTIVE with the placeholder password |
+| #171.3 reason behind the dialog | Real | Role change reproduced; the other two share the shape |
+| #171.4 dead invitation link | Real (read). Its missing `catch` is #433's | |
+| #171.5 sign-in forgets where you were | Real (read) | |
+| #168.2 receipts export role list | Real (read) | The only `assertAuthorized` role list left in `src/` |
+| #168.4 operator instructions | Not reachable in production | The transparency notice is development only (`transparencyRepository.ts`, the `catch`); the bulletin text needs a missing table, and production has it |
+| #168.6 demo records in an outage | Changed shape | Since #408 a full outage closes the admin area. If only the board's own query fails, for example code ahead of a migration, it still shows `pet-001` and `app-001` |
+| #168.8 audit export | Real | A filter that matches nothing exports every loaded entry |
+| #168.8 public error pages | Duplicate of #275, whose brief is #343 | |
+| #168.8 ended session gives no reason | Real | The layout goes to the sign-in form before the 401 page is drawn |
+| Sign-in sends every role to `/admin/pets` | Fixed by #144 (`9c79a8e6`) | `/admin` picks the section; `adminLanding.test.ts` pins it |
+
+## Pull requests, in order
+
+**PR A: the four silent screens. Built.** Closes #433. T3. Files: `ShelterSettingsForm.tsx`, `actions/settings.ts`,
+`settingsRepository.ts`, `TransparencyEditor.tsx`, `FaqDataTable.tsx`, `invite/page.tsx`.
+
+- [x] The settings load answers saved, nothing saved yet, or unavailable. Fields and Save are off while it
+      runs and when it is unavailable, with a message and "Try again". "Nothing saved yet" can save
+- [x] The load returns every setting that Save writes to the database, and a test compares the two lists
+- [x] The other three screens show a message. The invitation says the account may be active: try signing in
+- [x] A component test per screen, and an integration test with strict persistence off for the three answers
+
+Found while building A, same files and same fault:
+
+- The settings reader queried twice, and the second failure was answered with the defaults marked as saved. One query now.
+- A save that never got an answer said nothing either. It now shows a message.
+- A ledger that did not load was drawn as "No expenses recorded yet". The tabs stay hidden until there is a ledger.
+
+Not done in A, on purpose: the settings that the repository does not store (mail key, sender, storage) still come from
+this browser, as before.
+
+Review of A: Diogenes accepted it, and pass 1 found nine Low points. Then a test failed once in CI and showed a real
+gap: Save switched on one render before the loaded values were in the form. That fix needed another pass anyway, so the
+simple Low points went with it. Pass 2 found one Medium: a failed re-read after a transparency change took the
+tabs away, and any half-typed entry with them. The last good ledger now stays on screen. The rest are in `tasks/open/small-points-left-by-the-silent-screens-review.md`.
+
+**PR B: timers and dialogs.** Closes #350, Part of #171 (section 3). T2, no access rule. Both live in
+`useMemberTableController.ts`, so one PR. Also `MemberDataTable.tsx`, `InviteMemberDialog.tsx`, `login/page.tsx`.
+
+- [ ] The Members notice timer belongs to the notice, as #463 did for exports
+- [ ] The countdown belongs to the tab that earned it, and is still there on coming back
+- [ ] A refused invitation, role change or suspension shows its reason in its own dialog, and keeps the input
+
+**PR C: roles and reactivation.** Part of #171 (sections 1 and 2). T3. After B. Files: `actions/members.ts`,
+`memberStore.ts`, `domain/member.ts`, the role dialog. No migration.
+
+- [ ] A VOLUNTEER row is labelled as holding no access, and STAFF can be saved on it
+- [ ] Reactivating somebody who never accepted (invited, never signed in) makes them INVITED with a new
+      link, in one conditional write. A second suspend and reactivate also frees an account already stuck
+- [ ] Postgres test for that write: red and green in CI only
+
+**PR D: the console leftovers.** Part of #168. T3. After #474 merges, which rewrites the applications reader.
+
+- [ ] The receipts export asks for a permission; a test pins that the same roles hold it
+- [ ] A filter that matches nothing exports nothing and says so
+- [ ] With a database configured, a failed board query shows the section's error page, not demo records.
+      Tested with strict persistence off. Offline development keeps the demo records
+- [ ] The entry strikes sections 4, 6 and the error-page bullet, each with its reason
+
+**Ceiling for each:** only the files named, plus tests and ledger. Two review rounds without falling in-scope
+findings, stop and ask. Anything else goes to `tasks/open/`.
+
+## Left open, on purpose
+
+- **#171.5 and the ended-session bullet of #168.8:** both change the way into sign-in. Do them after step 4 of
+  the Better Auth work, whose "sign out everywhere" will make ended sessions common.
+- **#171.4:** recommended as a non-fix. A check on opening the link needs a new public endpoint that tests
+  tokens, to save one person typing a password.
+
+## Where this meets other work
+
+- Better Auth step 4 has no code yet. PR C takes the suspended invitee off its list; PR B touches the sign-in page.
+- The field restyle (`feat/readable-fields-and-labels`) edits the same screens as A and B; #473 edits the
+  settings form and the audit hook; the pet-dates branch edits the transparency editor. Small overlaps, expect merges.
+- Bulletins: no file shared, since #168.4 needs no change.
+
+## Questions for the owner
+
+All six answered on 2026-12-24: `tasks/decisions/2026-12-24-how-the-admin-console-family-is-settled.md`.
+
 # Remove the Google Form settings: #265, and what the volunteers family waits on (2026-12-23)
 
 **Branch:** `chore/remove-volunteer-google-form-265` · plan approved 2026-12-24, nothing built · lane GRAVE, because two

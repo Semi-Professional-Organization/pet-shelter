@@ -44,7 +44,18 @@ function AcceptInvitationForm() {
     }
 
     setIsSubmitting(true);
-    const result = await acceptInvitation({ email, token, password, confirmPassword });
+    let result: Awaited<ReturnType<typeof acceptInvitation>>;
+    try {
+      result = await acceptInvitation({ email, token, password, confirmPassword });
+    } catch (err) {
+      console.error("[invite] activation failed before returning a result", err);
+      // The link may be spent by now, and trying it again would then be told it is not valid.
+      setError(
+        "We could not reach the server, and your account may already be active. Try signing in with the password you just chose. If that does not work, activate it again here."
+      );
+      setIsSubmitting(false);
+      return;
+    }
 
     if (result.success && !result.data) {
       // Active, but nobody was signed in. The link is spent, so trying it again would be refused.
@@ -100,7 +111,10 @@ function AcceptInvitationForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       {error && (
-        <div className="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3.5 text-xs text-destructive">
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3.5 text-xs text-destructive"
+        >
           <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>
         </div>

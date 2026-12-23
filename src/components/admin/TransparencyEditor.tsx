@@ -126,15 +126,28 @@ export function TransparencyEditor() {
   const [tab, setTab] = useState<Tab>("expenses");
   const [snapshot, setSnapshot] = useState<TransparencySnapshot | null>(null);
   const [loading, setLoading] = useState(true);
+  /** Why the latest read failed, or null once a read has worked. */
+  const [readError, setReadError] = useState<string | null>(null);
   const [banner, setBanner] = useState<Banner | null>(null);
   const [busy, setBusy] = useState(false);
 
+  /** Never rejects. A failed read keeps the last good ledger, because the tabs hold unsaved drafts. */
   const refresh = useCallback(async () => {
-    const res = await getAdminTransparencySnapshotAction();
-    if (res.success && res.data) {
-      setSnapshot(res.data);
-    } else {
-      setBanner({ kind: "error", message: res.error ?? "Failed to load ledger" });
+    try {
+      const res = await getAdminTransparencySnapshotAction();
+      if (!res.success || !res.data) {
+        setReadError(res.error ?? "Failed to load ledger");
+      } else if (res.data.source === "unavailable") {
+        setReadError(
+          "The financial ledger could not be read. While the database is unreachable, the public page shows an unavailable notice rather than any figures, and changes cannot be saved."
+        );
+      } else {
+        setSnapshot(res.data);
+        setReadError(null);
+      }
+    } catch (err) {
+      console.error("[transparency] the ledger load failed before returning a result", err);
+      setReadError("Could not load the ledger. Check your connection.");
     }
   }, []);
 
@@ -200,6 +213,12 @@ export function TransparencyEditor() {
     [refresh]
   );
 
+  const retryRead = async () => {
+    setBusy(true);
+    await refresh();
+    setBusy(false);
+  };
+
   if (loading) {
     return (
       <div className="flex items-center gap-2 p-8 text-sm text-muted-foreground">
@@ -237,25 +256,33 @@ export function TransparencyEditor() {
         }
       />
 
-      {snapshot && snapshot.source !== "database" && (
+      {snapshot?.source === "sample" && (
         <div className="flex items-start gap-2 rounded-md border border-warning-border bg-warning-surface p-4 text-xs font-semibold text-warning-text">
           <Database className="mt-0.5 size-4 shrink-0" />
-          {snapshot.source === "sample" ? (
-            <span>
-              The database is unreachable, so this is the bundled{" "}
-              <strong>development sample dataset</strong> — not real spending.
-              Run <code className="font-mono">npm run db:push</code> to create
-              the tables, then record real expenses here. Edits made now are not
-              durable, and the public page is showing a &ldquo;sample
-              data&rdquo; banner.
-            </span>
-          ) : (
-            <span>
-              The financial ledger could not be read. The public page is showing
-              an unavailable notice rather than any figures, and changes cannot
-              be saved until the database is reachable.
-            </span>
-          )}
+          <span>
+            The database is unreachable, so this is the bundled{" "}
+            <strong>development sample dataset</strong> — not real spending.
+            Run <code className="font-mono">npm run db:push</code> to create
+            the tables, then record real expenses here. Edits made now are not
+            durable, and the public page is showing a &ldquo;sample
+            data&rdquo; banner.
+          </span>
+        </div>
+      )}
+
+      {readError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-3 rounded-md border border-warning-border bg-warning-surface p-4 text-xs font-semibold text-warning-text"
+        >
+          <Database className="size-4 shrink-0" />
+          <div className="min-w-0 flex-1 space-y-1">
+            <p>{readError}</p>
+            {snapshot && <p>The entries below may be out of date.</p>}
+          </div>
+          <Button type="button" variant="outline" size="xs" disabled={busy} onClick={() => void retryRead()}>
+            Try again
+          </Button>
         </div>
       )}
 
@@ -282,6 +309,9 @@ export function TransparencyEditor() {
         </div>
       )}
 
+      {/* Without a ledger the tabs would say nothing has been recorded yet, which nobody knows. */}
+      {snapshot && (
+      <>
       <div className="flex gap-2 overflow-x-auto border-b border-border text-sm font-semibold sm:gap-6">
         {tabs.map(({ id, label, icon: Icon }) => (
           <button
@@ -306,6 +336,8 @@ export function TransparencyEditor() {
       {tab === "impact" && <ImpactTab snapshot={snapshot} busy={busy} run={run} />}
       {tab === "reports" && (
         <ReportsTab snapshot={snapshot} busy={busy} run={run} />
+      )}
+      </>
       )}
     </div>
   );

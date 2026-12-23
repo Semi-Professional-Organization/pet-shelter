@@ -1,3 +1,4 @@
+import type { ShelterSettings } from "@prisma/client";
 import { SHELTER_PHONE_DISPLAY } from "@/lib/domain/shelterIdentity";
 import { prisma } from "@/lib/server/prisma";
 import { handlePersistenceError, isDatabasePersistent } from "@/lib/persistenceMode";
@@ -68,6 +69,58 @@ export function getServerSettings(): ShelterSettingsOutput {
   };
 }
 
+/** The saved row over the in-memory copy, which holds the settings this file does not store (the mail key, storage). */
+function settingsFromRow(row: ShelterSettings): ShelterSettingsOutput {
+  return {
+    ...serverSettings,
+    shelterNotificationEmail: effectiveNotificationEmail(),
+    shelterName: row.shelterName,
+    email: row.email,
+    phone: row.phone,
+    address: row.address,
+    operatingHours: row.operatingHours,
+    announcementBanner: row.announcementBanner ?? "",
+    adoptionFeeDog: row.adoptionFeeDog,
+    adoptionFeeCat: row.adoptionFeeCat,
+    duitNowQrUrl: row.duitNowQrUrl ?? "",
+    tngQrUrl: row.tngQrUrl ?? "",
+    bankQrUrl: row.bankQrUrl ?? "",
+    paymentPayload: row.paymentPayload ?? "",
+    volunteerFormUrl: row.volunteerFormUrl,
+    volunteerFormResponsesUrl: row.volunteerFormResponsesUrl,
+  };
+}
+
+/**
+ * The settings, and where they came from:
+ *
+ * - `saved`: the stored row.
+ * - `unsaved`: nobody has saved settings yet, so these are the starting values. The first
+ *   save creates the row, so this must stay different from `unavailable`. Also the answer
+ *   with no database configured, where the in-memory copy is the only store.
+ * - `unavailable`: the read failed. It carries no settings, because a form filled with the
+ *   starting values would write them over the live ones, payment QR codes included.
+ */
+export type SettingsRead<T = ShelterSettingsOutput> =
+  | { source: "saved" | "unsaved"; settings: T }
+  | { source: "unavailable" };
+
+export async function getServerSettingsWithSource(): Promise<SettingsRead> {
+  if (!isDatabasePersistent()) return { source: "unsaved", settings: getServerSettings() };
+
+  try {
+    const row = await prisma.shelterSettings.findUnique({
+      where: { id: DEFAULT_SETTINGS_ID },
+    });
+    return row
+      ? { source: "saved", settings: settingsFromRow(row) }
+      : { source: "unsaved", settings: getServerSettings() };
+  } catch (err) {
+    handlePersistenceError("Prisma shelter settings query", err, "read");
+    return { source: "unavailable" };
+  }
+}
+
 /**
  * Reads the shelter settings, falling back to the in-memory copy.
  *
@@ -76,44 +129,13 @@ export function getServerSettings(): ShelterSettingsOutput {
  * application readers, and the reason is what an empty result means here: the
  * row is created by the first save in admin settings, so "no row" is a shelter
  * that has not saved settings yet, and the defaults are what it should see. A
- * thrown query is answered the same way; `getServerSettingsWithSource` reports
- * both as `fromDatabase: false` so the admin form never treats them as saved.
+ * thrown query is answered the same way; a caller that must tell the two apart
+ * uses `getServerSettingsWithSource`.
  * Pinned by `tests/integration/emptyReadersAreAnswers.test.ts` (#65).
  */
 export async function getServerSettingsAsync(): Promise<ShelterSettingsOutput> {
-  if (isDatabasePersistent()) {
-    try {
-      const row = await prisma.shelterSettings.findUnique({
-        where: { id: DEFAULT_SETTINGS_ID },
-      });
-
-      if (row) {
-        return {
-          ...serverSettings,
-          shelterNotificationEmail: effectiveNotificationEmail(),
-          shelterName: row.shelterName,
-          email: row.email,
-          phone: row.phone,
-          address: row.address,
-          operatingHours: row.operatingHours,
-          announcementBanner: row.announcementBanner ?? "",
-          adoptionFeeDog: row.adoptionFeeDog,
-          adoptionFeeCat: row.adoptionFeeCat,
-          duitNowQrUrl: row.duitNowQrUrl ?? "",
-          tngQrUrl: row.tngQrUrl ?? "",
-          bankQrUrl: row.bankQrUrl ?? "",
-          paymentPayload: row.paymentPayload ?? "",
-          volunteerFormUrl: row.volunteerFormUrl,
-          volunteerFormResponsesUrl: row.volunteerFormResponsesUrl,
-        };
-      }
-    } catch (err) {
-      handlePersistenceError("Prisma shelter settings query", err, "read");
-      return getServerSettings();
-    }
-  }
-
-  return getServerSettings();
+  const read = await getServerSettingsWithSource();
+  return read.source === "unavailable" ? getServerSettings() : read.settings;
 }
 
 /**
@@ -196,35 +218,4 @@ export async function updateServerSettings(data: ShelterSettingsInput): Promise<
     ...data,
   };
   return serverSettings;
-}
-
-/**
- * Reads settings and reports whether they came from Postgres.
- *
- * The admin settings form seeds itself from a `localStorage`-backed store, so
- * it has to overwrite its local copy from the server or a second admin would
- * open the page with empty QR fields and blank the saved codes on save. It may
- * only do that when the values are authoritative: treating the in-memory
- * fallback as real would let a database outage replace live settings with
- * defaults.
- */
-export async function getServerSettingsWithSource(): Promise<{
-  settings: ShelterSettingsOutput;
-  fromDatabase: boolean;
-}> {
-  if (!isDatabasePersistent()) {
-    return { settings: getServerSettings(), fromDatabase: false };
-  }
-
-  try {
-    const row = await prisma.shelterSettings.findUnique({
-      where: { id: DEFAULT_SETTINGS_ID },
-    });
-    if (!row) return { settings: getServerSettings(), fromDatabase: false };
-  } catch (err) {
-    handlePersistenceError("Prisma shelter settings query", err, "read");
-    return { settings: getServerSettings(), fromDatabase: false };
-  }
-
-  return { settings: await getServerSettingsAsync(), fromDatabase: true };
 }
