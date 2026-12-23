@@ -24,11 +24,13 @@
  * ceiling: a pass is not proof of conformance. Each file is read alone, so nothing in an imported
  * helper is seen, a handler exported by `export * from` is not found, and a re-exported one is
  * judged by the text of the file that exports it. C5 sees only an object literal written as the
- * argument of `.json(`. C6 sees `get`, `getAll` and `has` on `searchParams`, or on a variable
- * declared as it, and not a query copied or passed on whole. It takes the `searchParams` of any URL
- * for the request's and ignores scopes. Any `.parse(` in a handler clears it, except those of
- * JSON, Date and URL, so a parse of the body does too. The upgrade path is a type-checked program
- * over the route tree.
+ * argument of `.json(`, and reports its `error` key even when the value is null or the response is
+ * a success. C6 sees `get`, `getAll` and `has` on `searchParams`, or on a variable declared as it,
+ * and not a query copied or passed on whole. It follows a handler only to functions, classes and
+ * variables declared at the top level, takes the `searchParams` of any URL for the request's, and
+ * ignores scopes. Anything named like a schema's parser clears it, except the `parse` of JSON, Date
+ * and URL, so a parse of the body does too. The upgrade path is a type-checked program over the
+ * route tree.
  */
 
 import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
@@ -60,6 +62,8 @@ export interface LintResult {
   exempted: (Finding & { reason: string })[];
   stale: Exemption[];
 }
+
+const HTTP_METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]);
 
 /** Dynamic segment names that do not say what they identify. */
 const AMBIGUOUS_SEGMENTS = new Set([
@@ -142,9 +146,12 @@ function exportedHandlers(
   return found;
 }
 
-/** The expression inside parentheses, `as` and `satisfies`. */
+/** The expression inside parentheses, `as`, `satisfies` and `!`. */
 function unwrap(node: ts.Expression): ts.Expression {
-  return ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node)
+  return ts.isParenthesizedExpression(node) ||
+    ts.isAsExpression(node) ||
+    ts.isSatisfiesExpression(node) ||
+    ts.isNonNullExpression(node)
     ? unwrap(node.expression)
     : node;
 }
@@ -177,7 +184,14 @@ function isReference(node: ts.Node): node is ts.Identifier {
 }
 
 const QUERY_READERS = new Set(["get", "getAll", "has"]);
-const SCHEMA_PARSERS = new Set(["parse", "parseAsync", "safeParse", "safeParseAsync"]);
+/** The last is the kit's own helper, which takes the URL and checks every parameter in it. */
+const SCHEMA_PARSERS = new Set([
+  "parse",
+  "parseAsync",
+  "safeParse",
+  "safeParseAsync",
+  "parseCollectionQuery",
+]);
 /** Their `parse` checks no schema. */
 const NOT_SCHEMAS = new Set(["JSON", "Date", "URL"]);
 
@@ -186,9 +200,11 @@ function parsesWithSchema(node: ts.Node): boolean {
   if (ts.isPropertyAccessExpression(node)) {
     return SCHEMA_PARSERS.has(node.name.text) && !NOT_SCHEMAS.has(node.expression.getText());
   }
-  if (!ts.isCallExpression(node) || !ts.isIdentifier(node.expression)) return false;
-  // The kit's own helper takes the URL and checks every parameter in it.
-  return ["safeParse", "safeParseAsync", "parseCollectionQuery"].includes(node.expression.text);
+  return (
+    ts.isCallExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    SCHEMA_PARSERS.has(node.expression.text)
+  );
 }
 
 /** Whether `handler`, with the helpers it uses from this file, reads the query unvalidated. */
@@ -310,7 +326,8 @@ function checkRouteFile(file: string, findings: Finding[]): void {
   }
 
   // C6 — reading query parameters without schema validation.
-  if ([...handlers.values()].some((node) => node && readsQueryUnvalidated(node, declared))) {
+  const methods = [...handlers].filter(([name]) => HTTP_METHODS.has(name));
+  if (methods.some(([, node]) => node && readsQueryUnvalidated(node, declared))) {
     add(
       "C6",
       "N4",

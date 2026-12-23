@@ -148,6 +148,7 @@ describe("C6, query parameters with no schema", () => {
       put(`return Response.json(${url}.get("a"));`) +
         `export async function OPTIONS(request: Request) { Schema.safeParse(Object.fromEntries(${url})); }\n`,
     ],
+    ["a query marked as present", put('return Response.json(URL.parse(request.url)?.searchParams!.get("a"));')],
     ["URL.parse", put('return Response.json(URL.parse(request.url)?.searchParams.get("a"));')],
     [
       "a class",
@@ -205,6 +206,16 @@ describe("C6, query parameters with no schema", () => {
     ],
     ["parsed by a schema's method passed on", put(`return Response.json(${url}.getAll("id").map(Id.parse));`)],
     ["parsed by a bare safeParse", put(`return Response.json(safeParse(Schema, ${url}.get("a")));`)],
+    ["parsed by a bare parse", put(`return Response.json(parse(Schema, ${url}.get("a")));`)],
+    [
+      "parsed by the kit's helper under a namespace",
+      put(`const page = kit.parseCollectionQuery(Schema, request.url); return Response.json(${url}.has("cursor") ? page : null);`),
+    ],
+    [
+      "read by an exported helper, then parsed",
+      `export const read = (request: Request) => ${url}.get("a");\n` +
+        put("return Response.json(Schema.parse(read(request)));"),
+    ],
     ["passed whole to a function", put(`return Response.json(validate(${url}));`)],
     ["copied whole, then passed on", put(`const input = Object.fromEntries(${url}); return Response.json(validate(input));`)],
     ["copied from its entries", put(`return Response.json(schema.check({ ...Object.fromEntries(${url}.entries()) }));`)],

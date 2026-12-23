@@ -11,13 +11,12 @@ the plan).
 
 ## Review
 
-C6 is judged per handler, with the helpers it uses from the same file, so a schema parse in one handler
-no longer clears another. Earlier versions followed the query to the schema, and three review passes
-found conforming routes they reported. A check that fails CI should be quiet when it cannot tell. So it
-reports only a named parameter that is read in a handler with no schema parse; an unchecked query
-beside a checked body, or copied whole, is a stated limit. **Not done, on purpose:** no new rule, and
-imports are not followed. The limits are in the `ceiling:` comment at the
-top of the checker.
+C6 is judged per HTTP method, with the helpers it uses from the same file, so a schema parse in one
+handler no longer clears another. Four review passes each found conforming routes that a version
+reported; why the rule ended up this simple is in
+`tasks/decisions/2026-12-24-the-api-check-is-quiet-when-it-cannot-tell.md`. **Not done, on purpose:**
+no new rule, and imports are not followed. The limits are in the `ceiling:` comment at the top of the
+checker.
 
 ---
 
