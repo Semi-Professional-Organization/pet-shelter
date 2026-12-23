@@ -27,7 +27,8 @@ function signedInAs(role: string): void {
     role: normalizeRole(role),
     isAuthenticated: true,
     isLoading: false,
-    logout: vi.fn(),
+    checkFailed: false,
+    logout: vi.fn().mockResolvedValue(true),
   };
 }
 
@@ -139,7 +140,8 @@ describe("admin sidebar shell", () => {
       role: null,
       isAuthenticated: false,
       isLoading: false,
-      logout: vi.fn(),
+      checkFailed: false,
+      logout: vi.fn().mockResolvedValue(true),
     };
 
     render(
@@ -164,6 +166,27 @@ describe("admin sidebar shell", () => {
     );
 
     expect(screen.getByRole("main")).toHaveTextContent("Verifying Staff Session...");
+  });
+
+  it("renders a main landmark and alert when the session check fails with no cached user", () => {
+    setMockLocation("/admin/pets");
+    auth.current = {
+      user: null,
+      role: null,
+      isAuthenticated: false,
+      isLoading: false,
+      checkFailed: true,
+      logout: vi.fn().mockResolvedValue(true),
+    };
+
+    render(
+      <AdminLayout>
+        <p>section</p>
+      </AdminLayout>
+    );
+
+    const main = screen.getByRole("main");
+    expect(within(main).getByRole("alert")).toHaveTextContent("Your sign-in could not be checked");
   });
 
   it("closes the mobile sidebar sheet when a section link is clicked", async () => {

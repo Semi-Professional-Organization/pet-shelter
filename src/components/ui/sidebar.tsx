@@ -522,6 +522,7 @@ function SidebarMenuButton({
   variant = "default",
   size = "default",
   tooltip,
+  disabled,
   className,
   ...props
 }: useRender.ComponentProps<"button"> &
@@ -530,15 +531,20 @@ function SidebarMenuButton({
     tooltip?: string | React.ComponentProps<typeof TooltipContent>
   } & VariantProps<typeof sidebarMenuButtonVariants>) {
   const { isMobile, state } = useSidebar()
+  // Base UI's TooltipTrigger consumes `disabled` to suppress the tooltip instead
+  // of forwarding it to the default button element.
+  const triggerRender =
+    render ?? (disabled ? <button type="button" disabled /> : undefined)
   const comp = useRender({
     defaultTagName: "button",
     props: mergeProps<"button">(
       {
         className: cn(sidebarMenuButtonVariants({ variant, size }), className),
+        disabled,
       },
       props
     ),
-    render: !tooltip ? render : <TooltipTrigger render={render} />,
+    render: !tooltip ? render : <TooltipTrigger render={triggerRender} />,
     state: {
       slot: "sidebar-menu-button",
       sidebar: "menu-button",

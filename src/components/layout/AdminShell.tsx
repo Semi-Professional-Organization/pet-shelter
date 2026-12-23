@@ -60,7 +60,8 @@ export interface AdminShellProps {
   volunteerResponsesUrl?: string;
   canOpenVolunteerResponses?: boolean;
   headerActions?: ReactNode;
-  onSignOut: () => void;
+  signOutState?: "idle" | "pending" | "failed";
+  onSignOut: () => void | Promise<void>;
   children: ReactNode;
 }
 
@@ -80,6 +81,7 @@ function AdminShellFrame({
   volunteerResponsesUrl = "",
   canOpenVolunteerResponses = false,
   headerActions,
+  signOutState = "idle",
   onSignOut,
   children,
 }: AdminShellProps) {
@@ -194,15 +196,16 @@ function AdminShellFrame({
             </SidebarMenuItem>
             <SidebarMenuItem>
               <SidebarMenuButton
-                tooltip="Sign Out"
-                onClick={() => {
+                disabled={signOutState === "pending"}
+                tooltip={signOutState === "pending" ? "Signing Out..." : "Sign Out"}
+                onClick={async () => {
+                  await onSignOut();
                   closeMobile();
-                  onSignOut();
                 }}
                 className="text-destructive hover:text-destructive"
               >
                 <LogOut aria-hidden="true" />
-                <span>Sign Out</span>
+                <span>{signOutState === "pending" ? "Signing Out..." : "Sign Out"}</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
@@ -225,6 +228,16 @@ function AdminShellFrame({
             <div className="flex shrink-0 items-center gap-2">{headerActions}</div>
           ) : null}
         </header>
+
+        {signOutState === "failed" && (
+          <p
+            role="alert"
+            className="border-b border-destructive/30 bg-destructive/10 px-4 py-3 text-xs text-destructive sm:px-6"
+          >
+            We could not confirm the sign-out, so you may still be signed in. Reload this page, then sign out
+            again.
+          </p>
+        )}
 
         <div className="@container/admin w-full flex-1 p-6 sm:p-8 lg:p-10">{children}</div>
       </SidebarInset>

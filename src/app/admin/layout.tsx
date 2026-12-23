@@ -109,6 +109,7 @@ export default function AdminLayout({
       activeHref={pathname}
       volunteerResponsesUrl={volunteerResponsesUrl}
       canOpenVolunteerResponses={canOpenVolunteerResponses}
+      signOutState={signOutState}
       onSignOut={async () => {
         setSignOutState("pending");
         setSignOutState((await logout()) ? "idle" : "failed");
