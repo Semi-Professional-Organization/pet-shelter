@@ -27,6 +27,13 @@ entries and emails were never made, or that saving again would not make them.
   `tasks/open/other-log-lines-print-a-database-errors-own-text.md`.
 - **Not verified:** the Postgres-backed suite runs only in CI; it asserts nothing about this text.
   Nothing was checked in a browser, so how the longer text sits on the board is unseen.
+- **Review, pass 1:** six Low, nothing higher. Three were statements in the new texts that the
+  code does not bear out in every case, and were corrected: a second save does write the decision's
+  audit entry; a closed applicant the board marks as owed an email is emailed without a message;
+  and the tracking page shows an earlier meeting only when that one set the interview date. One was
+  a test that could not fail on the closed applicants' emails; it now can. Two are left: the pages
+  are not refreshed after an unconfirmed save, and scheduling under strict persistence, which was
+  already recorded.
 
 # A decision email goes to the row the save wrote (2026-12-23)
 

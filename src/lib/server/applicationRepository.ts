@@ -23,11 +23,12 @@ class TransitionError extends Error {}
  * not a reload: a reload loses what was typed in the dialog and which decision emails are still owed.
  *
  * It also says what a reviewer who finds the change saved cannot see: nothing that follows a save
- * was done, and saving again does not make up for it (#401). Scheduling a meet and greet follows
+ * was done, and what saving again does and does not make up for (#401). A second save writes the
+ * decision's own audit entry; an approval's other entries and its emails belong to the first. Scheduling a meet and greet follows
  * the same save with other steps, so its action answers `unconfirmed` in its own words.
  */
 export const APPLICATION_CHANGE_UNCONFIRMED_MESSAGE =
-  "We could not confirm that this change was saved. Before trying again, open the application in another tab and check its status and review notes. If the change is there, nothing that follows a save was done: the audit log has no entry for it, and no email went to the applicant or to any applicant an approval closed. Saving the same decision again sends an email only if you write a message to the applicant.";
+  "We could not confirm that this change was saved. Before trying again, open the application in another tab and check its status and review notes. If the change is there, nothing that follows a save was done: the audit log has no entry for it, and no email went to the applicant or to any applicant an approval closed. Saving the same decision again adds the decision to the audit log, though not an animal it marked adopted or the applications it closed. An unchanged decision is normally not emailed, so write a message to the applicant to send them one.";
 
 /**
  * A configured database refused or could not take a new application. Thrown

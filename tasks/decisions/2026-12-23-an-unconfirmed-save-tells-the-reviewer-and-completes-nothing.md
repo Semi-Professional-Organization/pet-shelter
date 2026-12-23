@@ -18,13 +18,20 @@ invitation followed. The meet and greet has its own text because its steps diffe
 
 One claim in #401 was not carried into the text. It said the tracking page does not show the
 interview date. The page reads the latest meeting note when an application has no interview date,
-so the meeting does show; only a moved meeting keeps showing the earlier one, and the text says that.
+so the meeting does show. Only a meeting moved from one that set the interview date keeps showing the earlier one,
+so the text says the page may still show an earlier meeting.
 
 Known limits, left as they are:
 
-- The audit entries cannot be made up afterwards by the reviewer. The text says they are missing and
-  offers no remedy.
+- Saving the same decision again writes the decision's own audit entry, and the text says so. Its
+  "before" status comes from this server instance's copy, which the failed save never updated. The
+  entries for an animal marked adopted and for the applications an approval closed are written only
+  by the save that approves, so those stay missing.
 - The applicants an approval closed get no email, and the text gives no way to send one short of
   opening each and saving a rejection with a message.
+- The save also returns before the pages are refreshed. The home page is cached for five minutes,
+  so it can show an adopted animal as it was until then. The text does not say this.
+- A closed applicant the board has marked as owed an email is emailed by a second save without a
+  message, which is why the text says an unchanged decision is "normally" not emailed.
 - The same text is shown when the save failed before anything was written. It is worded as "if the
   change is there" for that reason.

@@ -28,13 +28,20 @@ import { sendApplicationStatusUpdateEmail, sendInterviewInvitationEmail } from "
  * was skipped really was.
  */
 const DECISION_UNCONFIRMED =
-  "We could not confirm that this change was saved. Before trying again, open the application in another tab and check its status and review notes. If the change is there, nothing that follows a save was done: the audit log has no entry for it, and no email went to the applicant or to any applicant an approval closed. Saving the same decision again sends an email only if you write a message to the applicant.";
+  "We could not confirm that this change was saved. Before trying again, open the application in another tab and check its status and review notes. If the change is there, nothing that follows a save was done: the audit log has no entry for it, and no email went to the applicant or to any applicant an approval closed. Saving the same decision again adds the decision to the audit log, though not an animal it marked adopted or the applications it closed. An unchanged decision is normally not emailed, so write a message to the applicant to send them one.";
 const MEETING_UNCONFIRMED =
-  "We could not confirm that this meet and greet was saved. Before trying again, open the application in another tab and check its review notes. If the meeting is there, nothing that follows a save was done: no invitation was sent, the audit log has no entry for it, and if the application already had a meeting, the applicant's tracking page still shows the earlier one. Scheduling it again does those steps and adds a second note for the same meeting.";
+  "We could not confirm that this meet and greet was saved. Before trying again, open the application in another tab and check its review notes. If the meeting is there, nothing that follows a save was done: no invitation was sent, the audit log has no entry for it, and the applicant's tracking page may still show an earlier meeting for this application. Scheduling it again does those steps and adds a second note for the same meeting.";
 
 const PET_ID = "itest-pet-unconfirmed";
 const ROW = makeDbApplication({ id: "itest-app-unconfirmed", status: "UNDER_REVIEW", petId: PET_ID });
-const SIBLING = makeDbApplication({ id: "itest-app-unconfirmed-sibling", status: "SUBMITTED", petId: PET_ID });
+// Somebody else, so the approval turns them down and owes them an email.
+const SIBLING = makeDbApplication({
+  id: "itest-app-unconfirmed-sibling",
+  status: "SUBMITTED",
+  petId: PET_ID,
+  applicantName: "Another Applicant",
+  email: "another@example.test",
+});
 
 let double: PrismaDouble;
 
@@ -64,8 +71,20 @@ function loseTheAnswer() {
   });
 }
 
-/** Everything put off until after the response has had its turn. */
-const afterTheResponse = () => new Promise((resolve) => setTimeout(resolve, 0));
+/**
+ * Everything put off until after the response has had its turn. The emails to closed applicants
+ * wait on a timer between sends, so the timers are run out, not waited for.
+ */
+async function afterTheResponse<T>(run: () => Promise<T>): Promise<T> {
+  vi.useFakeTimers();
+  try {
+    const result = await run();
+    await vi.runAllTimersAsync();
+    return result;
+  } finally {
+    vi.useRealTimers();
+  }
+}
 
 const approve = () =>
   updateApplicationStatus({ id: ROW.id, status: "APPROVED", adminReviewNotes: "Home check passed.", notifyApplicant: true });
@@ -85,8 +104,7 @@ describe("an approval whose answer was lost", () => {
     loseTheAnswer();
     const silenced = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    const result = await approve();
-    await afterTheResponse();
+    const result = await afterTheResponse(approve);
     silenced.mockRestore();
 
     expect(result).toEqual({ success: false, error: DECISION_UNCONFIRMED });
@@ -98,9 +116,26 @@ describe("an approval whose answer was lost", () => {
     expect(sendApplicationStatusUpdateEmail).not.toHaveBeenCalled();
   });
 
+  it("says what saving the same decision again does", async () => {
+    loseTheAnswer();
+    const silenced = vi.spyOn(console, "error").mockImplementation(() => {});
+    await afterTheResponse(approve);
+    silenced.mockRestore();
+    // The first save was committed: the row is approved, and no other application is open.
+    double.adoptionApplication.findUnique.mockResolvedValue({ ...ROW, status: "APPROVED" });
+    double.adoptionApplication.updateManyAndReturn.mockResolvedValue([]);
+
+    const again = await afterTheResponse(approve);
+
+    expect(again).toEqual({ success: true, nothingToEmail: true });
+    expect(double.auditLog.create.mock.calls.map(([args]) => args.data.action)).toEqual([
+      "APPLICATION_STATUS_APPROVED",
+    ]);
+    expect(sendApplicationStatusUpdateEmail).not.toHaveBeenCalled();
+  });
+
   it("names steps a confirmed approval does take", async () => {
-    const result = await approve();
-    await afterTheResponse();
+    const result = await afterTheResponse(approve);
 
     expect(result.success).toBe(true);
     expect(double.auditLog.create).toHaveBeenCalled();
@@ -108,6 +143,10 @@ describe("an approval whose answer was lost", () => {
       expect.objectContaining({ id: ROW.id }),
       "APPROVED",
       undefined
+    );
+    expect(sendApplicationStatusUpdateEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ id: SIBLING.id }),
+      "REJECTED"
     );
   });
 });
@@ -117,8 +156,7 @@ describe("a meet and greet whose answer was lost", () => {
     loseTheAnswer();
     const silenced = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    const result = await schedule();
-    await afterTheResponse();
+    const result = await afterTheResponse(schedule);
     silenced.mockRestore();
 
     expect(result).toEqual({ success: false, error: MEETING_UNCONFIRMED });
@@ -134,8 +172,7 @@ describe("a meet and greet whose answer was lost", () => {
   });
 
   it("names steps a confirmed meet and greet does take", async () => {
-    const result = await schedule();
-    await afterTheResponse();
+    const result = await afterTheResponse(schedule);
 
     expect(result).toEqual({ success: true, status: "UNDER_REVIEW" });
     expect(double.adoptionApplication.update).toHaveBeenCalledWith(
