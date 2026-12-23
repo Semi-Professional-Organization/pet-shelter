@@ -3,8 +3,9 @@
 **Decided:** 2026-12-24 · the owner's choice of 2026-12-23, for #148
 
 Four calls in `src/` left the format of a number or date to the machine: the wishlist price, the audit
-log's time and date, and the length limit in the bulletin form's error. They now use `en-MY`, like the
-other display calls. `tests/unit/localeFormatting.test.ts` refuses a new `toLocaleString`,
+log's time and date, and the length limit in the bulletin form's error. They now use `en-MY`, as most
+other display calls do. Text in Malay uses `ms-MY`, and the figures in `src/lib/domain/metrics.ts` use
+`en-US`; both stay. `tests/unit/localeFormatting.test.ts` refuses a new `toLocaleString`,
 `toLocaleDateString` or `toLocaleTimeString` without a locale.
 
 - **Not taken: pinning the locale of the test harness.** It would make the tests agree with each other and
