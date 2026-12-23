@@ -11,8 +11,8 @@ This is accepted, and nothing will be built to mend it.
 
 ## Why
 
-- The copy answers for an application only when the database cannot be read. The exceptions are small and
-  recorded in `tasks/open/small-points-left-by-the-save-transaction.md`.
+- The copy answers for an application only when the database cannot be read. The last
+  exception, a deletion that read it first, went with #505.
 - Every other server's copy already misses every approval it did not make. Mending this one path would
   not make the fallback right.
 - Whether an outage should show the copy at all is a separate question. It belongs to #183, whose first

@@ -236,11 +236,16 @@ export function ApplicationDetailDialog({
     setStoredNow(null);
   };
 
-  /** Shows a refusal, keeping everything typed. */
+  /**
+   * Shows a refusal, keeping everything typed. An entry put back to what was seen is no change, so it
+   * follows the stored value: kept, the next save would send it over the colleague's.
+   */
   const showRefusal = ({ error, gone, stored }: Omit<Partial<ApplicationChangeRefusal>, "success">, fallback: string) => {
     if (gone) return onGone(application);
     setErrorMessage(error || fallback);
     if (stored) {
+      if (enteredStatus === seen.status) setEnteredStatus(null);
+      if (enteredNotes === seen.adminReviewNotes) setEnteredNotes(null);
       setStoredNow(stored);
       setHeldSeen(stored);
     }

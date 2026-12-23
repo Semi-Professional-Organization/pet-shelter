@@ -914,6 +914,51 @@ describe("a save from a dialog the list has moved under", () => {
     });
   });
 
+  /** Review pass 1 of #517: put back, they became a change once the refusal moved what was seen. */
+  it("follows the stored values after a refusal where an entry was put back", async () => {
+    actions.updateApplicationStatus.mockResolvedValueOnce(refused);
+    render(boardOf([SEEN]));
+    const user = setupUser();
+    const dialog = await openDetail();
+    await user.type(notesBox(), "!{Backspace}");
+    await user.click(within(dialog).getByRole("button", { name: "Approve" }));
+    await user.click(within(dialog).getByRole("button", { name: "Under Review" }));
+    await user.type(screen.getByLabelText(/Message to the applicant/i), "Hello");
+    await user.click(saveButton());
+    await within(dialog).findByText(REFUSAL);
+
+    expect(notesBox()).toHaveValue(refused.stored.adminReviewNotes);
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+    await user.click(saveButton());
+    expect(sent(1)).toMatchObject({ status: "REJECTED", seen: refused.stored });
+    expect(sent(1).adminReviewNotes).toBeUndefined();
+  });
+
+  it("begins again from the list when the dialog is reopened", async () => {
+    const view = render(boardOf([SEEN]));
+    const user = setupUser();
+    await openDetail();
+    await user.type(notesBox(), " Landlord agreed.");
+    await user.keyboard("{Escape}");
+    await dialogClosed();
+    view.rerender(boardOf([NEWER]));
+    await openDetail();
+    await user.click(saveButton());
+
+    expect(sent().seen).toEqual({ status: "UNDER_REVIEW", adminReviewNotes: NEWER.adminReviewNotes });
+  });
+
+  it("closes when the row is gone, though the list still shows it", async () => {
+    actions.updateApplicationStatus.mockResolvedValueOnce({ success: false, error: "Application not found", gone: true });
+    render(boardOf([SEEN]));
+    const user = setupUser();
+    await openDetail();
+    await user.click(saveButton());
+
+    expect(await screen.findByText(/someone else has deleted it/i)).toBeInTheDocument();
+    await dialogClosed();
+  });
+
   it("schedules with the status that was seen, and shows a refusal the same way", async () => {
     actions.scheduleApplicationInterview.mockResolvedValueOnce(refused);
     render(boardOf([SEEN]));

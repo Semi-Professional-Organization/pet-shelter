@@ -15,7 +15,8 @@ was looking at, and `assertAsSeen` in `src/lib/server/applicationRepository.ts` 
 - **Scheduling compares the status only.** It adds to the notes, so it cannot lose a colleague's. The
   owner chose this over refusing on both.
 - **A refusal keeps what was typed and shows the stored status and notes.** Saving again then goes
-  through: the reviewer has seen them. Merging the two texts was not considered worth the code.
+  through: the reviewer has seen them. An entry put back to what it was is no change, and follows the
+  stored value. Merging the two texts was not considered worth the code.
 - **A refusal the database answered refreshes the board. An unconfirmed failure does not:** the database
   did not answer the save, so it may not answer the list either, and the page would lose the typed text.
 - **An answer lost on the way to the browser** says the change may have been saved and where to look. The

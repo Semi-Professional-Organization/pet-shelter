@@ -71,6 +71,11 @@ Then D, as one pull request:
   every later change in that file unsettled, which looked like a form that stays locked after a refusal.
 - **Not done, on purpose:** merging a colleague's notes with the typed ones; a search for animals that
   already have two approvals; clearing visits already recorded in the future; #335.
+- **Review pass 1 and Diogenes, on `0c7907f3`:** three Mediums, nothing higher. Two are fixed, each with a
+  test that failed first: an entry typed and put back overwrote the colleague's after a refusal, and a
+  failed read made a home visit report a live application as deleted. The third follows from the owner's
+  rule: `tasks/open/an-approval-given-again-after-a-return-is-refused.md`. The Lows left are in
+  `tasks/open/small-points-left-by-the-check-of-what-a-reviewer-saw.md`.
 - **Not covered:** a meeting whose answer was lost and which is scheduled again is noted twice, as before.
   The new message says to check first.
 
@@ -686,8 +691,8 @@ Files: `ApplicationDataTable.tsx`; `AuditLogViewer.tsx`, `useAuditLogController.
 - **Left out of A on purpose:** the date helper reads `2026-02-31` and `2:00 pm` as other values. New open
   entry. The page cannot send either.
 - **Code review, pass 1** (high, `f1cc0089`): five Low in scope, none higher, so it stopped. Three were in
-  documents and are fixed. Two are code comments and are in
-  `tasks/open/small-points-left-by-the-save-transaction.md` for batch C. Two older faults it met are in
+  documents and are fixed. Two are code comments, settled with
+  batch C (#505). Two older faults it met are in
   open entries.
 - **Not done:** anything on the live site, and a Diogenes completion review, which was not authorized.
 

@@ -66,6 +66,9 @@ export const APPLICATION_CHANGE_UNCONFIRMED_MESSAGE =
 const APPLICATION_DELETE_UNCONFIRMED_MESSAGE =
   "We could not confirm that this application was deleted. Before trying again, open the board in another tab and check whether it is still there. If it is gone, the audit log has no entry for the deletion.";
 
+const HOME_VISIT_UNCONFIRMED_MESSAGE =
+  "We could not confirm that this visit was recorded. Before trying again, open the application in another tab and check its Home Visit tab. If the visit is there, the audit log has no entry for it: recording the same visit again adds one.";
+
 /**
  * A configured database refused or could not take a new application. Thrown
  * instead of mirroring the record, because the applicant would otherwise be
@@ -372,23 +375,39 @@ export async function insertServerApplication(newApp: AdoptionApplicationRecord)
  *
  * Separate from the status write on purpose: a milestone is not a status transition, so it is not
  * run through the FSM and cannot be refused by the transition graph.
+ *
+ * The write itself says whether there is such an application. A read before it could fail and answer
+ * from this instance's mirror, which lacks most rows, so a live application was reported deleted.
  */
-export async function recordHomeVisitMilestone(applicationId: string, homeVisitAt: string): Promise<boolean> {
+export async function recordHomeVisitMilestone(
+  applicationId: string,
+  homeVisitAt: string
+): Promise<
+  | { success: true; application: { petId: string | null; petName: string; applicantName: string } }
+  | RefusedChange
+> {
+  const gone = { success: false, error: "Application not found", gone: true } as const;
+  let application;
+
   if (isDatabasePersistent()) {
     try {
-      await prisma.adoptionApplication.update({
+      application = await prisma.adoptionApplication.update({
         where: { id: applicationId },
         data: { homeVisitAt: new Date(homeVisitAt) },
       });
     } catch (err) {
+      if (isRecordNotFound(err)) return gone;
       handlePersistenceError("Prisma application milestone update", err, "write");
-      return false;
+      return { success: false, error: HOME_VISIT_UNCONFIRMED_MESSAGE, unconfirmed: true };
     }
+  } else {
+    application = serverApplications.find((a) => a.id === applicationId);
+    if (!application) return gone;
   }
 
   serverApplications = serverApplications.map((a) => (a.id === applicationId ? { ...a, homeVisitAt } : a));
 
-  return true;
+  return { success: true, application };
 }
 
 /**

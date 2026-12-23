@@ -36,7 +36,6 @@ import {
   insertServerApplication,
   atomicUpdateApplicationStatus,
   deleteServerApplication,
-  findServerApplicationByIdAsync,
   findServerApplicationByReferenceAsync,
   recordHomeVisitMilestone,
   scheduleApplicationMeeting,
@@ -621,13 +620,9 @@ export async function recordApplicationHomeVisit(
       return { success: false, error: HOME_VISIT_NOT_YET_MESSAGE };
     }
 
-    const app = await findServerApplicationByIdAsync(validated.applicationId);
-    if (!app) return refuseChange({ success: false, error: "Application not found", gone: true });
-
-    const recorded = await recordHomeVisitMilestone(app.id, homeVisitAt);
-    if (!recorded) {
-      return { success: false, error: "Failed to record the home visit." };
-    }
+    const recorded = await recordHomeVisitMilestone(validated.applicationId, homeVisitAt);
+    if (!recorded.success) return refuseChange(recorded);
+    const { petId, petName, applicantName } = recorded.application;
 
     recordAuditLog({
       actorId: session.id,
@@ -635,11 +630,11 @@ export async function recordApplicationHomeVisit(
       actorRole: session.role,
       action: "HOME_VISIT_RECORDED",
       entity: "AdoptionApplication",
-      entityId: app.id,
+      entityId: validated.applicationId,
       details: {
-        petId: app.petId,
-        petName: app.petName,
-        applicantName: app.applicantName,
+        petId: petId ?? "",
+        petName,
+        applicantName,
         homeVisitAt,
         coordinatorNotes: validated.coordinatorNotes,
       },

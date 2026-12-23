@@ -25,6 +25,7 @@ import {
 } from "@/actions/applications";
 import { sendApplicationStatusUpdateEmail, sendInterviewInvitationEmail } from "@/lib/email";
 import { findServerApplicationById, insertServerApplication } from "@/lib/server/applicationRepository";
+import { HOME_VISIT_NOT_YET_MESSAGE } from "@/lib/validations/application";
 import { getAuditLogs, resetAuditLogs } from "@/lib/domain/auditLog";
 
 /**
@@ -63,6 +64,8 @@ const MEETING = {
   interviewTime: "14:00",
   location: "Shelter",
 };
+
+const VISIT = { applicationId: ROW.id, homeVisitDate: "2026-01-05", homeVisitTime: "10:00" };
 
 let double: PrismaDouble;
 
@@ -278,14 +281,13 @@ describe("the board after a refusal", () => {
   it.each([
     ["a decision", () => save({ status: "REJECTED", seen: NOW })],
     ["a meeting", () => scheduleApplicationInterview({ ...MEETING, seen: { status: "UNDER_REVIEW" } })],
-    [
-      "a home visit",
-      () => recordApplicationHomeVisit({ applicationId: ROW.id, homeVisitDate: "2026-01-05", homeVisitTime: "10:00" }),
-    ],
+    ["a home visit", () => recordApplicationHomeVisit(VISIT)],
     ["a deletion", () => deleteApplication(ROW.id)],
   ] as const)("is refreshed, and told the row is gone, by %s of a deleted application", async (_label, change) => {
     double.adoptionApplication.findUnique.mockResolvedValue(null);
-    double.adoptionApplication.delete.mockRejectedValue(Object.assign(new Error("No record"), { code: "P2025" }));
+    const noRecord = Object.assign(new Error("No record"), { code: "P2025" });
+    double.adoptionApplication.update.mockRejectedValue(noRecord);
+    double.adoptionApplication.delete.mockRejectedValue(noRecord);
 
     expect(await change()).toEqual({ success: false, error: "Application not found", gone: true });
     expect(refreshed()).toContain(BOARD);
@@ -295,11 +297,15 @@ describe("the board after a refusal", () => {
   it.each([
     ["a decision", () => save({ status: "REJECTED", seen: NOW })],
     ["a meeting", () => scheduleApplicationInterview({ ...MEETING, seen: { status: "UNDER_REVIEW" } })],
+    ["a home visit", () => recordApplicationHomeVisit(VISIT)],
     ["a deletion", () => deleteApplication(ROW.id)],
   ] as const)("is left alone after %s nobody could confirm", async (_label, change) => {
     const silenced = vi.spyOn(console, "warn").mockImplementation(() => {});
     const lost = new Error("Connection terminated unexpectedly");
     double.$transaction.mockRejectedValue(lost);
+    // The read too: this instance's copy lacks the row, which must not pass for a deleted one.
+    double.adoptionApplication.findUnique.mockRejectedValue(lost);
+    double.adoptionApplication.update.mockRejectedValue(lost);
     double.adoptionApplication.delete.mockRejectedValue(lost);
 
     const result = await change();
@@ -307,6 +313,30 @@ describe("the board after a refusal", () => {
 
     expect(result).toEqual({ success: false, error: expect.stringMatching(/^We could not confirm that/) });
     expect(refreshed()).toEqual([]);
+  });
+});
+
+describe("a home visit", () => {
+  it("is refused while it is still to come, and writes nothing", async () => {
+    const result = await recordApplicationHomeVisit({ ...VISIT, homeVisitDate: "2999-01-05" });
+
+    expect(result).toEqual({ success: false, error: HOME_VISIT_NOT_YET_MESSAGE });
+    expect(double.adoptionApplication.update).not.toHaveBeenCalled();
+    expect(getAuditLogs(100)).toEqual([]);
+  });
+
+  it("is audited from the row it wrote, not from this instance's older copy", async () => {
+    double.adoptionApplication.update.mockResolvedValue(ROW);
+
+    expect(await recordApplicationHomeVisit(VISIT)).toEqual({ success: true });
+
+    expect(getAuditLogs(100)).toEqual([
+      expect.objectContaining({
+        action: "HOME_VISIT_RECORDED",
+        entityId: ROW.id,
+        details: expect.objectContaining({ applicantName: "Stored Name", petName: "Nova", petId: PET_ID }),
+      }),
+    ]);
   });
 });
 
