@@ -1,12 +1,12 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { execFileSync } from "child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 
 import { SECTIONS, checkBody, readHandoffs, readHeader, renderHandoff, slugOf } from "../../scripts/agent/handoff.mjs";
 import { main as ledger } from "../../scripts/agent/ledger.mjs";
-import { describeWhere, main as orient, orientLines, REPAIR_SECTION, whereAmI } from "../../scripts/agent/orient.mjs";
+import { describeWhere, main as orient, orientLines, whereAmI } from "../../scripts/agent/orient.mjs";
 import { SHOWN, main as recall, piecesOf, search, snippet } from "../../scripts/agent/recall.mjs";
 import { givenSession, hookEvent, resolveSession, sessionId } from "../../scripts/agent/transcript.mjs";
 
@@ -289,7 +289,6 @@ describe("orient", () => {
     branch: "main",
     head: "abc1234",
     base: "origin/main",
-    repair: null,
     ahead: 2,
     behind: 5,
     uncommitted: 3,
@@ -307,51 +306,25 @@ describe("orient", () => {
       "orient: PASS worktree D:/repo on a detached HEAD at abc1234",
       "git: no origin/main to compare with; 3 uncommitted paths",
     ]);
+    expect(orientLines({ ...where, fetchedMinutesAgo: null }, [])[1]).toBe("git: 2 ahead and 5 behind origin/main as last fetched, at a time git no longer records; 3 uncommitted paths");
   });
 
-  it("counts against origin/main only, and flags a clone made before the rename", () => {
+  it("counts against origin/main only", () => {
     const top = repo();
     const git = (...args: string[]) => execFileSync("git", args, { cwd: top });
     const commit = () => git("-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "c");
-    const see = 'likely a clone from before the rename of master to main; see .github/CONTRIBUTING.md, "Clones made before the rename"';
     commit();
-    // No remote at all: nothing to count against, nothing to repair.
-    expect(whereAmI(top, { now: NOW })).toMatchObject({ base: "origin/main", repair: null, ahead: null });
-    // origin/main with no origin/HEAD, as an actions/checkout or init-and-fetch clone has: healthy.
-    git("update-ref", "refs/remotes/origin/main", "HEAD");
-    expect(whereAmI(top, { now: NOW })).toMatchObject({ repair: null, ahead: 0, behind: 0 });
-    git("update-ref", "-d", "refs/remotes/origin/main");
-    // A single-branch clone from before the rename: origin/master is frozen and origin/main never
-    // arrives. Counting against origin/master would claim a fresh comparison it does not have.
+    // No remote, and a remote with some other branch: nothing to count against.
+    expect(whereAmI(top, { now: NOW })).toMatchObject({ base: "origin/main", ahead: null, behind: null });
     git("update-ref", "refs/remotes/origin/master", "HEAD");
-    git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/master");
-    commit();
-    expect(whereAmI(top, { now: NOW })).toMatchObject({ base: "origin/main", repair: `origin/HEAD names origin/master, and there is no origin/main: ${see}`, ahead: null, behind: null });
-    // A full clone, never pruned: origin/main arrives, origin/HEAD still names origin/master.
-    commit();
+    expect(whereAmI(top, { now: NOW })).toMatchObject({ base: "origin/main", ahead: null, behind: null });
     git("update-ref", "refs/remotes/origin/main", "HEAD");
-    const flagged = `origin/HEAD names origin/master: ${see}`;
-    const w = whereAmI(top, { now: NOW })!;
-    expect(w).toMatchObject({ base: "origin/main", repair: flagged, ahead: 0, behind: 0 });
-    expect(orientLines(w, [])[2]).toBe(`git: ${flagged}`);
-    expect(describeWhere(w)).toMatch(/0 ahead and 0 behind `origin\/main`; \d+ uncommitted paths\. Note: origin\/HEAD names .*"Clones made before the rename"\.$/);
-    // Pruned: origin/HEAD dangles, and is still flagged.
-    git("update-ref", "-d", "refs/remotes/origin/master");
-    expect(whereAmI(top, { now: NOW })).toMatchObject({ repair: flagged, ahead: 0, behind: 0 });
+    commit();
     // A local branch named origin/main is not the remote one.
-    git("branch", "origin/main", "HEAD~2");
-    expect(whereAmI(top, { now: NOW })).toMatchObject({ ahead: 0, behind: 0 });
-    // Repaired.
-    git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
-    expect(whereAmI(top, { now: NOW })).toMatchObject({ repair: null, ahead: 0, behind: 0 });
-    // A branch with no commit yet cannot be counted, but nothing needs repair.
-    git("checkout", "-q", "--orphan", "gh-pages");
-    expect(whereAmI(top, { now: NOW })).toMatchObject({ repair: null, ahead: null });
-  });
-
-  it("points at a CONTRIBUTING section that exists", () => {
-    const headings = readFileSync(join(__dirname, "../../.github/CONTRIBUTING.md"), "utf8").split(/\r?\n/);
-    expect(headings).toContain(`### ${REPAIR_SECTION}`);
+    git("branch", "origin/main", "HEAD");
+    const w = whereAmI(top, { now: NOW })!;
+    expect(w).toMatchObject({ ahead: 1, behind: 0 });
+    expect(describeWhere(w)).toMatch(/1 ahead and 0 behind `origin\/main`; \d+ uncommitted paths\.$/);
   });
 
   it("names the hand-offs other sessions left, three at most, and the meter when run as the hook", () => {
@@ -380,13 +353,26 @@ describe("orient", () => {
     expect(hook.sink.text).toContain("orient: FAIL");
   });
 
-  it("dates the last fetch by the newest FETCH_HEAD, since each worktree writes its own", () => {
+  it("dates the last fetch by the newest FETCH_HEAD that brought main, since each worktree writes its own", () => {
     const top = repo();
-    expect(whereAmI(top, { now: NOW })?.fetchedMinutesAgo).toBeNull();
     const common = execFileSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: top, encoding: "utf8" }).trim();
-    mkdirSync(join(common, "worktrees", "wt"), { recursive: true });
-    writeFileSync(join(common, "worktrees", "wt", "FETCH_HEAD"), "");
-    expect(whereAmI(top, { now: Date.now() })?.fetchedMinutesAgo).toBeLessThan(5);
+    const id = "a".repeat(40);
+    const fetched = (name: string, minutesAgo: number, text: string) => {
+      const dir = name ? join(common, "worktrees", name) : common;
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "FETCH_HEAD"), text);
+      const at = new Date(NOW - minutesAgo * 60_000);
+      utimesSync(join(dir, "FETCH_HEAD"), at, at);
+    };
+    const minutes = () => whereAmI(top, { now: NOW })?.fetchedMinutesAgo;
+    expect(minutes()).toBeNull();
+    // A failed fetch leaves the file empty, and a fetch of one commit leaves main as it was.
+    fetched("", 0, "");
+    fetched("one-commit", 1, `${id}\t\t'${id}' of github.com:org/repo\n`);
+    expect(minutes()).toBeNull();
+    fetched("older", 90, `${id}\tnot-for-merge\tbranch 'topic' of github.com:org/repo\n${id}\tnot-for-merge\tbranch 'main' of github.com:org/repo\n`);
+    fetched("newer", 30, `${id}\t\tbranch 'main' of github.com:org/repo\n`);
+    expect(minutes()).toBeCloseTo(30);
   });
 
   it("as the hook, knows its own session from the event, so its own hand-off is not news to it", async () => {
