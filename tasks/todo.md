@@ -141,6 +141,20 @@ None of this changes that. What it does change now is the record: which emails w
   correctness bugs are fixed, the rest goes to `tasks/open/`. If in-scope findings are not falling after two rounds,
   I stop and ask. PR 1 past 120 product lines: I stop and ask.
 
+## Review: PR 1 is #510
+
+- Built as planned, about 70 added product lines. Twelve new tests, each seen failing first.
+- Local: typecheck, changed-file lint, docs, api and arch checks, integration (306) and components (564) pass.
+  Unit: 3237 passed and three timed out while other sessions held the machine. Two passed alone. The
+  third, `adminBoardsSurfaceReadFailures`, still timed out alone, in the `signInAs` hook that
+  `tasks/open/a-suspended-member-test-failed-once-in-a-full-run.md` explains. CI passed all of them, the
+  production build and the Postgres suite included.
+- Diogenes: accepted, two Low points of wording. Code-review pass 1: six Low, none open.
+- Not done here: the comments those reviews corrected are fixed in PR 2, because a push that fixes
+  only Low points would need another pass. Two behaviour points are in
+  `tasks/open/supporters-a-photo-update-did-not-reach-are-only-counted.md`.
+- Not checked: anything on Vercel or against the real mail provider.
+
 # Production secrets, deploys and CI: the #191 family (2026-12-23)
 
 **Branch:** `chore/ci-and-deploy-issues` for #227; the other pull requests get their own.

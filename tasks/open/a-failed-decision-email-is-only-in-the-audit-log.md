@@ -20,5 +20,8 @@ What guards against a second copy:
 - The button is off while it works.
 - The send carries an `Idempotency-Key`. The provider answers a repeated key with its first answer and
   sends nothing again, for 24 hours. After that the button asks first.
+- The first decision email must carry the same key, which no send does today. Without it the provider
+  cannot recognise the second. The case that matters: an email the provider accepted but confirmed
+  after eight seconds is recorded as EMAIL_FAILED, so the button would offer it again.
 
 **Settles when:** the board shows a failed decision email and offers to send it again.
