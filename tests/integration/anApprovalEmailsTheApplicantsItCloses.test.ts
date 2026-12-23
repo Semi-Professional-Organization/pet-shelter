@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
-import { getPrismaDouble, makeDbApplication, resetPrismaDouble, type PrismaDouble } from "./support/prismaDouble";
+import {
+  asTheNextTransactionStarts,
+  getPrismaDouble,
+  makeDbApplication,
+  resetPrismaDouble,
+  type PrismaDouble,
+} from "./support/prismaDouble";
 import { signInAs } from "../setup/authSession";
 
 vi.mock("@/lib/server/prisma", async () => {
@@ -197,10 +203,11 @@ describe("an approval that closes other applications", () => {
     expect(getServerApplications().find((app) => app.id === FIRST.id)?.status).toBe("REJECTED");
   });
 
-  it("emails them even when the approved application could not be read for its own email", async () => {
+  it("emails them even when only the transaction could read the approved application", async () => {
     vi.stubEnv("STRICT_PERSISTENCE", "false");
     vi.stubEnv("DATABASE_URL", "postgresql://double.invalid/never-dialled");
-    double.adoptionApplication.findUnique.mockRejectedValueOnce(new Error("connection reset"));
+    double.adoptionApplication.findUnique.mockRejectedValue(new Error("connection reset"));
+    asTheNextTransactionStarts(double, () => double.adoptionApplication.findUnique.mockResolvedValue(APPROVED));
 
     expect(await approve()).toEqual({
       success: true,
