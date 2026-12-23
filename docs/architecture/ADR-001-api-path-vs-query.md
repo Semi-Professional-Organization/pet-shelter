@@ -337,7 +337,7 @@ tests (`npm run api:test`).
 | C3 | N1 | Sibling dynamic segments at one level — the Approach A collision | error |
 | C4 | N6 | Collection GET not returning the `{ data, pagination }` envelope | warn |
 | C5 | E1 | A JSON body with an `error` key instead of problem+json | error |
-| C6 | N4 | A handler that reads `searchParams` and parses nothing with a schema | error |
+| C6 | N4 | A handler that reads a parameter from `searchParams` and parses nothing with a schema | error |
 | C7 | C1 | GET with no explicit `Cache-Control` | warn |
 | C8 | W1 | PUT/PATCH/DELETE on a resource with no `If-Match` check | error |
 | C9 | W2 | POST with no `Idempotency-Key` handling | error |

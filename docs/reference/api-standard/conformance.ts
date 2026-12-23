@@ -24,9 +24,10 @@
  * ceiling: a pass is not proof of conformance. Each file is read alone, so nothing in an imported
  * helper is seen, a handler exported by `export * from` is not found, and a re-exported one is
  * judged by the text of the file that exports it. C5 sees only an object literal written as the
- * argument of `.json(`. C6 follows names without their scopes and takes the `searchParams` of any
- * URL for the request's. Any schema parse in a handler clears it, a parse of the body included, and
- * a query passed whole to a function is not followed. The upgrade path is a type-checked program
+ * argument of `.json(`. C6 sees `get`, `getAll` and `has` on `searchParams`, or on a variable
+ * declared as it, and not a query copied or passed on whole. It takes the `searchParams` of any URL
+ * for the request's and ignores scopes. Any `.parse(` in a handler clears it, except those of
+ * JSON, Date and URL, so a parse of the body does too. The upgrade path is a type-checked program
  * over the route tree.
  */
 
@@ -166,22 +167,16 @@ function sendsAdHocError(file: ts.SourceFile): boolean {
   });
 }
 
-/** An identifier that can stand for a variable: not the name of a property or a key. */
+/** An identifier that uses a variable: not one that names a declaration, a property or a key. */
 function isReference(node: ts.Node): node is ts.Identifier {
   if (!ts.isIdentifier(node)) return false;
   const { parent } = node;
-  if (
-    ts.isPropertyAccessExpression(parent) ||
-    ts.isPropertyAssignment(parent) ||
-    ts.isPropertySignature(parent)
-  ) {
-    return parent.name !== node;
-  }
-  return !(ts.isBindingElement(parent) && parent.propertyName === node);
+  if (ts.isShorthandPropertyAssignment(parent)) return true;
+  if (ts.isBindingElement(parent) && parent.propertyName === node) return false;
+  return !("name" in parent && parent.name === node);
 }
 
-const QUERY_READERS = new Set(["get", "getAll", "has", "keys", "values", "entries", "forEach", "size"]);
-const QUERY_COPIERS = new Set(["Object.fromEntries", "Array.from"]);
+const QUERY_READERS = new Set(["get", "getAll", "has"]);
 const SCHEMA_PARSERS = new Set(["parse", "parseAsync", "safeParse", "safeParseAsync"]);
 /** Their `parse` checks no schema. */
 const NOT_SCHEMAS = new Set(["JSON", "Date", "URL"]);
@@ -217,24 +212,15 @@ function readsQueryUnvalidated(handler: ts.Node, declared: Map<string, ts.Node>)
   };
   each((node) => {
     if (ts.isBindingElement(node) && node.propertyName && ts.isIdentifier(node.name)) {
-      if (ts.isIdentifier(node.propertyName) && queries.has(node.propertyName.text)) {
-        queries.add(node.name.text);
-      }
+      if (node.propertyName.getText() === "searchParams") queries.add(node.name.text);
     } else if (ts.isVariableDeclaration(node) && node.initializer && ts.isIdentifier(node.name)) {
       if (isQuery(node.initializer)) queries.add(node.name.text);
     }
   });
-  const readsQuery = (node: ts.Node): boolean => {
-    if (ts.isPropertyAccessExpression(node)) {
-      return QUERY_READERS.has(node.name.text) && isQuery(node.expression);
-    }
-    if (ts.isSpreadElement(node) || ts.isForOfStatement(node)) return isQuery(node.expression);
-    if (!ts.isCallExpression(node) || !QUERY_COPIERS.has(node.expression.getText())) return false;
-    // A copy handed straight to a function is the query passed whole.
-    const { parent } = node;
-    const passedOn = ts.isCallExpression(parent) && ts.isIdentifier(parent.expression);
-    return !passedOn && node.arguments.some(isQuery);
-  };
+  const readsQuery = (node: ts.Node): boolean =>
+    ts.isPropertyAccessExpression(node) &&
+    QUERY_READERS.has(node.name.text) &&
+    isQuery(node.expression);
 
   const nodes = [...reached];
   return nodes.some((n) => some(n, readsQuery)) && !nodes.some((n) => some(n, parsesWithSchema));

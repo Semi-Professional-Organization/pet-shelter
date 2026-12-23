@@ -141,14 +141,13 @@ describe("C6, query parameters with no schema", () => {
   it.each([
     ["get", put(`return Response.json(${url}.get("a"));`)],
     ["getAll", put(`return Response.json(${url}.getAll("a"));`)],
-    ["fromEntries", put(`return Response.json(Object.fromEntries(${url}));`)],
+    ["has", put(`return Response.json(${url}.has("a"));`)],
     ["another name", put(`const { searchParams: q } = new URL(request.url); return Response.json(q.get("a"));`)],
     [
       "a handler beside one that validates",
       put(`return Response.json(${url}.get("a"));`) +
         `export async function OPTIONS(request: Request) { Schema.safeParse(Object.fromEntries(${url})); }\n`,
     ],
-    ["a loop", put(`for (const pair of ${url}) console.log(pair);`)],
     ["URL.parse", put('return Response.json(URL.parse(request.url)?.searchParams.get("a"));')],
     [
       "a class",
@@ -207,7 +206,13 @@ describe("C6, query parameters with no schema", () => {
     ["parsed by a schema's method passed on", put(`return Response.json(${url}.getAll("id").map(Id.parse));`)],
     ["parsed by a bare safeParse", put(`return Response.json(safeParse(Schema, ${url}.get("a")));`)],
     ["passed whole to a function", put(`return Response.json(validate(${url}));`)],
-    ["copied whole into a function", put(`return Response.json(validate(Schema, Object.fromEntries(${url})));`)],
+    ["copied whole, then passed on", put(`const input = Object.fromEntries(${url}); return Response.json(validate(input));`)],
+    ["copied from its entries", put(`return Response.json(schema.check({ ...Object.fromEntries(${url}.entries()) }));`)],
+    ["refused when there is any", put(`return new Response(null, { status: ${url}.size > 0 ? 400 : 204 });`)],
+    [
+      "checked, then read under a key named like the query",
+      put(`const params = ${url}; const { params: checked } = check(params); return Response.json(checked.get("a"));`),
+    ],
     [
       "built for another site",
       put('const searchParams = new URLSearchParams(); searchParams.set("a", "b"); return fetch("https://x/?" + searchParams.toString());'),
@@ -215,7 +220,7 @@ describe("C6, query parameters with no schema", () => {
     [
       "read by a helper that only shares the name of a method and a type's key",
       `const list = (request: Request) => ${url}.get("a");\n` +
-        put("const body: { list: string } = await request.json(); return Response.json(repo.list(body));"),
+        put("const body: { list: string } = { list() {} }; return Response.json(repo.list(body));"),
     ],
     ["only written", put(`const to = new URL(request.url); to.searchParams.set("a", "b"); return Response.redirect(to);`)],
   ])("says nothing about a query %s", (_label, source) => {

@@ -12,11 +12,11 @@ the plan).
 ## Review
 
 C6 is judged per handler, with the helpers it uses from the same file, so a schema parse in one handler
-no longer clears another. Two versions tried to tell a parse of the query from a parse of the body, and
-each review pass found conforming routes they reported. A check that fails CI should be quiet when it
-cannot tell, so any schema parse in the handler clears it, and an unchecked query beside a checked body
-is a stated limit. **Not done, on purpose:** no new rule, and imports are not followed.
-The limits are in the `ceiling:` comment at the
+no longer clears another. Earlier versions followed the query to the schema, and three review passes
+found conforming routes they reported. A check that fails CI should be quiet when it cannot tell. So it
+reports only a named parameter that is read in a handler with no schema parse; an unchecked query
+beside a checked body, or copied whole, is a stated limit. **Not done, on purpose:** no new rule, and
+imports are not followed. The limits are in the `ceiling:` comment at the
 top of the checker.
 
 ---
