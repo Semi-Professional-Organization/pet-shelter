@@ -46,24 +46,24 @@ Windows; Dependabot's new title shape shows at its next weekly update.
 # Production secrets, deploys and CI: the #191 family (2026-12-23)
 
 **Branch:** `chore/ci-and-deploy-issues` for #227; the other pull requests get their own.
-**Status:** plan approved by the owner on 2026-12-23 ("yes to all six"). The owner merges.
+**Status:** plan approved by the owner on 2026-12-23 ("yes to all six"). #469 and #472 are merged, and
+this file's last change came with #478. What is left waits on the owner.
 
-- [ ] 1. Ubuntu 26.04 (#227): the seven `runs-on` lines and the comment about them, nothing else.
-- [ ] 2. `scripts/secrets.mjs` (part of #69): `edit` names the dotenv format, `run` starts npm on
+- [x] 1. Ubuntu 26.04 (#227): the seven `runs-on` lines and the comment about them, nothing else.
+- [x] 2. `scripts/secrets.mjs` (part of #69): `edit` names the dotenv format, `run` starts npm on
       Windows. Carries the ledger updates for #155, #156, #240 and #333, and shorter Dependabot titles.
-- [ ] 3. The API check reads the syntax tree (#323). The unsubscribe route's error body is exempted.
+- [x] 3. The API check reads the syntax tree (#323). The unsubscribe route's error body is exempted.
 - [ ] 4. Node version (#156): pin to what production runs, once the owner has read it.
 - [x] #135 closed as not planned: `SESSION_SECRET` signs no staff session since Better Auth.
 
-**Waits on the owner:** the Node version of a production build, Preview's variables (#158), Vercel's
-production branch and the rule that blocks `master` (#240), `npm run secrets:check` with the age key
-(#69).
+**Waits on the owner:** the Node version of a production build (#156), Preview's variables (#158), and
+`npm run secrets:check` with the age key (#69). Each has an entry in `tasks/open/`.
 
 ## Review
 
 **#227.** The proof is the pull request's own run: all six required checks run from the changed
 files. `ledger-issues.yml` runs on its own when this merges, because a push that changes that file
-triggers it, so nobody has to start it by hand; read that run after the merge. Not done here: the
+triggers it: that run passed on `ubuntu-26.04`. Not done here: the
 comment about Node in `ci.yml` is out of date too, and changes with #156.
 
 ---
