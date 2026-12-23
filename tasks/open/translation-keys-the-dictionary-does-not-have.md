@@ -6,12 +6,13 @@
 returns the `fallback` it was given, and finally the path itself. When a key exists in neither
 dictionary, the caller's English fallback is what every visitor sees — including on the Malay site,
 with nothing logged and nothing failing. Typing `t()` to accept only real keys surfaced eighteen;
-one has since been resolved, and seventeen remain.
+all eighteen now exist, as the next section says.
 
 ## What changed on 2026-12-23
 
 The seventeen keys in the table below now exist in both dictionaries, with the English each call
-already showed. `Footer` reads `nav.sponsorPortal` through the typed `t`, so `untypedT` is gone.
+already showed (sixteen added here; `nav.sponsorPortal` arrived with #432). `Footer` reads
+`nav.sponsorPortal` through the typed `t`, so `untypedT` is gone.
 `tests/unit/translationKeysExist.test.ts` reads every literal key in `src` and fails on one that is
 missing from either dictionary; it cannot see a key built at run time.
 
