@@ -21,7 +21,7 @@
  *     post with the same --read, the same N and the current K.
  *     `--sha` is the old name of `--read`.
  *   node scripts/ops/review-status.mjs waive <pr> --reason <text>
- *     Posts `success` ("PR #<pr>, waived by owner: <reason>") on the current head. Only the owner runs it:
+ *     Posts `success` ("PR #<pr>, waived by owner: fork <sha>, <reason>") on the current head. Only the owner runs it:
  *     for "no independent pass ran" (point 2), never to clear known blockers. A later push
  *     needs a new waive or a post.
  *   node scripts/ops/review-status.mjs check <pr> [--head <sha>] [--base <rev>] [--fetch-from <remote>]
@@ -41,10 +41,10 @@
  * - Anyone who can write commit statuses can post one. `waive` is the owner's by rule, not by
  *   permission, and post compares only the code: it cannot tell that a pass ran at --read.
  * - The refusal of a lower pass reads only the status of the head for this pull request. If that
- *   head has no status or has a waiver, post cannot detect a lower pass. Use the newest pass that
+ *   head has no counted status, post cannot detect a lower pass. Use the newest pass that
  *   covers the head under point 5 of .github/the-code-review-pass.md.
  * - A change of the base branch of a pull request (a retarget) needs a new pass, because the diff
- *   can then hold code that the pass never read. No status records the base, so post and check
+ *   can then hold code that the pass never read. No status records the base branch name, so post and check
  *   cannot see a retarget: the rule is on the agent (.github/the-code-review-pass.md, point 5).
  * - A reset or a force-push back to a commit that already carries a success reuses that status. A
  *   newer failure on the head that was abandoned is not read.
@@ -247,7 +247,10 @@ export function check(
 			exitCode: 1,
 			message: `The head ${shortHash(head)} has no \`${CONTEXT}\` status for PR #${number}. Post the status on the head: ${command}. After a docs push, a merge of the base branch or a rebase, run post again; it refuses when code changed.`,
 		};
-	if (passOf(status) !== null && !status.description.includes(`, fork ${fork},`))
+	const current = passOf(status) === null
+		? status.description.startsWith(prefix(number) + WAIVER_PREFIX + `fork ${fork}, `)
+		: status.description.includes(`, fork ${fork},`);
+	if (!current)
 		return { exitCode: 1, message: "Review status lacks the current merge base. Run a fresh pass." };
 	if (status.state !== "success")
 		return {
@@ -308,7 +311,8 @@ export function post(
 		`${prefix(number)}pass ${pass}, read ${shortHash(commit)}, fork ${current}, ${open === 0 ? "no open blockers" : `${open} open`}`,
 	);
 	// A waive names no pass, so it neither blocks this post nor is blocked by it.
-	const newer = passOf(ownStatus(api, head, number));
+	const passes = api.statuses(head).filter(status => passOf(status) !== null);
+	const newer = passOf(selectStatus(passes, number));
 	if (newer !== null && newer > pass)
 		throw new Error(
 			`the head ${shortHash(head)} has the status of pass ${newer} for PR #${number}: an older pass cannot replace a newer result for this pull request on this head. Post with --pass ${newer} or higher.`,
@@ -320,14 +324,13 @@ export function post(
 	};
 }
 
-export function waive(number, { reason }, { api }) {
-	const description = `${prefix(number)}${WAIVER_PREFIX}${reason}`;
-	if (description.length > DESCRIPTION_LIMIT)
-		throw new Error(
-			`the reason is ${description.length - DESCRIPTION_LIMIT} characters too long: a status description holds ${DESCRIPTION_LIMIT} characters with "${prefix(number)}${WAIVER_PREFIX}". Put the detail in the pull request.`,
-		);
-	const { head } = api.pull(number);
-	if (!head) throw new Error(`the API gave no head for pull request ${number}`);
+export function waive(number, { reason }, { api, repository = process.cwd() }) {
+	const { head, base } = api.pull(number);
+	if (!head || !base) throw new Error("Missing PR head or base.");
+	ensureCommits(repository, [head, base], "origin");
+	const [fork, other] = mergeBases(repository, base, head);
+	if (!fork || other) throw new Error("Cannot establish a single merge base for waiver.");
+	const description = fits(`${prefix(number)}${WAIVER_PREFIX}fork ${fork}, ${reason}`);
 	const previous = ownStatus(api, head, number);
 	if (previous && previous.state !== "success")
 		throw new Error("A waiver cannot clear open blockers. Reconcile the counted pass first.");
@@ -413,7 +416,7 @@ export function run(argv, { api, repository = process.cwd() } = {}) {
 	if (command === "post")
 		return post(number, options, { api, repository, fetchFrom: options.fetchFrom });
 	if (command === "waive")
-		return waive(number, { reason: options.reason.trim() }, { api });
+		return waive(number, { reason: options.reason.trim() }, { api, repository });
 	return check(number, {
 		api,
 		repository,

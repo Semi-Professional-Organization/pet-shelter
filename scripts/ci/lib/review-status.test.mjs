@@ -107,7 +107,7 @@ test("same-head approval expires when the base rewinds", t => {
 	post(7, report, options);
 	assert.equal(check(7, options).exitCode, 0);
 	post(7, { ...report, open: 1 }, options);
-	assert.throws(() => waive(7, { reason: "offline" }, { api }), /blockers/);
+	assert.throws(() => waive(7, { reason: "offline" }, options), /blockers/);
 	post(7, report, options);
 	pull.base = initial;
 	assert.equal(check(7, options).exitCode, 1);
@@ -126,4 +126,24 @@ test("a long text replacement never reads the old gitlink as a blob", t => {
 	git("update-index", "--force-remove", "vendor");
 	const head = commit({ vendor: "a".repeat(1100) });
 	assert.ok(numstat(cwd, base, head).files[0].added > 1);
+});
+
+test("waivers expire with the merge base and cannot hide a higher pass", t => {
+	const { cwd, commit } = repository(t);
+	const initial = commit({ "README.md": "start" });
+	const fork = commit({ "policy.js": "1" });
+	const head = commit({ "check.js": "2" });
+	// Test double for GitHub commit statuses.
+	const pull = { head, base: fork };
+	const statuses = [];
+	const api = { pull: () => pull, statuses: () => statuses, post: (_, status) => statuses.unshift(status) };
+	const options = { repository: cwd, api };
+	waive(7, { reason: "offline" }, options);
+	assert.equal(check(7, options).exitCode, 0);
+	pull.base = initial;
+	assert.equal(check(7, options).exitCode, 1);
+	pull.base = fork;
+	post(7, { read: head, pass: 3, open: 0, fork }, options);
+	waive(7, { reason: "offline" }, options);
+	assert.throws(() => post(7, { read: head, pass: 2, open: 1, fork }, options), /older pass/);
 });
