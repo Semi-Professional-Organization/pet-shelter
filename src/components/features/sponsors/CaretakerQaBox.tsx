@@ -66,7 +66,7 @@ export function CaretakerQaBox() {
       ) : (
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="space-y-1.5">
-            <Label htmlFor="caretakerMessage" className="text-xs font-semibold">
+            <Label htmlFor="caretakerMessage">
               {isMs ? "Mesej anda" : "Your message"}
             </Label>
             <Textarea
@@ -92,7 +92,7 @@ export function CaretakerQaBox() {
             </p>
           ) : null}
 
-          <Button type="submit" disabled={isSubmitting} size="sm" className="gap-2 font-bold">
+          <Button type="submit" disabled={isSubmitting} size="sm" className="gap-2">
             {isSubmitting ? (
               <Loader2 className="size-4 animate-spin" aria-hidden />
             ) : (

@@ -141,7 +141,7 @@ export function AllocationSummary({
         >
           {impactStats.slice(0, 3).map((stat) => (
             <div key={stat.key} className="flex flex-col-reverse justify-end gap-1">
-              <dt className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <dt className="text-sm font-semibold text-muted-foreground">
                 {isMs && stat.labelMs ? stat.labelMs : stat.label}
               </dt>
               <dd className="m-0 font-heading text-3xl font-bold text-primary-ink sm:text-4xl">

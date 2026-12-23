@@ -169,6 +169,17 @@ export function wireTransaction<T extends { $transaction: ReturnType<typeof vi.f
   });
 }
 
+/**
+ * Applies `change` as the next transaction starts, after any read made outside it. It stands for
+ * another session's write, or a connection that came back, in that window.
+ */
+export function asTheNextTransactionStarts(double: PrismaDouble, change: () => void): void {
+  double.$transaction.mockImplementationOnce(async (run: (tx: PrismaDouble) => Promise<unknown>) => {
+    change();
+    return run(double);
+  });
+}
+
 let rowCounter = 0;
 
 /**
