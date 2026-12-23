@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
+import type { Prisma } from "@prisma/client";
 import { prisma, disconnectPrisma } from "@/lib/server/prisma";
 import { signInAs, TEST_ADMIN_ACTOR, type TestIdentity } from "../../setup/authSession";
 import { ROLES } from "@/lib/security/permissions";
@@ -83,6 +84,46 @@ function probeApplicationId(): string {
   trackedApplicationIds.add(id);
   return id;
 }
+
+/** Runs `whileHeld` while another session holds the rows `lock` touched, then lets that session commit. */
+async function whileAnotherSessionHolds(
+  lock: (tx: Prisma.TransactionClient) => Promise<unknown>,
+  whileHeld: () => Promise<void>
+): Promise<void> {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  let held = () => {};
+  const holding = new Promise<void>((resolve) => (held = resolve));
+  const holder = prisma.$transaction(
+    async (tx) => {
+      await lock(tx);
+      held();
+      await released;
+    },
+    { timeout: 20_000 }
+  );
+  try {
+    // A holder that failed to take its lock ends the test here, instead of never holding.
+    await Promise.race([holding, holder]);
+    await whileHeld();
+  } finally {
+    release();
+    await holder;
+  }
+}
+
+/** Statements in this database waiting for a row somebody else has locked. */
+async function countBlockedWrites(): Promise<number> {
+  const [{ blocked }] = await prisma.$queryRaw<[{ blocked: number }]>`
+    SELECT count(*)::int AS blocked FROM pg_stat_activity
+     WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+  return blocked;
+}
+
+const MOVED_MEANWHILE = {
+  success: false,
+  error: "Application was modified concurrently; reload and retry",
+};
 
 async function createProbePet(id: string): Promise<void> {
   await prisma.pet.create({
@@ -342,7 +383,7 @@ describe("an application from submission to approval, on Postgres", () => {
       phone: "012-3456789",
     });
     const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id);
-    expect.soft([...(approved.turnedDown ?? [])].sort(byId)).toEqual(
+    expect.soft([...((approved.success && approved.turnedDown) || [])].sort(byId)).toEqual(
       [told(sameAnimalWarm.id), told(sameAnimalCold)].sort(byId)
     );
 
@@ -443,6 +484,57 @@ describe("the notes of the applications an approval closes, on Postgres", () => 
     });
     expect(JSON.stringify(lookup)).not.toMatch(/Called twice|Automatically closed/);
   });
+});
+
+describe("two reviewers at once, on Postgres", () => {
+  it("lets one of two approvals for an animal through and refuses the other, without a deadlock", async () => {
+    const petId = `probe-2999-pet-${crypto.randomUUID()}`;
+    trackedPetIds.add(petId);
+    await createProbePet(petId);
+    const first = await createRowInPostgres({ petId, petName: TWIN, status: "UNDER_REVIEW" });
+    const second = await createRowInPostgres({ petId, petName: TWIN, status: "UNDER_REVIEW" });
+    let approvals: ReturnType<typeof atomicUpdateApplicationStatus>[] = [];
+
+    // Both approvals reach the animal while it is held, so neither can finish before the other starts.
+    await whileAnotherSessionHolds(
+      (tx) => tx.pet.update({ where: { id: petId }, data: { weight: "13kg" } }),
+      async () => {
+        approvals = [first, second].map((id) =>
+          atomicUpdateApplicationStatus(id, "APPROVED", undefined, TEST_ADMIN_ACTOR)
+        );
+        await expect.poll(countBlockedWrites, { timeout: 10_000 }).toBe(2);
+      }
+    );
+    const results = await Promise.all(approvals);
+
+    expect(results.filter((result) => result.success)).toHaveLength(1);
+    expect(results.filter((result) => !result.success)).toEqual([MOVED_MEANWHILE]);
+    expect(Object.values(await statusesInPostgres([first, second])).sort()).toEqual(["APPROVED", "REJECTED"]);
+    const pet = await prisma.pet.findUnique({ where: { id: petId }, select: { status: true } });
+    expect(pet?.status).toBe("Adopted");
+  }, 30_000);
+
+  it("refuses a meet and greet built from notes a colleague was changing, and keeps the colleague's", async () => {
+    const id = await createRowInPostgres({
+      petId: PET_B,
+      petName: TWIN,
+      status: "UNDER_REVIEW",
+      adminReviewNotes: "Reference call pending.",
+    });
+    let scheduling: ReturnType<typeof scheduleApplicationInterview> | undefined;
+
+    await whileAnotherSessionHolds(
+      (tx) => tx.adoptionApplication.update({ where: { id }, data: { adminReviewNotes: "Reference call done." } }),
+      async () => {
+        scheduling = scheduleApplicationInterview({ applicationId: id, ...MEETING });
+        await expect.poll(countBlockedWrites, { timeout: 10_000 }).toBe(1);
+      }
+    );
+
+    expect(await scheduling).toEqual(MOVED_MEANWHILE);
+    const row = await prisma.adoptionApplication.findUnique({ where: { id } });
+    expect(row).toMatchObject({ status: "UNDER_REVIEW", adminReviewNotes: "Reference call done.", interviewAt: null });
+  }, 30_000);
 });
 
 describe("approving a legacy application with no animal, on Postgres", () => {
