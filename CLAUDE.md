@@ -7,10 +7,7 @@ If something goes sideways, STOP and re-plan immediately - don't keep pushing
 Use plan mode for verification steps, not just building
 Write detailed specs upfront to reduce ambiguity
 2. Subagent Strategy
-Use subagents liberally to keep main context window clean
-Offload research, exploration, and parallel analysis to subagents
-For complex problems, throw more compute at it via subagents
-One tack per subagent for focused execution
+Follow AGENTS.md for authorization. Give each authorized specialist one bounded assignment.
 3. Self-Improvement Loop
 After ANY correction from the user: add a file to tasks/lessons/ with the pattern
 Write rules for yourself that prevent the same mistake
@@ -103,3 +100,7 @@ what each returned — announcing "done" without them is not a close.
 
 Steps 3–5 are not paperwork. Everything this session learned that is not in one of those three
 places is lost at the context boundary, and the cost lands on whoever picks the branch up.
+
+## Review coordination
+
+Report concrete defects with evidence and consequence. Use the Claude Midwife method for independent PR passes and the shared rules in `.github/the-code-review-pass.md`.
