@@ -121,6 +121,91 @@ review of the delete before it is relied on. Nothing merges until the owner says
 
 ---
 
+# Malay pet ages, and where the language choice lives: #49, #123 (2026-12-23)
+
+**Branch:** `fix/malay-pet-ages-49` · second of three pull requests for #187; the plan is in the
+stream "Language and site copy, #187".
+
+- [x] `petAgeLabel` beside `formatAgeString`; the card, quick view, pet page and donation picker use it.
+- [x] `tests/components/petAgeMalay.test.tsx`: eight Malay cases failed first, four English ones passed.
+- [x] #123 is settled by a decision entry, in the owner's words, with the cost of each option.
+
+**Changed from the plan: the match quiz is left out.** The plan listed it as a fifth surface. It never
+reads the language, so every word of it is English, and one Malay age there would read worse.
+Recorded in `tasks/open/the-match-quiz-is-in-english-on-the-malay-site.md`.
+
+**Not done:** admin tables and the CSV export keep English ages. The estimate flag is still not shown.
+No Malay speaker has read "tahun" and "bulan" in place; they are on the list in
+`tasks/open/malay-training-labels-are-unchecked.md`.
+
+# Language and site copy, #187: plan (2026-12-23)
+
+**Status: the owner approved the whole plan on 2026-12-23.** Three pull requests, in the order below.
+Line numbers are at `d4d42e6e`. On #123 the owner's words were "language choice should be in user
+settings": a reader's saved preference, not a separate address.
+
+## Verdicts
+
+- **#49 real, small.** Rendered in Malay, the pet card reads "2 years" and the quick view "Betina • 2
+  years". The entry's cost is out of date: `Pet.age` has not been a stored column since the
+  birth-date work. It is derived text, so no type change is needed. ROUTINE, T3.
+- **#125 code half real, small.** Typing `t` gives 19 errors in 7 files (38 in October), all dynamic
+  keys. Typing the three places those keys come from clears all 19 (checked in memory, not in the
+  tree). ROUTINE, T2. The Malay half waits on a speaker.
+- **#122 real, but its table is stale.** The five drifting navbar and footer links were nearly all
+  settled by #432 and #438. Still true: `HomeStandardsSection` repeats eight keys and six differ in
+  Malay; 95 of 370 keys have no literal reader, three of those are built by a template, so 92 are dead.
+  ROUTINE, T3.
+- **#123 real, narrower than written.** On the live site, eleven pages fetched with the Malay cookie
+  and `Accept-Language: ms` all came back in English with `lang="en"`. That label is true of the
+  served text. The gap is that no Malay page exists for a reader without JavaScript. Owner decision.
+- **#124 real, and live.** All eight animals in the live pet data have a price (RM 80 to RM 180), the
+  seed prices from before `6564c9ea` (2026-08-15) made adoption free. The application form shows
+  them. Shelter decision.
+- **#245 waits on a speaker.** The four labels are unchanged.
+
+## Measured for #123
+
+`npm run build` today: 13 static routes and 10 prerendered pet pages. With `cookies()` read in the root
+layout (throwaway edit, reverted): 36 dynamic routes, none static. A crawler sends no cookie, so that
+option costs all caching and still serves it English.
+
+## Pull requests, in order
+
+1. **Type `t` (#125, code half).** Built on `fix/language-family-187`. `LanguageProvider.tsx`, `petStatusPresentation.ts`, `petLabels.ts`,
+   `applications/track/page.tsx`. Fails first: a type-level test that an unknown key is an error.
+   Deletes `translationKeysExist.test.ts`, which the type replaces. Ceiling: no call site and no copy
+   changes. `useTypedTranslation` stays until #354 merges, because removing it edits that PR's files.
+2. **Malay ages (#49).** A label function beside `formatAgeString`, used by `PetCard`,
+   `PetDetailDialog`, `PetDetailView`, `PetChooserCarousel` and `PetMatchQuiz`. English keeps
+   `pet.age`, so server and browser markup still agree. Fails first: a Malay render of each asserts
+   the English age is absent. Ceiling: public age text only; admin and CSV stay English. Carries the
+   #123 decision entry if the owner accepts the trade.
+3. **One copy of the home standards, and a reader guard (#122).** `HomeSections.tsx` lines 383-411 read
+   the eight keys, whose Malay becomes the text on screen today, so nothing visible changes. The 92
+   dead keys go. Fails first: a test that every key has a reader, with the three template-built
+   training keys allowed by name. Ceiling: no other inline copy moves (415 language ternaries in 46
+   files).
+
+## Neighbours
+
+- #354 does not touch the age lines, the standards section or the lines PR 1 changes. It adds keys to
+  `translations.ts` two lines from one that PR 3 deletes. Check each branch with `git merge-tree`.
+- #463 merged during planning; it edits `applications/track/page.tsx`, where PR 1 changes two type
+  names and an import.
+- `fix/pet-date-faults` works on `approximateBirthDate` in `petAge.ts`; PR 2 adds a function further up.
+
+## Outside these issues, to record in `tasks/open/` in phase 2
+
+- **The live pet page and match quiz show the bundled sample animals, not the database.** The profile
+  uses the browser store's copy when the id matches (`usePetDetailViewController.ts` line 22). Seen
+  live: Bella's record says RM 150 and her page says "Free (RM 0)". A staff edit to one of those eight
+  animals does not reach their page. `the-browser-pet-store-skips-a-database-only-pet.md` names only
+  the gallery and QR.
+- The match quiz prints sex, size and energy in English on the Malay site.
+- "Meet Our Animals" has three Malay wordings across the hero, navbar, gallery and transparency page.
+
+
 # The raw-session guard reads JavaScript files again (2026-12-23)
 
 **Branch:** `test/raw-session-guard-lists-js` · no issue; follows the review of the pull request for #147 and #154, part of #192
