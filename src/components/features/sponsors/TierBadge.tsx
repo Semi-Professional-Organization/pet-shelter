@@ -35,7 +35,7 @@ export function TierBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wide",
+        "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-semibold",
         tier ? TIER_STYLES[tier] : NO_TIER_STYLE,
         className
       )}

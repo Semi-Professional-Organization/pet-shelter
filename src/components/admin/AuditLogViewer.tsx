@@ -73,7 +73,7 @@ export function AuditLogViewer() {
             // clears the notice the first one set -- including the truncation
             // warning that deliberately does not auto-dismiss.
             disabled={isLoading || isExporting}
-            className="text-xs gap-1.5 font-semibold tone-soft tone-success hover:bg-success-surface"
+            className="gap-1.5 tone-soft tone-success hover:bg-success-surface"
             title="Export reconciled donations from the donation ledger"
           >
             <Receipt className="size-3.5" />
@@ -91,7 +91,7 @@ export function AuditLogViewer() {
             size="xs"
             onClick={handleExportAuditTrailCsv}
             disabled={isLoading}
-            className="text-xs gap-1.5 font-semibold"
+            className="gap-1.5"
             title="Export the immutable audit trail"
           >
             <Download className="size-3.5" />
@@ -104,7 +104,7 @@ export function AuditLogViewer() {
             size="xs"
             onClick={loadLogs}
             disabled={isLoading}
-            className="text-xs gap-1.5"
+            className="gap-1.5"
           >
             <RotateCw className={`size-3.5 ${isLoading ? "animate-spin" : ""}`} />
             Refresh
@@ -169,7 +169,7 @@ export function AuditLogViewer() {
             placeholder="Filter by action, staff email, entity ID, donation record number, donor name..."
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            className="pl-9 text-xs sm:text-sm"
+            className="pl-9"
           />
         </div>
       </div>
@@ -196,7 +196,7 @@ export function AuditLogViewer() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-border bg-muted/40 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <tr className="border-b border-border bg-muted/40 text-sm font-semibold text-muted-foreground">
                   <th className="p-3.5 sm:p-4">Timestamp</th>
                   <th className="p-3.5 sm:p-4">Actor & Role</th>
                   <th className="p-3.5 sm:p-4">Action Event</th>
@@ -226,7 +226,7 @@ export function AuditLogViewer() {
                           <User className="size-3 text-muted-foreground" />
                           {log.actorEmail}
                         </div>
-                        <span className={`mt-0.5 inline-block rounded-sm border px-1.5 py-0.5 text-2xs font-bold uppercase tracking-wider ${
+                        <span className={`mt-0.5 inline-block rounded-sm border px-1.5 py-0.5 text-xs font-semibold ${
                           isDonation
                             ? "tone-soft tone-panel-strong tone-success"
                             : "bg-muted border-border"

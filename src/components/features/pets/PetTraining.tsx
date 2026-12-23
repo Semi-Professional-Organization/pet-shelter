@@ -10,7 +10,7 @@ const STYLES = {
   page: {
     headingTag: "h2",
     wrapper: "space-y-3 pt-2",
-    heading: "text-xs font-bold uppercase tracking-wider text-foreground",
+    heading: "text-sm font-semibold text-foreground",
     list: "grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center",
     item: "border border-border bg-background p-3 rounded-xl",
     icon: "size-4 mx-auto mb-1 text-muted-foreground",
@@ -19,7 +19,7 @@ const STYLES = {
   dialog: {
     headingTag: "h3",
     wrapper: "space-y-3 border-t border-border pt-5",
-    heading: "text-sm font-bold uppercase tracking-wider text-foreground",
+    heading: "text-sm font-semibold text-foreground",
     list: "grid grid-cols-2 sm:grid-cols-4 gap-3 text-center",
     item: "border border-border bg-background p-3.5 rounded-xl",
     icon: "size-4.5 mx-auto mb-1.5 text-muted-foreground",
