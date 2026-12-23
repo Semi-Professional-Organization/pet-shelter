@@ -23,6 +23,152 @@ comment about Node in `ci.yml` is out of date too, and changes with #156.
 
 ---
 
+# Test suite family, #192: plan for #344, #145, #148, #152 and #142 (2026-12-23)
+
+**Status: the owner approved every recommendation below on 2026-12-23.** Branch
+`test/test-suite-family-192` carries the first pull request. Line numbers at `a8cd1deb`.
+
+- [x] PR 1: #344, #460 and #453, each new test seen failing against its fault
+- [ ] PR 2: #142 and #462
+- [ ] PR 3: #148 and #152
+- [ ] #247: prove the setting, correct the title, start new runs (#145)
+
+## Verdicts, checked against `a8cd1deb`
+
+- **#344 real.** FAST, T2. `tests/components/useAdminAuth.test.tsx:106` is the only storage spy in
+  `tests/` that is not placed on the owner of the method. The product code is right:
+  `forgetCachedUser` (`src/lib/client/adminAuth.ts:36`) catches the throw. Measured on
+  jsdom's storage: `removeItem` replaced on the object stores an item of that name and does not
+  throw; replaced on the prototype it throws. The test passes in both storage modes (7 of 7).
+- **#145 real, and #247 is the right two lines.** It has not merged because its checks never ran.
+  It comes from a first-time contributor's fork. Both runs hold zero jobs and were closed as
+  failures 30 days to the minute after they were created, which fits runs that waited for a
+  maintainer's approval and expired. It would also fail the commit-message check today: the title
+  needs a capital after the prefix, and is 69 characters. The red Vercel status is not a required
+  check. No comment or review asks for anything. The last 8 runs on main had no flaky test (38 or 39
+  passed, 0 flaky), so turning it on should not block anyone at once.
+- **#148 real, all four calls still there.** ROUTINE, T2. `RehabNeedsSection.tsx:236`,
+  `AuditLogViewer.tsx:219` and `:221`, `src/lib/validations/bulletin.ts:43`. None has been given a
+  locale. The other display calls in `src/` already name one, mostly `en-MY`, with `ms-MY` for
+  Malay. Measured: a browser set to German shows the public wishlist price RM 2,400 as `RM 2.400`.
+  A US browser shows audit dates as `12/23/2026`, where a Malaysian one shows `23/12/2026`.
+- **#152 can be settled as written; the brief doubted it.** Its condition has a second arm: five more
+  `npm test` runs beside `npm run build` that pass. Two things have changed since: the build skips
+  `prisma generate` when the client is current, and Vitest went from 4 to 5 (`26f2ecda`).
+- **#142 real, and its blocker is half gone.** GRAVE by the triage rule, because it runs `db push`,
+  though only against a container it creates. T3. Docker is running now (engine 29.8.1, four
+  containers up). Port 5432 is `m2s-postgres`, another project's Postgres 14, so today's
+  `npm run test:db` and `db:push:local` both point at it. The environment scrub the issue asks for is
+  done: #327 did it and deleted the entry the issue names. `Bash(npx prisma db push*)` is still
+  denied to agents in `.claude/settings.json`.
+- **Loose ends from #455:** one entry holding five items (#460), not five entries. Beside it are
+  #459, #461 and #462, and two older test entries, #453 and #446. #446 is grouped under the
+  notification emails; the other five are in no group (the plan first said six). #467 has merged, so its entry may be edited again.
+
+## Pull requests, in order
+
+1. **Tests that could not fail (#344, with #460 and #453 if the owner agrees).** `tests/` only.
+   - #344: spy on whichever object owns `removeItem`, and assert that the spy was called, so a spy
+     that never installed fails the test.
+   - #460: the five items as listed in the entry. #453: render the logged calls with `inspect`.
+   - Proof: with the `try/catch` in `forgetCachedUser` removed, the old #344 test passes on jsdom's
+     storage and the new one fails, in both storage modes; restored, it passes in both. Each other
+     test is seen failing against the defect its entry names, then passing.
+   - Ceiling: no change under `src/`, no new helper unless a third test needs the spy.
+2. **One command for the database tier (#142, #462).**
+   - `docker-compose.test.yml`: `postgres:17`, data in `tmpfs` (the image otherwise makes a volume),
+     published on `127.0.0.1` at a free port that Docker picks, so two worktrees can run at once.
+   - `npm run test:db:docker` runs `scripts/test-db-docker.mjs`: start and wait, `prisma db push`,
+     seed, the `integration-db` project, remove. It builds `DATABASE_URL` itself from the published
+     port, passes it to each step, reads no dotenv file, blanks the `ALLOW_REMOTE_*` switches, removes
+     the container on failure and on Ctrl+C, and exits with the tests' code.
+   - Text made false by it: the runbook, the error text in `tests/integration/db/support/database.ts`,
+     the test-harness skill and its mirror, and "Docker cannot start" in the two agent files of each
+     runtime and `triage-rules.md`.
+   - Proof: a unit test of the URL and of the clean-up when a step fails, with the commands faked; the
+     container started, reached and removed for real; then one full run (question 4).
+   - Ceiling: no CI change, no change to the development database, no Playwright database.
+3. **Locale and the sponsor file (#148, #152), as the answers allow.**
+   - #148: `"en-MY"` at the four calls, and a guard test that refuses a `toLocale*String()` with no
+     locale under `src/`. The guard is what proves it: here and on CI the two number calls render the
+     same with or without the locale, so an output test alone could not fail.
+   - #152: five `npm test` runs, one after another, each beside a build, output kept whole. All five
+     pass: delete the entry and write a decision. Any failure: the error goes in the entry, which
+     stays open.
+   - Ceiling: four calls and one guard. No time zone change, and no shared formatter.
+
+#145 needs no pull request of ours. `.github/issue-groups.json` gains the five entries in the first
+pull request if the owner agrees; `--apply` is run after the merge.
+
+**Review ceiling, each pull request:** one pass in a fresh context, `medium` only at 3 or fewer code
+files and 100 or fewer lines, otherwise `high`. In-scope Critical, High and Medium are fixed; the
+rest goes to `tasks/open/`. If in-scope findings are not falling after two rounds, stop and ask.
+
+## Questions for the owner
+
+1. **#148: which path?** Recommended: name `en-MY` at the four calls. What people see: nothing changes
+   for a browser set to Malaysian English. Any other browser gets `RM 2,400`, `23/12/2026` and
+   `9:05:09 am`. The Malay site needs no `ms-MY` here: the public one is a number, and both write it
+   the same way. The alternatives: pin the harness, which leaves the price fault, or accept and record.
+2. **#145: finish #247 as it stands?** Recommended. I would correct the title and close and reopen
+   the pull request, which starts new runs; you then press "Approve and run" on GitHub. The author
+   keeps the credit. I would first prove the setting with a throwaway spec that passes only on
+   retry. The alternative is a copy of our own.
+3. **#152: run the five loaded runs and close it if they pass?** Recommended. It loads this
+   machine for a while, and other sessions are using it.
+4. **#142: may I run `npm run test:db:docker` here once built?** Recommended. It runs `prisma db push`
+   inside a script, which the deny rule would not catch, so I will not do it without your yes. It
+   can reach only the container it has just started. The alternative: you run that one command and
+   paste the result. I also propose that the development database's own move to Postgres 17 stays
+   out of scope, as the issue says.
+5. **The split:** three pull requests as above, with #460 and #453 joined to #344 so one review
+   covers all the small test fixes? Or #344 alone first? And may I group the ungrouped entries under #192?
+
+## Not taken, on purpose
+
+- **#459** (hook timeouts under load): the loaded runs for #152 may catch it with its error; if so
+  the text goes in that entry.
+- **#461** (the guards' own parsers): a refactor, and no guard is wrong today.
+- **#446** (unconfirmed save): one of its three items is product code, and #474 is editing one of
+  its test files.
+
+## Neighbours
+
+#469 and #471 edit none of these files. #474 edits `applications.postgres.test.ts` and #473 the
+volunteer database test, neither of which PR 2 needs to change. `feat/better-auth-sign-in` edits
+`verifiedSessionOnly.test.ts`, which #460's fifth item also changes. The language thread's three
+planned pull requests do not touch the four locale calls.
+
+## Review: PR 1
+
+- **#344 was worse than recorded.** The entry said the test works on a developer machine. It does not
+  now: component tests get jsdom's own `Storage` here too, so the shim that made it work is never
+  installed. With the `try/catch` in `forgetCachedUser` removed, the old test passed 7 of 7 here and
+  under CI's storage option. The new one fails in both, and with the shim forced on.
+  The stale shim is in `tasks/open/the-component-tests-storage-shim-no-longer-installs.md`.
+- **Proof.** Faults planted together, the old and new version of each file run side by side, every
+  file restored. The old tests passed the raw error logged by `auth.ts` and `error.tsx`, a secret quoted
+  in its own error, a volunteer's deletion refused with the wrong code, an empty file accepted, and a
+  file read twice. The new ones fail each. The guard's fixture case fails when a kind is dropped from
+  the list and when one is added with no file.
+- **`sourceTree.test.ts`** now proves the `node_modules` rule on a committed fixture that has one of its
+  own, added past `.gitignore` on purpose. One case still lists the whole repository, to keep the
+  `"."` root covered, and can fail when a build removes a folder during the walk:
+  `tasks/open/the-source-listing-test-walks-the-whole-repository.md`.
+- **No product code changed.**
+- **Verified:** typecheck, lint, docs and arch checks; the unit, integration and component tiers in one
+  run at 100% CPU, 4,060 passed, 4 failed, all timeouts in files this branch does not touch. One passed when
+  run again. The other three failed again and pass with a longer hook limit, so the cause was looked for: the
+  first sign-in of a file loads `better-auth` inside a ten-second hook. It is written into the entry of
+  #459 with a one-line fix that was tried and taken back, because #459 is not in this batch.
+- **Not verified:** the Postgres tier, which this does not touch. No `next build`: nothing it reads changed.
+- **Review, pass 1** (a fresh general-purpose agent, the code-review skill at high, read `04669dc7`): two
+  Low, nothing higher, so the review stopped. This stream said that listing the root costs time and not
+  correctness, which is wrong while a build runs; corrected, and recorded. The newly grouped issues have no
+  row in `.github/issue-fields.json`; that file counts as code, so it goes in PR 2 with the listing.
+
+---
+
 # Fields look like fields, and labels are readable (2026-12-23)
 
 **Branch:** `feat/readable-fields-and-labels` · part of #419, from the UI overhaul (#422)
