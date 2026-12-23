@@ -1526,3 +1526,33 @@ Reply directly to this email to answer the sponsor.
     entity: "Sponsor",
   });
 }
+
+/**
+ * Tells the staff inbox that a volunteer application is waiting (#263).
+ *
+ * Carries nothing the applicant typed. An application is deleted from the site after a month, and a
+ * copy in an inbox would outlive it. The page it links to and the public form ship together (#264), so
+ * no email goes out before that page exists.
+ */
+export async function sendVolunteerApplicationAlertEmail(applicationId: string): Promise<EmailResult> {
+  const listUrl = `${APP_BASE_URL}/admin/volunteers`;
+  const waiting = "Someone has applied to volunteer.";
+  const nextStep =
+    "Sign in and open the volunteer list to read the application and contact them. It is deleted about a month after it arrived.";
+
+  return sendRawEmail({
+    to: SHELTER_EMAIL,
+    subject: `[New Volunteer] Application ${applicationId}`,
+    text: [waiting, nextStep, "", listUrl].join("\n"),
+    html: wrapEmailHtml(`
+    <p><strong>${waiting}</strong></p>
+    <p>${nextStep}</p>
+    <p style="text-align: center;">
+      <a href="${escapeHtml(listUrl)}" class="btn-track">Open the volunteer list</a>
+    </p>
+  `),
+    template: "VOLUNTEER_APPLICATION_ALERT",
+    entity: "VolunteerApplication",
+    entityId: applicationId,
+  });
+}
