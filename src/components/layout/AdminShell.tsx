@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { AdminSection, AdminSectionHref } from "@/lib/security/adminSections";
+import { ROLE_LABELS, type CanonicalRole } from "@/lib/security/permissions";
 import { isUsableFormUrl } from "@/lib/volunteerFormUrl";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -103,7 +104,7 @@ function AdminShellFrame({
               <span className="truncate font-heading text-base font-bold leading-tight tracking-tight text-sidebar-foreground">
                 Hope for Strays
               </span>
-              <span className="text-3xs font-bold uppercase tracking-wider text-muted-foreground">
+              <span className="text-xs font-semibold text-muted-foreground">
                 Staff Portal
               </span>
             </div>
@@ -151,8 +152,8 @@ function AdminShellFrame({
                 {userName}
               </p>
               {userRole ? (
-                <p className="truncate text-2xs uppercase tracking-wider text-muted-foreground">
-                  {userRole}
+                <p className="truncate text-xs text-muted-foreground">
+                  {ROLE_LABELS[userRole as CanonicalRole] ?? userRole}
                 </p>
               ) : null}
             </div>
