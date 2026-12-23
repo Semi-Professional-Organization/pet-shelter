@@ -18,9 +18,27 @@ Before the change:
 - [x] Model, validator, repository, action, email
 - [x] `migration.sql`, `rollback.sql` and a rehearsal; both also run on a real PostgreSQL 17
 - [x] Decision, two open entries, the layer guide
-- [ ] Gates
-- [ ] Independent review
-- [ ] Owner: apply the migration, then merge
+- [x] Gates, on the tree merged with main at `aecf0293`
+- [x] Independent review: five reviewers and a check of each finding
+- [ ] The pull request and its numbered code-review pass
+- [ ] Owner: apply `migration.sql` to production, then merge
+
+## Review
+
+- **Verified** on the merged tree: typecheck, lint (0 errors, the 11 warnings main has), docs, api, arch
+  and skill checks; unit 3107, integration 275, components 527; `next build` with throwaway secrets.
+- **On PostgreSQL 17.12, local and throwaway:** the 100 database tests; `db:check-drift` reports none
+  after the migration; the migration runs twice, runs for two people at once, and gives up after 5 s
+  behind a held lock; the rollback refuses while a row exists and drops an empty table.
+- **Mutations:** 24 changes to the code, each caught by the suite.
+- **Review found** no fault in what the code does. It found one false comment (one address can spend the
+  mail provider's daily limit, not only many together) and five gaps in the tests. All fixed. The one
+  that mattered: the "database is down" tests also passed against a fallback to memory.
+- **Not done, on purpose:** a daily budget per address, because the adoption form allows as much on the
+  same mail account; a retry for a failed email; a check for repeats; the form and the coordinator's
+  list (#264); any table of shifts, because no source says what the shifts are.
+- **Not verified:** anything on Vercel, Preview or production; a real email; whether production sets
+  `SHELTER_NOTIFICATION_EMAIL` and can send to it. Playwright was not run: no page calls the action.
 
 # Missing translation keys and the age filter (2026-12-23)
 
