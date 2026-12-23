@@ -24,22 +24,22 @@ describe("Bilingual i18n Translation Dictionary", () => {
   });
 
   it("should retrieve English translations accurately via getTranslation", () => {
-    const navAdopt = getTranslation("en", "nav.adopt");
-    expect(navAdopt).toBe("Adopt");
+    const navDonate = getTranslation("en", "nav.donate");
+    expect(navDonate).toBe("Donate & Sponsor");
 
-    const heroTitle = getTranslation("en", "hero.title");
-    expect(heroTitle).toContain("Adopt a dog or cat");
+    const protocolTitle = getTranslation("en", "home.protocol2Title");
+    expect(protocolTitle).toBe("100% Free Adoption Policy");
 
     const available = getTranslation("en", "common.available");
     expect(available).toBe("Available");
   });
 
   it("should retrieve Bahasa Malaysia translations accurately via getTranslation", () => {
-    const navAdopt = getTranslation("ms", "nav.adopt");
-    expect(navAdopt).toBe("Adopsi");
+    const navDonate = getTranslation("ms", "nav.donate");
+    expect(navDonate).toBe("Derma & Penajaan");
 
-    const heroTitle = getTranslation("ms", "hero.title");
-    expect(heroTitle).toContain("anjing atau kucing");
+    const protocolTitle = getTranslation("ms", "home.protocol2Title");
+    expect(protocolTitle).toBe("Polisi Adopsi Percuma 100%");
 
     const available = getTranslation("ms", "common.available");
     expect(available).toBe("Tersedia");
