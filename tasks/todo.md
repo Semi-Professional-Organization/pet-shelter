@@ -23,6 +23,9 @@ no email and the reviewer was told to save again.
   read, so a corrected address in the database was ignored. Fixed, with a test where the two
   disagree. Four Low: two became true with the fix, and two are recorded in
   `tasks/open/a-status-save-reads-this-instances-copy-for-its-audit-entry.md`.
+- **Review, pass 2:** the fix holds on every path; nothing Medium or above. Three Low, recorded in
+  the same entry or corrected in the PR description. The gates were run again on the fixed tree:
+  integration is 246, the rest unchanged.
 
 # Email sends: a time limit and a plain-text letter (2026-12-23)
 

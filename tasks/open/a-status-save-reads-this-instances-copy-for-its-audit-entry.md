@@ -15,7 +15,15 @@ the name and the key differ only after a change made outside the app.
 PR #441 took the decision email's recipient from the transaction's row; these other readers were
 older and left alone.
 
-Two smaller points from the same review:
+Smaller points from the same review:
+
+- No server-side test saves with `emailOwed` set any more. PR #441 removed the two that did, with
+  the warning they tested. Deleting the clause from `updateApplicationStatus` leaves every
+  integration test passing, and an applicant an approval closed without emailing would then never
+  be told.
+- The recipient is taken through `mapDbApplicationToRecord`, which also converts the row's dates
+  and would throw on an invalid one, after the save has committed. Real rows cannot have one.
+  `toClosedApplication` picks the same five fields without the dates.
 
 - `application` is optional in what the save returns, and the action sends nothing, silently, if a
   successful save ever came back without it. The one success path always sets it.
