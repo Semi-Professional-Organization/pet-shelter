@@ -47,9 +47,9 @@ import {
 } from "@/lib/domain/applicationWorkflow";
 import {
   PetStoreUnavailableError,
-  findPetForWriteAsync,
   findServerPetById,
 } from "@/lib/server/petRepository";
+import { findVisiblePetById } from "@/lib/server/visiblePet";
 import { getPetStatusPresentation, getPlacementOptions } from "@/lib/presentation/petStatusPresentation";
 import {
   sendApplicationConfirmationEmail,
@@ -192,51 +192,34 @@ export async function submitApplication(
 
     // 2. The target animal: it must exist, not be archived, and be adoptable.
     //
-    // The first two lines are the same checks as `getPetById`'s guard in `src/actions/pets.ts`,
-    // whose comment explains them, but over a different reader: that page uses the display reader,
-    // which may answer from the mirror during an outage, and this uses `findPetForWriteAsync`,
-    // which may not. Sponsorship checkout is the third site carrying the exact-id and archive checks
-    // (not the status check: whether an adopted animal may still be sponsored is the status-guards
-    // work's call), so the extraction into the repository is now due —
-    // `tasks/open/three-copies-of-the-pet-visibility-guard.md`.
+    // The first two are `findVisiblePetById`, which the profile page and sponsorship checkout share.
+    // The third is this form's own.
     //
     // Placed after the rate limits on purpose. This is a database query on an unauthenticated
     // POST; the mirror read it replaces was free, so leaving it above the budgets would hand
     // an anonymous caller one `findUnique` per request with nothing bounding it.
     //
-    // Read with `findPetForWriteAsync`, not the display reader: when the database is configured
-    // and cannot answer, it throws rather than handing back the `src/data/pets.json` mirror, so an
-    // outage refuses the application instead of accepting one against a demo animal
+    // `forWrite`: when the database is configured and cannot answer, this throws rather than handing
+    // back the `src/data/pets.json` mirror, so an outage refuses the application instead of accepting
+    // one against a demo animal
     // (`tasks/decisions/2026-10-27-fixture-animals-are-display-only-during-an-outage.md`).
-    //
-    // The exact-id comparison is **not** redundant. Where the database answers, a case-variant is
-    // simply not found. With no database configured the mirror is the store, and its lookup
-    // lowercases while Postgres does not, so `PET-001` resolves to fixture `pet-001`. That is the
-    // one route left to this comparison, and `tests/integration/adoptionSubmissionGuards.test.ts`
-    // covers it there for exactly that reason.
-    const requestedPetId = validated.petId.trim();
-    let pet;
+    let target;
     try {
-      pet = await findPetForWriteAsync(requestedPetId);
+      target = await findVisiblePetById(validated.petId, { forWrite: true });
     } catch (err) {
       if (!(err instanceof PetStoreUnavailableError)) throw err;
       return { success: false, error: APPLICATION_STORE_UNAVAILABLE_MESSAGE };
     }
-    if (!pet || pet.id !== requestedPetId) {
-      // The comment above the old check said "verify target pet exists"; the code read
-      // `pet && pet.isArchived`, which skipped the check entirely when nothing matched, so any
-      // id the mirror did not hold — including one that exists nowhere — was accepted.
+    if (!target.pet) {
       return {
         success: false,
-        error: "We could not find that animal. Please choose one from the adoption gallery and try again.",
+        error:
+          target.hidden === "archived"
+            ? "This animal is currently archived and is no longer accepting new adoption applications."
+            : "We could not find that animal. Please choose one from the adoption gallery and try again.",
       };
     }
-    if (pet.isArchived) {
-      return {
-        success: false,
-        error: "This animal is currently archived and is no longer accepting new adoption applications.",
-      };
-    }
+    const { pet } = target;
     const placement = getPlacementOptions(pet);
     if (placement.foster) {
       // Its own words: the status label below would read "Available" (#425).
