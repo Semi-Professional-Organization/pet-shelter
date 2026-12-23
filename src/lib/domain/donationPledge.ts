@@ -31,20 +31,23 @@ export const DONATION_PLEDGE_STATUSES: readonly DonationPledgeStatus[] = [
 export const DONATION_DEDICATION_MAX_LENGTH = 100;
 
 /**
- * A dedication as one line: format characters (zero-width, bidi overrides) are removed,
- * every run of whitespace or control characters becomes a single space, then it is
- * trimmed and capped. A newline would otherwise start a line of its own in the
- * plain-text emails, where it can pose as a field of the mail, and a right-to-left
- * override would reorder what staff read. The cap never leaves half of a surrogate pair.
+ * Text as one line: format characters (zero-width, bidi overrides) are removed, every run
+ * of whitespace or control characters becomes a single space, then it is trimmed. A newline
+ * would otherwise start a line of its own in the plain-text emails, where it can pose as a
+ * field of the mail, and a right-to-left override would reorder what staff read.
  * ceiling: removing `\p{Cf}` also removes the zero-width joiner, so a joined emoji
- * sequence is stored as its separate emoji.
+ * sequence becomes its separate emoji.
  */
-export function normaliseDedication(value: string): string {
-  let text = value
+export function toSingleLine(value: string): string {
+  return value
     .replace(/\p{Cf}/gu, "")
     .replace(/[\s\p{Cc}]+/gu, " ")
-    .trim()
-    .slice(0, DONATION_DEDICATION_MAX_LENGTH);
+    .trim();
+}
+
+/** A dedication as one line, capped. The cap never leaves half of a surrogate pair. */
+export function normaliseDedication(value: string): string {
+  let text = toSingleLine(value).slice(0, DONATION_DEDICATION_MAX_LENGTH);
   if (/[\uD800-\uDBFF]$/.test(text)) text = text.slice(0, -1);
   return text.trimEnd();
 }

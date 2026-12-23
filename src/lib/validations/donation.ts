@@ -26,7 +26,8 @@ export const donationPledgeSchema = z.object({
     .optional()
     .or(z.literal("")),
   tierId: donationTierEnum.default("vaccine"),
-  tierName: z.string().optional(),
+  // No tier name: the server takes it from the catalogue by `tierId`, because staff read it as
+  // the shelter's own allocation. Zod strips the name `DonationWidget` still sends.
   amountMYR: z.coerce
     .number({ message: "Donation amount must be a number" })
     .min(5, "Minimum donation amount is RM 5.00")
