@@ -23,12 +23,22 @@ import {
  * bad address — so a fan-out that ignores the limit manufactures its own
  * failures.
  *
- * The fan-out has a deadline: `after()` work runs inside the route's
- * `maxDuration`, which `src/app/admin/pets/page.tsx` raises for this reason. A
- * full list at this concurrency is ~50 sequential provider round-trips. Beyond
+ * A full list at this concurrency is ~50 sequential provider round-trips. Beyond
  * that scale this belongs in a real queue.
  */
 const EMAIL_DISPATCH_CONCURRENCY = 5;
+
+/**
+ * How long a dispatch goes on starting sends. `after()` work ends with the
+ * route's `maxDuration`, which is 60 seconds in `src/app/admin/pets/page.tsx`,
+ * and a dispatch cut off there writes no closing entry. What is left over lets
+ * the last sends reach their own time limit and that entry be written.
+ *
+ * ceiling: counted from the start of the dispatch, so a save that took more than
+ * a few seconds eats into the time left over. Pass in the request's start if
+ * saves get slow.
+ */
+export const PHOTO_UPDATE_SEND_WINDOW_MS = 45_000;
 
 /**
  * Identifies gallery images that are genuinely new.
@@ -97,6 +107,7 @@ function emptyResult(reason: string): PhotoUpdateDispatchResult {
     skippedIneligible: 0,
     skippedUnresolved: 0,
     failed: 0,
+    notAttempted: 0,
     truncated: false,
     skippedReason: reason,
     recipients: [],
@@ -174,6 +185,7 @@ async function runDispatch(
   newImages: string[],
   fingerprint: string
 ): Promise<PhotoUpdateDispatchResult> {
+  const stopSendingAt = Date.now() + PHOTO_UPDATE_SEND_WINDOW_MS;
   warnIfAppUrlUnconfigured("sponsor photo update links");
 
   // Resolve the images before deciding to send. `absolutizeAssetUrl` drops any
@@ -252,8 +264,9 @@ async function runDispatch(
   const outcomes = await settleWithConcurrency(
     audience,
     EMAIL_DISPATCH_CONCURRENCY,
-    (sponsor) =>
-      sendPetPhotoUpdateEmail({
+    async (sponsor) => {
+      if (Date.now() >= stopSendingAt) return null;
+      return sendPetPhotoUpdateEmail({
         petId: input.petId,
         petName: input.petName,
         sponsorName: sponsor.sponsorName,
@@ -262,22 +275,26 @@ async function runDispatch(
         caption: input.caption,
         preferencesUrl: preferencesUrl(sponsor.sponsorEmail),
         oneClickUnsubscribeUrl: oneClickUnsubscribeUrl(sponsor.sponsorEmail),
-      })
+      });
+    }
   );
 
   let dispatched = 0;
   let failed = 0;
+  let notAttempted = 0;
   const recipients: string[] = [];
 
   outcomes.forEach((outcome, index) => {
     const email = audience[index].sponsorEmail;
-    if (outcome.status === "fulfilled" && outcome.value.success) {
+    if (outcome.status === "fulfilled" && outcome.value === null) {
+      notAttempted += 1;
+    } else if (outcome.status === "fulfilled" && outcome.value?.success) {
       dispatched += 1;
       recipients.push(email);
     } else {
       failed += 1;
       const reason =
-        outcome.status === "rejected" ? outcome.reason : outcome.value.error || "unknown";
+        outcome.status === "rejected" ? outcome.reason : outcome.value?.error || "unknown";
       console.error(`[Photo Update] Delivery failed for ${email}:`, reason);
     }
   });
@@ -288,6 +305,7 @@ async function runDispatch(
     skippedIneligible: ineligibleCount,
     skippedUnresolved: unresolved.length,
     failed,
+    notAttempted,
     truncated,
     recipients,
   };
@@ -321,6 +339,7 @@ async function auditDispatch(
       skippedIneligible: result.skippedIneligible,
       skippedUnresolved: result.skippedUnresolved,
       failed: result.failed,
+      notAttempted: result.notAttempted,
       truncated: result.truncated,
       skippedReason: result.skippedReason,
     },
