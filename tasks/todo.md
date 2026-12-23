@@ -1,3 +1,40 @@
+# Pet tags and the match quiz, #243 and #246 (2026-12-23)
+
+**Branch:** `fix/pet-tags-and-match-quiz` · part of #186
+
+Problem: tags that carry meaning were folded differently by each reader, and the quiz called every
+animal with a medical note special needs.
+Claim: one key recognises a tag everywhere outside the gallery card, and only Tuah and Comel of the
+seed pets keep the special-needs caution.
+
+- [x] Tests first, red: foster spellings, search, NULL tags, combined tags, quiz scores
+- [x] `src/lib/domain/petTags.ts`, used by training, foster routing, both searches and the quiz
+- [x] The read mapper drops NULL and non-string tags
+- [x] Combined tags give each training they name, and no second chip
+- [x] The quiz reads the status and "Under Veterinary Care", and whole temperament tags
+- [x] A dash in a stored status reads as a space does
+- [x] Two decisions, two open entries deleted, one added
+- [x] Gates
+- [ ] `/code-review`, then the pull request (`Closes #243`, `Closes #246`), by the lead session
+
+## Review
+
+- **Search joins words only for a query of several words.** "house trained" finds "House-Trained", but
+  "leo" does not find "Gentle Old Boy". One word matches as text, as before, or as the whole tag.
+- **Changed as a result:** an experienced owner is no longer told about "special requirements" for an
+  animal with only a routine note, so Barnaby now shows the senior reason instead.
+- **Not done, on purpose:** the gallery card's icons, a component
+  (`tasks/open/the-pet-card-reads-tags-its-own-way.md`); a tag table or structured training fields, a
+  schema change; other separators such as "/" or "and" in a combined tag.
+- **Not checked:** which tags and notes production holds. Agents cannot read that database, so an
+  Available animal there with a real condition loses its caution until staff tag it.
+
+- **Reviews, 2026-12-23.** One code-review pass and one Diogenes completion review, both in fresh
+  contexts at `9ef72eaf`: no Critical, High or Medium; Diogenes accepted with reservations. The Low
+  findings are in `tasks/open/pet-tag-reading-has-known-limits.md`. No code was changed after review.
+- **A line the lead got wrong.** The plan said the litter box icon was no longer a cat. It is still a
+  cat outline; the thread is kept in `tasks/open/the-litter-box-icon-is-a-cat-outline.md`.
+
 # #244 and #64: the quick view's photo and the profile's price (2026-12-23)
 
 **Branch:** `fix/quick-view-photo-and-price` · part of #186

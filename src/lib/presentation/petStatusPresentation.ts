@@ -1,4 +1,5 @@
 import { Pet, PetStatus } from "@/types/pet";
+import { hasPetTag } from "@/lib/domain/petTags";
 import { isKnownPetStatus, normalizePetStatus } from "@/lib/domain/stateMachine";
 
 export type PetStatusTone = "available" | "rehabilitation" | "pending" | "adopted";
@@ -347,12 +348,12 @@ export interface PlacementOptions {
 
 /**
  * The tag staff put on an animal that needs a foster home to socialise — shy or nervous animals
- * who must warm up to people. Matched case-insensitively, with either spelling.
+ * who must warm up to people. Matched by its tag key, with either spelling.
  */
 export const NEEDS_SOCIALISING_TAG = "Needs Socialising";
 
 function needsSocialising(tags: readonly string[] | undefined): boolean {
-  return (tags ?? []).some((t) => /^needs sociali[sz]ing$/i.test(t.trim()));
+  return hasPetTag(tags ?? [], [NEEDS_SOCIALISING_TAG, "Needs Socializing"]);
 }
 
 type PlacementFields = Pick<Pet, "status" | "tags">;

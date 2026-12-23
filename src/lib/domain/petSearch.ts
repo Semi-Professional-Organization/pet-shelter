@@ -1,3 +1,4 @@
+import { petTagMatchesSearch } from "@/lib/domain/petTags";
 import type { Pet } from "@/types/pet";
 
 /**
@@ -21,6 +22,6 @@ export function matchesPetSearch(
     pet.name.toLowerCase().includes(needle) ||
     pet.breed.toLowerCase().includes(needle) ||
     pet.description.toLowerCase().includes(needle) ||
-    pet.tags.some((tag) => tag.toLowerCase().includes(needle))
+    pet.tags.some((tag) => petTagMatchesSearch(tag, needle))
   );
 }
