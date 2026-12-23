@@ -36,9 +36,9 @@ import { Section, SectionHeader } from "@/components/layout/Section";
  * `<html lang>` attribute takes the same path rather than being simply wrong —
  * `layout.tsx` serves `lang="en"` and `LanguageProvider` corrects
  * `document.documentElement.lang` in an effect — so the mismatch exists only
- * in the server-rendered document, which is what a crawler reads. Closing it
- * means deciding whether `/` gives up ISR, a larger change than this one; it is
- * tracked in `tasks/open/served-html-is-english-whatever-language-the-reader-chose.md`.
+ * in the server-rendered document, which is what a crawler reads. That is
+ * accepted in
+ * `tasks/decisions/2026-12-23-the-language-choice-is-a-saved-preference-not-an-address.md`.
  */
 export function HomeGalleryLoading() {
   const { t } = useTypedTranslation();
@@ -381,33 +381,13 @@ export function HomeProcessSection() {
 }
 
 export function HomeStandardsSection() {
-  const { isMs } = useLanguage();
+  const { t, isMs } = useTypedTranslation();
 
-  const shelterProtocols = [
-    {
-      title: isMs ? "Protokol Veterinar Lengkap" : "Complete Veterinary Protocol",
-      description: isMs
-        ? "Setiap haiwan menjalani pemeriksaan kesihatan lengkap, pembedahan pemandulan, vaksinasi teras 6-dalam-1 / FVRCP, ubat cacing, dan mikrocip sebelum adopsi."
-        : "Every rescue animal undergoes full veterinary health screening, spay/neuter surgery, core vaccinations (6-in-1 / FVRCP), internal deworming, and microchip registration before rehoming.",
-    },
-    {
-      title: isMs ? "Polisi Adopsi Percuma 100%" : "100% Free Adoption Policy",
-      description: isMs
-        ? "Kami tidak menjual haiwan atau mengenakan yuran adopsi komersial. Penempatan dibuat berdasarkan keserasian gaya hidup dan kebajikan haiwan."
-        : "We do not sell animals or charge commercial adoption fees. Rescues are placed into qualified homes purely based on lifestyle compatibility and animal welfare.",
-    },
-    {
-      title: isMs ? "Bimbingan & Jaring Keselamatan" : "Post-Adoption Guidance & Safety Net",
-      description: isMs
-        ? "Kami menyediakan bimbingan tingkah laku berterusan. Jika situasi hidup pengadopsi berubah, kami mengekalkan polisi pintu terbuka tanpa syarat untuk menerima semula haiwan."
-        : "Our team provides ongoing behavioral transition guidance. If an adopter's life circumstances ever change, we maintain an unconditional open-door policy to welcome the animal back.",
-    },
-    {
-      title: isMs ? "Semakan Kediaman & Keselamatan" : "Structured Premise & Lifestyle Review",
-      description: isMs
-        ? "Kami menyemak kesesuaian asas kediaman (pagar selamat, kelulusan bangunan bertingkat) bagi memastikan persekitaran hidup yang kekal dan selamat."
-        : "We verify basic living suitability (landed housing vs high-rise pet guidelines, fenced perimeter safety, and household consensus) to ensure a safe, lasting match.",
-    },
+  const protocols: { titleKey: TranslationKey; descKey: TranslationKey }[] = [
+    { titleKey: "home.protocol1Title", descKey: "home.protocol1Desc" },
+    { titleKey: "home.protocol2Title", descKey: "home.protocol2Desc" },
+    { titleKey: "home.protocol3Title", descKey: "home.protocol3Desc" },
+    { titleKey: "home.protocol4Title", descKey: "home.protocol4Desc" },
   ];
 
   return (
@@ -438,11 +418,11 @@ export function HomeStandardsSection() {
           {/* A compliance statement reads more credibly as a document than as four tiles, and
               the rules let each protocol run to whatever length it actually needs. */}
           <dl className="lg:col-span-8">
-            {shelterProtocols.map((protocol, idx) => (
-              <div key={idx} className="grid grid-cols-1 gap-2 border-t border-border py-6 sm:grid-cols-3 sm:gap-8">
-                <dt className="font-heading text-base font-bold text-foreground">{protocol.title}</dt>
+            {protocols.map((protocol) => (
+              <div key={protocol.titleKey} className="grid grid-cols-1 gap-2 border-t border-border py-6 sm:grid-cols-3 sm:gap-8">
+                <dt className="font-heading text-base font-bold text-foreground">{t(protocol.titleKey)}</dt>
                 <dd className="text-sm leading-relaxed text-muted-foreground sm:col-span-2">
-                  {protocol.description}
+                  {t(protocol.descKey)}
                 </dd>
               </div>
             ))}
