@@ -28,6 +28,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { adminFieldSelectClass } from "@/components/admin/AdminPrimitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -66,9 +67,6 @@ const EMPTY: BulletinFormInput = {
   // ago in a long-lived tab, and any `reset(EMPTY)` would post with it.
   publishedAt: "",
 };
-
-const selectClass =
-  "w-full bg-background border border-input px-3.5 py-2.5 text-sm text-foreground focus:ring-2 focus:ring-foreground";
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null;
@@ -228,7 +226,7 @@ export function BulletinFormDialog({
               <select
                 id="bulletin-category"
                 {...register("category")}
-                className={selectClass}
+                className={adminFieldSelectClass}
               >
                 {unknownCategory && <UnrecognisedOption value={unknownCategory} />}
                 {BULLETIN_CATEGORIES.map((value) => (
@@ -246,7 +244,7 @@ export function BulletinFormDialog({
               <select
                 id="bulletin-target"
                 {...register("targetPage")}
-                className={selectClass}
+                className={adminFieldSelectClass}
               >
                 {unknownTargetPage && <UnrecognisedOption value={unknownTargetPage} />}
                 {BULLETIN_TARGET_PAGES.map((value) => (
@@ -297,7 +295,7 @@ export function BulletinFormDialog({
               <select
                 id="bulletin-media-type"
                 {...register("mediaType")}
-                className={selectClass}
+                className={adminFieldSelectClass}
               >
                 {unknownMediaType && <UnrecognisedOption value={unknownMediaType} />}
                 {BULLETIN_MEDIA_TYPES.map((value) => (
@@ -393,9 +391,9 @@ export function BulletinFormDialog({
           {error && (
             <div
               role="alert"
-              className="flex items-start gap-2.5 border border-destructive/40 bg-destructive/10 px-4 py-3 rounded-xl text-sm text-destructive"
+              className="flex items-start gap-2.5 rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
             >
-              <AlertCircle className="size-4 mt-0.5 shrink-0" />
+              <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
               <span>{error}</span>
             </div>
           )}

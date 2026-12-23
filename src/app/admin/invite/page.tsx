@@ -7,6 +7,7 @@ import { AlertCircle, CheckCircle2, Loader2, PawPrint, ShieldCheck } from "lucid
 import { acceptInvitation } from "@/actions/members";
 import { cacheUser, enterAdminConsole } from "@/lib/client/adminAuth";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -68,8 +69,8 @@ function AcceptInvitationForm() {
 
   if (!linkIsComplete) {
     return (
-      <div className="border border-destructive/30 bg-destructive/10 p-4 text-xs text-destructive flex items-start gap-2">
-        <AlertCircle className="size-4 shrink-0 mt-0.5" />
+      <div className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-4 text-xs text-destructive">
+        <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         <span>
           This invitation link is incomplete. Open the link exactly as it appears in
           your email, or ask a Super Admin to resend the invitation.
@@ -82,9 +83,9 @@ function AcceptInvitationForm() {
     return (
       <div
         role="status"
-        className="border border-success-border bg-success-surface p-4 text-xs text-success-text flex items-start gap-2"
+        className="flex items-start gap-2 rounded-md border border-success-border bg-success-surface p-4 text-xs text-success-text"
       >
-        <CheckCircle2 className="size-4 shrink-0 mt-0.5" />
+        <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         <span>
           Your password is set, but we could not sign you in just now.{" "}
           <Link href="/admin/login" className="underline">
@@ -99,26 +100,26 @@ function AcceptInvitationForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       {error && (
-        <div className="border border-destructive/30 bg-destructive/10 p-3.5 text-xs text-destructive flex items-center gap-2">
-          <AlertCircle className="size-4 shrink-0" />
+        <div className="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3.5 text-xs text-destructive">
+          <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
 
       {done && (
-        <div className="border border-success-border bg-success-surface p-3.5 text-xs text-success-text flex items-center gap-2">
-          <CheckCircle2 className="size-4 shrink-0" />
+        <div className="flex items-center gap-2 rounded-md border border-success-border bg-success-surface p-3.5 text-xs text-success-text">
+          <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
           <span>Account activated. Taking you to the staff portal...</span>
         </div>
       )}
 
       <div className="space-y-1.5">
-        <Label className="text-xs font-bold uppercase tracking-wider">Staff Email</Label>
-        <Input value={email} readOnly disabled className="text-sm py-2 font-mono bg-muted/40" />
+        <Label className="text-xs font-semibold">Staff Email</Label>
+        <Input value={email} readOnly disabled className="py-2 font-mono text-sm" />
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="invite-password" className="text-xs font-bold uppercase tracking-wider">
+        <Label htmlFor="invite-password" className="text-xs font-semibold">
           Choose a Password (min 8)
         </Label>
         <Input
@@ -129,14 +130,14 @@ function AcceptInvitationForm() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="••••••••"
-          className="text-sm py-2 font-mono"
+          className="py-2 font-mono text-sm"
         />
       </div>
 
       <div className="space-y-1.5">
         <Label
           htmlFor="invite-confirm-password"
-          className="text-xs font-bold uppercase tracking-wider"
+          className="text-xs font-semibold"
         >
           Confirm Password
         </Label>
@@ -148,16 +149,16 @@ function AcceptInvitationForm() {
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}
           placeholder="••••••••"
-          className="text-sm py-2 font-mono"
+          className="py-2 font-mono text-sm"
         />
       </div>
 
       <Button type="submit" disabled={isSubmitting || done} className="w-full gap-1.5">
-        {isSubmitting ? <Loader2 className="size-4 animate-spin" /> : <ShieldCheck className="size-4" />}
+        {isSubmitting ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <ShieldCheck className="size-4" aria-hidden="true" />}
         Activate Staff Account
       </Button>
 
-      <p className="text-2xs text-muted-foreground text-center leading-relaxed">
+      <p className="text-center text-xs leading-relaxed text-muted-foreground">
         Already activated?{" "}
         <Link href="/admin/login" className="underline hover:text-foreground">
           Sign in instead
@@ -170,17 +171,17 @@ function AcceptInvitationForm() {
 
 export default function AcceptInvitationPage() {
   return (
-    <div className="min-h-screen bg-card flex flex-col justify-center py-10 px-6 sm:px-8 lg:px-10">
+    <div className="flex min-h-screen flex-col justify-center bg-work-ground px-6 py-10 sm:px-8 lg:px-10">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="flex items-center gap-2.5 mb-4">
-          <div className="flex size-10 items-center justify-center bg-primary text-primary-foreground">
-            <PawPrint className="size-5" />
+        <div className="mb-4 flex items-center gap-2.5">
+          <div className="flex size-10 items-center justify-center rounded-mark bg-primary text-primary-foreground">
+            <PawPrint className="size-5" aria-hidden="true" />
           </div>
           <div>
-            <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground leading-tight">
+            <h1 className="font-heading text-2xl font-bold leading-tight tracking-tight text-foreground">
               Hope for Strays
             </h1>
-            <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Activate Your Staff Account
             </p>
           </div>
@@ -188,17 +189,19 @@ export default function AcceptInvitationPage() {
       </div>
 
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="border border-border bg-background shadow-xs p-6 sm:p-8">
-          <Suspense
-            fallback={
-              <div className="flex items-center justify-center py-8 text-muted-foreground">
-                <Loader2 className="size-5 animate-spin" />
-              </div>
-            }
-          >
-            <AcceptInvitationForm />
-          </Suspense>
-        </div>
+        <Card>
+          <CardContent>
+            <Suspense
+              fallback={
+                <div className="flex items-center justify-center py-8 text-muted-foreground">
+                  <Loader2 className="size-5 animate-spin" aria-hidden="true" />
+                </div>
+              }
+            >
+              <AcceptInvitationForm />
+            </Suspense>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );
