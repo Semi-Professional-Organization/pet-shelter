@@ -14,9 +14,8 @@ smallest change, then refactor without changing behavior. Repeat one vertical sl
 
 ## Before the first test
 
-Read `AGENTS.md`, the relevant `docs/ledger/decisions/` entries, the code under change, and the
-tests that already cover the area. Read `docs/testing/agent-check.md` when the repository check
-command is not obvious. Use the existing test runner and conventions. Do not add a new test
+Read `AGENTS.md`, the relevant `tasks/decisions/` entries, the code under change, and the
+tests that already cover the area. Check package.json for local commands. Use the existing test runner and conventions. Do not add a new test
 framework or a second way to run the same suite.
 
 ## Choose the seam
@@ -75,10 +74,8 @@ boundary.
 
 ## Repo checks
 
-Use the focused command for the changed area, then the relevant check command. For the frontend,
-the commands live in `apps/app-frontend/package.json`. Vitest does not type-check, so run the
-Angular build after a frontend change. For the backend, run the relevant .NET test project. Do not
-weaken a test to make the implementation pass. If a test encodes obsolete behavior, correct it
+Run the focused test, then the relevant scripts from package.json. Vitest does not
+type-check TypeScript, so run `npm run typecheck` for TypeScript changes. Do not weaken a test to make the implementation pass. If a test encodes obsolete behavior, correct it
 against the current requirement and keep the coverage that still matters.
 
 ## Handoffs

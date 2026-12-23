@@ -15,7 +15,7 @@ request in the conversation. When there is no such request, ask for the ask and 
 
 ## Before the first question
 
-Read `AGENTS.md`, the relevant `docs/ledger/decisions/` entries, the code, tests, contracts, and
+Read `AGENTS.md`, the relevant `tasks/decisions/` entries, the code, tests, contracts, and
 open pull requests that touch the area. Facts are the agent's job. Do not ask the owner for a fact
 that the repository, a tool, or a test can answer.
 
@@ -65,7 +65,7 @@ prototype, or read that settles it, and propose that instead of guessing.
 - When `ambitious` is active, its discovery owns the goal, the money moment, and the stretch
   targets. Do not repeat a question it already settled. Grill the remaining design tree.
 - `grill-with-docs` is not a separate skill here. If the owner wants the decisions recorded, write
-  a decision record in `docs/ledger/decisions/` at the end, or ask Seshat to do it. Do not invent a
+  a decision record in `tasks/decisions/` at the end, or ask Seshat to do it. Do not invent a
   second decision-record location or a glossary convention.
 
 ## Output

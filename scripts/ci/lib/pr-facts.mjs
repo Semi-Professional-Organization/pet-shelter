@@ -328,6 +328,7 @@ export function numstat(repository, base, head) {
 		gitRun(repository, [
 			`--attr-source=${base}`,
 			"diff",
+			"--no-relative",
 			"-z",
 			"--no-ext-diff",
 			"--no-textconv",
@@ -711,6 +712,7 @@ function compareMerge(
 	const differ = gitText(repository, [
 		`--attr-source=${base}`,
 		"diff",
+		"--no-relative",
 		"--name-only",
 		"-z",
 		"--no-renames",
@@ -775,8 +777,7 @@ export const byUpdateBot = (commit, pullRequest) =>
 
 /**
  * True when Dependabot or Renovate opened the pull request and made every commit of `commits`. Such
- * a pull request gets `tier:T1` (expectedPrLabels), and `review-status.mjs check` needs no
- * code-review pass for it. A commit that a person made, amended or merged (also "Update branch")
+ * a pull request gets tier T1, but still needs review for code changes. A commit that a person made, amended or merged (also "Update branch")
  * makes it false.
  */
 export function onlyUpdateBot(pullRequest, commits) {

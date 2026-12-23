@@ -162,6 +162,10 @@ function canonicalPaths(purpose) {
 }
 
 // The exemption must fail closed if a runtime loses its loadable body.
+function hasBody(text) {
+	return text.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, "").trim().length > 0;
+}
+
 function perRuntimeIntegrity() {
 	const problems = [];
 	const requiredBodies = new Set(
@@ -189,7 +193,9 @@ function perRuntimeIntegrity() {
 				);
 				continue;
 			}
-			if (readFileSync(path).includes(CR)) {
+			const body = readFileSync(path, "utf8");
+			if (!hasBody(body)) problems.push(`${root}/${rel} has no skill body.`);
+			if (body.includes("\r")) {
 				problems.push(
 					`${root}/${rel} contains CR. .gitattributes pins '* text=auto eol=lf'; a runtime ` +
 						`parsing YAML frontmatter can see the difference.`,
@@ -332,6 +338,9 @@ function selfTest() {
 			);
 		}
 	};
+	eq("empty body", hasBody("   "), false);
+	eq("frontmatter alone", hasBody("---\nname: midwife\n---\n"), false);
+	eq("body", hasBody("---\nname: midwife\n---\nInstructions"), true);
 	const m = (pairs) => new Map(pairs);
 	const hashOf = (...buffers) => m(buffers.map((b, i) => [`f${i}`, sha256(b)]));
 

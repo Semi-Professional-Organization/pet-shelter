@@ -18,9 +18,7 @@ const WRITES = new Set(["no", "docs", "yes"]);
  * does not start with `|`, so a row indented by spaces or written without its leading pipe is
  * skipped, not refused. It also skips any line that starts with `| --- |`. A row skipped in one
  * table only still fails, because the join below needs the same names in both tables. A
- * specialist skipped in both tables drops out of `node scripts/ops/agents-list.mjs`; the three-tree roster
- * test in packages/tests/infra/specialist-routing-policy.test.ts then fails, because the
- * profile has no roster row. A change to either layout must update this reader and its test.
+ * specialist skipped in both tables drops out of `node scripts/ops/agents-list.mjs`. Check both tables against the agent profiles after roster changes.
  */
 const ROSTER_HEADER =
 	"| Specialist | Specialty | Writes | Owns | Engage when | Do not use for |";

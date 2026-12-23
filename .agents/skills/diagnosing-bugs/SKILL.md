@@ -14,10 +14,8 @@ work. Use this skill when a failure needs a cause, not only a test.
 
 ## Before the loop
 
-Read `AGENTS.md`, the relevant `docs/ledger/decisions/` entries, the code under change, the
-requirements, the tests that cover the area, and `docs/testing/agent-check.md` when the repository
-check command is not obvious. Read
-`.agents/skills/nexometry-ste/references/project-terminology.md` for the repository's terms.
+Read `AGENTS.md`, the relevant `tasks/decisions/` entries, the code under change, the
+requirements, the tests that cover the area, and the scripts in package.json.
 
 ## Redact
 
@@ -147,8 +145,6 @@ Before declaring done:
 
 ## Repo checks
 
-Use the focused command for the changed area, then the relevant check. For the frontend, the
-commands live in `apps/app-frontend/package.json`. Vitest does not type-check, so run the Angular
-build after a frontend change. For the backend, run the relevant .NET test project. Do not weaken a
-test to make the implementation pass. Correct an obsolete test against the current requirement while
+Run the focused test, then the relevant scripts from package.json. Vitest does not
+type-check TypeScript, so run `npm run typecheck` for TypeScript changes. Do not weaken a test to make the implementation pass. Correct an obsolete test against the current requirement while
 preserving coverage that still matters.

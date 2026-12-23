@@ -27,38 +27,16 @@
  *     for "no independent pass ran" (point 2), never to clear known blockers. A later push
  *     needs a new waive or a post.
  *   node scripts/ops/review-status.mjs check <pr> [--head <sha>] [--base <rev>] [--fetch-from <remote>]
- *     Exit 0 when the head is covered, 1 when it is not, 2 when the check could not run. It is
- *     covered when any one of these holds:
- *       a. the diff of the pull request against its merge base holds no file that counts as code;
- *       b. the pull request is the work of an update bot, and every commit is the bot's;
- *       c. the newest `Code review` status of the head for this pull request has the state
- *          `success`.
- *     A status is for the pull request that its description names ("PR #<pr>, ..."). The status
- *     belongs to a commit, and two pull requests with one head share it, as in the hotfix flow of
- *     docs/runbooks/staging-release-promotion-setup.md, section 7. A status for another pull
- *     request, or with no number, is not read.
- *     It reads the statuses of one commit: the head. No other commit is read, so a status on an older
- *     commit, on a head that a force-push replaced or on a commit that a merge brought in never
- *     counts. That includes a release pull request from a branch into `main`: it needs its own
- *     post on its head.
- *     When review passes are required, the merge queue and agent run it before merge. `--head` and
- *     `--base` are for the queue: the head that it built on (the second parent
- *     of the merge group commit) and the `base_sha` of the group. Without `--base` it uses the tip
- *     of the base branch, fetched from `--fetch-from` (default `origin`).
+ *     Exit 0 for no changed code or a successful current status for this PR and head.
+ *     Exit 1 for missing or failing coverage, 2 for a command error. Run before merge.
+ *     Count the highest pass since the latest owner waiver, newest first on ties.
+ *     Serialize writes for a given PR. GitHub does not provide compare-and-set for statuses.
  *
  * Statuses are read with the commit statuses API, never with check runs: a check run belongs to
  * the app that made it, and the pass is a person's or a session's report.
  *
  * Limits:
- * - A pull request can change .github/workflows/ci.yml and remove the job that runs this check,
- *   or the part of CI OK that needs it. The merge queue runs the workflow of the merge group, which
- *   holds the change of the pull request, so the check protects against a missing or a stale pass,
- *   not against a change that removes the check. The code-review pass and the owner see that change;
- *   no check can stop it. Taking this script from the base commit stops only a change of this script.
- * - check reads one pull request number from the merge group ref. That covers each pull request of
- *   a group only because each merge queue ruleset has the grouping strategy ALLGREEN, so each entry
- *   runs its own merge group. With HEADGREEN, a group can merge on the result of its top entry
- *   alone, and no check reads the pull requests below it.
+ * - This command checks local policy. It cannot enforce a GitHub branch rule.
  * - The status says that a pass ran, which commit it read and how many findings it left open. It
  *   cannot say that the pass read the files that point 1 lists, or ran in a new context: the owner
  *   and the author check those.
@@ -72,12 +50,6 @@
  *   cannot see a retarget: the rule is on the agent (.github/the-code-review-pass.md, point 5).
  * - A reset or a force-push back to a commit that already carries a success reuses that status. A
  *   newer failure on the head that was abandoned is not read.
- * - An option that the script does not know fails the command (exit 2). A new option reaches the
- *   merge queue only after this script is in the base commit: land the script first, then the
- *   ci.yml that passes the option, or the queue runs the older script from the base with it.
- *
- * This file imports only Node built-ins and scripts/ci/lib/pr-facts.mjs, which imports only Node
- * built-ins, because the merge queue runs the copy from the base commit of the group.
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -88,7 +60,6 @@ import {
 	hasCommit,
 	isEntryPoint,
 	mergeBases,
-	onlyUpdateBot,
 	revision,
 } from "../ci/lib/pr-facts.mjs";
 
@@ -141,21 +112,7 @@ export function githubApi(repository = repositoryName()) {
 				head: raw.head?.sha ?? null,
 				base: raw.base?.sha ?? null,
 				baseRef: raw.base?.ref ?? null,
-				author: raw.user?.login ?? null,
-				commitCount: Number.isInteger(raw.commits) ? raw.commits : null,
 			};
-		},
-		/** The commits of the pull request, oldest first. */
-		commits(number) {
-			return ndjson(
-				ghJson([
-					"api",
-					"--paginate",
-					`repos/${repository}/pulls/${number}/commits?per_page=100`,
-					"--jq",
-					".[] | {sha, author: (.author.login // null), committer: (.committer.login // null)}",
-				]),
-			);
 		},
 		/**
 		 * The `Code review` statuses of a commit as [{ state, description }], newest first, as the
@@ -233,6 +190,7 @@ function baseTip(repository, pull, fetchFrom) {
 function changedPaths(repository, fork, head) {
 	return gitText(repository, [
 		"diff",
+		"--no-relative",
 		"--name-only",
 		"-z",
 		"--no-renames",
@@ -254,13 +212,22 @@ const shortHash = (sha) => sha.slice(0, 9);
 
 const prefix = (number) => `PR #${number}, `;
 
-/** The newest `Code review` status of `sha` for pull request `number`, else null. */
+/** The API returns newest first. A late lower pass must not undo a newer decision. */
+export function selectStatus(statuses, number) {
+	let selected = null;
+	for (const status of statuses) {
+		const description = String(status.description ?? "");
+		if (!description.startsWith(prefix(number))) continue;
+		if (description.startsWith(prefix(number) + WAIVER_PREFIX)) return selected ?? status;
+		const pass = passOf(status);
+		if (pass === null) break;
+		if (!selected || pass > passOf(selected)) selected = status;
+	}
+	return selected;
+}
+
 export function ownStatus(api, sha, number) {
-	return (
-		api.statuses(sha).find((status) =>
-			String(status.description ?? "").startsWith(prefix(number)),
-		) ?? null
-	);
+	return selectStatus(api.statuses(sha), number);
 }
 
 /** The pass number that a status names, else null (a waive). */
@@ -310,18 +277,7 @@ export function check(
 			message: "No file of this pull request counts as code, so no pass is needed.",
 		};
 
-	// b. An update bot made every commit, and the list holds every commit.
-	const commits = api.commits(number);
-	if (
-		(pull.commitCount === null || pull.commitCount === commits.length) &&
-		onlyUpdateBot({ author: pull.author }, commits)
-	)
-		return {
-			exitCode: 0,
-			message: `Every commit is the work of ${pull.author}, so no pass is needed.`,
-		};
-
-	// c. The status of the head for this pull request, and of no other commit.
+	// b. The status of the head for this pull request, and of no other commit.
 	const command = `node scripts/ops/review-status.mjs post ${number} --read <the commit that your last counted pass read> --pass <N> --open <K>`;
 	const status = ownStatus(api, head, number);
 	if (!status)
