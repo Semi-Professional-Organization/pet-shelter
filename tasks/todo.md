@@ -1,3 +1,26 @@
+# Missing translation keys and the age filter (2026-12-23)
+
+**Branch:** `fix/missing-translation-keys` · part of #125, closes #429
+
+Problem: seventeen keys the code calls were in neither dictionary, so the Malay site showed English on
+the adoption form; the gallery's age filter named keys under the wrong section and showed the keys.
+
+- [x] A scan of every literal key in `src`, failing on the seventeen
+- [x] Component tests for the age filter, the footer link and the wizard in Malay, each seen failing
+- [x] The seventeen keys in both dictionaries; the four age keys pointed at `common.`
+- [x] Gates, the code-review pass, then the PR, for the owner to merge
+
+## Review
+
+- **Verified** on the finished tree: typecheck, lint (0 errors, the same 13 warnings), docs and arch
+  checks; unit 3104, components 506, integration 245; `next build` with throwaway secrets.
+- **Seen failing first:** the key scan named exactly the seventeen keys of #125; the age filter, footer
+  and wizard tests each failed without the dictionary change.
+- **Not done, on purpose:** the wizard still calls the untyped `t` with its English fallbacks, and `t`
+  still takes any string. Typing it means threading twenty dynamic keys, which is the rest of #125.
+- **Not verified:** the Malay. An agent drafted it and no Malay speaker has read it; the open entry
+  names the five strings with legal weight. Nothing was looked at in a browser.
+
 # Better Auth, step 3: switch sign-in (2026-12-23)
 
 **Branch:** `feat/better-auth-sign-in` · plan `docs/tasks/TARGET_BETTER_AUTH_MIGRATION.md`, claim and

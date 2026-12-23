@@ -27,6 +27,7 @@ export interface TranslationDictionary {
     sponsorWall: string;
     mainNavigation: string;
     openMenu: string;
+    sponsorPortal: string;
   };
   common: {
     freeAdoption: string;
@@ -80,6 +81,9 @@ export interface TranslationDictionary {
     submitting: string;
     loading: string;
     verified: string;
+    next: string;
+    copy: string;
+    copied: string;
   };
   hero: {
     badge: string;
@@ -244,6 +248,19 @@ export interface TranslationDictionary {
     nextStep3: string;
     closeButton: string;
     trackButton: string;
+    referenceCodeLabel: string;
+    referenceCodeHint: string;
+    nextStep3Prefix: string;
+    nextStep3Suffix: string;
+    trackNow: string;
+    identificationLabel: string;
+    identificationHint: string;
+    landlordApprovalLabel: string;
+    landlordApprovalHint: string;
+    vetClinicLabel: string;
+    vetClinicPlaceholder: string;
+    dailyAloneHoursLabel: string;
+    homeVisitAgreement: string;
   };
   tracking: {
     badge: string;
@@ -400,6 +417,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       sponsorWall: "Public Sponsor Wall",
       mainNavigation: "Main navigation",
       openMenu: "Open navigation menu",
+      sponsorPortal: "Sponsor Portal",
     },
     common: {
       freeAdoption: "100% Free Adoption",
@@ -454,6 +472,9 @@ export const translations: Record<Language, TranslationDictionary> = {
       submitting: "Submitting...",
       loading: "Loading...",
       verified: "Verified",
+      next: "Next",
+      copy: "Copy",
+      copied: "Copied",
     },
     hero: {
       badge: "Animal Welfare & Rescue Sanctuary",
@@ -619,6 +640,19 @@ export const translations: Record<Language, TranslationDictionary> = {
       nextStep3: "Track live status anytime at /applications/track using your Reference ID and Email.",
       closeButton: "Close",
       trackButton: "Track Live Application Status",
+      referenceCodeLabel: "Your reference code",
+      referenceCodeHint: "Save this code. You will need it, together with your email address, to track your application.",
+      nextStep3Prefix: "Track live status anytime at",
+      nextStep3Suffix: "using your reference code and email.",
+      trackNow: "Track my application",
+      identificationLabel: "NRIC or Passport Number *",
+      identificationHint: "Used only to verify your identity at handover. Never shown on the public tracking page.",
+      landlordApprovalLabel: "Landlord Approval *",
+      landlordApprovalHint: "Tenancy agreements in Malaysia often restrict pets. We ask so nobody has to return an animal later.",
+      vetClinicLabel: "Preferred Veterinary Clinic *",
+      vetClinicPlaceholder: "e.g. Klinik Haiwan SS2, Petaling Jaya",
+      dailyAloneHoursLabel: "Hours Alone on a Normal Weekday *",
+      homeVisitAgreement: "I consent to a pre-adoption home check and a follow-up visit by a shelter volunteer.",
     },
     tracking: {
       badge: "Adopter Self-Service Portal",
@@ -775,6 +809,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       sponsorWall: "Dinding Penaja Awam",
       mainNavigation: "Navigasi utama",
       openMenu: "Buka menu navigasi",
+      sponsorPortal: "Portal Penaja",
     },
     common: {
       freeAdoption: "Adopsi 100% Percuma",
@@ -828,6 +863,9 @@ export const translations: Record<Language, TranslationDictionary> = {
       submitting: "Menghantar...",
       loading: "Memuatkan...",
       verified: "Disahkan",
+      next: "Seterusnya",
+      copy: "Salin",
+      copied: "Disalin",
     },
     hero: {
       badge: "Pusat Kebajikan & Penyelamatan Haiwan",
@@ -993,6 +1031,19 @@ export const translations: Record<Language, TranslationDictionary> = {
       nextStep3: "Semak status terkini pada bila-bila masa di /applications/track menggunakan ID Rujukan dan E-mel anda.",
       closeButton: "Tutup",
       trackButton: "Semak Status Permohonan Terkini",
+      referenceCodeLabel: "Kod rujukan anda",
+      referenceCodeHint: "Simpan kod ini. Anda memerlukannya, bersama alamat e-mel anda, untuk menyemak permohonan anda.",
+      nextStep3Prefix: "Semak status terkini pada bila-bila masa di",
+      nextStep3Suffix: "menggunakan kod rujukan dan e-mel anda.",
+      trackNow: "Semak permohonan saya",
+      identificationLabel: "Nombor Kad Pengenalan atau Pasport *",
+      identificationHint: "Digunakan hanya untuk mengesahkan identiti anda semasa serahan. Tidak sekali-kali dipaparkan di halaman semakan awam.",
+      landlordApprovalLabel: "Kelulusan Tuan Rumah *",
+      landlordApprovalHint: "Perjanjian sewa di Malaysia sering mengehadkan haiwan peliharaan. Kami bertanya supaya tiada sesiapa perlu memulangkan haiwan kemudian.",
+      vetClinicLabel: "Klinik Veterinar Pilihan *",
+      vetClinicPlaceholder: "cth. Klinik Haiwan SS2, Petaling Jaya",
+      dailyAloneHoursLabel: "Tempoh Bersendirian pada Hari Bekerja Biasa *",
+      homeVisitAgreement: "Saya bersetuju dengan pemeriksaan rumah sebelum adopsi dan lawatan susulan oleh sukarelawan pusat perlindungan.",
     },
     tracking: {
       badge: "Portal Layan Diri Pengadopsi",

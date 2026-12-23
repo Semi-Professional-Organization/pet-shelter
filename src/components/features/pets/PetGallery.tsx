@@ -29,6 +29,7 @@ import {
 } from "@/hooks/usePetGalleryFilters";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { SectionHeader } from "@/components/layout/Section";
+import type { TranslationKey } from "@/lib/i18n/translations";
 import { AGE_BANDS, formatAgeBandRange } from "@/lib/domain/petAge";
 import { GENDER_VALUES } from "@/lib/validations/pet";
 import { genderLabelArgs } from "@/lib/presentation/petLabels";
@@ -39,11 +40,11 @@ import { getPlacementOptions } from "@/lib/presentation/petStatusPresentation";
  * from `AGE_BAND_MIN_MONTHS`, not written here — hand-written ranges drifted from the maths and
  * left both 3 and 7 claimed by two filter options at once (PS-114).
  */
-const AGE_BAND_LABEL_KEYS: Record<(typeof AGE_BANDS)[number], string> = {
-  puppy_kitten: "pets.puppyKitten",
-  young: "pets.young",
-  adult: "pets.adult",
-  senior: "pets.senior",
+const AGE_BAND_LABEL_KEYS: Record<(typeof AGE_BANDS)[number], TranslationKey> = {
+  puppy_kitten: "common.puppyKitten",
+  young: "common.young",
+  adult: "common.adult",
+  senior: "common.senior",
 };
 
 interface PetGalleryProps {
