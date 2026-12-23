@@ -20,8 +20,15 @@ The owner chose the price rule on 2026-12-23
 Not done, on purpose: the "Free (RM 0)" wording in the dialog, the profile and the adoption wizard;
 whether Product is the right schema type; a structured fee field; the admin form. `PetCard` copies
 its photo into state the same way the dialog did and was not touched
-(`tasks/open/pet-card-keeps-the-photo-it-mounted-with.md`). The quick view was not checked again in a
-real browser after the fix.
+(`tasks/open/pet-card-keeps-the-photo-it-mounted-with.md`). After the fix the lead opened three pets in the quick view of a served production build, in Chrome: each showed its own photo.
+
+Why each was left: the "Free (RM 0)" wording and the schema type are copy and SEO choices outside
+#244 and #64; a structured fee field and the admin form belong to the pet form's issue family (#185).
+
+Reviews, 2026-12-23. One code-review pass in a fresh context at `cf6faf40`: no Critical or High, and
+one Medium that predates this branch, recorded in
+`tasks/open/the-quick-view-offers-adoption-for-a-foster-only-pet.md`. The Low findings are in
+`tasks/open/the-fee-parser-and-quick-view-have-known-limits.md`. No code was changed after review.
 
 # Better Auth, step 2: the tables (2026-12-23)
 
