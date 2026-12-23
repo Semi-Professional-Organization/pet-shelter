@@ -13,7 +13,7 @@
       "title": "Adoption and pet status guards",
       "summary": "Where an animal's status decides what a visitor or coordinator may do, and the places that let a refused or archived animal through.",
       "parent": 184,
-      "issues": [98, 99, 96, 101, 91, 207, 214, 215]
+      "issues": [98, 99, 96, 101, 91, 207, 214, 215, 425]
     },
     {
       "key": "admin-pet-form-and-dates",
@@ -27,14 +27,14 @@
       "title": "Public pet pages, search and navigation",
       "summary": "The public gallery's filters and URL state, the quick view and pet profile, how tags and the match quiz read a pet, and the site navigation.",
       "parent": 186,
-      "issues": [53, 54, 55, 57, 64, 121, 243, 244, 246]
+      "issues": [53, 54, 55, 57, 64, 121, 243, 244, 246, 423, 424, 426, 427, 428, 430]
     },
     {
       "key": "language-and-site-copy",
       "title": "Language and site copy",
       "summary": "Malay and English rendering, the translation dictionary, and copy that contradicts what staff can edit.",
       "parent": 187,
-      "issues": [49, 122, 123, 124, 125, 245]
+      "issues": [49, 122, 123, 124, 125, 245, 429]
     },
     {
       "key": "bulletins",
@@ -76,7 +76,7 @@
       "title": "Agent tooling and session process",
       "summary": "Agent hooks, the drift log, permission rules, the agent scripts, the issue and ledger scripts, and the session close-out.",
       "parent": 193,
-      "issues": [48, 51, 52, 59, 66, 117, 127, 159, 160, 161, 162, 182, 216, 217, 237, 402]
+      "issues": [48, 51, 52, 59, 66, 117, 127, 159, 160, 161, 162, 182, 216, 217, 237, 402, 407, 413]
     },
     {
       "key": "adoption-application-review",
