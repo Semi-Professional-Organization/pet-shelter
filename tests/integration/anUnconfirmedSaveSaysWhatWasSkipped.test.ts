@@ -87,7 +87,13 @@ async function afterTheResponse<T>(run: () => Promise<T>): Promise<T> {
 }
 
 const approve = () =>
-  updateApplicationStatus({ id: ROW.id, status: "APPROVED", adminReviewNotes: "Home check passed.", notifyApplicant: true });
+  updateApplicationStatus({
+    id: ROW.id,
+    status: "APPROVED",
+    adminReviewNotes: "Home check passed.",
+    notifyApplicant: true,
+    seen: { status: "UNDER_REVIEW", adminReviewNotes: "" },
+  });
 
 const schedule = () =>
   scheduleApplicationInterview({
@@ -97,6 +103,7 @@ const schedule = () =>
     location: "Shelter",
     meetingType: "in_person",
     notifyApplicant: true,
+    seen: { status: "UNDER_REVIEW" },
   });
 
 describe("an approval whose answer was lost", () => {
@@ -186,7 +193,8 @@ describe("a meet and greet whose answer was lost", () => {
 
     expect(await schedule()).toEqual({
       success: false,
-      error: "Application was modified concurrently; reload and retry",
+      error: expect.stringMatching(/^Someone else changed this application/),
+      stored: { status: "UNDER_REVIEW", adminReviewNotes: "" },
     });
   });
 });

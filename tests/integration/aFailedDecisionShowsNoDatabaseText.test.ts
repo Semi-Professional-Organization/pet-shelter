@@ -62,7 +62,13 @@ function refuseTheWrite(): { raised: () => string } {
 }
 
 const save = (extra: Partial<Parameters<typeof updateApplicationStatus>[0]> = {}) =>
-  updateApplicationStatus({ id: UNDER_REVIEW.id, status: "REJECTED", adminReviewNotes: NOTES, ...extra });
+  updateApplicationStatus({
+    id: UNDER_REVIEW.id,
+    status: "REJECTED",
+    adminReviewNotes: NOTES,
+    seen: { status: "UNDER_REVIEW", adminReviewNotes: "" },
+    ...extra,
+  });
 
 /** Everything logged while `run` ran, as the console prints it. */
 async function logsOf<T>(run: () => Promise<T>): Promise<{ result: T; logged: string }> {
@@ -101,7 +107,7 @@ describe.each([
   it("still says why a transition was refused", async () => {
     double.adoptionApplication.findUnique.mockResolvedValue({ ...UNDER_REVIEW, status: "APPROVED" });
 
-    const { result, logged } = await logsOf(() => save());
+    const { result, logged } = await logsOf(() => save({ seen: { status: "APPROVED", adminReviewNotes: "" } }));
 
     expect(result.success).toBe(false);
     expect(result.error).toMatch(/^Illegal status transition: Cannot change application from 'APPROVED' to 'REJECTED'/);
@@ -112,7 +118,11 @@ describe.each([
   it("still says when the application is gone", async () => {
     double.adoptionApplication.findUnique.mockResolvedValue(null);
 
-    expect((await logsOf(() => save())).result).toEqual({ success: false, error: "Application not found" });
+    expect((await logsOf(() => save())).result).toEqual({
+      success: false,
+      error: "Application not found",
+      gone: true,
+    });
   });
 
   it("still says when another reviewer got there first", async () => {
@@ -120,7 +130,8 @@ describe.each([
 
     expect(await save()).toEqual({
       success: false,
-      error: "Application was modified concurrently; reload and retry",
+      error: expect.stringMatching(/^Someone else changed this application/),
+      stored: { status: "UNDER_REVIEW", adminReviewNotes: "" },
     });
   });
 });
@@ -154,6 +165,7 @@ describe("the other answers to a status save", () => {
         interviewTime: "14:00",
         location: "Shelter",
         coordinatorNotes: NOTES,
+        seen: { status: "UNDER_REVIEW" },
       })
     );
 

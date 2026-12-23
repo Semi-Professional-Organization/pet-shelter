@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { setupUser } from "./support/render";
 import type { AdoptionApplicationRecord } from "@/types/application";
@@ -203,86 +203,6 @@ describe("applications review dialog", () => {
     expect(within(dialog).getByText(refusal)).toBeInTheDocument();
   });
 
-  /** #369: the decision was saved and the dialog closed on it, though no email could be sent. */
-  const NOT_EMAILED = "The decision was saved, but the applicant was not emailed.";
-
-  it("stays open and says so when a decision was saved but its email was skipped", async () => {
-    actions.updateApplicationStatus.mockResolvedValue({ success: true, warning: NOT_EMAILED });
-    board(true, false);
-
-    const user = setupUser();
-    const dialog = await openDetail();
-    await user.type(within(dialog).getByLabelText(/Message to the applicant/i), "See you on Saturday");
-    await user.click(within(dialog).getByRole("button", { name: /Save Decision/i }));
-
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent(NOT_EMAILED);
-    expect(within(dialog).queryByText(/saved successfully/i)).toBeNull();
-    // Past the 600 ms after which a saved decision closes the dialog.
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 700)));
-    expect(within(screen.getByRole("dialog")).getByText(NOT_EMAILED)).toBeInTheDocument();
-    // Ready to be saved again, which sends the email, with the message still there to go in it.
-    expect(within(dialog).getByRole("button", { name: /Save Decision/i })).toBeEnabled();
-    expect(within(dialog).getByLabelText(/Message to the applicant/i)).toHaveValue("See you on Saturday");
-  });
-
-  /** Review round 2 of #376: a save that emails nobody took the warning down. */
-  it("keeps the board's warning through a save that asked for no email", async () => {
-    actions.updateApplicationStatus.mockResolvedValueOnce({ success: true, warning: NOT_EMAILED });
-    board(true, false);
-    const user = setupUser();
-    await decide(user, "Sarah Tan", "Under Review");
-    await leaveDialog(user);
-    expect(screen.getByRole("alert")).toHaveTextContent(`Sarah Tan: ${NOT_EMAILED}`);
-
-    const dialog = await openDetail();
-    await user.click(within(dialog).getByLabelText(/Dispatch automated status update email/i));
-    await user.click(within(dialog).getByRole("button", { name: /Save Decision/i }));
-
-    expect(await within(dialog).findByText(/saved successfully/i)).toBeInTheDocument();
-    expect(screen.getByText(`Sarah Tan: ${NOT_EMAILED}`)).toBeInTheDocument();
-  });
-
-  /** #361: the status is already stored by then, so only the board knows the email is still owed. */
-  it("asks for the skipped email when the decision is saved again, and once sent stops asking", async () => {
-    actions.updateApplicationStatus.mockResolvedValueOnce({ success: true, warning: NOT_EMAILED });
-    board(true, false);
-    const user = setupUser();
-    const dialog = await openDetail();
-    const save = () => user.click(within(dialog).getByRole("button", { name: /Save Decision/i }));
-    await save();
-    await within(dialog).findByText(NOT_EMAILED);
-    expect(actions.updateApplicationStatus.mock.calls[0][0].emailOwed).toBeFalsy();
-
-    // Disabled until the first save's change has settled.
-    await waitFor(() => expect(within(dialog).getByRole("button", { name: /Save Decision/i })).toBeEnabled());
-    await save();
-    expect(actions.updateApplicationStatus.mock.calls[1][0]).toMatchObject({ emailOwed: true });
-    await waitFor(() => expect(screen.queryByText(`Sarah Tan: ${NOT_EMAILED}`)).toBeNull());
-
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    const reopened = await openDetail();
-    await user.click(within(reopened).getByRole("button", { name: /Save Decision/i }));
-    expect(actions.updateApplicationStatus.mock.calls[2][0].emailOwed).toBeFalsy();
-  });
-
-  /** Review round 1 of #385: dismissing the banner cancelled the retry it had just asked for. */
-  it("still asks for the skipped email after its warning is dismissed, and says a save will send it", async () => {
-    actions.updateApplicationStatus.mockResolvedValueOnce({ success: true, warning: NOT_EMAILED });
-    board(true, false);
-    const user = setupUser();
-    await decide(user, "Sarah Tan", "Under Review");
-    await leaveDialog(user);
-    await user.click(screen.getByRole("button", { name: "Dismiss the warning for Sarah Tan" }));
-
-    const dialog = await openDetail();
-    const box = within(dialog).getByLabelText(/Dispatch automated status update email/i);
-    expect(box).toHaveAccessibleDescription(/last decision was not emailed.*saving will send it/i);
-    await user.click(within(dialog).getByRole("button", { name: /Save Decision/i }));
-
-    expect(actions.updateApplicationStatus.mock.calls[1][0]).toMatchObject({ emailOwed: true });
-    await waitFor(() => expect(box).toHaveAccessibleDescription(/only when the status changes/i));
-  });
-
   it("says no email went out when the server had nothing to tell the applicant", async () => {
     actions.updateApplicationStatus.mockResolvedValue({ success: true, nothingToEmail: true });
     board(true, false);
@@ -294,47 +214,6 @@ describe("applications review dialog", () => {
     // Still there after the 600 ms an ordinary save closes on, which is too short to read it.
     await act(async () => new Promise((resolve) => setTimeout(resolve, 700)));
     expect(within(screen.getByRole("dialog")).getByText(/No email was sent/)).toBeInTheDocument();
-  });
-
-  it("keeps the board's warning, when a later save had nothing to email", async () => {
-    actions.updateApplicationStatus
-      .mockResolvedValueOnce({ success: true, warning: NOT_EMAILED })
-      .mockResolvedValueOnce({ success: true, nothingToEmail: true });
-    board(true, false);
-    const user = setupUser();
-    await decide(user, "Sarah Tan", "Under Review");
-    await leaveDialog(user);
-    await decide(user, "Sarah Tan", "Under Review");
-
-    expect(await screen.findByText(/No email was sent/)).toBeInTheDocument();
-    expect(screen.getByText(`Sarah Tan: ${NOT_EMAILED}`)).toBeInTheDocument();
-  });
-
-  /** Review round 1 of #376: one unnamed warning, which the next change on any row erased. */
-  it("names each applicant whose decision was not emailed, until a later save reaches them", async () => {
-    actions.updateApplicationStatus.mockResolvedValue({ success: true, warning: NOT_EMAILED });
-    render(
-      <ApplicationDataTable
-        initialApplications={[APPLICATION, { ...APPLICATION, id: "app-test-2", applicantName: "Ahmad Razak" }]}
-        canReview={true}
-        canDelete={false}
-      />
-    );
-    const user = setupUser();
-    await decide(user, "Sarah Tan", "Under Review");
-    await leaveDialog(user);
-    expect(screen.getByText(`Sarah Tan: ${NOT_EMAILED}`)).toBeInTheDocument();
-    await decide(user, "Ahmad Razak", "Under Review");
-    await leaveDialog(user);
-    expect(screen.getByText(`Ahmad Razak: ${NOT_EMAILED}`)).toBeInTheDocument();
-    expect(screen.getByText(`Sarah Tan: ${NOT_EMAILED}`)).toBeInTheDocument();
-
-    actions.updateApplicationStatus.mockResolvedValue({ success: true });
-    await decide(user, "Sarah Tan", "Under Review");
-    await dialogClosed();
-    await waitFor(() => expect(screen.queryByText(`Sarah Tan: ${NOT_EMAILED}`)).toBeNull());
-    await user.click(screen.getByRole("button", { name: "Dismiss the warning for Ahmad Razak" }));
-    expect(screen.queryByText(`Ahmad Razak: ${NOT_EMAILED}`)).toBeNull();
   });
 
   it("schedules a meet and greet with one write, keeping a decided application's status", async () => {
@@ -430,21 +309,15 @@ describe("the applicants an approval closes", () => {
   });
 
   it("says when the approved applicant's own second application was closed too", async () => {
-    // An email it was owed from before would now contradict the approval.
-    actions.updateApplicationStatus.mockResolvedValueOnce({ success: true, warning: "Not emailed." });
     actions.updateApplicationStatus.mockResolvedValueOnce({
       success: true,
       closed: { applicants: [], emailed: true, ownDuplicates: [AHMAD.id] },
     });
     twoRows();
     const user = setupUser();
-    await decide(user, "Ahmad Razak", "Under Review");
-    await leaveDialog(user);
-    expect(screen.getByText("Ahmad Razak: Not emailed.")).toBeInTheDocument();
     await decide(user, "Sarah Tan", "Approve");
 
     const notice = await screen.findByText(/Approving Sarah Tan closed 1 other application for Barnaby\./);
-    expect(screen.queryByText("Ahmad Razak: Not emailed.")).toBeNull();
     expect(notice).toHaveTextContent(/It was Sarah Tan's own, closed without an email\.$/);
   });
 
@@ -468,18 +341,42 @@ describe("the applicants an approval closes", () => {
     expect(actions.updateApplicationStatus.mock.calls[1][0]).toMatchObject({ id: AHMAD.id, emailOwed: true });
   });
 
-  it("takes down an earlier warning for one it has now emailed", async () => {
-    actions.updateApplicationStatus
-      .mockResolvedValueOnce({ success: true, warning: "Not emailed." })
-      .mockResolvedValueOnce(closed(true));
+  it.each([
+    ["has emailed them", { success: true }, false],
+    ["had nothing to email", { success: true, nothingToEmail: true }, true],
+  ] as const)("says the email is owed, and after a save that %s owes it: %3$s", async (_label, answer, stillOwed) => {
+    actions.updateApplicationStatus.mockResolvedValueOnce(closed(false)).mockResolvedValueOnce(answer);
     twoRows();
     const user = setupUser();
-    await decide(user, "Ahmad Razak", "Under Review");
-    await leaveDialog(user);
-    expect(screen.getByText("Ahmad Razak: Not emailed.")).toBeInTheDocument();
     await decide(user, "Sarah Tan", "Approve");
-    await waitFor(() => expect(screen.queryByText("Ahmad Razak: Not emailed.")).toBeNull());
+    await dialogClosed();
+
+    await user.click(reviewButton("Ahmad Razak"));
+    const box = within(screen.getByRole("dialog")).getByLabelText(/Dispatch automated status update email/i);
+    expect(box).toHaveAccessibleDescription(/last decision was not emailed.*saving will send it/i);
+    await user.click(screen.getByRole("button", { name: /Save Decision/i }));
+
+    await waitFor(() =>
+      stillOwed
+        ? expect(screen.getByText(/No email was sent/)).toBeInTheDocument()
+        : expect(box).toHaveAccessibleDescription(/only when the status changes/i)
+    );
+    if (stillOwed) expect(box).toHaveAccessibleDescription(/last decision was not emailed/i);
   });
+
+  it("owes nothing to one a later approval emailed", async () => {
+    actions.updateApplicationStatus.mockResolvedValueOnce(closed(false)).mockResolvedValueOnce(closed(true));
+    twoRows();
+    const user = setupUser();
+    await decide(user, "Sarah Tan", "Approve");
+    await dialogClosed();
+    await decide(user, "Sarah Tan", "Approve");
+    await dialogClosed();
+
+    await decide(user, "Ahmad Razak", "Reject");
+    expect(actions.updateApplicationStatus.mock.calls[2][0].emailOwed).toBeFalsy();
+  });
+
 });
 
 /**
@@ -512,6 +409,7 @@ describe("the decision dialog keeps review notes internal", () => {
       status: "UNDER_REVIEW",
       notifyApplicant: true,
       applicantMessage: "See you on Saturday",
+      seen: { status: "SUBMITTED", adminReviewNotes: "Landlord sounded hesitant" },
     });
   });
 
@@ -771,7 +669,7 @@ describe("the board after a change", () => {
     const user = setupUser();
     const dialog = await openDetail();
     const tab = (name: RegExp) => user.click(within(dialog).getByRole("button", { name }));
-    const warning = () => within(dialog).queryByText(/review notes you typed are not saved/i);
+    const warning = () => within(dialog).queryByText(/not saved, and scheduling will discard/i);
 
     await tab(/Schedule Meet & Greet/i);
     expect(warning()).toBeNull();
@@ -806,7 +704,27 @@ describe("the board after a change", () => {
     await within(dialog).findByText(/Meet & Greet scheduled/);
     view.rerender(boardOf([{ ...APPLICATION, adminReviewNotes: "Called.\n\n[Meet & Greet Scheduled: ..." }]));
 
-    expect(within(dialog).queryByText(/review notes you typed are not saved/i)).toBeNull();
+    expect(within(dialog).queryByText(/scheduling will discard/i)).toBeNull();
+  });
+
+  /** #388: the same loss, of a status picked or a message typed. */
+  it("names each thing entered and not saved, before a meeting is scheduled", async () => {
+    render(boardOf([APPLICATION]));
+    const user = setupUser();
+    const dialog = await openDetail();
+    const tab = (name: RegExp) => user.click(within(dialog).getByRole("button", { name }));
+    const warning = () => within(dialog).queryByText(/scheduling will discard/i);
+
+    await user.click(within(dialog).getByRole("button", { name: "Reject" }));
+    await tab(/Schedule Meet & Greet/i);
+    expect(warning()).toHaveTextContent(/discard the status\./);
+
+    await tab(/Review & Decision/i);
+    await user.type(within(dialog).getByLabelText(/Message to the applicant/i), "Sorry.");
+    await tab(/Schedule Meet & Greet/i);
+    expect(warning()).toHaveTextContent(/discard the status and the message to the applicant\./);
+    // It warns and does not block.
+    expect(within(dialog).getByRole("button", { name: /Confirm Meet & Greet/i })).toBeEnabled();
   });
 
   it("takes no input or second request from a save until the dialog closes", async () => {
@@ -831,12 +749,12 @@ describe("the board after a change", () => {
   it("takes no decision on an application until its own last change has settled", async () => {
     // React ends the changes in flight together, so the delete keeps the answered save unsettled.
     const answerDelete = holdDelete();
-    actions.updateApplicationStatus.mockResolvedValueOnce({ success: true, warning: "Not emailed." });
+    actions.updateApplicationStatus.mockResolvedValueOnce({ success: false, error: "Refused by the server." });
     const view = render(boardOf([APPLICATION, SIBLING]));
     const user = setupUser();
     await remove(user, "Ahmad Razak");
     await decide(user, "Sarah Tan", "Under Review");
-    await within(screen.getByRole("dialog")).findByText("Not emailed.");
+    await within(screen.getByRole("dialog")).findByText("Refused by the server.");
     const save = () => within(screen.getByRole("dialog")).getByRole("button", { name: /Save Decision/i });
     expect(save()).toBeDisabled();
 
@@ -882,6 +800,186 @@ describe("the board after a change", () => {
 });
 
 /**
+ * A save carries what the reviewer saw when they began (#364). The list moves under an open dialog,
+ * after this browser's own actions too, and a save that carried the newest list would replace a
+ * colleague's note the reviewer never read.
+ */
+describe("a save from a dialog the list has moved under", () => {
+  const SEEN = { ...APPLICATION, status: "UNDER_REVIEW" as const, adminReviewNotes: "First note." };
+  const NEWER = { ...SEEN, adminReviewNotes: "First note. Colleague's note." };
+  const boardOf = (applications: AdoptionApplicationRecord[]) => (
+    <ApplicationDataTable initialApplications={applications} canReview={true} canDelete={true} />
+  );
+  const REFUSAL = "Someone else changed this application.";
+  const refused = {
+    success: false,
+    error: REFUSAL,
+    stored: { status: "REJECTED", adminReviewNotes: "Closed by a colleague." },
+  };
+  const saveButton = () => screen.getByRole("button", { name: /Save Decision/i });
+  const notesBox = () => screen.getByLabelText(/Internal Review Notes/i);
+  const sent = (call = 0) => actions.updateApplicationStatus.mock.calls[call][0];
+
+  beforeEach(() => {
+    actions.updateApplicationStatus.mockReset().mockResolvedValue({ success: true });
+    actions.scheduleApplicationInterview.mockReset().mockResolvedValue({ success: true, status: "UNDER_REVIEW" });
+    actions.recordApplicationHomeVisit.mockReset().mockResolvedValue({ success: true });
+    actions.deleteApplication.mockReset();
+  });
+
+  it("sends the notes seen when typing began, though recording a visit refreshed the list", async () => {
+    const view = render(boardOf([SEEN]));
+    const user = setupUser();
+    const dialog = await openDetail();
+    await user.type(notesBox(), " Landlord agreed.");
+    await user.click(within(dialog).getByRole("button", { name: /^Home Visit$/i }));
+    await user.click(within(dialog).getByRole("button", { name: /Record Home Visit/i }));
+    await within(dialog).findByText("Home visit recorded.");
+    view.rerender(boardOf([NEWER]));
+
+    await user.click(within(dialog).getByRole("button", { name: /Review & Decision/i }));
+    expect(notesBox()).toHaveValue("First note. Landlord agreed.");
+    await user.click(saveButton());
+
+    expect(sent()).toMatchObject({
+      adminReviewNotes: "First note. Landlord agreed.",
+      seen: { status: "UNDER_REVIEW", adminReviewNotes: "First note." },
+    });
+  });
+
+  it.each([
+    ["a status", (user: ReturnType<typeof setupUser>) => user.click(screen.getByRole("button", { name: "Reject" }))],
+    ["a message", (user: ReturnType<typeof setupUser>) => user.type(screen.getByLabelText(/Message to the applicant/i), "Hello")],
+  ] as const)("holds what was seen from the first entry of %s", async (_label, enter) => {
+    const view = render(boardOf([SEEN]));
+    const user = setupUser();
+    await openDetail();
+    await enter(user);
+    view.rerender(boardOf([NEWER]));
+    await user.click(saveButton());
+
+    expect(sent().seen).toEqual({ status: "UNDER_REVIEW", adminReviewNotes: "First note." });
+  });
+
+  it("follows the list until something is entered", async () => {
+    const view = render(boardOf([SEEN]));
+    const user = setupUser();
+    await openDetail();
+    view.rerender(boardOf([NEWER]));
+    await user.click(saveButton());
+
+    expect(sent().seen).toEqual({ status: "UNDER_REVIEW", adminReviewNotes: NEWER.adminReviewNotes });
+  });
+
+  /** Review pass 3 of #463: text typed and undone counted as a change once the list had moved. */
+  it("sends no notes when they were typed and put back", async () => {
+    const view = render(boardOf([SEEN]));
+    const user = setupUser();
+    await openDetail();
+    await user.type(notesBox(), "!{Backspace}");
+    view.rerender(boardOf([NEWER]));
+    await user.click(saveButton());
+
+    expect(sent().adminReviewNotes).toBeUndefined();
+  });
+
+  it("keeps what was typed after a refusal, shows what is stored, and saves again over that", async () => {
+    actions.updateApplicationStatus.mockResolvedValueOnce(refused);
+    const view = render(boardOf([SEEN]));
+    const user = setupUser();
+    const dialog = await openDetail();
+    await user.type(notesBox(), " Landlord agreed.");
+    await user.type(screen.getByLabelText(/Message to the applicant/i), "See you soon.");
+    await user.click(saveButton());
+
+    expect(await within(dialog).findByText(REFUSAL)).toBeInTheDocument();
+    view.rerender(boardOf([{ ...SEEN, ...refused.stored } as AdoptionApplicationRecord]));
+    const stored = within(dialog).getByRole("region", { name: /What is stored now/i });
+    expect(stored).toHaveTextContent("Rejected");
+    expect(stored).toHaveTextContent("Closed by a colleague.");
+    expect(notesBox()).toHaveValue("First note. Landlord agreed.");
+    expect(screen.getByLabelText(/Message to the applicant/i)).toHaveValue("See you soon.");
+    // The reviewer chose no status, so the one shown is the stored one, not one that would undo it.
+    expect(within(dialog).getByRole("button", { name: /^Rejected$|^Reject$/ })).toHaveAttribute("aria-pressed", "true");
+
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+    await user.click(saveButton());
+    expect(sent(1)).toMatchObject({
+      status: "REJECTED",
+      adminReviewNotes: "First note. Landlord agreed.",
+      seen: refused.stored,
+    });
+  });
+
+  it("schedules with the status that was seen, and shows a refusal the same way", async () => {
+    actions.scheduleApplicationInterview.mockResolvedValueOnce(refused);
+    render(boardOf([SEEN]));
+    const user = setupUser();
+    const dialog = await openDetail();
+    await user.click(within(dialog).getByRole("button", { name: /Schedule Meet & Greet/i }));
+    await user.type(within(dialog).getByLabelText(/Coordinator Instructions/i), "Bring the dog.");
+    await user.click(within(dialog).getByRole("button", { name: /Confirm Meet & Greet/i }));
+
+    expect(await within(dialog).findByRole("region", { name: /What is stored now/i })).toHaveTextContent("Rejected");
+    expect(actions.scheduleApplicationInterview.mock.calls[0][0].seen).toEqual({ status: "UNDER_REVIEW" });
+    expect(within(dialog).getByLabelText(/Coordinator Instructions/i)).toHaveValue("Bring the dog.");
+  });
+
+  const GONE = { success: false, error: "Application not found", gone: true };
+
+  it.each([
+    ["saved", actions.updateApplicationStatus, /Review & Decision/i, /Save Decision/i],
+    ["scheduled", actions.scheduleApplicationInterview, /Schedule Meet & Greet/i, /Confirm Meet & Greet/i],
+    ["visited", actions.recordApplicationHomeVisit, /^Home Visit$/i, /Record Home Visit/i],
+  ] as const)("tells the board when the row was deleted while it was being %s", async (_label, action, tab, submit) => {
+    let answer: (value: typeof GONE) => void = () => undefined;
+    action.mockReset().mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const view = render(boardOf([SEEN]));
+    const user = setupUser();
+    const dialog = await openDetail();
+    await user.click(within(dialog).getByRole("button", { name: tab }));
+    await user.click(within(dialog).getByRole("button", { name: submit }));
+    // The refusal brings the list with it, and the row is no longer in it.
+    view.rerender(boardOf([]));
+    await act(async () => answer(GONE));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Sarah Tan.*Barnaby.*deleted.*nothing was saved/i);
+    await dialogClosed();
+  });
+
+  /** #445: the browser's own "Failed to fetch" said nothing of a change that may have been saved. */
+  it.each([
+    ["a decision", actions.updateApplicationStatus, /Review & Decision/i, /Save Decision/i, /status and review notes/],
+    ["a meeting", actions.scheduleApplicationInterview, /Schedule Meet & Greet/i, /Confirm Meet & Greet/i, /status and review notes/],
+    ["a home visit", actions.recordApplicationHomeVisit, /^Home Visit$/i, /Record Home Visit/i, /Home Visit tab/],
+  ] as const)("says %s may have been saved when its answer is lost", async (_label, action, tab, submit, check) => {
+    const silenced = vi.spyOn(console, "warn").mockImplementation(() => {});
+    action.mockReset().mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    render(boardOf([SEEN]));
+    const user = setupUser();
+    const dialog = await openDetail();
+    await user.click(within(dialog).getByRole("button", { name: tab }));
+    await user.click(within(dialog).getByRole("button", { name: submit }));
+
+    const alert = await within(dialog).findByRole("alert");
+    silenced.mockRestore();
+    expect(alert).toHaveTextContent(/connection was lost before the server answered.*may have been saved/i);
+    expect(alert).toHaveTextContent(check);
+    expect(alert).not.toHaveTextContent(/Failed to fetch/);
+  });
+
+  it("says a deletion may have happened when its answer is lost", async () => {
+    actions.deleteApplication.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    render(boardOf([SEEN]));
+    const user = setupUser();
+    await user.click(deleteButton()!);
+    await user.click(screen.getByRole("button", { name: /Yes, Remove Record/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/connection was lost.*may have been deleted/i);
+  });
+});
+
+/**
  * A coordinator records the home visit from the dialog (#58). The action that writes it,
  * `recordApplicationHomeVisit`, had no caller, so the tracking portal's fourth step could not
  * light for a real application.
@@ -890,6 +988,52 @@ describe("recording a home visit", () => {
   beforeEach(() => {
     actions.recordApplicationHomeVisit.mockReset();
     actions.updateApplicationStatus.mockReset();
+  });
+
+  /** Only the clock is faked: the form's own timers and promises run as they are. */
+  const itIs = (iso: string) => vi.useFakeTimers({ now: new Date(iso), toFake: ["Date"] });
+  afterEach(() => void vi.useRealTimers());
+
+  const visitForm = async (application = APPLICATION) => {
+    render(<ApplicationDataTable initialApplications={[application]} canReview={true} canDelete={false} />);
+    const user = setupUser();
+    const dialog = await openDetail();
+    await user.click(within(dialog).getByRole("button", { name: /^Home Visit$/i }));
+    return {
+      dialog,
+      user,
+      date: within(dialog).getByLabelText(/Visit Date/i),
+      time: within(dialog).getByLabelText(/Visit Time/i),
+      submit: () => user.click(within(dialog).getByRole("button", { name: /Record Home Visit/i })),
+    };
+  };
+
+  it.each([
+    ["at ten once ten has passed", "2026-12-24T06:00:00.000Z", "2026-12-24", "10:00"],
+    // 07:30 on the 25th in Malaysia, the 24th in UTC. Ten was still to come, and the form offered it.
+    ["now, before ten", "2026-12-24T23:30:00.000Z", "2026-12-25", "07:30"],
+  ])("offers today %s", async (_label, now, day, clock) => {
+    itIs(now);
+    const { date, time } = await visitForm();
+    expect(date).toHaveValue(day);
+    expect(time).toHaveValue(clock);
+  });
+
+  it("does not offer a visit on record that is still to come", async () => {
+    itIs("2026-12-24T06:00:00.000Z");
+    const { date } = await visitForm({ ...APPLICATION, homeVisitAt: "2999-02-08T10:30:00.000Z" });
+    expect(date).toHaveValue("2026-12-24");
+  });
+
+  it("refuses a visit that has not happened, without asking the server", async () => {
+    itIs("2026-12-24T06:00:00.000Z");
+    const { dialog, user, date, submit } = await visitForm();
+    await user.clear(date);
+    await user.type(date, "2026-12-25");
+    await submit();
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(/once it has taken place/i);
+    expect(actions.recordApplicationHomeVisit).not.toHaveBeenCalled();
   });
 
   async function recordVisit() {

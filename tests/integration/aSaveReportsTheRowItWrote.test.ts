@@ -71,6 +71,7 @@ const MEETING = {
   location: "Shelter",
   meetingType: "video_call" as const,
   notifyApplicant: true,
+  seen: { status: "UNDER_REVIEW" as const },
 };
 const MEETING_NOTE = "[Meet & Greet Scheduled: 2026-12-30 at 14:00 (Virtual Video Call) - Location: Shelter]";
 
@@ -180,7 +181,7 @@ describe("the transaction of a decision", () => {
   it("says when the row is gone, though this instance still holds a copy", async () => {
     double.adoptionApplication.findUnique.mockResolvedValue(null);
 
-    expect(await save("REJECTED")).toEqual({ success: false, error: "Application not found" });
+    expect(await save("REJECTED")).toEqual({ success: false, error: "Application not found", gone: true });
     expect(double.adoptionApplication.updateMany).not.toHaveBeenCalled();
     expect(getAuditLogs(100)).toEqual([]);
   });

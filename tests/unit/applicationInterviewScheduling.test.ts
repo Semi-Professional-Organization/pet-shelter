@@ -41,6 +41,7 @@ const MEETING = {
   location: "Hope for Strays Shelter, Petaling Jaya",
   coordinatorNotes: "Bring the resident dog.",
   notifyApplicant: true,
+  seen: { status: "UNDER_REVIEW" as const },
 };
 
 function application(id: string, status: ApplicationStatus): AdoptionApplicationRecord {
@@ -79,7 +80,11 @@ describe("scheduleApplicationInterview", () => {
   it("moves a submitted application to Under Review and answers with the status it wrote", async () => {
     await insertServerApplication(application("app-meet-1", "SUBMITTED"));
 
-    const result = await scheduleApplicationInterview({ applicationId: "app-meet-1", ...MEETING });
+    const result = await scheduleApplicationInterview({
+      applicationId: "app-meet-1",
+      ...MEETING,
+      seen: { status: "SUBMITTED" },
+    });
 
     const stored = findServerApplicationById("app-meet-1");
     expect(stored?.status).toBe("UNDER_REVIEW");
@@ -170,7 +175,11 @@ describe("scheduleApplicationInterview", () => {
   it("keeps a decided application's status", async () => {
     await insertServerApplication(application("app-meet-2", "APPROVED"));
 
-    const result = await scheduleApplicationInterview({ applicationId: "app-meet-2", ...MEETING });
+    const result = await scheduleApplicationInterview({
+      applicationId: "app-meet-2",
+      ...MEETING,
+      seen: { status: "APPROVED" },
+    });
 
     expect(result).toMatchObject({ success: true, status: "APPROVED" });
     expect(findServerApplicationById("app-meet-2")?.status).toBe("APPROVED");
@@ -192,13 +201,13 @@ describe("scheduleApplicationInterview", () => {
   it("answers for an application that does not exist", async () => {
     const result = await scheduleApplicationInterview({ applicationId: "app-meet-none", ...MEETING });
 
-    expect(result).toEqual({ success: false, error: "Application not found" });
+    expect(result).toEqual({ success: false, error: "Application not found", gone: true });
     expect(sendInterviewInvitationEmail).not.toHaveBeenCalled();
   });
 
   it("stops at a write the repository refused, before the invitation goes out", async () => {
     await insertServerApplication(application("app-meet-3", "SUBMITTED"));
-    const refusal = "Application was modified concurrently; reload and retry";
+    const refusal = "Someone else changed this application.";
     vi.mocked(scheduleApplicationMeeting).mockResolvedValueOnce({ success: false, error: refusal });
 
     const result = await scheduleApplicationInterview({ applicationId: "app-meet-3", ...MEETING });

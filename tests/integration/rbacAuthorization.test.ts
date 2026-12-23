@@ -82,8 +82,7 @@ beforeEach(() => {
  * An application the database holds and the fixture mirror does not.
  *
  * The id is the point. The mirror is seeded from `src/data/applications.json`,
- * and `atomicUpdateApplicationStatus` and `deleteServerApplication` both consult
- * it before the database, so with a fixture id such as `app-001` either action
+ * so with a fixture id such as `app-001` an action that consulted the mirror
  * could succeed without the database ever answering for the row. This one exists
  * only in the double: an admitted caller succeeds only by reading and writing
  * through it.
@@ -99,6 +98,7 @@ function givenPersistedApplication() {
   // The status change's conditional write, on the status and notes as read, finds the one row
   // still holding both.
   prismaDouble.adoptionApplication.updateMany.mockResolvedValue({ count: 1 });
+  prismaDouble.adoptionApplication.delete.mockResolvedValue(SUBMITTED_APPLICATION);
 }
 
 describe("RBAC on the Server Action surface", () => {
@@ -134,7 +134,11 @@ describe("RBAC on the Server Action surface", () => {
   describe("changing application status (ADMIN, COORDINATOR)", () => {
     // SUBMITTED to UNDER_REVIEW is a legal transition, so only authorization
     // decides between the refusals and the admission below.
-    const input = { id: SUBMITTED_APPLICATION.id, status: "UNDER_REVIEW" as const };
+    const input = {
+      id: SUBMITTED_APPLICATION.id,
+      status: "UNDER_REVIEW" as const,
+      seen: { status: "SUBMITTED" as const, adminReviewNotes: "" },
+    };
 
     beforeEach(() => {
       givenPersistedApplication();

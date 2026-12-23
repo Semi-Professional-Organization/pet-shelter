@@ -70,7 +70,13 @@ beforeEach(async () => {
 });
 
 const approve = (extra: Partial<Parameters<typeof updateApplicationStatus>[0]> = {}) =>
-  updateApplicationStatus({ id: APPROVED.id, status: "APPROVED", adminReviewNotes: "Best match.", ...extra });
+  updateApplicationStatus({
+    id: APPROVED.id,
+    status: "APPROVED",
+    adminReviewNotes: "Best match.",
+    seen: { status: APPROVED.status, adminReviewNotes: APPROVED.adminReviewNotes ?? "" },
+    ...extra,
+  });
 
 /** Runs what the action scheduled, letting any wait between two sends pass at once. */
 async function runScheduled() {

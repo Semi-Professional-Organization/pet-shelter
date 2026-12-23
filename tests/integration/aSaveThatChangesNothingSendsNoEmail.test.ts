@@ -62,6 +62,7 @@ const save = (extra: Partial<Parameters<typeof updateApplicationStatus>[0]> = {}
     status: "APPROVED",
     adminReviewNotes: "Collected the carrier.",
     notifyApplicant: true,
+    seen: { status: "APPROVED", adminReviewNotes: "" },
     ...extra,
   });
 
