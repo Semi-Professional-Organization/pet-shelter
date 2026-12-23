@@ -76,6 +76,63 @@ guards each walked the source tree with a walker of their own, in three spelling
   first is the raw-session guard, which no longer lists `.js` and `.jsx` while `allowJs` is on.
 
 ---
+# Issue and ledger scripts: five small fixes (2026-12-23)
+
+**Branch:** `fix/issue-and-ledger-scripts` · closes #161, #216, #217, #392, #413
+
+Problem: five recorded faults in the scripts that keep issues in step with the repository. Each
+dry run of the grouping printed a rename warning for every closed member (64 on 2026-12-23); the
+field sync refused to plan past 100 labels; the pull request issue check passed two merges that
+close an issue against the description and failed three harmless descriptions; three scripts each
+had their own looser test of whether they were run directly; and a new ledger entry's issue waits
+in no group until a follow-up pull request.
+
+- [x] Each issue checked against `origin/main` first; all five real, plan approved by the owner
+- [x] Tests first, 27 seen failing, then the fixes
+- [x] #216: one note counts the closed members; the rename advice shows only beside ungrouped issues
+- [x] #413: the label catalog is read page by page, and a short read still refuses to plan
+- [x] #392: commit messages and `Part of` against GitHub's closing list; wrapped lists, the Revert
+      button's text, `No issue!` and a long dash
+- [x] #161: one rule, imported by `check-doc-invariants.mjs`, copied into `commit-msg.mjs` and
+      `ledger-issues.mjs`, and a test that runs each copy against the helper
+- [x] #217: recorded as a decision, no code (owner, 2026-12-23)
+- [x] Gates, then the PR and the code-review pass, for the owner to merge
+
+## Review
+
+- **Verified** on the finished tree, with `main` merged in: typecheck, lint, docs check, unit
+  (3148), components (531), integration (291) and `next build` with throwaway secrets. The first
+  unit run, before the merge, had four hook timeouts in `src` suites this branch does not touch,
+  while the machine was busy; both later runs passed whole.
+- **Measured, not assumed:** GitHub's list of what a merge closes leaves out commit messages. Of
+  158 merged pull requests, three had a closing keyword only in a commit, and GitHub listed none of
+  the three. The old and new check were then run on 29 real pull requests, five of them open, and
+  gave the same verdict on every one.
+- **Read-only runs:** the three scripts' dry runs against GitHub. The grouping now prints one note
+  for the 64 closed members. `--apply` was not run; that is the owner's call after merge.
+- **Not done, on purpose:** grouping a new issue without a follow-up pull request
+  (`tasks/decisions/2026-12-23-grouping-a-new-issue-stays-a-follow-up.md`). Four newer scripts
+  with their own invocation check, stricter than the shared rule, are in
+  `tasks/open/four-ops-scripts-check-their-invocation-by-real-path.md`. `No issue-typo`, with a
+  plain hyphen and no space, stays unread, and so do more than 100 commits or 100 closing issues;
+  each is a `ceiling:` in the code.
+- **Not verified:** the paging against a repository with more than 100 labels (this one has 28;
+  the test stands in for GitHub). Whether GitHub reads a closing keyword across a line break in a
+  commit message: the check reads one only on the same line. Nobody has yet seen the new check
+  fail a real pull request in CI.
+- **Review, pass 1** (fresh context, `code-review high`, read `31bd8e72`): no Critical, High or
+  Medium, four Low, so the review stopped. One was a false sentence in the new ledger entry about
+  letter case on Windows, corrected after running it. Three were in the issue check. Two are
+  recorded, not fixed: `tasks/open/the-issue-scripts-have-small-gaps-left-by-their-review.md`.
+  The third was new with this change, a `Refs` list running on across a table cell; the owner
+  asked for it fixed here, with a test seen failing first.
+- **Review, pass 2** (fresh context, `code-review high`, read `a3451e7a`, every file whole): no
+  Critical, High or Medium, seven Low, so the review stopped again. Five are in the code and are
+  added to the same entry, not fixed. The one to know: the table-cell fault has a sibling, a list
+  running on between blocks of raw HTML written with nothing between them. Two were not code and
+  were corrected: bare issue numbers in the entry's examples, which the public mirror would have
+  linked to unrelated issues, and a pull request description left stale by the fix.
+
 # The adopt, tracking and transparency pages move to the shared design (2026-12-23)
 
 **Branch:** `feat/public-journey-ui` · part of #418, #419 and #420, from the UI overhaul (#422)

@@ -257,6 +257,28 @@ describe("planning: two whole states compared by node id", () => {
     expect(result.notes).toEqual([expect.stringMatching(/standalone #9 is not an open issue here/)]);
   });
 
+  it("counts closed members as finished work in one note, and offers no rename to fix", () => {
+    // 64 such notes on 2026-12-23, one a member, each advising a rename that had not happened.
+    const fake = github(3);
+    fake.byNumber(1)!.state = "CLOSED";
+    fake.byNumber(2)!.state = "CLOSED";
+    const { notes, ungrouped } = plan(fake, { groups: [group("a", [1, 2, 3])] });
+    expect(ungrouped).toEqual([]);
+    expect(notes).toEqual(["2 members are closed and stay linked as finished work."]);
+    fake.byNumber(2)!.state = "OPEN";
+    expect(plan(fake, { groups: [group("a", [1, 2, 3])] }).notes).toEqual(["1 member is closed and stays linked as finished work."]);
+    fake.byNumber(1)!.state = "OPEN";
+    expect(plan(fake, { groups: [group("a", [1, 2, 3])] }).notes).toEqual([]);
+  });
+
+  it("says where a renamed entry's new issue goes only when an issue is in no group", () => {
+    const fake = github(3);
+    fake.byNumber(1)!.state = "CLOSED";
+    const { notes, ungrouped } = plan(fake, { groups: [group("a", [1, 2])] });
+    expect(ungrouped.map((i: { number: number }) => i.number)).toEqual([3]);
+    expect(notes).toEqual([expect.stringMatching(/^1 member is closed and stays linked as finished work\. If an issue in no group replaces .* renamed ledger entry.* group in its place\.$/)]);
+  });
+
   it("refuses an emptied file while parents are open, rather than closing them all", () => {
     const fake = github(1);
     parentOn(fake, group("a", [1]));
