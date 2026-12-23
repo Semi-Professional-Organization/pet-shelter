@@ -217,6 +217,7 @@ Include:
 6. **Related issues** (required, and checked by CI): `Closes #42`, `Part of #42`, or a line reading
    `No issue`. The keyword goes before every number, because `Closes #1, #2` closes only #1. Mark
    any other open issue you name `Refs #42`.
+7. **Code review passes** — keep the trial record below current.
 
 Example:
 ```markdown
@@ -400,3 +401,7 @@ Your work helps rescue animals find their forever homes.
 ---
 
 **Last Updated**: 2026-08-15
+
+## Code review passes
+
+Follow [the shared trial](the-code-review-pass.md), including point 9 for the PR body and status. Keep a single record per PR. Update it after merge when a Critical or High is discovered.
