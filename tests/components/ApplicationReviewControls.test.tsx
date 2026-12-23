@@ -395,15 +395,21 @@ describe("the applicants an approval closes", () => {
   });
 
   it("says when the approved applicant's own second application was closed too", async () => {
+    // An email it was owed from before would now contradict the approval.
+    actions.updateApplicationStatus.mockResolvedValueOnce({ success: true, warning: "Not emailed." });
     actions.updateApplicationStatus.mockResolvedValueOnce({
       success: true,
-      closed: { applicants: [], emailed: true, ownDuplicates: 1 },
+      closed: { applicants: [], emailed: true, ownDuplicates: [AHMAD.id] },
     });
     twoRows();
-    await change(setupUser(), "Sarah Tan", "APPROVED");
+    const user = setupUser();
+    await change(user, "Ahmad Razak", "UNDER_REVIEW");
+    await screen.findByText("Ahmad Razak: Not emailed.");
+    await change(user, "Sarah Tan", "APPROVED");
 
     const notice = await screen.findByText(/Approving Sarah Tan closed 1 other application for Barnaby\./);
-    expect(notice).toHaveTextContent(/It came from Sarah Tan's own email address, so it was closed without an email\.$/);
+    expect(screen.queryByText("Ahmad Razak: Not emailed.")).toBeNull();
+    expect(notice).toHaveTextContent(/It was Sarah Tan's own, closed without an email\.$/);
   });
 
   it("names somebody who had applied twice once", async () => {

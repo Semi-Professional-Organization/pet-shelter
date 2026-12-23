@@ -11,10 +11,10 @@ implementing session's and can be reversed.
   the one applicant it named.
 - **They get no message.** The box below it was written to the approved applicant. The repository hands
   the action only an id, names, an address and a phone number, so no review note can reach the email.
-- **Another application from the approved applicant's address is closed without an email.** Nothing
-  stops a person applying twice for one animal, and a rejection beside an approval would contradict
-  it. The board says it was closed. Anyone else who applied twice gets one email, not two; two people
-  who share an address get one each.
+- **The approved applicant's own second application is closed without an email.** Nothing stops a
+  person applying twice for one animal, and a rejection beside an approval would contradict it. The
+  board says it was closed. Anyone else who applied twice gets one email, not two. A person is an
+  address and a name together, so people who share an address are each written to.
 - **The board names who was closed**, and whether they are being emailed, until dismissed. Anyone not
   emailed is marked `emailOwed`, so saving their application with the box ticked sends the rejection.
 - **The emails start after the response, a quarter of a second apart, and none waits for another.**

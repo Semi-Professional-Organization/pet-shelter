@@ -7,7 +7,8 @@ them on the board.
 
 - [x] Tests first, red: the action and the board (10 cases)
 - [x] The fix, one decision entry, one open entry added and one deleted
-- [ ] Gates, `/code-review`, PR for the owner to merge
+- [x] Gates and `/code-review`
+- [ ] PR (`Closes #387`), for the owner to merge
 
 ## Review
 

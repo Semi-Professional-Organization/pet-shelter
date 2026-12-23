@@ -132,21 +132,25 @@ describe("an approval that closes other applications", () => {
   });
 
   it("does not send the approved applicant a rejection for a second application of their own", async () => {
-    const own = row("itest-own-duplicate", { email: ` ${APPROVED.email.toUpperCase()}` });
+    const own = row("itest-own-duplicate", { email: ` ${APPROVED.email.toUpperCase()}`, applicantName: "winning wendy " });
     double.adoptionApplication.updateManyAndReturn.mockResolvedValue([own, SECOND]);
 
     expect(await approve()).toEqual({
       success: true,
-      closed: { applicants: names(SECOND), emailed: true, ownDuplicates: 1 },
+      closed: { applicants: names(SECOND), emailed: true, ownDuplicates: [own.id] },
     });
     await runScheduled();
     expect(rejections().map(([app]) => app.id)).toEqual([SECOND.id]);
   });
 
   it("tells the reviewer of the approved applicant's second application when it is the only one closed", async () => {
-    double.adoptionApplication.updateManyAndReturn.mockResolvedValue([row("itest-own", { email: APPROVED.email })]);
+    const own = row("itest-own", { email: APPROVED.email, applicantName: APPROVED.applicantName });
+    double.adoptionApplication.updateManyAndReturn.mockResolvedValue([own]);
 
-    expect(await approve()).toEqual({ success: true, closed: { applicants: [], emailed: true, ownDuplicates: 1 } });
+    expect(await approve()).toEqual({
+      success: true,
+      closed: { applicants: [], emailed: true, ownDuplicates: [own.id] },
+    });
     await runScheduled();
     expect(rejections()).toEqual([]);
   });
@@ -158,6 +162,15 @@ describe("an approval that closes other applications", () => {
     expect(await approve()).toMatchObject({ closed: { applicants: names(FIRST, again, SECOND) } });
     await runScheduled();
     expect(rejections().map(([app]) => app.id)).toEqual([FIRST.id, SECOND.id]);
+  });
+
+  it("writes to somebody who shares the approved applicant's address", async () => {
+    const housemate = row("itest-housemate", { email: APPROVED.email });
+    double.adoptionApplication.updateManyAndReturn.mockResolvedValue([housemate]);
+
+    expect(await approve()).toEqual({ success: true, closed: { applicants: names(housemate), emailed: true } });
+    await runScheduled();
+    expect(rejections().map(([app]) => app.id)).toEqual([housemate.id]);
   });
 
   it("writes to each of two people who share an address", async () => {

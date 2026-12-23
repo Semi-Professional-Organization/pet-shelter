@@ -29,6 +29,7 @@ import {
   getServerApplicationsAsync,
   ApplicationWriteError,
   ClosedApplication,
+  applicantKey,
   insertServerApplication,
   atomicUpdateApplicationStatus,
   deleteServerApplication,
@@ -58,7 +59,6 @@ import {
 import { recordAuditLog } from "@/lib/domain/auditLog";
 import { uniqueViolationOn } from "@/lib/server/uniqueViolation";
 import { describeFailureWithoutValues } from "@/lib/failureForLog";
-import { normalizeEmail } from "@/lib/notificationTokens";
 import { scheduleAfterResponse } from "@/lib/scheduleAfterResponse";
 
 export async function getApplications(): Promise<AdoptionApplicationRecord[]> {
@@ -374,14 +374,12 @@ const CLOSED_EMAIL_INTERVAL_MS = 250;
  * Emails the applicants an approval turned down. Each send starts on its own time and none waits
  * for the one before, so one that fails or never answers holds up nobody else's.
  *
- * One letter for each person, however many times they applied. ceiling: a person is an address and a
- * name as typed, so two spellings of one name get two letters, and people sharing an address get
- * one each. Pinned by the tests, not measured on real applications.
+ * One letter for each person, however many times they applied.
  */
 async function emailClosedApplicants(closed: ClosedApplication[]): Promise<void> {
   const byPerson = new Map<string, ClosedApplication>();
   for (const app of closed) {
-    const person = JSON.stringify([normalizeEmail(app.email), app.applicantName.trim().toLowerCase()]);
+    const person = applicantKey(app);
     if (!byPerson.has(person)) byPerson.set(person, app);
   }
   await Promise.all(

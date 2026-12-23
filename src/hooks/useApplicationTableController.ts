@@ -50,9 +50,9 @@ function applyBoardChange(
 /** What the board says of the applicants an approval turned down (#387). */
 function describeClosed(
   approved: AdoptionApplicationRecord,
-  { applicants, emailed, ownDuplicates = 0 }: ApplicantsClosedByApproval
+  { applicants, emailed, ownDuplicates = [] }: ApplicantsClosedByApproval
 ): string {
-  const total = applicants.length + ownDuplicates;
+  const total = applicants.length + ownDuplicates.length;
   const count = `${total} other application${total === 1 ? "" : "s"}`;
   // Somebody who applied twice is named once.
   const names = new Intl.ListFormat("en").format(new Set(applicants.map((applicant) => applicant.applicantName)));
@@ -66,10 +66,10 @@ function describeClosed(
         : "They were not emailed with this approval. To email one, open their application and save it with the email box ticked."
     );
   }
-  if (ownDuplicates) {
-    const which = total === 1 ? "It" : ownDuplicates === 1 ? "One of them" : `${ownDuplicates} of them`;
-    const closed = ownDuplicates === 1 ? "it was closed" : "they were closed";
-    sentences.push(`${which} came from ${approved.applicantName}'s own email address, so ${closed} without an email.`);
+  if (ownDuplicates.length > 0) {
+    const several = `${ownDuplicates.length} of them were`;
+    const which = total === 1 ? "It was" : ownDuplicates.length === 1 ? "One of them was" : several;
+    sentences.push(`${which} ${approved.applicantName}'s own, closed without an email.`);
   }
   return sentences.join(" ");
 }
@@ -179,18 +179,22 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
 
   /**
    * Shows who an approval closed. One not emailed is owed the email, so saving that application
-   * sends it; one emailed is owed nothing from before.
+   * sends it. One emailed is owed nothing from before, nor is a second application by the approved
+   * applicant, whom a rejection would contradict.
    */
   const recordClosed = (id: string, closed?: ApplicantsClosedByApproval) => {
     const approved = initialApplications.find((app) => app.id === id);
     if (!closed || !approved) return;
     const notice = { id, petName: approved.petName, text: describeClosed(approved, closed) };
     setClosedNotices((current) => [...current.filter((other) => other.id !== id), notice]);
-    const ids = closed.applicants.map((applicant) => applicant.id);
-    setEmailsOwed((current) => ({ ...current, ...Object.fromEntries(ids.map((one) => [one, !closed.emailed])) }));
-    if (closed.emailed) {
-      setEmailWarnings((current) => ({ ...current, ...Object.fromEntries(ids.map((one) => [one, undefined])) }));
-    }
+    const turnedDown = closed.applicants.map((applicant) => applicant.id);
+    const settled = [...(closed.emailed ? turnedDown : []), ...(closed.ownDuplicates ?? [])];
+    setEmailsOwed((current) => ({
+      ...current,
+      ...Object.fromEntries(turnedDown.map((one) => [one, true])),
+      ...Object.fromEntries(settled.map((one) => [one, false])),
+    }));
+    setEmailWarnings((current) => ({ ...current, ...Object.fromEntries(settled.map((one) => [one, undefined])) }));
   };
 
   const dismissClosedNotice = (id: string) =>

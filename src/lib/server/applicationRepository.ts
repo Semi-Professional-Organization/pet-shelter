@@ -401,6 +401,16 @@ function toClosedApplication({ id, petName, applicantName, email, phone }: Close
 }
 
 /**
+ * Who an application is from, for telling when one person applied twice. Nothing stops that.
+ *
+ * ceiling: an address and a name as typed. Two spellings of one name count as two people, who then
+ * each get a letter. Pinned by the tests, not measured on real applications.
+ */
+export function applicantKey({ email, applicantName }: Pick<ClosedApplication, "email" | "applicantName">): string {
+  return JSON.stringify([normalizeEmail(email), applicantName.trim().toLowerCase()]);
+}
+
+/**
  * Atomic status update with FSM enforcement, a single ACID Prisma transaction,
  * and audit trail.
  *
@@ -428,9 +438,8 @@ function toClosedApplication({ id, petName, applicantName, email, phone }: Close
  *
  * `turnedDown` are the other applications this approval closed, from the rows the transaction
  * changed, so the caller can tell their applicants (#387). Absent when there are none. Another
- * application from the approved applicant's address, where a rejection would only contradict the
- * approval, is counted in `ownDuplicates` instead.
- * ceiling: the address alone decides, so it also takes in a housemate who shares it.
+ * application by the approved applicant, whom a rejection would only contradict, has its id in
+ * `ownDuplicates` instead.
  */
 export async function atomicUpdateApplicationStatus(
   applicationId: string,
@@ -443,7 +452,7 @@ export async function atomicUpdateApplicationStatus(
   error?: string;
   statusUnchanged?: true;
   turnedDown?: ClosedApplication[];
-  ownDuplicates?: number;
+  ownDuplicates?: string[];
 }> {
   let appIndex = serverApplications.findIndex((a) => a.id === applicationId);
   if (appIndex === -1 && isDatabasePersistent()) {
@@ -691,14 +700,15 @@ export async function atomicUpdateApplicationStatus(
     },
   });
 
-  const approvedEmail = normalizeEmail(currentApp.email);
-  const turnedDown = closedSiblings.map(toClosedApplication).filter((app) => normalizeEmail(app.email) !== approvedEmail);
-  const ownDuplicates = closedSiblings.length - turnedDown.length;
+  const approvedKey = applicantKey(currentApp);
+  const closed = closedSiblings.map(toClosedApplication);
+  const turnedDown = closed.filter((app) => applicantKey(app) !== approvedKey);
+  const ownDuplicates = closed.filter((app) => applicantKey(app) === approvedKey).map((app) => app.id);
   return {
     success: true,
     statusUnchanged: statusUnchanged || undefined,
     turnedDown: turnedDown.length > 0 ? turnedDown : undefined,
-    ownDuplicates: ownDuplicates || undefined,
+    ownDuplicates: ownDuplicates.length > 0 ? ownDuplicates : undefined,
   };
 }
 
