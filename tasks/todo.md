@@ -75,7 +75,7 @@ below is the decision. The fees and Daisy's texts are the owner's to correct, be
 
 ## Plan (approved; tests first, each seen failing)
 
-- [ ] **#307** Delete `src/lib/client/petStore.ts`.
+- [x] **#307** Delete `src/lib/client/petStore.ts`. (`40e77b71`)
   - The admin table keeps only the server's list and its own optimistic rows. "Reset to 8 default"
     goes: it resets only the store.
   - The profile shows the server's pet. Its adoption form offers that animal; `/adopt` offers them all.
@@ -123,8 +123,6 @@ profile invents for an animal with none; two reviewers on one application (#364)
 Diogenes once at completion, then `/code-review` passes at `high`. In-scope Critical, High and Medium
 are fixed; the rest goes to `tasks/open/`. If in-scope findings are not falling after two rounds, I
 stop and ask.
-
----
 
 ---
 
@@ -213,9 +211,6 @@ option costs all caching and still serves it English.
 - "Meet Our Animals" has three Malay wordings across the hero, navbar, gallery and transparency page.
 
 ---
-
----
-
 
 # The raw-session guard reads JavaScript files again (2026-12-23)
 
