@@ -21,8 +21,9 @@ import { scheduleApplicationInterview, updateApplicationStatus } from "@/actions
  * the text under test is Prisma's and not this file's idea of it.
  */
 const NOTES = "Applicant disclosed a past eviction.";
-const UNCONFIRMED =
-  "We could not confirm that this change was saved. Before trying again, open the application in another tab and check its status and review notes.";
+// What each says a save skipped is checked in anUnconfirmedSaveSaysWhatWasSkipped.test.ts.
+const UNCONFIRMED = /^We could not confirm that this change was saved\. Before trying again, open the application in another tab and check its status and review notes\. /;
+const MEETING_UNCONFIRMED = /^We could not confirm that this meet and greet was saved\. /;
 
 const UNDER_REVIEW = makeDbApplication({ id: "itest-refused", petId: null, status: "UNDER_REVIEW" });
 
@@ -92,7 +93,7 @@ describe.each([
     const { result, logged } = await logsOf(() => save());
 
     expect(write.raised()).toContain(NOTES); // the error really did quote them
-    expect(result).toEqual({ success: false, error: UNCONFIRMED });
+    expect(result).toEqual({ success: false, error: expect.stringMatching(UNCONFIRMED) });
     expect(logged).toContain("PrismaClientValidationError");
     expect(logged).not.toContain(NOTES);
   });
@@ -156,6 +157,6 @@ describe("the other answers to a status save", () => {
       })
     );
 
-    expect(result).toEqual({ success: false, error: UNCONFIRMED });
+    expect(result).toEqual({ success: false, error: expect.stringMatching(MEETING_UNCONFIRMED) });
   });
 });
