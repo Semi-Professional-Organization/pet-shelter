@@ -148,8 +148,9 @@ export function formatAgeString(
  * A pet's age in the reader's language. English returns the `age` the server sent, so that the
  * browser's first render matches the served HTML. A saved Malay choice applies after that render.
  *
- * ceiling: on the day a pet turns a month older the two languages can differ for some hours, because
- * the server counts in UTC and serves cached pages. Send both texts from the server if that matters.
+ * ceiling: the English age is as old as the page that carries it, and a pet page is kept until that
+ * animal is next saved, so it can be weeks behind the Malay one. Give the page a refresh interval, or
+ * work out both ages in the browser after the first render.
  */
 export function petAgeLabel(
   pet: { age: string; birthDate?: string; intakeDate: string },
@@ -229,8 +230,8 @@ function isoDate(year: number, month: number, day: number): string | null {
  * The earliest date a `Date` can hold. An age so large that its birth date would be earlier still
  * — `15000000 weeks` — gets this, rather than `toISOString()` throwing `RangeError`. At runtime
  * only a pet with an `age` and no `birthDate` reaches this function, and the Prisma `Pet` model has
- * no `age` field, so no database read does. What remains is a legacy `localStorage` copy, in
- * `usePetStore`'s initializer. The contract migration's rehearsal also calls it directly.
+ * no `age` field, so no database read does. What remains is the contract migration's
+ * rehearsal, which calls it directly.
  *
  * ceiling: no plausibility check at all, deliberately. `61 years` or `15000000 weeks` is junk, but
  * the only other answer this function can give is the intake date, which shows the animal as a

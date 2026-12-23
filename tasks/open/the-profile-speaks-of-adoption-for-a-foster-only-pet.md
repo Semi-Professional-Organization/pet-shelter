@@ -16,12 +16,6 @@ adoption application for it. These texts do not know that:
 
 None of them lets anyone submit an application.
 
-One case offers more than words. The profile and the match quiz read a browser copy of the animals, seeded
-from the bundled `pets.json`. For a live animal whose id matches a bundled one, a tag set by staff does not
-reach them, so both still show "Apply to Adopt", the form opened from the quiz selects the animal, and the
-server refuses at the end. On 2026-12-24
-the owner deferred this to PR #498 (for #307), which removes that copy. Check it again when that work is on main.
-
 Two comments are behind the rule as well:
 
 5. `findPetForWriteAsync` in `src/lib/server/petRepository.ts` says its callers read the id, name, breed,
@@ -30,5 +24,5 @@ Two comments are behind the rule as well:
 6. `tests/unit/adoption/resolveDefaultPet.test.ts` says the status alone decides what the form offers.
    `tests/components/fosterOnlyIsNotOfferedForAdoption.test.tsx` holds the part it leaves out.
 
-**Settles when:** the browser copy is gone, the two comments are corrected, and the texts follow `getPlacementOptions` or the owner
+**Settles when:** the two comments are corrected, and the texts follow `getPlacementOptions` or the owner
 accepts them.

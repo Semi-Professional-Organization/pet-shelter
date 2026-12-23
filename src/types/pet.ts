@@ -85,6 +85,11 @@ export interface Pet {
   featured?: boolean;
   isArchived?: boolean;
   deletedAt?: string | null;
+  /**
+   * When the stored row last changed (ISO), used as its version: an admin edit sends back the one
+   * its form opened with. Absent on an animal that did not come from the database.
+   */
+  updatedAt?: string;
 }
 
 export interface PetFilterState {

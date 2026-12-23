@@ -27,6 +27,6 @@
   {
     "route": "src/app/api/upload/route.ts",
     "rule": "C9",
-    "reason": "Replay safety needs a durable key store, which serverless instances do not share in memory. Tracked in tasks/open/upload-posts-are-not-replay-safe.md."
+    "reason": "A second copy of a repeated upload is accepted: nothing sends one twice, and it costs one unused file. Decided in tasks/decisions/2026-12-23-a-repeated-upload-may-store-a-second-copy.md."
   }
 ]

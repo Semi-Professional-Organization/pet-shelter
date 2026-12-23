@@ -21,6 +21,8 @@ interface ImageUploadProps {
   initialImages?: UploadedImage[];
   label?: string;
   description?: string;
+  /** The form was sent, so a stored record may hold a file uploaded here: removing keeps the file. */
+  keepRemovedFiles?: boolean;
 }
 
 /**
@@ -79,6 +81,7 @@ export function ImageUpload({
   initialImages = [],
   label = "Upload Images",
   description = `Drag and drop up to ${maxImages} images, or click to select`,
+  keepRemovedFiles = false,
 }: ImageUploadProps) {
   const [images, setImages] = useState<UploadedImage[]>(initialImages);
   const [uploading, setUploading] = useState(false);
@@ -255,7 +258,7 @@ export function ImageUpload({
     // Only a file this component uploaded, which nothing has saved, is deleted here. A file it was
     // handed in `initialImages` belongs to a stored record, and the form's owner deletes it once a
     // save that dropped it is confirmed (#273, `src/lib/client/storedUploads.ts`).
-    if (targetImage && uploadedHereRef.current.delete(targetImage.url)) {
+    if (!keepRemovedFiles && targetImage && uploadedHereRef.current.delete(targetImage.url)) {
       deleteStoredUpload(targetImage.url);
     }
   };

@@ -48,7 +48,7 @@ const AGE_BAND_LABEL_KEYS: Record<(typeof AGE_BANDS)[number], TranslationKey> = 
 };
 
 interface PetGalleryProps {
-  initialPets?: Pet[];
+  initialPets: Pet[];
   featuredOnly?: boolean;
   title?: string;
   subtitle?: string;
@@ -541,6 +541,7 @@ function GalleryView({
       <PetMatchQuiz
         open={isQuizOpen}
         onOpenChange={setIsQuizOpen}
+        pets={pets}
         onSelectPet={handleOpenDetail}
         onApplyForPet={handleOpenAdoption}
       />

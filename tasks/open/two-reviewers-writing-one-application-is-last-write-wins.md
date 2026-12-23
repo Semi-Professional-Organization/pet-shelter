@@ -21,7 +21,8 @@ list, and the save sends what is shown. It moves without a notice, so a message 
 status can go out with the new one if the reviewer does not look again (review round 16). A notice
 belongs with the refusal below.
 
-The same shape for animals is `tasks/open/two-admins-editing-one-pet-is-last-write-wins.md`.
+The same shape for animals was settled by refusing an edit of an older copy:
+`tasks/decisions/2026-12-23-an-edit-of-an-older-copy-is-refused.md`.
 
 **Settles when:** a save is refused when the status or the notes are not the ones the reviewer saw,
 the refusal is shown to the reviewer with what they typed kept, and a test saves from a stale board

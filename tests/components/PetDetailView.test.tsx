@@ -12,10 +12,6 @@ import { renderWithLanguage, setupUser, makePet } from "./support/render";
 
 const TAB_IDS = ["about", "status", "updates", "support"] as const;
 
-// Deliberately not a `pets.json` id. `usePetDetailViewController` hydrates from
-// `usePetStore`, which seeds itself from that fixture, so reusing a real id
-// ("pet-009") silently replaces this pet with the committed record and every
-// assertion below would describe the fixture instead of the arrangement.
 const pet = makePet({
   id: "pet-detail-under-test",
   name: "Bella",
