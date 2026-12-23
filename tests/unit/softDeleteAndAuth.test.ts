@@ -172,7 +172,7 @@ describe("The retired admin_session cookie authorizes nothing", () => {
 
     expect(result.success).toBe(false);
     expect(result.error).toMatch(/unauthorized/i);
-    expect((await getPublicPets({ search: petId })).some((p) => p.id === petId)).toBe(true);
+    expect((await getPublicPets()).some((p) => p.id === petId)).toBe(true);
     expect(getAuditLogs(500).length).toBe(rowsBefore);
   });
 
@@ -233,7 +233,7 @@ describe("Soft Deletes & Query Filtering", () => {
   });
 
   it("includes active pet in getPublicPets", async () => {
-    const publicPets = await getPublicPets({ search: testPetId });
+    const publicPets = await getPublicPets();
     expect(publicPets.some((p) => p.id === testPetId)).toBe(true);
   });
 
@@ -242,7 +242,7 @@ describe("Soft Deletes & Query Filtering", () => {
     expect(archiveResult.success).toBe(true);
 
     // Should NOT appear in public pets
-    const publicPets = await getPublicPets({ search: testPetId });
+    const publicPets = await getPublicPets();
     expect(publicPets.some((p) => p.id === testPetId)).toBe(false);
 
     // SHOULD appear in admin pets with isArchived: true
@@ -258,7 +258,7 @@ describe("Soft Deletes & Query Filtering", () => {
     const restoreResult = await toggleArchivePet(testPetId, false);
     expect(restoreResult.success).toBe(true);
 
-    const publicPets = await getPublicPets({ search: testPetId });
+    const publicPets = await getPublicPets();
     expect(publicPets.some((p) => p.id === testPetId)).toBe(true);
   });
 
@@ -390,7 +390,7 @@ describe("Unauthenticated pet mutations are refused", () => {
     expect(result.success).toBe(false);
     expect(result.error).toMatch(REFUSED);
     expect((await readAdminPetsAuthorized()).find((p) => p.id === existingPetId)?.isArchived).toBe(false);
-    const publicPets = await getPublicPets({ search: existingPetId });
+    const publicPets = await getPublicPets();
     expect(publicPets.some((p) => p.id === existingPetId)).toBe(true);
   });
 

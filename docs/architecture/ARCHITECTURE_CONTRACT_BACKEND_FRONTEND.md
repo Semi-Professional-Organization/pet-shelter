@@ -66,17 +66,10 @@ export interface Pet {
 
 ## ⚡ 2. Server Action Contracts
 
-### A. `getPublicPetsAction`
-- **Caller**: Frontend (`PetGallery.tsx`)
-- **Input**:
-  ```typescript
-  interface PetFilterInput {
-    searchQuery?: string;
-    species?: 'all' | 'dog' | 'cat' | 'other';
-    status?: 'all' | 'Available' | 'In Rehabilitation' | 'Pending';
-    ageCategory?: 'all' | 'puppy_kitten' | 'young' | 'adult' | 'senior';
-  }
-  ```
+### A. `getPublicPets`
+- **Caller**: Frontend (the pages that mount `PetGallery.tsx`, and `DonationWidget.tsx`)
+- **Input**: none. It returns every non-archived animal, and the gallery filters in the browser
+  (`src/hooks/usePetGalleryFilters.ts`).
 - **Output**: `Promise<Pet[]>`
 
 ---

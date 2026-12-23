@@ -5,13 +5,10 @@ import {
   petEditSchema,
   petFormSchema,
   PetFormInput,
-  PetFilterInput,
 } from "@/lib/validations/pet";
 import { Pet } from "@/types/pet";
-import { matchesStatusFilter } from "@/lib/presentation/petStatusPresentation";
 import { buildNewPet, mergePetEdit, withStatus } from "@/lib/domain/petEdit";
 import { normalizePetStatus } from "@/lib/domain/stateMachine";
-import { matchesPetSearch } from "@/lib/domain/petSearch";
 import { getVerifiedSession } from "@/lib/security/dal";
 import { verifyAdminSession } from "@/lib/security/adminSession";
 import type { SessionUser } from "@/lib/security/session";
@@ -32,49 +29,22 @@ import { photoNotificationSchema, PhotoNotificationInput } from "@/lib/validatio
 import { getServerApplicationsAsync } from "@/lib/server/applicationRepository";
 
 /**
- * Public catalog query: only returns active, non-archived pets.
+ * Public catalog query: every active, non-archived pet.
+ *
+ * It takes no filter. The gallery filters in the browser, over the whole list its tabs count, and
+ * a filter here was a second copy of those rules, on a public endpoint, that no page used
+ * (`tasks/decisions/2026-12-23-get-public-pets-takes-no-filter.md`).
  */
-export async function getPublicPets(filters?: PetFilterInput): Promise<Pet[]> {
+export async function getPublicPets(): Promise<Pet[]> {
   const allPets = await getServerPetsAsync();
-  let filtered = allPets.filter((p) => !p.isArchived);
-
-  if (filters?.species && filters.species !== "all") {
-    filtered = filtered.filter((p) => p.species === filters.species);
-  }
-
-  if (filters?.gender && filters.gender !== "all") {
-    filtered = filtered.filter((p) => p.gender === filters.gender);
-  }
-
-  if (filters?.status && filters.status !== "all") {
-    // The gallery's own rule, so both alias spellings match each other and an unrecognised
-    // stored status lands under Pending here exactly as it does in the gallery's filter.
-    const wantedStatus = filters.status;
-    filtered = filtered.filter((p) => matchesStatusFilter(p.status, wantedStatus));
-  }
-
-  if (filters?.ageCategory && filters.ageCategory !== "all") {
-    filtered = filtered.filter((p) => p.ageCategory === filters.ageCategory);
-  }
-
-  if (filters?.size && filters.size !== "all") {
-    filtered = filtered.filter((p) => p.size === filters.size);
-  }
-
-  if (filters?.search) {
-    // The same rule the gallery filters with, not a copy of it — see `matchesPetSearch`.
-    const query = filters.search;
-    filtered = filtered.filter((p) => matchesPetSearch(p, query));
-  }
-
-  return filtered;
+  return allPets.filter((p) => !p.isArchived);
 }
 
 /**
  * Backward-compatible alias for getPublicPets
  */
-export async function getPets(filters?: PetFilterInput): Promise<Pet[]> {
-  return getPublicPets(filters);
+export async function getPets(): Promise<Pet[]> {
+  return getPublicPets();
 }
 
 /**

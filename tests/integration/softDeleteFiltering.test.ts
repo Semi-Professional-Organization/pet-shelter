@@ -11,6 +11,7 @@ import { signInAs } from "../setup/authSession";
 // dynamic import only made the first test load the whole action graph against
 // its own 5 s timeout.
 import { getAdminPets, getPetById, getPublicPets } from "@/actions/pets";
+import { matchesStatusFilter } from "@/lib/presentation/petStatusPresentation";
 
 /**
  * Tier 3a — soft-delete filtering under `STRICT_PERSISTENCE=true`.
@@ -102,14 +103,14 @@ describe("soft-delete filtering under strict persistence", () => {
       expect(pets.some((p) => p.id === "itest-archived")).toBe(false);
     });
 
-    it("excludes it however the caller filters", async () => {
+    it("excludes it whatever argument a caller sends", async () => {
       givenPersistedPets([makeDbPet({ id: "itest-archived-dog", species: "dog", isArchived: true })]);
 
-      // The archive check must precede every other predicate; a filter that
-      // narrowed first and archived second would leak the row here.
-      expect(await getPublicPets({ species: "dog" })).toHaveLength(0);
-      expect(await getPublicPets({ status: "Available" })).toHaveLength(0);
-      expect(await getPublicPets({ search: "archived" })).toHaveLength(0);
+      // The action declares no parameters, but it is a public endpoint and a request can carry some.
+      const untyped = getPublicPets as unknown as (argument: unknown) => Promise<unknown[]>;
+      expect(await untyped({ species: "dog" })).toHaveLength(0);
+      expect(await untyped({ status: "Available" })).toHaveLength(0);
+      expect(await untyped({ isArchived: true })).toHaveLength(0);
     });
 
     it("preserves persisted rehabilitation progress through the mapper", async () => {
@@ -128,9 +129,10 @@ describe("soft-delete filtering under strict persistence", () => {
     it("matches the legacy Rehabilitation spelling against the canonical one", async () => {
       givenPersistedPets([makeDbPet({ id: "itest-legacy", status: "Rehabilitation" })]);
 
-      const pets = await getPublicPets({ status: "In Rehabilitation" });
+      const pets = await getPublicPets();
 
       expect(pets.map((p) => p.id)).toEqual(["itest-legacy"]);
+      expect(matchesStatusFilter(pets[0].status, "In Rehabilitation")).toBe(true);
     });
   });
 
