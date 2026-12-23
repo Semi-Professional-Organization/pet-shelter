@@ -1,3 +1,20 @@
+# #387: email the applicants an approval closes (2026-12-23)
+
+Problem: approving one application rejects the others for that animal, and tells neither their
+applicants nor the reviewer.
+Claim: send them the ordinary rejection after the response, under the existing email box, and name
+them on the board.
+
+- [x] Tests first, red: the action and the board (10 cases)
+- [x] The fix, one decision entry, one open entry added and one deleted
+- [ ] Gates, `/code-review`, PR for the owner to merge
+
+## Review
+
+Not done, on purpose: showing a failed send on the board
+(`tasks/open/a-failed-decision-email-is-only-in-the-audit-log.md`), a time limit on sends, a confirm
+step on the table's status menu, and a rejection text of its own for this case.
+
 # A pull request declares the issues it names (2026-12-23)
 
 - [x] `scripts/check-pr-issues.mjs`, run by the required `Commit messages` job

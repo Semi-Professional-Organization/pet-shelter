@@ -3,6 +3,7 @@
 import { useState, useMemo, useOptimistic, startTransition } from "react";
 import { SortingState } from "@tanstack/react-table";
 import { AdoptionApplicationRecord, ApplicationStatus } from "@/types/application";
+import type { ApplicantsClosedByApproval, UpdateApplicationStatusResult } from "@/lib/validations/application";
 import { exportApplicationsToCsv } from "@/lib/presentation/exportCsv";
 import {
   updateApplicationStatus as serverUpdateStatus,
@@ -44,6 +45,18 @@ function applyBoardChange(
     byChange.set(change, shown);
   }
   return shown;
+}
+
+/** What the board says of the applicants an approval turned down (#387). */
+function describeClosed(approved: AdoptionApplicationRecord, { applicants, emailed }: ApplicantsClosedByApproval): string {
+  const count = `${applicants.length} other application${applicants.length === 1 ? "" : "s"}`;
+  const names = new Intl.ListFormat("en").format(applicants.map((applicant) => applicant.applicantName));
+  return (
+    `Approving ${approved.applicantName} closed ${count} for ${approved.petName}: ${names}. ` +
+    (emailed
+      ? "Each applicant is being emailed that they were not successful. The audit log shows any email that fails."
+      : "They were not emailed. To email one, open their application and save it with the email box ticked.")
+  );
 }
 
 /**
@@ -104,6 +117,10 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
   // clear it, so that applicant can be told twice. Record the skip on the server if either bites.
   const [emailsOwed, setEmailsOwed] = useState<Record<string, boolean>>({});
 
+  // Who each approval closed, by the approved application's id, until dismissed. Kept as text: the
+  // board's own rows change under it.
+  const [closedNotices, setClosedNotices] = useState<Array<{ id: string; petName: string; text: string }>>([]);
+
   const filteredData = useMemo(() => {
     return applications.filter((app) => {
       if (statusFilter !== "all" && app.status !== statusFilter) return false;
@@ -145,6 +162,25 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
     setEmailsOwed((current) => ({ ...current, [id]: !!warning }));
   };
 
+  /**
+   * Shows who an approval closed. One not emailed is owed the email, so saving that application
+   * sends it; one emailed is owed nothing from before.
+   */
+  const recordClosed = (id: string, closed?: ApplicantsClosedByApproval) => {
+    const approved = initialApplications.find((app) => app.id === id);
+    if (!closed || !approved) return;
+    const notice = { id, petName: approved.petName, text: describeClosed(approved, closed) };
+    setClosedNotices((current) => [...current.filter((other) => other.id !== id), notice]);
+    const ids = closed.applicants.map((applicant) => applicant.id);
+    setEmailsOwed((current) => ({ ...current, ...Object.fromEntries(ids.map((one) => [one, !closed.emailed])) }));
+    if (closed.emailed) {
+      setEmailWarnings((current) => ({ ...current, ...Object.fromEntries(ids.map((one) => [one, undefined])) }));
+    }
+  };
+
+  const dismissClosedNotice = (id: string) =>
+    setClosedNotices((current) => current.filter((notice) => notice.id !== id));
+
   const handleQuickStatus = (id: string, nextStatus: ApplicationStatus) => {
     setStatusError(null);
     const emailOwed = emailsOwed[id] || undefined;
@@ -158,6 +194,7 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
         } else {
           recordEmail(id, serverRes?.warning);
         }
+        recordClosed(id, serverRes?.closed);
       })
       .catch((err) => {
         console.warn("Background server action sync:", err);
@@ -180,7 +217,7 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
     notes: string,
     notifyApplicant = true,
     applicantMessage?: string
-  ): Promise<{ success: boolean; error?: string; warning?: string; nothingToEmail?: true }> => {
+  ): Promise<UpdateApplicationStatusResult> => {
     setStatusError(null);
     const emailOwed = emailsOwed[id] || undefined;
     try {
@@ -192,6 +229,7 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
       }
       // A save that sent no email leaves an earlier warning standing: still nobody was told.
       if (notifyApplicant && !serverRes?.nothingToEmail) recordEmail(id, serverRes?.warning);
+      recordClosed(id, serverRes?.closed);
       return { success: true, warning: serverRes?.warning, nothingToEmail: serverRes?.nothingToEmail };
     } catch (err) {
       console.warn("Background server update sync:", err);
@@ -236,6 +274,7 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
       deleteCandidate,
       statusError,
       emailWarnings,
+      closedNotices,
     },
     handlers: {
       setGlobalFilter,
@@ -246,6 +285,7 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
       setDeleteCandidate,
       setStatusError,
       setEmailWarning,
+      dismissClosedNotice,
       handleQuickStatus,
       handleUpdateStatusWithNotes,
       confirmDelete,

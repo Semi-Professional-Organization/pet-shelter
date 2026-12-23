@@ -96,9 +96,9 @@ describe("an approval's cascade follows the transaction", () => {
   it("closes the sibling Postgres closed and leaves a same-named animal's applications open", async () => {
     await givenMirrorHolds(APPROVED, APPROVED, SIBLING, OTHER_MILO, LEGACY_MILO, LEGACY_OTHER);
     double.pet.updateMany.mockResolvedValue({ count: 1 });
-    double.adoptionApplication.updateManyAndReturn.mockResolvedValue([{ id: SIBLING.id }]);
+    double.adoptionApplication.updateManyAndReturn.mockResolvedValue([SIBLING]);
 
-    expect(await approve(APPROVED.id)).toEqual({ success: true });
+    expect(await approve(APPROVED.id)).toEqual({ success: true, turnedDown: [expect.objectContaining({ id: SIBLING.id })] });
 
     // The transaction asked Postgres for this animal's open applications, by id only.
     expect(double.adoptionApplication.updateManyAndReturn).toHaveBeenCalledWith(
@@ -131,9 +131,9 @@ describe("an approval's cascade follows the transaction", () => {
   it("audits a sibling Postgres closed even when this instance's mirror never held it", async () => {
     // A cold instance: the audit log must still say what the database did.
     await givenMirrorHolds(APPROVED, APPROVED);
-    double.adoptionApplication.updateManyAndReturn.mockResolvedValue([{ id: "itest-cold-sibling" }]);
+    double.adoptionApplication.updateManyAndReturn.mockResolvedValue([application("itest-cold-sibling", {})]);
 
-    expect(await approve(APPROVED.id)).toEqual({ success: true });
+    expect(await approve(APPROVED.id)).toMatchObject({ success: true });
 
     expect(await autoRejectedIds()).toEqual(["itest-cold-sibling"]);
   });

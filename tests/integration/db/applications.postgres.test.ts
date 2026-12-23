@@ -333,7 +333,19 @@ describe("an application from submission to approval, on Postgres", () => {
     await warmMirrorWith(legacyOtherName);
 
     const approved = await atomicUpdateApplicationStatus(app.id, "APPROVED", "Approved after the home visit.", TEST_ADMIN_ACTOR);
-    expect(approved).toEqual({ success: true });
+    // Whom to tell (#387): from the rows Postgres changed, the cold one included, and no review notes.
+    expect(approved.success).toBe(true);
+    const told = (id: string) => ({
+      id,
+      petName: TWIN,
+      applicantName: `Applicant ${id}`,
+      email: `${id}@example.test`,
+      phone: "012-3456789",
+    });
+    const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id);
+    expect.soft([...(approved.turnedDown ?? [])].sort(byId)).toEqual(
+      [told(sameAnimalWarm.id), told(sameAnimalCold)].sort(byId)
+    );
 
     // Three places, checked softly so a failure reports every one that disagrees. Postgres:
     expect.soft(
@@ -400,7 +412,7 @@ describe("the notes of the applications an approval closes, on Postgres", () => 
     await warmMirrorWith(noted);
     await prisma.adoptionApplication.update({ where: { id: noted }, data: { adminReviewNotes: "Landlord refused." } });
 
-    expect(await atomicUpdateApplicationStatus(approved, "APPROVED", undefined, TEST_ADMIN_ACTOR)).toEqual({
+    expect(await atomicUpdateApplicationStatus(approved, "APPROVED", undefined, TEST_ADMIN_ACTOR)).toMatchObject({
       success: true,
     });
 
