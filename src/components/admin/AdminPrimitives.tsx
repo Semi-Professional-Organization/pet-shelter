@@ -1,13 +1,14 @@
 import type { ComponentProps, ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { fieldClass } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 
-export const adminSelectClass =
-  "rounded-md border border-input bg-work-ground px-3 py-2 text-xs font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50";
+/** A select in a toolbar: as wide as its options. */
+export const adminSelectClass = cn(fieldClass, "w-auto max-w-full font-medium");
 
-export const adminFieldSelectClass =
-  "w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50";
+/** A select in a form. */
+export const adminFieldSelectClass = fieldClass;
 
 export interface AdminPageHeaderProps {
   title: ReactNode;
@@ -71,17 +72,16 @@ export function AdminPaginationBar({
         <strong className="text-foreground">{totalCount}</strong> {itemLabel}
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-center gap-2">
         <Button
           variant="outline"
           size="xs"
           onClick={onPrevious}
           disabled={!canPrevious}
-          className="text-xs"
         >
           <ChevronLeft className="mr-0.5 size-3.5" aria-hidden="true" /> Previous
         </Button>
-        <span className="px-2 font-mono">
+        <span className="whitespace-nowrap px-1 tabular-nums sm:px-2">
           Page {pageIndex + 1} of {pageCount || 1}
         </span>
         <Button
@@ -89,7 +89,6 @@ export function AdminPaginationBar({
           size="xs"
           onClick={onNext}
           disabled={!canNext}
-          className="text-xs"
         >
           Next <ChevronRight className="ml-0.5 size-3.5" aria-hidden="true" />
         </Button>

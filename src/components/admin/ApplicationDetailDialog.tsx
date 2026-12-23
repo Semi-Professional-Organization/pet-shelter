@@ -331,7 +331,7 @@ export function ApplicationDetailDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent finalFocus={finalFocus} className="sm:max-w-2xl max-h-[92vh] overflow-y-auto p-6 sm:p-8">
         <DialogHeader className="mb-4 border-b border-border pb-3">
-          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center sm:pr-12">
             <div>
               <DialogTitle className="font-heading text-2xl font-bold">
                 Application for {application.petName}
@@ -349,7 +349,7 @@ export function ApplicationDetailDialog({
                 variant="outline"
                 size="sm"
                 onClick={handleCopyTrackingLink}
-                className="h-8 gap-1.5 px-2.5 text-xs font-semibold"
+                className="gap-1.5 px-2.5"
                 title="Copy public tracking link for applicant"
               >
                 {copiedLink ? (
@@ -367,7 +367,7 @@ export function ApplicationDetailDialog({
                 href={waUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-8 items-center gap-1.5 rounded-control bg-success-solid px-2.5 text-xs font-semibold text-success-on-solid shadow-brand-xs transition-opacity hover:opacity-90"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-control bg-success-solid px-3 text-sm font-semibold text-success-on-solid shadow-brand-xs transition-opacity hover:opacity-90"
               >
                 <MessageCircle className="size-3.5" aria-hidden="true" /> WhatsApp
               </a>
@@ -392,7 +392,7 @@ export function ApplicationDetailDialog({
         <div className="min-w-0 space-y-6">
           {/* 1. Applicant Contact Info */}
           <div className="space-y-2.5 rounded-sm bg-background p-4 text-xs ring-1 ring-border">
-            <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-foreground">
+            <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
               <User className="size-3.5" aria-hidden="true" /> Applicant Profile
             </h3>
             <div className="grid grid-cols-1 gap-3 text-xs text-muted-foreground sm:grid-cols-2">
@@ -422,7 +422,7 @@ export function ApplicationDetailDialog({
           {/* 2. Living Situation & Experience */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-2 rounded-sm bg-background p-4 text-xs ring-1 ring-border">
-              <h3 className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-foreground">
+              <h3 className="flex items-center gap-1.5 font-semibold text-foreground">
                 <Home className="size-3.5" aria-hidden="true" /> Residence
               </h3>
               <p><strong className="text-foreground">Housing:</strong> {application.housingType.replace(/_/g, " ")}</p>
@@ -430,7 +430,7 @@ export function ApplicationDetailDialog({
             </div>
 
             <div className="space-y-2 rounded-sm bg-background p-4 text-xs ring-1 ring-border">
-              <h3 className="font-bold uppercase tracking-wider text-foreground">
+              <h3 className="font-semibold text-foreground">
                 Pet Experience
               </h3>
               <p><strong className="text-foreground">Experience:</strong> {application.householdExperience}</p>
@@ -444,7 +444,7 @@ export function ApplicationDetailDialog({
           {/* Applicant Statement */}
           {application.applicantNotes && (
             <div className="space-y-1 rounded-sm bg-muted/30 p-4 text-xs">
-              <span className="font-bold uppercase tracking-wider text-foreground">Applicant Statement:</span>
+              <span className="font-semibold text-foreground">Applicant Statement:</span>
               <p className="text-muted-foreground leading-relaxed italic">
                 &ldquo;{application.applicantNotes}&rdquo;
               </p>
@@ -462,7 +462,7 @@ export function ApplicationDetailDialog({
                 variant="outline"
                 size="sm"
                 onClick={() => onOpenChange(false)}
-                className="text-xs shrink-0"
+                className="shrink-0"
               >
                 Close
               </Button>
@@ -478,7 +478,7 @@ export function ApplicationDetailDialog({
             <button
               type="button"
               onClick={() => setActiveTab("review")}
-              className={`whitespace-nowrap border-b-2 px-2 pt-1.5 pb-2 text-xs font-bold uppercase tracking-wider transition-colors focus-visible:-outline-offset-2 ${
+              className={`whitespace-nowrap border-b-2 px-2 pt-1.5 pb-2 text-sm font-semibold transition-colors focus-visible:-outline-offset-2 ${
                 activeTab === "review"
                   ? "border-primary-ink text-primary-ink"
                   : "border-transparent text-muted-foreground hover:text-foreground"
@@ -489,7 +489,7 @@ export function ApplicationDetailDialog({
             <button
               type="button"
               onClick={() => setActiveTab("interview")}
-              className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 px-2 pt-1.5 pb-2 text-xs font-bold uppercase tracking-wider transition-colors focus-visible:-outline-offset-2 ${
+              className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 px-2 pt-1.5 pb-2 text-sm font-semibold transition-colors focus-visible:-outline-offset-2 ${
                 activeTab === "interview"
                   ? "border-primary-ink text-primary-ink"
                   : "border-transparent text-muted-foreground hover:text-foreground"
@@ -501,7 +501,7 @@ export function ApplicationDetailDialog({
             <button
               type="button"
               onClick={() => setActiveTab("homeVisit")}
-              className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 px-2 pt-1.5 pb-2 text-xs font-bold uppercase tracking-wider transition-colors focus-visible:-outline-offset-2 ${
+              className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 px-2 pt-1.5 pb-2 text-sm font-semibold transition-colors focus-visible:-outline-offset-2 ${
                 activeTab === "homeVisit"
                   ? "border-primary-ink text-primary-ink"
                   : "border-transparent text-muted-foreground hover:text-foreground"
@@ -518,7 +518,7 @@ export function ApplicationDetailDialog({
               
               {/* Quick 1-Click Status Selection Pills */}
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Application Status</Label>
+                <Label>Application Status</Label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {APPLICATION_STATUS_SEQUENCE.map((option) => {
                     const presentation = getApplicationStatusPresentation(option);
@@ -544,14 +544,13 @@ export function ApplicationDetailDialog({
               {/* The reviewers' own notes: stored, and never sent to the applicant (owner's decision
                   on PR #334, 2026-12-18). What the applicant reads is the message box below. */}
               <div className="space-y-1.5">
-                <Label htmlFor="app-notes" className="text-xs font-semibold">Internal Review Notes (Never Sent to Applicant)</Label>
+                <Label htmlFor="app-notes">Internal Review Notes (Never Sent to Applicant)</Label>
                 <Textarea
                   id="app-notes"
                   rows={3}
                   placeholder="Housing verification, reference calls, concerns for the review team..."
                   value={notes}
                   onChange={(e) => setEnteredNotes(e.target.value)}
-                  className="text-xs leading-relaxed"
                 />
               </div>
 
@@ -565,7 +564,7 @@ export function ApplicationDetailDialog({
                   aria-describedby="notify-applicant-hint"
                   className="size-4 rounded border-input text-primary-ink focus:ring-primary"
                 />
-                <Label htmlFor="notify-applicant" className="text-xs font-medium cursor-pointer flex items-center gap-1.5">
+                <Label htmlFor="notify-applicant" className="font-medium cursor-pointer gap-1.5">
                   <Mail className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                   <span className="min-w-0 wrap-anywhere">
                     Dispatch automated status update email with live tracking link to <strong>{application.email}</strong>
@@ -581,7 +580,7 @@ export function ApplicationDetailDialog({
               </p>
 
               <div className="space-y-1.5">
-                <Label htmlFor="applicant-message" className="text-xs font-semibold">Message to the Applicant (Emailed, Kept in the Audit Log)</Label>
+                <Label htmlFor="applicant-message">Message to the Applicant (Emailed, Kept in the Audit Log)</Label>
                 <Textarea
                   id="applicant-message"
                   rows={2}
@@ -590,7 +589,6 @@ export function ApplicationDetailDialog({
                   placeholder="Optional. Added to the status update email, with a copy in the audit log."
                   value={applicantMessage}
                   onChange={(e) => setApplicantMessage(e.target.value)}
-                  className="text-xs leading-relaxed"
                 />
               </div>
 
@@ -600,7 +598,6 @@ export function ApplicationDetailDialog({
                   variant="outline"
                   size="sm"
                   onClick={() => onOpenChange(false)}
-                  className="text-xs"
                 >
                   Cancel
                 </Button>
@@ -625,33 +622,31 @@ export function ApplicationDetailDialog({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="interviewDate" className="text-xs font-semibold">Appointment Date *</Label>
+                  <Label htmlFor="interviewDate">Appointment Date *</Label>
                   <Input
                     id="interviewDate"
                     type="date"
                     value={interviewDate}
                     onChange={(e) => setInterviewDate(e.target.value)}
                     required
-                    className="text-xs"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="interviewTime" className="text-xs font-semibold">Time Slot *</Label>
+                  <Label htmlFor="interviewTime">Time Slot *</Label>
                   <Input
                     id="interviewTime"
                     type="time"
                     value={interviewTime}
                     onChange={(e) => setInterviewTime(e.target.value)}
                     required
-                    className="text-xs"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="meetingType" className="text-xs font-semibold">Interaction Format *</Label>
+                  <Label htmlFor="meetingType">Interaction Format *</Label>
                   <select
                     id="meetingType"
                     value={meetingType}
@@ -664,27 +659,25 @@ export function ApplicationDetailDialog({
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="location" className="text-xs font-semibold">Sanctuary Address or Video Link *</Label>
+                  <Label htmlFor="location">Sanctuary Address or Video Link *</Label>
                   <Input
                     id="location"
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
                     placeholder="e.g. Hope for Strays Sanctuary or https://meet.google.com/..."
                     required
-                    className="text-xs"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="interviewNotes" className="text-xs font-semibold">Coordinator Instructions (Sent Only in the Invitation Email)</Label>
+                <Label htmlFor="interviewNotes">Coordinator Instructions (Sent Only in the Invitation Email)</Label>
                 <Textarea
                   id="interviewNotes"
                   rows={2}
                   value={interviewNotes}
                   onChange={(e) => setInterviewNotes(e.target.value)}
                   placeholder="e.g. Please bring existing dog for outdoor socialization, arrive 10 minutes early..."
-                  className="text-xs leading-relaxed"
                 />
               </div>
 
@@ -696,7 +689,7 @@ export function ApplicationDetailDialog({
                   onChange={(e) => setNotifyApplicant(e.target.checked)}
                   className="size-4 rounded border-input text-primary-ink focus:ring-primary"
                 />
-                <Label htmlFor="notify-interview" className="text-xs font-medium cursor-pointer flex items-center gap-1.5">
+                <Label htmlFor="notify-interview" className="font-medium cursor-pointer gap-1.5">
                   <Send className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                   <span className="min-w-0 wrap-anywhere">
                     Dispatch calendar invitation email with location details to <strong>{application.email}</strong>
@@ -719,7 +712,6 @@ export function ApplicationDetailDialog({
                   variant="outline"
                   size="sm"
                   onClick={() => onOpenChange(false)}
-                  className="text-xs"
                 >
                   Cancel
                 </Button>
@@ -760,26 +752,24 @@ export function ApplicationDetailDialog({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="homeVisitDate" className="text-xs font-semibold">Visit Date *</Label>
+                  <Label htmlFor="homeVisitDate">Visit Date *</Label>
                   <Input
                     id="homeVisitDate"
                     type="date"
                     value={homeVisitDate}
                     onChange={(e) => setHomeVisitDate(e.target.value)}
                     required
-                    className="text-xs"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="homeVisitTime" className="text-xs font-semibold">Visit Time *</Label>
+                  <Label htmlFor="homeVisitTime">Visit Time *</Label>
                   <Input
                     id="homeVisitTime"
                     type="time"
                     value={homeVisitTime}
                     onChange={(e) => setHomeVisitTime(e.target.value)}
                     required
-                    className="text-xs"
                   />
                 </div>
               </div>
@@ -790,7 +780,6 @@ export function ApplicationDetailDialog({
                   variant="outline"
                   size="sm"
                   onClick={() => onOpenChange(false)}
-                  className="text-xs"
                 >
                   Cancel
                 </Button>

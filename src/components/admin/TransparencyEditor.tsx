@@ -536,7 +536,7 @@ function ExpensesTab({
       {allocationPreview.length > 0 && (
         <Card variant="muted" size="sm">
           <CardContent>
-            <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            <h3 className="mb-3 text-sm font-semibold text-muted-foreground">
               Live public allocation
             </h3>
             <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -564,7 +564,7 @@ function ExpensesTab({
       )}
 
       <div className="space-y-2">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+        <h3 className="text-sm font-semibold text-muted-foreground">
           Ledger ({snapshot?.expenses.length ?? 0} entries)
         </h3>
         <Card size="none" className="divide-y divide-border/60">
@@ -577,7 +577,7 @@ function ExpensesTab({
                 <p className="truncate text-sm font-semibold text-foreground">
                   {item.title}
                   {!item.isPublished && (
-                    <span className="ml-2 rounded-sm bg-muted px-1.5 py-0.5 text-2xs font-bold uppercase tracking-wider text-muted-foreground">
+                    <span className="ml-2 rounded-sm bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">
                       Hidden
                     </span>
                   )}
@@ -858,11 +858,11 @@ function ImpactTab({
                   {stat.metricValue}
                 </p>
                 <p className="text-sm font-bold text-foreground">{stat.label}</p>
-                <p className="text-xs uppercase tracking-wider text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   {stat.period}
                 </p>
                 {!stat.isPublished && (
-                  <span className="mt-1 inline-block rounded-sm bg-muted px-1.5 py-0.5 text-2xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <span className="mt-1 inline-block rounded-sm bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">
                     Hidden
                   </span>
                 )}
@@ -1132,7 +1132,7 @@ function ReportsTab({
               <p className="truncate text-sm font-semibold text-foreground">
                 {report.title}
                 {!report.isPublished && (
-                  <span className="ml-2 rounded-sm bg-muted px-1.5 py-0.5 text-2xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <span className="ml-2 rounded-sm bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">
                     Hidden
                   </span>
                 )}

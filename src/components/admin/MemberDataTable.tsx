@@ -181,7 +181,7 @@ export function MemberDataTable({
                   {member.name}
                 </span>
                 {isSelf && (
-                  <span className="rounded-md border border-border bg-muted px-1.5 py-0.5 text-2xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <span className="rounded-md border border-border bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">
                     You
                   </span>
                 )}
@@ -203,7 +203,7 @@ export function MemberDataTable({
           return (
             <span
               title={ROLE_DESCRIPTIONS[role]}
-              className={`inline-flex items-center rounded-md border px-2 py-0.5 text-2xs font-bold uppercase tracking-wider ${ROLE_BADGE[role]}`}
+              className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold ${ROLE_BADGE[role]}`}
             >
               {ROLE_LABELS[role]}
             </span>
@@ -224,7 +224,7 @@ export function MemberDataTable({
           return (
             <div className="space-y-1">
               <span
-                className={`inline-flex items-center rounded-md border px-2 py-0.5 text-2xs font-bold uppercase tracking-wider ${STATUS_BADGE[member.status]}`}
+                className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold ${STATUS_BADGE[member.status]}`}
               >
                 {STATUS_LABEL[member.status]}
               </span>
@@ -280,7 +280,7 @@ export function MemberDataTable({
                     disabled={isBusy}
                     onClick={() => handleOpenApprove(member)}
                     aria-label={`Approve ${member.name}'s request`}
-                    className="text-xs gap-1 text-success-text"
+                    className="gap-1 text-success-text"
                   >
                     <UserCheck className="size-3" />
                     Approve
@@ -292,7 +292,7 @@ export function MemberDataTable({
                   disabled={isBusy}
                   onClick={() => handleOpenReject(member)}
                   aria-label={`Reject ${member.name}'s request`}
-                  className="text-xs gap-1 text-destructive hover:text-destructive"
+                  className="gap-1 text-destructive hover:text-destructive"
                 >
                   <UserX className="size-3" />
                   Reject
@@ -316,7 +316,7 @@ export function MemberDataTable({
                   // offered all five.
                   disabled={isBusy || isSelf}
                   onClick={() => handleOpenRoleEdit(member)}
-                  className="text-xs gap-1 disabled:opacity-40"
+                  className="gap-1 disabled:opacity-40"
                   title="Change this member's access level"
                 >
                   <UserCog className="size-3" />
@@ -330,7 +330,7 @@ export function MemberDataTable({
                   size="xs"
                   disabled={isBusy}
                   onClick={() => handleResendInvite(member)}
-                  className="text-xs gap-1"
+                  className="gap-1"
                   title="Issue a new invitation link and email it again"
                 >
                   <Send className="size-3" />
@@ -344,7 +344,7 @@ export function MemberDataTable({
                   size="xs"
                   disabled={isBusy}
                   onClick={() => handleStatusChange(member, USER_STATUSES.ACTIVE)}
-                  className="text-xs gap-1 text-success-text"
+                  className="gap-1 text-success-text"
                 >
                   <ShieldCheck className="size-3" />
                   Reactivate
@@ -358,7 +358,7 @@ export function MemberDataTable({
                     // they are standing in; the server refuses it too.
                     disabled={isBusy || isSelf}
                     onClick={() => setSuspendTarget(member)}
-                    className="text-xs gap-1 text-destructive hover:text-destructive disabled:opacity-40"
+                    className="gap-1 text-destructive hover:text-destructive disabled:opacity-40"
                     title="Suspend this account"
                   >
                     <ShieldOff className="size-3" />
@@ -473,7 +473,7 @@ export function MemberDataTable({
               placeholder="Filter by name, email or role..."
               value={globalFilter}
               onChange={(e) => setGlobalFilter(e.target.value)}
-              className="pl-9 text-xs sm:text-sm py-2"
+              className="pl-9"
             />
           </div>
 
@@ -504,7 +504,7 @@ export function MemberDataTable({
           ref={inviteButtonRef}
           size="sm"
           onClick={handleOpenInvite}
-          className="gap-1.5 text-xs font-semibold"
+          className="gap-1.5"
         >
           <UserPlus className="size-3.5" aria-hidden="true" />
           Invite Staff Member
@@ -515,7 +515,7 @@ export function MemberDataTable({
       <Card size="none">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm border-collapse">
-            <thead className="border-b border-border bg-muted/40 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            <thead className="border-b border-border bg-muted/40 text-sm font-semibold text-muted-foreground">
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr key={headerGroup.id}>
                   {headerGroup.headers.map((header) => (
