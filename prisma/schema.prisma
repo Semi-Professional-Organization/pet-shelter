@@ -1129,18 +1129,8 @@ model Bulletin {
   /// means a later edit to the English still shows through instead of leaving a
   /// stale duplicate behind — the same reasoning as Faq.questionMs.
   ///
-  /// Unlike Faq, **nothing resolves these yet**: the `Bulletin` type carries no
-  /// Malay fields and the public feed is English-only. Whoever settles
-  /// tasks/open/bulletin-malay-text-is-stored-but-not-rendered.md adds the
-  /// fields and the `titleMs ?? title` fallback in bulletinRepository together.
-  ///
-  /// These columns are written by the editor but not yet rendered: the public
-  /// feed is English-only until
-  /// tasks/open/bulletin-malay-text-is-stored-but-not-rendered.md is settled,
-  /// which owns the render side. They exist now because adding them later would
-  /// mean a second DDL migration against a production branch that has no Prisma
-  /// down path — TARGET_SCHEMA_TYPE_INTEGRITY P-C's warning about baking a
-  /// violation into columns, applied in the cheap direction.
+  /// The public feed reads the English where these are null or blank; the
+  /// fallback is `toBulletin` in bulletinRepository.
   titleMs   String?
   contentMs String? @db.Text
 
@@ -1161,10 +1151,10 @@ model Bulletin {
   isPinned    Boolean @default(false)
   isPublished Boolean @default(true)
 
-  /// Byline shown on the card. A point-in-time snapshot of the editor's display
-  /// name at the moment of writing, captured by the action from the verified
-  /// session — never accepted from the form, which would let any CONTENT_EDITOR
-  /// publish under another person's name.
+  /// Byline shown on the card: a team from src/lib/domain/bulletinBylines.ts, or
+  /// the editor's display name as it was at the moment of writing, taken from the
+  /// verified session. The form sends a choice, never a name, which would let any
+  /// CONTENT_EDITOR publish under another person's.
   ///
   /// Denormalised on purpose, in the same way AdoptionApplication.petName is: the
   /// byline on a published notice must survive the staff member's row being

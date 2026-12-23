@@ -1231,6 +1231,132 @@ option costs all caching and still serves it English.
 - The match quiz prints sex, size and energy in English on the Malay site.
 - "Meet Our Animals" has three Malay wordings across the hero, navbar, gallery and transparency page.
 
+---
+
+# Bulletins, #188 (#120, #115, #116): plan (2026-12-23)
+
+**Branch:** `fix/bulletins-family-188` · **Status: built and reviewed in PR #493. Not merged;
+the owner merges.** Read at `4f08a018`. The owner accepted every recommendation below on 2026-12-23.
+
+## Verdicts
+
+- **#120 is real, and still as written, except that `/pets` no longer shows notices** (removed by
+  #226 on 2026-10-29). The feeds are `/` (carousel) and `/bulletins` (grid). ROUTINE, T3.
+- **#115 is real.** `insertServerBulletin` signs with the session's name and the form has no choice.
+  It needs no migration (below). ROUTINE, T3: it moves the rule that stops one editor signing as
+  another, so every edit is made by a T3 model.
+- **#116 is overtaken by the migration, as the brief suspected.** Only its first answer is left: edit
+  the live notices in `/admin/bulletins`. No code. Read on the public site on 2026-12-23: five
+  notices. The two pinned ones, dated 2026-08-14 and 2026-08-12, still lead `/` and `/bulletins`.
+  The title of the first has been overwritten with test text, and the fifth, dated 2026-12-14, is a
+  test post. All four launch notices are still there.
+- **`archive/bulletins-round-15` has no bearing on these three.** Its two commits correct one test
+  comment, one decision entry and one lesson.
+
+## Design
+
+**#120: both languages go to the browser and the reader's language picks there.** This is what `/faq`
+does and what `Translated` does for the feed's labels, so `/` and `/bulletins` keep their five-minute
+cache.
+
+- `Bulletin` gains `titleMs: string` and `contentMs: string`, never blank. `toBulletin` fills each as
+  `record.titleMs?.trim() || record.title`, the `toFaqItem` shape. Each field falls back alone, so a
+  notice with only a Malay title shows it above an English body.
+- One small client file renders the notice's text, and its image and video frame, because the image's
+  `alt` and the frame's `title` carry the notice title too. `BulletinFeed` stays a Server Component.
+  All three layouts use it, including `lead`, which no page uses today.
+- The editor stops saying the Malay fields are "not yet rendered", as do the comments in the schema,
+  type, validation, repository and feed. No change to `translations.ts`.
+
+**#115 (only if approved): a fixed list in code, no migration.** `authorName` is already free text in
+the database, so the server writes the chosen team name into it. The form sends a choice (a team key
+or "my name"), never a name; the server turns it into text, and refuses a key it does not know.
+
+- New notice: a "Posted by" select. Edit: the byline stays unless the editor picks a team, which is
+  how an existing personal name comes off a public page. An edit never offers "my name".
+- `BULLETIN_CREATED` in the audit log starts recording the byline beside the person who posted.
+- **What it gives up:** the database cannot tell a team name from a person's, does not refuse an
+  unknown one, and a new team needs a deploy. Team names show in English on the Malay site.
+
+## Tests that prove it, each seen failing first
+
+- [x] #120, unit: `getPublicBulletins` returns the Malay; null and whitespace-only Malay return the
+      English; one field translated falls back on the other alone.
+- [x] #120, component, for each layout: Malay notice shows Malay and not its English on the Malay
+      site; the reverse on the English site; an untranslated notice shows its English on both. The
+      image `alt` and video `title` are read from the attribute.
+- [x] #120, Postgres (passed in CI; `settingsAndContent.postgres.test.ts`, runs only in CI): the round trip reads
+      its Malay title through the public feed. No caller there compares the whole public shape.
+- [x] #115, unit: each team key stores its name; "my name" stores the session's; an unknown key and
+      a posted `authorName` never reach the write; an edit with no choice leaves the byline alone.
+- [x] #115, component: the select's options and default, for a new notice and for an edit.
+- [x] The production build (in CI) still lists `/` and `/bulletins` as static, five minutes.
+
+## Questions for the owner
+
+1. **#115, may public bylines show personal names?** Recommended: only when the editor picks "my
+   name"; a new notice starts at "Shelter Team".
+   - Which teams? Recommended: the four already on the site (Shelter Team, Veterinary Team, Foster
+     Coordinator, Adoption Coordinator).
+   - Who may use which? Recommended: anyone who can post (Super Admins and Content Editors) may use
+     any. The audit log names the person.
+   - Do existing notices change? Recommended: not by code. Staff change one by editing it.
+2. **#116, what happens to the launch notices?** Recommended: delete the test post and the clinic
+   notice, unpublish the foster appeal unless it is still true, and keep the other two if they are.
+   - Steps, at `/admin/bulletins`, signed in as a Super Admin or Content Editor: bin icon for delete,
+     eye icon for unpublish, pin icon for unpin. The public pages update at once.
+   - Closes when the public feeds no longer lead with August content. The entry is then deleted here.
+3. **#116, separately: change `src/data/bulletins.json`?** Recommended: no. Production reads it only if
+   the table is missing, and it exists. It still serves local development, and tests pin its rows.
+4. **#120, does Malay that staff wrote go live as written?** Recommended: yes, after a look. It becomes
+   public on deploy and the public pages do not reveal whether any exists. To check: open each notice
+   at `/admin/bulletins` and read "Tajuk" and "Kandungan".
+
+## Out of scope
+
+- Which language the server sends (#123, #187). `fix/language-family-187` is also at the plan stage and
+  leans towards accepting that choice in the browser, which this design relies on. If it moved to
+  `/ms` addresses instead, the two resolved fields would still be right. Its first PR types `t`, which
+  this work does not call. No shared file is expected.
+- Any `lang="en"` marking on English fallback text inside a Malay page. `/faq` has the same gap.
+- To record in `tasks/open/`: the editor offers "Adoption directory + Bulletins page", but the
+  adoption directory shows no notices, so that choice reaches `/bulletins` only.
+
+## Neighbours
+
+- `BulletinFormDialog.tsx` has a one-line uncommitted edit in the UI overhaul's worktree
+  (`feat/readable-fields-and-labels`), on the heading whose words #120 changes. Whoever merges second
+  resolves one line. #438 has merged; nothing open touches the feed.
+- #354 edits `translations.ts`; this does not. #247, #467 and #469 touch no bulletin file.
+
+## Ceiling
+
+One PR. Review at `high`, per `.github/the-code-review-pass.md`: stop at the first counted pass with no
+open Critical or High and every Medium fixed or deferred by the owner. If in-scope findings are not
+falling after two rounds, stop and ask. Anything outside the approved issues goes to `tasks/open/`.
+
+## Review
+
+- **Built:** #120 and #115 as designed. `t` became typed and #123 was settled on `main` meanwhile (#471),
+  as "the language is a choice in the browser", which is what #120 relies on.
+- **Red first:** the Malay cases failed in all three layouts and in the repository, and the byline cases
+  failed in the action and the form. Three mutants are caught: a blank Malay title, "my name" on an
+  edit, and a wrong default team.
+- **Not run here:** `next build` and the Postgres suite. The machine was overloaded and C: nearly full,
+  so `npm ci` hit its 30-minute limit and the tests ran through a link to another worktree's install,
+  which Turbopack does not accept. CI ran both, and both passed.
+- **Slow, not broken:** under that load 20 unit tests failed and nine component files did not start in
+  the full run. All passed when run again with two workers; six of the files needed longer time limits.
+- **Not done, on purpose:** #116 waits for staff to edit the notices, so its entry stays open with the
+  owner's decision in it. Team names stay English on the Malay site. No migration.
+- **Reviews:** three code-review passes at `high`, nothing above Low in any. The third
+  read the conflict with #490 in the bulletin form, resolved by hand. The completion review
+  found one Medium: a member whose name is an email address would have published it. Fixed, test
+  first. Two Lows are left, each with an entry in `tasks/open/`: "My name" can become "Shelter Team"
+  without saying so, and English fallback text is not marked as English.
+- **Before the merge:** someone reads the Malay fields of the live notices, as agreed in question 4.
+
+---
 
 # The raw-session guard reads JavaScript files again (2026-12-23)
 
