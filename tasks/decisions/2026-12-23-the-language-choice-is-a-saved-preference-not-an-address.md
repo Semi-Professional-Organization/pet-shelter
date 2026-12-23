@@ -22,6 +22,10 @@ Reading a cookie in the root layout made every route dynamic in a test build. Wi
 has 13 static routes and 10 prerendered pet pages. It would also not help the readers this is about: a
 crawler sends no cookie, and a reader without JavaScript cannot use the switch that sets one.
 
+The switch still writes a one-year `hope_for_strays_lang` cookie (`setLanguage` in
+`LanguageProvider.tsx`) and nothing reads it: the saved choice comes from local storage. This decision
+gives the cookie no use, so removing the write is a safe later tidy-up.
+
 ## Why not `/ms` addresses
 
 They are the only option that gives a search engine Malay text. English addresses could stay as they
