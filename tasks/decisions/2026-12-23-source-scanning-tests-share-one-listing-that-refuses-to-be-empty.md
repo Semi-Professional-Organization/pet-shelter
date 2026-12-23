@@ -4,7 +4,8 @@
 
 Ten tests walked the tree themselves (#154). They now call `tests/support/sourceTree.ts`:
 `sourceFiles()` for `.ts` and `.tsx` under `src/`, `repoFiles(root, extensions)` for anything
-else, `readRepoFile(path)` for the text. Three choices in it could reasonably go the other way.
+else, `readRepoFile(path)` for the text. (`homeAnchors` takes the listing and reads the files
+itself, because its import resolver works on absolute paths.) Three choices in it could reasonably go the other way.
 
 **It lives under `tests/support/`, and no test file moved.** The October survey proposed a
 `tests/guards/` project with no harness. That is still possible and is not decided here; a guards
@@ -21,7 +22,9 @@ more, each with a comment saying why: `shelterIdentity` (JSON fixtures and the r
 `docReferences` (tests and the Prisma schema), `databasePoolTls` (scripts, in JavaScript too) and
 `hermeticEnvCoversTheCode` (module scripts and `prisma/env.ts`). `verifiedSessionOnly` listed
 `.js` and `.jsx` as well with no reason given; it now takes the default, which lists the same 294
-files today.
+files today. The review found the reason afterwards: `tsconfig.json` has `allowJs` on. Putting the
+two extensions back is the first item of
+`tasks/open/the-restored-upload-and-walker-tests-have-loose-ends.md`.
 
 **Checked by:** the old walkers and the new listing compared file for file for all seven
 distinct file sets before the old code was deleted (identical), then one violation planted per

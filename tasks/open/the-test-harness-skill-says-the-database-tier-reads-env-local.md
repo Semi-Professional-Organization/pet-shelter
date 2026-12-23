@@ -12,7 +12,7 @@ The sentence matters because every agent is told to read that skill before touch
 expect a bare `vitest run --project integration-db` to find a database, and it fails instead with
 "DATABASE_URL is unset", which is the safe outcome.
 
-Two more things in the same place are out of date and belong with #142: the error text in
+One more thing in the same place is out of date and belongs with #142: the error text in
 `tests/integration/db/support/database.ts` tells the reader to run `npm run db:up`, which starts
 the development database (Postgres 16, with a volume) where CI runs 17.
 
