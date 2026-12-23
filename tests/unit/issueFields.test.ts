@@ -3,7 +3,7 @@ import { readFileSync } from "fs";
 import { resolve } from "path";
 import { fileURLToPath } from "url";
 import { CONFIG_PATH, formatConfig, gaps, planFields, pull, validateConfig, validateShape } from "../../scripts/lib/issueFields.mjs";
-import { applyAction, readCatalog, readIssues } from "../../scripts/issue-fields.mjs";
+import { applyAction, missingLabels, readCatalog, readIssues } from "../../scripts/issue-fields.mjs";
 
 /** Tests for `scripts/issue-fields.mjs`. Nothing here reaches GitHub. */
 
@@ -19,12 +19,12 @@ const catalog = {
     effort: { id: "F_effort", name: "Effort", options: [{ id: "O_s", name: "S" }, { id: "O_m", name: "M" }] },
   },
 };
-const entry = { type: "Bug", priority: "High", effort: "S", labels: ["area/db", "model/opus"] };
-const issue = (over = {}) => ({ id: "I_1", number: 1, title: "One", hasChildren: false, ...entry, labels: [...entry.labels, "ledger"], ...over });
+const entry = { type: "Bug", priority: "High", effort: "S", labels: ["area/db"] };
+const issue = (over = {}) => ({ id: "I_1", number: 1, title: "One", subIssueCount: 0, ...entry, labels: [...entry.labels, "tier:T2", "ledger"], ...over });
 
 describe("planFields", () => {
   it("plans nothing for an issue that matches, whatever order its labels are in", () => {
-    const plan = planFields({ issues: { 1: entry } }, [issue({ labels: ["ledger", "model/opus", "area/db"] })]);
+    const plan = planFields({ issues: { 1: entry } }, [issue({ labels: ["ledger", "tier:T2", "area/db"] })]);
     expect(plan).toEqual({ actions: [], notes: [], unlisted: [] });
   });
 
@@ -37,17 +37,17 @@ describe("planFields", () => {
         changes: [
           { field: "type", from: null, to: "Bug" },
           { field: "effort", from: "M", to: "S" },
-          { field: "labels", add: ["area/db"], remove: ["area/ui"] },
+          { field: "labels", add: ["area/db", "tier:T2"], remove: ["model/opus"] },
         ],
       },
     ]);
   });
 
   it("clears a value only where the file says null, and notes one it leaves out", () => {
-    expect(planFields({ issues: { 1: { ...entry, effort: null } } }, [issue()]).actions[0].changes).toEqual([{ field: "effort", from: "S", to: null }]);
+    expect(planFields({ issues: { 1: { ...entry, effort: null } } }, [issue()]).actions[0].changes).toEqual([{ field: "effort", from: "S", to: null }, { field: "labels", add: [], remove: ["tier:T2"] }]);
     const left = planFields({ issues: { 1: { ...entry, effort: undefined } } }, [issue()]);
     expect(left.actions).toEqual([]);
-    expect(left.notes).toEqual([expect.stringContaining("#1 lacks an effort"), expect.stringContaining('has effort "S" on GitHub')]);
+    expect(left.notes).toEqual([expect.stringContaining('has effort "S" on GitHub'), expect.stringContaining("#1 lacks an effort")]);
   });
 
   it("takes nothing away for an entry that is not finished", () => {
@@ -55,22 +55,41 @@ describe("planFields", () => {
     expect(planFields({ issues: { 1: pulled } }, [issue()]).actions).toEqual([]);
     const partial = planFields({ issues: { 1: { labels: ["area/ui"] } } }, [issue()]);
     expect(partial.actions[0].changes).toEqual([{ field: "labels", add: ["area/ui"], remove: [] }]);
-    expect(partial.notes).toContainEqual(expect.stringContaining("#1 keeps area/db, model/opus"));
   });
 
-  it("does not add a second model beside one an unfinished entry has to keep", () => {
-    const plan = planFields({ issues: { 1: { ...entry, effort: null, labels: ["area/db", "model/fable"] } } }, [issue({ effort: undefined })]);
-    expect(plan.actions).toEqual([]);
-    expect(plan.notes).toContainEqual(expect.stringContaining("#1 keeps model/opus"));
-    expect(plan.notes).toContainEqual(expect.stringContaining("#1 does not get model/fable"));
+  it("replaces legacy and stale tiers without touching unrelated labels", () => {
+    const current = issue({ labels: ["area/db", "model/fable", "tier:T1", "security", "ledger"] });
+    const plan = planFields({ issues: { 1: entry } }, [current]);
+    expect(missingLabels(plan, catalog)).toEqual(["tier:T2"]);
+    expect(missingLabels(plan, { labels: ["tier:T2"] })).toEqual([]);
+    expect(plan.actions[0].changes).toEqual([{ field: "labels", add: ["tier:T2"], remove: ["model/fable", "tier:T1"] }]);
   });
 
-  it("notes an issue with sub-issues that still carries an effort or a model", () => {
-    expect(planFields({ issues: { 1: entry } }, [issue({ hasChildren: true })]).notes).toEqual([expect.stringContaining("#1 has sub-issues")]);
+  it("removes stale assignments even when the issue lacks effort", () => {
+    const incomplete = { ...entry, effort: undefined };
+    const current = issue({ effort: undefined, labels: ["area/db", "tier:T3", "model/opus", "security"] });
+    expect(planFields({ issues: { 1: incomplete } }, [current]).actions[0].changes)
+      .toEqual([{ field: "labels", add: [], remove: ["model/opus", "tier:T3"] }]);
   });
 
-  it("does not put an effort or a model back on an issue that has been split up", () => {
-    const split = issue({ hasChildren: true, effort: undefined, labels: ["ledger"] });
+  it("uses the planned effort and converges after one label swap", () => {
+    const config = { issues: { 1: { ...entry, effort: "M" } } };
+    const [{ changes }] = planFields(config, [issue()]).actions;
+    expect(changes).toContainEqual({ field: "labels", add: ["tier:T3"], remove: ["tier:T2"] });
+    const updated = issue({ effort: "M", labels: ["area/db", "ledger", "tier:T3"] });
+    expect(planFields(config, [updated]).actions).toEqual([]);
+  });
+
+  it("uses T4 only for a tracking Task with children and no priority or effort", () => {
+    const tracker = { type: "Task", labels: ["tracking"] };
+    const current = issue({ ...tracker, subIssueCount: 2, priority: undefined, effort: undefined });
+    expect(planFields({ issues: { 1: tracker } }, [current]).actions[0].changes)
+      .toEqual([{ field: "labels", add: ["tier:T4"], remove: [] }]);
+    expect(planFields({ issues: { 1: tracker } }, [{ ...current, subIssueCount: 0 }]).actions).toEqual([]);
+  });
+
+  it("does not put an effort or a tier back on an issue that has been split up", () => {
+    const split = issue({ subIssueCount: 2, effort: undefined, labels: ["ledger"] });
     expect(planFields({ issues: { 1: entry } }, [split]).actions).toEqual([
       expect.objectContaining({ changes: [{ field: "labels", add: ["area/db"], remove: [] }] }),
     ]);
@@ -85,14 +104,13 @@ describe("planFields", () => {
 });
 
 describe("gaps", () => {
-  it("asks for a type, a priority, an effort, an area and exactly one model", () => {
-    expect(gaps({ labels: [] }, { hasChildren: false })).toHaveLength(5);
-    expect(gaps({ ...entry, labels: ["area/db", "model/opus", "model/fable"] }, { hasChildren: false })).toEqual(["exactly one model/ label"]);
-    expect(gaps(entry, { hasChildren: false })).toEqual([]);
+  it("asks for a type, a priority, an effort and an area", () => {
+    expect(gaps({ labels: [] }, { subIssueCount: 0 })).toHaveLength(4);
+    expect(gaps(entry, { subIssueCount: 0 })).toEqual([]);
   });
 
-  it("asks an issue with sub-issues for no effort or model", () => {
-    expect(gaps({ type: "Bug", priority: "High", labels: ["area/db"] }, { hasChildren: true })).toEqual([]);
+  it("asks an issue with sub-issues for no effort", () => {
+    expect(gaps({ type: "Bug", priority: "High", labels: ["area/db"] }, { subIssueCount: 2 })).toEqual([]);
   });
 });
 
@@ -106,8 +124,9 @@ describe("validateConfig", () => {
 });
 
 describe("validateConfig on models", () => {
-  it("refuses two model labels on one issue", () => {
-    expect(() => validateConfig({ issues: { 1: { ...entry, labels: ["model/opus", "model/fable"] } } }, catalog)).toThrow("more than one model/ label");
+  it("refuses manual model or tier assignments", () => {
+    expect(() => validateConfig({ issues: { 1: { ...entry, labels: ["model/opus"] } } }, catalog)).toThrow("derived");
+    expect(() => validateConfig({ issues: { 1: { ...entry, labels: ["tier:T3"] } } }, catalog)).toThrow("derived");
   });
 });
 
@@ -125,23 +144,32 @@ describe("pull", () => {
     expect(next.issues).toEqual({ 1: edited, 2: entry });
   });
 
-  it("takes GitHub's values for the issues it is told to", () => {
+  it("drops both old and new assignments on pull", () => {
+    const current = issue({ labels: ["ledger", "area/db", "model/fable", "tier:T4"] });
+    expect(pull({ issues: {} }, [current]).issues[1]).toEqual(entry);
+  });
+
+  it("takes GitHub's values without persisting derived labels", () => {
     expect(pull({ issues: { 1: { ...entry, priority: "Low" } } }, [issue()], [1]).issues).toEqual({ 1: entry });
   });
 });
 
 describe("applyAction", () => {
+  it("does not publish a tier when setting its effort fails", () => {
+    const [action] = planFields({ issues: { 1: entry } }, [issue({ effort: undefined, labels: ["area/db"] })]).actions;
+    // Test double for a rejected GitHub field update.
+    const send = vi.fn().mockReturnValue({ errors: [{ message: "rejected" }] });
+    expect(() => applyAction(send, "o/r", action, catalog)).toThrow("rejected");
+    expect(send.mock.calls.map(([, path]) => path)).toEqual(["graphql"]);
+  });
+
   it("adds and removes only the planned labels, and sends field values as option ids", () => {
     const send = vi.fn().mockReturnValue({ data: {} });
     const from = issue({ type: "Task", priority: "Low", labels: ["ledger", "good first issue", "model/opus"] });
     const [action] = planFields({ issues: { 1: { ...entry, effort: null } } }, [from]).actions;
-    // An entry with a gap removes nothing, so plan the removal by hand.
-    Object.assign(action.changes.find((change: { field: string }) => change.field === "labels") ?? {}, { remove: ["good first issue"] });
     applyAction(send, "o/r", action, catalog);
     expect(send.mock.calls).toEqual([
       ["PATCH", "repos/o/r/issues/1", { type: "Bug" }],
-      ["POST", "repos/o/r/issues/1/labels", { labels: ["area/db"] }],
-      ["DELETE", "repos/o/r/issues/1/labels/good%20first%20issue"],
       [
         "POST",
         "graphql",
@@ -149,11 +177,13 @@ describe("applyAction", () => {
           variables: { issueId: "I_1", issueFields: [{ fieldId: "F_priority", singleSelectOptionId: "O_high" }, { fieldId: "F_effort", delete: true }] },
         }),
       ],
+      ["POST", "repos/o/r/issues/1/labels", { labels: ["area/db"] }],
+      ["DELETE", "repos/o/r/issues/1/labels/model%2Fopus"],
     ]);
   });
 
   it("takes a label someone else already removed as done, and stops on any other refusal", () => {
-    const [action] = planFields({ issues: { 1: entry } }, [issue({ labels: ["area/db", "area/ui", "model/opus"] })]).actions;
+    const [action] = planFields({ issues: { 1: entry } }, [issue({ labels: ["area/db", "area/ui", "tier:T2", "model/opus"] })]).actions;
     const refuse = (message: string) => () => {
       throw new Error(message);
     };
@@ -187,7 +217,7 @@ describe("the readers", () => {
     const { issues, permission } = readIssues(ask, { owner: "o", name: "r" });
     expect(permission).toBe("ADMIN");
     expect(issues.map((i: { number: number }) => i.number)).toEqual([1, 2]);
-    expect(issues[0]).toMatchObject({ type: undefined, priority: "Low", effort: undefined, labels: ["area/db"], hasChildren: true });
+    expect(issues[0]).toMatchObject({ type: undefined, priority: "Low", effort: undefined, labels: ["area/db"], subIssueCount: 2 });
   });
 
   it("refuses a partial answer rather than planning from it", () => {
@@ -207,6 +237,14 @@ describe("the readers", () => {
 });
 
 describe("the shipped file", () => {
+  it("keeps group parents outside field sync and stores no derived assignments", () => {
+    const { issues } = JSON.parse(readFileSync(resolve(ROOT, CONFIG_PATH), "utf8"));
+    const { groups } = JSON.parse(readFileSync(resolve(ROOT, ".github/issue-groups.json"), "utf8"));
+    for (const { parent } of groups) expect(issues[parent]).toBeUndefined();
+    for (const { labels } of Object.values(issues) as { labels: string[] }[])
+      expect(labels.some((label) => /^(model[/:]|tier:)/i.test(label))).toBe(false);
+  });
+
   it("is in the layout --pull writes", () => {
     const text = readFileSync(resolve(ROOT, CONFIG_PATH), "utf8").replace(/\r\n/g, "\n");
     expect(formatConfig(JSON.parse(text))).toBe(text);

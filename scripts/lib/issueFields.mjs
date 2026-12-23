@@ -3,6 +3,7 @@
  * say what to change. Nothing here talks to GitHub.
  */
 
+import { issueTier } from "../ops/work-tier.mjs";
 import { hasGroupLabel } from "./issueGroups/plan.mjs";
 
 export const CONFIG_PATH = ".github/issue-fields.json";
@@ -13,6 +14,7 @@ export const isForeign = (label) => FOREIGN.has(label.toLowerCase());
 
 /** The organization's issue fields this script sets, by the name the file uses for each. */
 export const FIELDS = { priority: "Priority", effort: "Effort" };
+const assignment = (label) => /^(model[/:]|tier:)/i.test(label);
 const VALUES = ["type", ...Object.keys(FIELDS)];
 const KEYS = [...VALUES, "labels"];
 
@@ -23,7 +25,7 @@ const sorted = (labels) => [...labels].sort(byName);
 export function entryOf(issue) {
   const entry = {};
   for (const key of VALUES) if (issue[key]) entry[key] = issue[key];
-  entry.labels = sorted(issue.labels.filter((label) => !isForeign(label)));
+  entry.labels = sorted(issue.labels.filter((label) => !isForeign(label) && !assignment(label)));
   return entry;
 }
 
@@ -74,29 +76,24 @@ export function validateConfig(config, catalog) {
     if (!Array.isArray(entry?.labels)) continue;
     const labels = entry.labels.filter((label) => typeof label === "string");
     for (const label of labels) {
-      if (isForeign(label)) errors.push(`${where}: label "${label}" belongs to another script`);
+      if (assignment(label)) errors.push(`${where}: "${label}" is derived, not a configured label`);
+      else if (isForeign(label)) errors.push(`${where}: label "${label}" belongs to another script`);
       else if (!catalog.labels.includes(label)) errors.push(`${where}: label "${label}" does not exist`);
     }
-    if (labels.filter((label) => label.startsWith("model/")).length > 1) errors.push(`${where}: lists more than one model/ label`);
     if (new Set(labels).size !== labels.length) errors.push(`${where}: a label is listed twice`);
   }
   refuse(errors);
   return config;
 }
 
-/**
- * What an entry still lacks. An issue with sub-issues carries no effort or model label: its
- * sub-issues do, and counting both would count the work twice.
- */
-export function gaps(entry, { hasChildren }) {
-  const count = (prefix) => entry.labels.filter((label) => label.startsWith(prefix)).length;
+/** The grouping policy leaves effort on children. Tiers are calculated separately. */
+export function gaps(entry, { subIssueCount }) {
   const missing = [];
   if (!entry.type) missing.push("a type");
   if (!entry.priority) missing.push("a priority");
-  if (count("area/") === 0) missing.push("an area/ label");
-  if (hasChildren) return missing;
+  if (!entry.labels.some((label) => label.startsWith("area/"))) missing.push("an area/ label");
+  if (subIssueCount > 0) return missing;
   if (!entry.effort) missing.push("an effort");
-  if (count("model/") !== 1) missing.push("exactly one model/ label");
   return missing;
 }
 
@@ -104,8 +101,7 @@ export function gaps(entry, { hasChildren }) {
  * Compares the file with GitHub's open issues. Group parents are the grouping script's, and skipped.
  *
  * Nothing is taken away by omission: a value the file leaves out is left as GitHub has it, `null`
- * clears it, and an entry with a gap removes no labels. Otherwise the bare entry a pull writes for a
- * new issue would wipe whatever a person set on it before the next apply.
+ * clears it. Configured labels are additive. Only derived assignments can be removed.
  */
 export function planFields(config, issues) {
   const managed = issues.filter((issue) => !hasGroupLabel(issue.labels));
@@ -118,11 +114,9 @@ export function planFields(config, issues) {
       notes.push(`#${key} is not an open issue this script manages; --pull drops it from the file.`);
       continue;
     }
-    const isModel = (label) => label.startsWith("model/");
     const missing = gaps(want, issue);
-    if (missing.length > 0) notes.push(`#${key} lacks ${missing.join(", ")}.`);
-    if (issue.hasChildren && (want.effort || want.labels.some(isModel))) {
-      notes.push(`#${key} has sub-issues, so its effort and model/ label belong on them and are not set here.`);
+    if (issue.subIssueCount > 0 && want.effort) {
+      notes.push(`#${key} has sub-issues, so its effort belongs on them and is not set here.`);
     }
     const have = entryOf(issue);
     const changes = [];
@@ -131,17 +125,19 @@ export function planFields(config, issues) {
       const from = have[field] ?? null;
       if (to === undefined) {
         if (from !== null) notes.push(`#${key} has ${field} "${from}" on GitHub, which the file does not state; --pull ${key} takes it, null clears it.`);
-      } else if (field === "effort" && to !== null && issue.hasChildren) continue;
+      } else if (field === "effort" && to !== null && issue.subIssueCount > 0) continue;
       else if (to !== from) changes.push({ field, from, to });
     }
-    const extra = have.labels.filter((label) => !want.labels.includes(label));
-    const remove = missing.length > 0 ? [] : extra;
-    if (extra.length > remove.length) notes.push(`#${key} keeps ${extra.join(", ")}, which the file does not list, until its entry is complete.`);
-    // One model/ label an issue: with the old one kept, a second is not added beside it.
-    const modelKept = extra.some(isModel) && remove.length === 0;
-    const absent = sorted(want.labels.filter((label) => !have.labels.includes(label) && !(issue.hasChildren && isModel(label))));
-    const add = absent.filter((label) => !(modelKept && isModel(label)));
-    if (add.length < absent.length) notes.push(`#${key} does not get ${absent.filter((label) => !add.includes(label)).join(", ")} until its entry is complete.`);
+    // Use the fields that will actually remain after this plan, including omitted values.
+    const labels = [...new Set([...have.labels, ...want.labels])];
+    const facts = { ...have, labels, subIssueCount: issue.subIssueCount };
+    for (const { field, to } of changes) facts[field] = to;
+    const { tier, rule } = issueTier(facts);
+    if (missing.length && !(rule === 0 && tier)) notes.push(`#${key} lacks ${missing.join(", ")}.`);
+    const target = tier && "tier:" + tier;
+    if (target) labels.push(target);
+    const add = sorted(labels.filter((label) => !issue.labels.includes(label)));
+    const remove = sorted(issue.labels.filter((label) => assignment(label) && label !== target));
     if (add.length + remove.length > 0) changes.push({ field: "labels", add, remove });
     if (changes.length > 0) actions.push({ number: issue.number, id: issue.id, changes });
   }

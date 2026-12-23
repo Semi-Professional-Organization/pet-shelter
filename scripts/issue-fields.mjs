@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * Set each open issue's type, Priority, Effort and labels from a file.
+ * Sync configured issue fields and derive tier:T1 through tier:T4 with issueTier.
  *
  * `.github/issue-fields.json` is the source of truth: a run makes GitHub match it, so a value changed
  * on GitHub is put back unless it is pulled into the file first. A value the file leaves out is left
- * alone; `null` clears it. Parents and sub-issue links are
+ * alone; `null` clears it. Labels are additive except for model/ and tier assignments. Parents and sub-issue links are
  * `issue-groups.mjs`'s; the `ledger` and `group` labels belong to the scripts that add them.
- * Rationale: `tasks/decisions/2026-12-23-issue-fields-are-set-from-a-file.md`.
+ * Rationale: `tasks/decisions/2026-12-23-derive-issue-tiers.md`.
  *
  * Usage:
  *   node scripts/issue-fields.mjs                  # dry run of your working copy: change nothing
@@ -30,11 +30,11 @@ const write = (line = "") => process.stdout.write(`${line}\n`);
 
 const USAGE =
   "usage: node scripts/issue-fields.mjs [--apply | --pull [issue numbers]]\n" +
-  `  Makes each open issue's type, Priority, Effort and labels match ${CONFIG_PATH}.\n` +
-  "  Without --apply it prints the plan for your working copy and changes nothing.\n" +
+  `  Syncs fields and adds configured labels from ${CONFIG_PATH}.\n` +
+  "  Replaces model labels with derived tiers. With no arguments, preview only.\n" +
   "  --pull adds new open issues to your working copy's file and drops closed ones; numbers after it\n" +
   "  are overwritten with GitHub's values.\n" +
-  "  --apply uses the file on the default branch and fails unless GitHub then matches it.\n";
+  "  --apply reads the default branch and requires all planned labels to exist.\n";
 
 const ISSUES_QUERY = `query($owner: String!, $name: String!, $after: String) {
   repository(owner: $owner, name: $name) {
@@ -84,7 +84,7 @@ export function readIssues(ask, { owner, name }) {
         priority: field(FIELDS.priority),
         effort: field(FIELDS.effort),
         labels: node.labels.nodes.map((label) => label.name),
-        hasChildren: node.subIssuesSummary.total > 0,
+        subIssueCount: node.subIssuesSummary.total,
       });
     }
     if (!repository.issues.pageInfo.hasNextPage) return { issues, permission };
@@ -115,19 +115,11 @@ export function readCatalog(ask, { owner, name }) {
 export function applyAction(send, repo, action, catalog) {
   const path = `repos/${repo}/issues/${action.number}`;
   const values = [];
+  let labels;
   for (const change of action.changes) {
     if (change.field === "type") send("PATCH", path, { type: change.to });
-    else if (change.field === "labels") {
-      if (change.add.length > 0) send("POST", `${path}/labels`, { labels: change.add });
-      for (const label of change.remove) {
-        try {
-          send("DELETE", `${path}/labels/${encodeURIComponent(label)}`);
-        } catch (error) {
-          // Someone else took it off since the plan was read, which is what the plan wanted.
-          if (!/HTTP 404/.test(error.message)) throw error;
-        }
-      }
-    } else {
+    else if (change.field === "labels") labels = change;
+    else {
       const field = catalog.fields[change.field];
       const option = field.options.find(({ name }) => name === change.to);
       values.push(option ? { fieldId: field.id, singleSelectOptionId: option.id } : { fieldId: field.id, delete: true });
@@ -135,6 +127,23 @@ export function applyAction(send, repo, action, catalog) {
   }
   // Through REST's body, because `gh api graphql -f` cannot carry a list of objects.
   if (values.length > 0) strict(send("POST", "graphql", { query: SET_FIELDS, variables: { issueId: action.id, issueFields: values } }));
+  // A failed field update must not publish a tier based on that update.
+  if (!labels) return;
+  if (labels.add.length > 0) send("POST", `${path}/labels`, { labels: labels.add });
+  for (const label of labels.remove) {
+    try {
+      send("DELETE", `${path}/labels/${encodeURIComponent(label)}`);
+    } catch (error) {
+      // Someone else took it off since the plan was read, which is what the plan wanted.
+      if (!/HTTP 404/.test(error.message)) throw error;
+    }
+  }
+}
+
+// Check the entire batch before the first mutation, including derived labels.
+export function missingLabels(plan, catalog) {
+  const additions = plan.actions.flatMap(({ changes }) => changes.flatMap(({ add }) => add ?? []));
+  return [...new Set(additions.filter((label) => !catalog.labels.includes(label)))].sort();
 }
 
 function report(plan) {
@@ -178,8 +187,7 @@ function main(argv) {
     writeFileSync(path, formatConfig(next));
     write(`issue-fields: wrote ${Object.keys(next.issues).length} open issues to ${CONFIG_PATH}`);
     report(planFields(next, issues));
-    // GitHub allows what the file may not hold (two model/ labels, a type since switched off), and one
-    // such entry would stop the next --apply for every issue. Say so now, before it is committed.
+    // A disabled issue type would block the next apply. Report it before committing.
     validateConfig(next, catalog);
     return;
   }
@@ -200,6 +208,12 @@ function main(argv) {
   const plan = planFields(config, issues);
   write(`issue-fields: ${Object.keys(config.issues).length} issues in ${apply ? `origin/${branch}` : "your working copy"}, ${issues.length} open in ${repo}`);
   report(plan);
+  const missing = missingLabels(plan, catalog);
+  if (missing.length) {
+    const message = "Create these repository labels before --apply: " + missing.join(", ");
+    if (apply) throw new Error(message);
+    write(message);
+  }
   if (!apply) {
     if (plan.actions.length > 0) write(`\nDry run: ${plan.actions.length} issues would change, nothing did. --apply uses origin/${branch}.`);
     return;
