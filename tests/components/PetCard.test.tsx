@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import type { Pet } from "@/types/pet";
 import { PetCard } from "@/components/features/pets/PetCard";
 import { makePet, renderWithLanguage } from "./support/render";
@@ -40,6 +40,36 @@ describe("PetCard", () => {
     );
   });
 
+  describe("the photo", () => {
+    const pet = makePet({ name: "Aaa", image: "https://example.test/old.jpg" });
+    const card = (image: string) => <PetCard pet={{ ...pet, image }} onSelectPet={vi.fn()} />;
+    const photo = () => screen.getByAltText(/Aaa/);
+
+    it("follows the pet when its photo changes on a mounted card", () => {
+      const { rerender } = renderWithLanguage(card("https://example.test/old.jpg"));
+      rerender(card("https://example.test/new.jpg"));
+
+      expect(photo()).toHaveAttribute("src", "https://example.test/new.jpg");
+    });
+
+    it("falls back for a photo that failed, and not for the one that replaces it", () => {
+      const { rerender } = renderWithLanguage(card("https://example.test/broken.jpg"));
+      fireEvent.error(photo());
+      expect(photo().getAttribute("src")).toContain("images.unsplash.com");
+
+      rerender(card("https://example.test/broken.jpg"));
+      expect(photo().getAttribute("src")).toContain("images.unsplash.com");
+
+      rerender(card("https://example.test/new.jpg"));
+      expect(photo()).toHaveAttribute("src", "https://example.test/new.jpg");
+    });
+
+    it("falls back when the pet has no photo", () => {
+      renderWithLanguage(card(""));
+      expect(photo().getAttribute("src")).toContain("images.unsplash.com");
+    });
+  });
+
   describe("training tags", () => {
     it.each([
       ["House-Trained", "lucide-house-check"],
@@ -68,6 +98,40 @@ describe("PetCard", () => {
 
       expect(container.querySelector("svg.lucide-volleyball")).not.toBeNull();
       expect(screen.getByText("constructor").closest("li")?.querySelector("svg")).toBeNull();
+    });
+  });
+
+  describe("other tags", () => {
+    it.each([
+      ["needs-socialising", "lucide-sprout"],
+      ["Needs Socializing", "lucide-sprout"],
+      ["under_veterinary_care", "lucide-stethoscope"],
+      ["Good\u2013with\u2013Dogs", "lucide-dog"],
+      ["Playful\u200B", "lucide-volleyball"],
+    ])("draws %j with its icon, not a text chip", (tag, iconClass) => {
+      const { container } = renderCard({ tags: [tag] });
+
+      expect(container.querySelector(`svg.${iconClass}`)).not.toBeNull();
+      expect(container.querySelector("li.bg-secondary")).toBeNull();
+    });
+
+    it("splits a combined tag into its icons, and keeps an unknown part as a chip", () => {
+      const { container } = renderCard({ tags: ["House-Trained, playful; Loves Belly Rubs"] });
+
+      expect(container.querySelector("svg.lucide-house-check")).not.toBeNull();
+      expect(container.querySelector("svg.lucide-volleyball")).not.toBeNull();
+      const chips = [...container.querySelectorAll("li.bg-secondary")].map((chip) => chip.textContent);
+      expect(chips).toEqual(["Loves Belly Rubs"]);
+    });
+
+    it("shows a combined tag that names nothing known exactly as typed", () => {
+      renderCard({ tags: ["Loves Belly Rubs, snores"] });
+      expect(screen.getByText("Loves Belly Rubs, snores")).toBeInTheDocument();
+    });
+
+    it("skips a NULL or non-string tag instead of throwing", () => {
+      const { container } = renderCard({ tags: [null, 7, "Playful"] as unknown as string[] });
+      expect(container.querySelector("svg.lucide-volleyball")?.closest("ul")?.children).toHaveLength(1);
     });
   });
 });
