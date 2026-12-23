@@ -236,16 +236,21 @@ test("a docs-only head cannot hide an explicit failed pass", t => {
 		{ state: "failure", description: "PR #7, pass 2, read abc, 1 open" },
 	] };
 	assert.equal(check(7, { api, repository: cwd }).exitCode, 1);
+	api.statuses = () => [];
+	assert.equal(check(7, { api, repository: cwd }).exitCode, 1);
+	assert.equal(check(7, { api, repository: cwd, open: 1 }).exitCode, 1);
+	assert.equal(check(7, { api, repository: cwd, open: 0 }).exitCode, 0);
 });
 
 test("resolving a file-directory conflict only excuses displaced descendants", t => {
 	const { cwd, git, commit } = repository(t);
-	commit({ "README.md": "base" });
+	const ancestor = commit({ "README.md": "base" });
 	git("branch", "topic");
 	const first = commit({ settings: "file" });
 	git("switch", "-q", "topic");
 	const second = commit({ "settings/defaults.json": "{}" });
 	const merge = tree => git("commit-tree", tree, "-p", first, "-p", second);
+	assert.deepEqual(checkMerge(merge(ancestor + "^{tree}"), cwd).unexpected, []);
 	assert.deepEqual(checkMerge(merge(first + "^{tree}"), cwd).unexpected, []);
 	const unrelated = commit({ "settings/other": "unrelated" });
 	assert.deepEqual(checkMerge(merge(unrelated + "^{tree}"), cwd).unexpected, ["settings/other"]);

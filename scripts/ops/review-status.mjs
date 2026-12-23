@@ -24,8 +24,8 @@
  *     Posts `success` ("PR #<pr>, waived by owner: fork <sha>, <reason>") on the current head. Only the owner runs it:
  *     for "no independent pass ran" (point 2), never to clear known blockers. A later push
  *     needs a new waive or a post.
- *   node scripts/ops/review-status.mjs check <pr> [--head <sha>] [--base <sha>] [--fetch-from <remote>]
- *     Exit 0 for no changed code or a successful current status for this PR and head.
+ *   node scripts/ops/review-status.mjs check <pr> [--open <K>] [--head <sha>] [--base <sha>] [--fetch-from <remote>]
+ *     Exit 0 for no changed code with --open 0 or a successful current status for this PR and head.
  *     Exit 1 for missing or failing coverage, 2 for a command error. Run before merge.
  *     Count the highest pass on this head, newest first on ties.
  *     Serialize writes for a given PR. GitHub does not provide compare-and-set for statuses.
@@ -219,7 +219,7 @@ const nameFiles = (files) =>
  */
 export function check(
 	number,
-	{ api, repository = process.cwd(), head, base, fetchFrom = "origin" } = {},
+	{ api, repository = process.cwd(), head, base, open, fetchFrom = "origin" } = {},
 ) {
 	const pull = api.pull(number);
 	head ??= pull.head;
@@ -239,11 +239,12 @@ export function check(
 
 	// A recorded failure survives a revert that leaves only documentation.
 	const status = selectStatus(api.statuses(head), number, fork);
-	if ((!status || status.state === "success") && !changedPaths(repository, fork, head).some(countsAsCode))
-		return {
-			exitCode: 0,
-			message: "No file of this pull request counts as code, so no pass is needed.",
-		};
+	if (open !== undefined && open !== 0)
+		return { exitCode: 1, message: "Resolve all carried blockers before merging." };
+	if (!status && !changedPaths(repository, fork, head).some(countsAsCode))
+		return open === 0
+			? { exitCode: 0, message: "No code or outstanding findings. No pass is needed." }
+			: { exitCode: 1, message: "Reconcile earlier findings and supply --open 0 for an unreviewed docs-only head." };
 
 	// b. The status of the head for this pull request, and of no other commit.
 	const command = `node scripts/ops/review-status.mjs post ${number} --read <the commit that your last counted pass read> --pass <N> --open <K> --fork <reviewed merge-base SHA>`;
@@ -357,14 +358,14 @@ const USAGE = [
 	"      --sha is the old name of --read.",
 	"      Before posting, it refuses if it sees a higher pass status for this pull request on the head.",
 	"  review-status.mjs waive <pr> --reason <text> --open <K> [--fetch-from <remote>]   (only the owner runs it; a later push needs a new waive or a post)",
-	"  review-status.mjs check <pr> [--head <sha>] [--base <sha>] [--fetch-from <remote>]",
+	"  review-status.mjs check <pr> [--open <K>] [--head <sha>] [--base <sha>] [--fetch-from <remote>]",
 	"      Reads the status of the head for this pull request only (\"PR #<pr>, ...\").",
 ].join("\n");
 
 const COMMANDS = {
 	post: ["--fork", "--read", "--sha", "--pass", "--open", "--fetch-from"],
 	waive: ["--reason", "--open", "--fetch-from"],
-	check: ["--head", "--base", "--fetch-from"],
+	check: ["--open", "--head", "--base", "--fetch-from"],
 };
 
 /** { command, number, options } or an Error that says what is wrong. */
@@ -398,7 +399,7 @@ export function parseArguments(argv) {
 			);
 		options[name] = count;
 	};
-	if (command === "waive") integer("open", 0);
+	if (command === "waive" || (command === "check" && options.open !== undefined)) integer("open", 0);
 	if (command === "post") {
 		if (!/^[0-9a-f]{7,40}$/i.test(options.read ?? ""))
 			throw new Error("--read needs a commit hash of 7 to 40 hexadecimal digits");
@@ -426,6 +427,7 @@ export function run(argv, { api, repository = process.cwd() } = {}) {
 		api,
 		repository,
 		head: options.head,
+		open: options.open,
 		base: options.base,
 		fetchFrom: options.fetchFrom,
 	});

@@ -123,10 +123,10 @@ post a pass.
    existing status. That status alone does not establish current coverage. If a new pass is required,
    run it before reporting ready or arming a merge. If the existing pass still covers the head,
    repost with the same `--read` and current K when the status is missing or stale.
-   When reviews are required, pin the current head SHA, target branch and target tip SHA.
+   Before merging, reconcile K across heads, then pin the current head SHA, target branch and target tip SHA.
    Require passing CI on the pinned head. Immediately before submission, confirm the branch
-   and run `node scripts/ops/review-status.mjs check <pr> --head <head SHA> --base <target tip SHA>`.
-   Require success. If the target branch changes, run a fresh pass. If its tip moves, refresh
+   and run `node scripts/ops/review-status.mjs check <pr> --open <K> --head <head SHA> --base <target tip SHA>`.
+   Require success. Even a docs-only head with no status needs an explicit zero count. If the target branch changes, run a fresh pass. If its tip moves, refresh
    the pins and reassess coverage. Use a target guard where available. A head-only merge API
    cannot prevent a concurrent retarget or rewind. Keep the target stable during submission.
    Submit the merge with the same expected head SHA. If it moves,

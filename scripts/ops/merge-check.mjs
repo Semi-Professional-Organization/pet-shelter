@@ -81,9 +81,9 @@ export function checkMerge(commit = "HEAD", cwd = process.cwd()) {
 
 	const allowed = new Set(conflicted);
 	for (const dir of directories) {
-		// A file at the original path necessarily replaces the whole directory.
+		// Keeping the file or discarding both sides removes the whole directory.
 		// Keeping the directory does not authorize arbitrary edits beneath it.
-		if (!differing.includes(dir)) continue;
+		if (git(["ls-tree", "-d", "-z", sha, "--", ":(literal)" + dir], top)) continue;
 		allowed.add(dir);
 		for (const path of differing) if (path.startsWith(dir + "/")) allowed.add(path);
 	}
