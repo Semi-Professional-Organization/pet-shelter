@@ -170,7 +170,17 @@ export function issueReceiptInMemory(draft: DonationDraft, when: Date): Donation
   memorySeq += 1;
 
   const record: DonationRecord = {
-    ...draft,
+    donorName: draft.donorName,
+    donorEmail: draft.donorEmail,
+    donorPhone: draft.donorPhone,
+    tierId: draft.tierId,
+    tierName: draft.tierName,
+    amountSen: draft.amountSen,
+    currency: draft.currency,
+    frequency: draft.frequency,
+    paymentMethod: draft.paymentMethod,
+    targetPetName: draft.targetPetName,
+    notes: draft.notes,
     id: `mem-don-${String(memorySeq).padStart(6, "0")}`,
     receiptNumber: formatReceiptNumber(scope, serial),
     sequenceScope: scope,

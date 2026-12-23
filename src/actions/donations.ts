@@ -6,8 +6,8 @@ import {
   giftRefSchema,
   DonationPledgeDTO,
   DonationPledgeInput,
-  DonationReceiptDTO,
 } from "@/lib/validations/donation";
+import type { ExportedDonationReceipt } from "@/types/sponsorship";
 import {
   REJECTION_REASON_MAX,
   rejectionReasonSchema,
@@ -30,6 +30,7 @@ import {
   rejectPendingDonationPledge,
   settleDonationPledge,
 } from "@/lib/server/donationPledgeLedger";
+import { sponsorshipReceiptNumbers } from "@/lib/server/sponsorshipLedger";
 import { getVerifiedSession, requirePermission } from "@/lib/security/dal";
 import {
   assertAuthorized,
@@ -544,15 +545,20 @@ const RECEIPT_EXPORT_LIMIT = 1000;
  * and moving the cap without reporting it would only change the number at which
  * the same silence begins.
  *
- * Returns `DonationReceiptDTO`, mapped by the same `toDonationReceiptDTO` the receipt email
+ * Each receipt is mapped by the same `toDonationReceiptDTO` the receipt email
  * uses, so the two cannot disagree about what a receipt says. The exact integer sen
  * becomes ringgit at that one boundary.
+ *
+ * ## A gift and a sponsorship are told apart by a second read
+ *
+ * `lane` comes from `sponsorshipReceiptNumbers`. If that read fails the export fails too,
+ * rather than print a sponsored animal as a donor's unchecked note.
  */
 export async function fetchDonationReceiptsAction(
   limit = RECEIPT_EXPORT_LIMIT
 ): Promise<{
   success: boolean;
-  data?: DonationReceiptDTO[];
+  data?: ExportedDonationReceipt[];
   truncated?: boolean;
   error?: string;
 }> {
@@ -567,10 +573,15 @@ export async function fetchDonationReceiptsAction(
       ? Math.min(Math.max(1, Math.floor(limit)), RECEIPT_EXPORT_LIMIT)
       : RECEIPT_EXPORT_LIMIT;
     const records = await listDonationsOrThrow(bounded + 1);
+    const exported = records.slice(0, bounded);
+    const sponsorships = await sponsorshipReceiptNumbers(exported.map((r) => r.receiptNumber));
 
     return {
       success: true,
-      data: records.slice(0, bounded).map(toDonationReceiptDTO),
+      data: exported.map((record) => ({
+        ...toDonationReceiptDTO(record),
+        lane: sponsorships.has(record.receiptNumber) ? "sponsorship" : "general_gift",
+      })),
       truncated: records.length > bounded,
     };
   } catch (err: unknown) {
