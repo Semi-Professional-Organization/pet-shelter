@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { readRepoFile, sourceFiles } from "../../support/sourceTree";
+import { readRepoFile, repoFiles } from "../../support/sourceTree";
 
 /**
  * Authorization reads the verified session, never the raw one.
@@ -60,7 +60,21 @@ const ALLOWED: Record<string, { references: Partial<Record<RawReader, number>>; 
   },
 };
 
-const files = sourceFiles().map((file) => ({ file, text: readRepoFile(file) }));
+/**
+ * Every kind of module a file under a source folder can be, wider than the shared default on
+ * purpose. The bundler builds and serves a `.js` route or a `.mjs` helper under `src/` exactly as it
+ * does a `.ts` one, whatever the type checker is told, so a raw session read in one must not escape
+ * this guard. `src/` holds only `.ts` and `.tsx` today, which is why the first case below runs the
+ * same scan over a fixture folder that holds one file of each kind.
+ */
+const SCANNED_EXTENSIONS = ["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
+
+/** The one way this file lists and reads a folder. */
+function scan(root: string): { file: string; text: string }[] {
+  return repoFiles(root, SCANNED_EXTENSIONS).map((file) => ({ file, text: readRepoFile(file) }));
+}
+
+const files = scan("src");
 
 /** How often a file names each raw reader, leaving out the ones it does not. */
 function rawReadersIn(text: string): Partial<Record<RawReader, number>> {
@@ -72,6 +86,19 @@ function rawReadersIn(text: string): Partial<Record<RawReader, number>> {
 }
 
 describe("session source for authorization", () => {
+  it("sees a raw read in every kind of module, JavaScript included", () => {
+    // ceiling: this proves `scan`, the function the real listing above is built with. It cannot see
+    // `files` being built some other way, because no committed file under src/ is JavaScript.
+    const fixture = scan("tests/fixtures/rawSessionScan");
+    const readers = fixture.filter(({ text }) => Object.keys(rawReadersIn(text)).length > 0).map(({ file }) => file);
+
+    expect(readers.sort()).toEqual(
+      ["cjs", "cts", "js", "jsx", "mjs", "mts", "ts", "tsx"].map((kind) => `tests/fixtures/rawSessionScan/reader.${kind}`)
+    );
+    // The scan read the file that names no reader, and did not report it.
+    expect(fixture.map(({ file }) => file)).toContain("tests/fixtures/rawSessionScan/clean.js");
+  });
+
   it("reads the raw session only in the allowed files", () => {
     const readers = files.filter(({ text }) => Object.keys(rawReadersIn(text)).length > 0).map(({ file }) => file);
 
