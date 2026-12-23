@@ -31,6 +31,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Pet } from "@/types/pet";
+import { petAgeLabel } from "@/lib/domain/petAge";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -42,7 +43,6 @@ import {
   getRehabStageLabel,
   getRehabProgressPercent,
 } from "@/lib/presentation/petStatusPresentation";
-import { petAgeLabel } from "@/lib/domain/petAge";
 import { genderLabelArgs } from "@/lib/presentation/petLabels";
 import { ICON_BY_TRAINING } from "@/components/icons/pet-icons";
 import { trainingKindFor } from "@/lib/domain/petTraining";

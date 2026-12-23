@@ -11,8 +11,8 @@ import {
   Cat 
 } from "lucide-react";
 import { Pet } from "@/types/pet";
-import { getPetStatusPresentation } from "@/lib/presentation/petStatusPresentation";
 import { petAgeLabel } from "@/lib/domain/petAge";
+import { getPetStatusPresentation } from "@/lib/presentation/petStatusPresentation";
 import { genderLabelArgs } from "@/lib/presentation/petLabels";
 import { PetStatusIcon } from "./PetStatusIcon";
 import { PetTraining } from "./PetTraining";

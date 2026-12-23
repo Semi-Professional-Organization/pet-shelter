@@ -3,6 +3,7 @@
 import React, { useRef, useEffect } from "react";
 import Image from "next/image";
 import { Pet } from "@/types/pet";
+import { petAgeLabel } from "@/lib/domain/petAge";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import {
   ChevronLeft,
@@ -13,7 +14,6 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getPetStatusPresentation } from "@/lib/presentation/petStatusPresentation";
-import { petAgeLabel } from "@/lib/domain/petAge";
 import { genderLabelArgs } from "@/lib/presentation/petLabels";
 import { PetStatusIcon } from "@/components/features/pets/PetStatusIcon";
 

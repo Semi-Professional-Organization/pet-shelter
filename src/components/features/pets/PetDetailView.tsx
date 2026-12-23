@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Pet } from "@/types/pet";
+import { petAgeLabel } from "@/lib/domain/petAge";
 import { AdoptionForm } from "@/components/features/adoptions/AdoptionForm";
 import { SponsorshipModal } from "./SponsorshipModal";
 import { MedicalTimeline } from "./MedicalTimeline";
@@ -35,7 +36,6 @@ import {
   Clock,
 } from "lucide-react";
 import { getRehabStageLabel, getRehabProgressPercent, getPlacementOptions } from "@/lib/presentation/petStatusPresentation";
-import { petAgeLabel } from "@/lib/domain/petAge";
 import { genderLabelArgs } from "@/lib/presentation/petLabels";
 import { PetStatusIcon } from "./PetStatusIcon";
 import { PetTraining } from "./PetTraining";
