@@ -120,9 +120,7 @@ export async function submitDonationPledgeAction(
     // 2. Resolve the tier name, snapshotting it onto the pledge so a later rename
     //    of the sponsorship catalog cannot alter what the donor was shown — and so
     //    the receipt drawn from this row at reconciliation says the same thing.
-    const matchedTier = findSponsorshipTier(validated.tierId);
-    const tierName =
-      optionalText(validated.tierName) ?? matchedTier?.name ?? "Custom Rescue Donation";
+    const tierName = findSponsorshipTier(validated.tierId)?.name ?? "Custom Rescue Donation";
 
     // 3. Record the claim. `senFromRinggit` rejects sub-sen precision outright
     //    rather than rounding an amount that will appear on an acknowledgement later.

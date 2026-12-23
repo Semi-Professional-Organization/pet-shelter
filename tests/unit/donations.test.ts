@@ -133,6 +133,32 @@ describe("Donation Server Action (submitDonationPledgeAction)", () => {
     expect(result.data?.tierName).toBe("Custom Rescue Donation");
   });
 
+  // The tier name reads as the shelter's own allocation, in the staff queue and on the receipt, so
+  // the server takes it from the catalogue. A caller of the action can post any text as `tierName`;
+  // the second case also covers a Malay donor, whose form posts a Malay name for a custom amount.
+  it.each([
+    ["kibble", "1-Week Nutrition & Kibble Fund"],
+    ["custom", "Custom Rescue Donation"],
+  ] as const)("names the %s tier itself, whatever name the caller posts", async (tierId, name) => {
+    const posted = {
+      donorName: "Siti Sarah",
+      donorEmail: "siti.sarah@example.com",
+      tierId,
+      tierName: "Building fund ".repeat(500),
+      amountMYR: 75,
+      frequency: "one_time" as const,
+      paymentMethod: "duitnow_qr" as const,
+    };
+
+    const result = await submitDonationPledgeAction(posted);
+
+    expect(result.data?.tierName).toBe(name);
+    const stored = await findDonationPledgeByRef(result.data!.pledgeRef);
+    expect(stored?.tierName).toBe(name);
+    const audited = getAuditLogs(10).find((l) => l.action === "DONATION_PLEDGED");
+    expect((audited?.details as Record<string, unknown>).tierName).toBe(name);
+  });
+
   it("should return an error result for invalid input without throwing", async () => {
     const result = await submitDonationPledgeAction({
       donorName: "A", // too short (< 2 chars)

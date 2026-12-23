@@ -155,6 +155,28 @@ None of this changes that. What it does change now is the record: which emails w
   `tasks/open/supporters-a-photo-update-did-not-reach-are-only-counted.md`.
 - Not checked: anything on Vercel or against the real mail provider.
 
+# The API check reads the syntax tree, #323 (2026-12-23)
+
+**Branch:** `fix/api-check-reads-the-syntax-tree` · third pull request of the #191 family (#469 holds
+the plan).
+
+- [x] Tests first: 14 failed on the text patterns, one for each shape that got through.
+- [x] `docs/reference/api-standard/conformance.ts`: exported handlers, error bodies (C5) and query
+      reads (C6) come from the syntax tree, with the `typescript` package already installed.
+- [x] The one new finding in the app, the unsubscribe route's error body, is exempted with a reason,
+      as the owner chose.
+
+## Review
+
+C6 is judged per HTTP method, with the helpers it uses from the same file, so a schema parse in one
+handler no longer clears another. Four review passes each found conforming routes that a version
+reported; why the rule ended up this simple is in
+`tasks/decisions/2026-12-24-the-api-check-is-quiet-when-it-cannot-tell.md`. **Not done, on purpose:**
+no new rule, and imports are not followed. The limits are in the `ceiling:` comment at the top of the
+checker.
+
+---
+
 # Secrets script and four settled CI questions (2026-12-23)
 
 **Branch:** `fix/secrets-script-on-windows` · second pull request of the #191 family (the first is
@@ -181,27 +203,64 @@ Windows; Dependabot's new title shape shows at its next weekly update.
 # Production secrets, deploys and CI: the #191 family (2026-12-23)
 
 **Branch:** `chore/ci-and-deploy-issues` for #227; the other pull requests get their own.
-**Status:** plan approved by the owner on 2026-12-23 ("yes to all six"). The owner merges.
+**Status:** plan approved by the owner on 2026-12-23 ("yes to all six"). #469 and #472 are merged, and
+this file's last change came with #478. What is left waits on the owner.
 
-- [ ] 1. Ubuntu 26.04 (#227): the seven `runs-on` lines and the comment about them, nothing else.
-- [ ] 2. `scripts/secrets.mjs` (part of #69): `edit` names the dotenv format, `run` starts npm on
+- [x] 1. Ubuntu 26.04 (#227): the seven `runs-on` lines and the comment about them, nothing else.
+- [x] 2. `scripts/secrets.mjs` (part of #69): `edit` names the dotenv format, `run` starts npm on
       Windows. Carries the ledger updates for #155, #156, #240 and #333, and shorter Dependabot titles.
-- [ ] 3. The API check reads the syntax tree (#323). The unsubscribe route's error body is exempted.
+- [x] 3. The API check reads the syntax tree (#323). The unsubscribe route's error body is exempted.
 - [ ] 4. Node version (#156): pin to what production runs, once the owner has read it.
 - [x] #135 closed as not planned: `SESSION_SECRET` signs no staff session since Better Auth.
 
-**Waits on the owner:** the Node version of a production build, Preview's variables (#158), Vercel's
-production branch and the rule that blocks `master` (#240), `npm run secrets:check` with the age key
-(#69).
+**Waits on the owner:** the Node version of a production build (#156), Preview's variables (#158), and
+`npm run secrets:check` with the age key (#69). Each has an entry in `tasks/open/`.
 
 ## Review
 
 **#227.** The proof is the pull request's own run: all six required checks run from the changed
 files. `ledger-issues.yml` runs on its own when this merges, because a push that changes that file
-triggers it, so nobody has to start it by hand; read that run after the merge. Not done here: the
+triggers it: that run passed on `ubuntu-26.04`. Not done here: the
 comment about Node in `ci.yml` is out of date too, and changes with #156.
 
 ---
+
+# Donations, receipts and sponsor portal: the family under parent 190 (2026-12-23)
+
+**Branch:** `fix/donations-family-190` · **Status: approved by the owner on 2026-12-23, with all five recommendations.**
+Money logic and donor data: every edit is `sensitive`, so a T3 model at least.
+
+## What was observed (phase 1)
+
+A probe of 21 cases failed on `d4d42e6e` for issues 309 (1), 311 (16), 277 (3) and 310 (1), then was
+removed. The live `/faq` and `/transparency` carry no tax, LHDN or ROS wording (read 2026-12-23).
+The review for issue 132 ran in a fresh context: no Critical or High, one Medium, two Low.
+
+## Plan
+
+- [x] **PR A, donor text (issues 309, 311, 134, 256).** Tests first. The server takes the tier name from
+  the catalogue; one single-line helper, taken out of `normaliseDedication`, covers every
+  interpolated donor value in the three donation emails' text bodies.
+  Ceiling: `validations/donation.ts`, `actions/donations.ts` (pledge), `domain/donationPledge.ts`,
+  `email.ts` (those three mails), `useSponsorshipController.ts`, tests, notes.
+- [ ] **PR B, receipt records and export (issues 310, 277, 278, 132, README part of 238).** Two CSV
+  columns, the source read from `PetSponsorship.receiptNumber`; explicit fields in the three memory
+  branches; one acknowledgement type; comments and a fixture for `uniqueViolation.ts`.
+  Ceiling: no migration, no email change, no admin screen change.
+- [x] Record for later in `tasks/open/`: the sponsorship lane's client tier name, the QR settings
+  screen offering uploads no donor sees, the e2e spec's stale comment (all in PR 354's files); the
+  privacy page's donor NRIC line; newlines in the adoption and caretaker mails.
+
+**Not in scope:** any file on PR 354's list, the `/donate` redesign, issues 312, 338, 170 and 70.
+
+## Review, PR A
+
+- **Seen failing first:** 21 cases, 19 for the emails and 2 for the tier name.
+- **Issue 256** joined PR A when the owner said on 2026-12-23 that it may close. The count and why no
+  redaction is needed: `tasks/decisions/2026-12-23-the-old-audit-rows-hold-no-donor-nric.md`.
+- **Not done, on purpose:** the HTML halves keep the donor's text as typed, because a newline cannot
+  start a row there. Gifts already in the queue keep the tier name they were recorded with. The
+  donation form still sends a tier name, which the server drops: that file is on PR 354's list.
 
 # Adoption application review: the family under #371 (2026-12-23)
 
