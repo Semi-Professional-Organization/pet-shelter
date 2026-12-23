@@ -12,7 +12,7 @@
  * `priceFiles` and `summarize` write each in-window request's price onto it, clearing any earlier
  * one first, and the analyses read "has a price" as "inside the window".
  * What it is the measuring stick for, and the baseline it recorded:
- * `tasks/open/agent-scripts-must-cut-what-a-session-costs.md`.
+ * `tasks/decisions/2026-12-23-the-agent-scripts-met-their-target-and-the-build-stops.md`.
  *
  * Exit codes, as the rest of the repo: 0 the report was produced, 2 it could not be. There is no
  * exit 1, because a measurement has no failing state. An unpriceable request (unknown model, a
@@ -156,8 +156,8 @@ const FILE_TOOLS = new Set(["Read", "Glob", "Grep"]);
  * handles the shapes above and nothing more: not `$( … )` nesting (a `|` inside an unquoted
  * substitution splits there), not every quoting form. Accuracy is measured, not argued: a miss
  * leaves a call out of its family, and `usage --json` shows each family's share, so a miss is
- * worth fixing only when it moves a share the baseline records. Known misses are listed in
- * `tasks/open/usage-classifier-known-misses.md`; new shapes go there, not into this function.
+ * worth fixing only when it moves a share that a decision rests on. Known misses are listed in
+ * `tasks/decisions/2026-12-23-the-agent-scripts-met-their-target-and-the-build-stops.md`.
  */
 export function splitChain(cmd, tool = "Bash") {
   const escape = tool === "PowerShell" ? "`" : "\\";

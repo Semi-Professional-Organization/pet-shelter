@@ -71,8 +71,9 @@ The workspace is connected to an active Obsidian vault via the Local REST API an
 session already, so this file does not list them — a second copy of a roster is a roster that
 drifts. What the descriptions cannot say:
 
-- Keep them disjoint. Overlapping descriptions make routing a coin toss, and nothing in this repo
-  has ever been observed routing — `tasks/open/agent-roster-routing-untested.md`.
+- Name the agent you want. In six test sessions, no small task reached the agent whose description
+  fits it — `tasks/decisions/2026-12-23-descriptions-do-not-route-small-tasks-to-agents.md`.
+- Keep them disjoint. Overlapping descriptions make routing a coin toss.
 - Reviewing a diff that already exists is `/code-review`, never an agent here.
 - Spawning any of them still needs the human to ask (`.claude/templates/triage-rules.md`).
 
