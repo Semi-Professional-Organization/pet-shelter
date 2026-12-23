@@ -120,6 +120,32 @@ falling after two rounds, stop and ask. Anything outside the approved issues goe
   first. Two Lows are left, each with an entry in `tasks/open/`: "My name" can become "Shelter Team"
   without saying so, and English fallback text is not marked as English.
 - **Before the merge:** someone reads the Malay fields of the live notices, as agreed in question 4.
+
+---
+
+# Secrets script and four settled CI questions (2026-12-23)
+
+**Branch:** `fix/secrets-script-on-windows` · second pull request of the #191 family (the first is
+#469, whose stream holds the plan for all of them).
+
+- [x] `secrets:edit` names the dotenv format and refuses a CRLF copy; `secrets:run` starts npm and
+      npx on Windows (part of #69).
+- [x] Dependabot's weekly titles fit in 72 characters. Both unobserved CI changes observed (#155).
+- [x] The two advisories in Prisma's CLI accepted until Prisma 8 (#333).
+- [x] The owner's "Restrict Master" ruleset recorded (#240).
+- [x] The Node entry rewritten: production is probably on 26 (#156 stays open).
+
+## Review
+
+Both script faults were reproduced first: `edit` with the real sops, a throwaway key and a throwaway
+file, `run` by starting `npm.cmd` from Node. The `edit` tests were seen failing on the old script, in a
+Linux container, because their fake sops is a shell script. No session ran the fixed `edit` or `run`
+against the real sops: agents are denied both. **Not done, on purpose:** #69 stays open until the owner
+decrypts the real file, which no session does; yarn and pnpm still do not start from `secrets:run` on
+Windows; Dependabot's new title shape shows at its next weekly update.
+
+---
+
 # Production secrets, deploys and CI: the #191 family (2026-12-23)
 
 **Branch:** `chore/ci-and-deploy-issues` for #227; the other pull requests get their own.

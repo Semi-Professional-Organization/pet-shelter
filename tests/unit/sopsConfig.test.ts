@@ -167,6 +167,7 @@ describe.skipIf(process.platform === "win32")("secrets:check", () => {
   it.each([
     ["decrypt-to-local", (file: string, out: string) => ["decrypt-to-local", file, out]],
     ["run", (file: string) => ["run", file, "--", process.execPath, "-e", ""]],
+    ["edit", (file: string) => ["edit", file]],
   ])("%s refuses a CRLF copy before calling sops", (_name, argsFor) => {
     const result = secrets(argsFor(crlfCopy(), path.join(dir, "out.env")), { FAKE_SOPS_OK: "1" });
 
@@ -174,6 +175,16 @@ describe.skipIf(process.platform === "win32")("secrets:check", () => {
     expect(result.stderr).toMatch(/CRLF\) line endings/);
     expect(fs.existsSync(calls) ? fs.readFileSync(calls, "utf-8") : "").not.toMatch(/--decrypt/);
     expect(fs.existsSync(path.join(dir, "out.env"))).toBe(false);
+  });
+
+  // Without them sops reads a `.enc` file as JSON and refuses it: "invalid character".
+  it("edit tells sops the file is dotenv", () => {
+    const file = committedCopy();
+
+    const result = secrets(["edit", file], { FAKE_SOPS_OK: "1" });
+
+    expect(result.status).toBe(0);
+    expect(fs.readFileSync(calls, "utf-8").trim()).toBe(`--input-type dotenv --output-type dotenv ${file}`);
   });
 
   it("run exits nonzero when the command cannot start", () => {
