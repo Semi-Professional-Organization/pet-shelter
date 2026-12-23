@@ -124,9 +124,25 @@ describe("PetCard", () => {
       expect(chips).toEqual(["Loves Belly Rubs"]);
     });
 
-    it("shows a combined tag that names nothing known exactly as typed", () => {
-      renderCard({ tags: ["Loves Belly Rubs, snores"] });
-      expect(screen.getByText("Loves Belly Rubs, snores")).toBeInTheDocument();
+    // Split, "No cats, dogs or kids" would read as a card that welcomes dogs and kids.
+    it.each(["Loves Belly Rubs, snores", "No cats, dogs or kids", "Good with dogs, cats"])(
+      "shows the combined tag %j exactly as typed, because part of it is unknown",
+      (tag) => {
+        const { container } = renderCard({ tags: [tag] });
+        expect(screen.getByText(tag)).toBeInTheDocument();
+        expect(container.querySelectorAll("li")).toHaveLength(1);
+      }
+    );
+
+    it("splits a combined tag without training when every part is known", () => {
+      const { container } = renderCard({ tags: ["Playful, sponsor-needed"] });
+      expect(container.querySelector("svg.lucide-volleyball")).not.toBeNull();
+      expect(container.querySelector("svg.lucide-heart-handshake")).not.toBeNull();
+    });
+
+    it("draws a tag once when a combined tag repeats it", () => {
+      const { container } = renderCard({ tags: ["House-Trained, Leash Trained", "Leash Trained"] });
+      expect(container.querySelectorAll("svg.lucide-footprints")).toHaveLength(1);
     });
 
     it("skips a NULL or non-string tag instead of throwing", () => {

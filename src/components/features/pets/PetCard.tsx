@@ -96,11 +96,15 @@ function tagIconFor(tag: string): LucideIcon | undefined {
   return training ? ICON_BY_TRAINING[training] : TAG_ICONS.get(petTagKey(tag));
 }
 
-/** A combined tag's parts, or the tag exactly as typed when no part has an icon. */
+/**
+ * A combined tag's parts when it names training, as the Training row reads it, or when every part has
+ * an icon. Otherwise the tag as typed: the "no" in "No cats, dogs or kids" is meant for all of it.
+ */
 function cardTags(tag: string): string[] {
   if (typeof tag !== "string") return [];
   const parts = petTagParts(tag);
-  return parts.some(tagIconFor) ? parts : [tag];
+  const isListOfTags = parts.some(trainingKindFor) || (parts.length > 0 && parts.every(tagIconFor));
+  return isListOfTags ? parts : [tag];
 }
 
 /**
@@ -285,7 +289,7 @@ export function PetCard({ pet, onSelectPet, onAdoptPet, onSponsorPet }: PetCardP
               screens have no hover, so there the name shows beside the icon. Screen readers always get
               the name. See `TagIcon` for the hover label. */}
           <ul className="flex flex-wrap items-center gap-1.5 pt-1">
-            {pet.tags.flatMap(cardTags).map((tag, idx) => {
+            {[...new Set(pet.tags.flatMap(cardTags))].map((tag, idx) => {
               const training = trainingKindFor(tag);
               const Icon = tagIconFor(tag);
               if (!Icon) {
