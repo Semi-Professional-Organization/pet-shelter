@@ -390,7 +390,7 @@ Recorded rather than silently fixed; amending `CLAUDE.md` is the maintainer's ca
 
 | `CLAUDE.md` says | Verified reality |
 |---|---|
-| `userStore` is one of the *client* stores | It has no `"use client"` directive and is server-side L-B2: `src/lib/server/userStore.ts` holds the five demo staff accounts. Only the six modules in `src/lib/client/` are client stores. |
+| `userStore` is one of the *client* stores | It has no `"use client"` directive and is server-side L-B2: `src/lib/server/userStore.ts` holds the five demo staff accounts. Only the five modules in `src/lib/client/` are client stores. |
 | The Zod enums in `validations/pet.ts` "still only know the three original statuses" | `PET_STATUS_VALUES` contains all five, including both rehab spellings. |
 | `PET_TRANSITION_GRAPH` "still only knows the three original statuses" | It has all five plus a `normalizePetStatus` alias resolver. |
 | "`npx tsc --noEmit` currently fails" — the whole *Work in progress / known broken* section | That propagation was completed. `tsc` is clean outside `scratch/`; the suite is green. The section is stale. |

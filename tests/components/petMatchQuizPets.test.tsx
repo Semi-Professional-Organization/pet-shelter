@@ -50,6 +50,33 @@ describe("the animals the match quiz ranks", () => {
     expect(getPublicPets).not.toHaveBeenCalled();
   });
 
+  it("leave out adopted ones, which no visitor can apply for, and keep those in rehabilitation", async () => {
+    const user = setupUser();
+    const pets = [
+      ...published,
+      makePet({ id: "db-3", name: "Gone Home", status: "Adopted" }),
+      makePet({ id: "db-4", name: "On The Mend", status: "In Rehabilitation" }),
+    ];
+    renderWithLanguage(<PetMatchQuiz open onOpenChange={vi.fn()} pets={pets} />);
+
+    await finishQuiz(user);
+
+    expect(ranked()).toEqual(["On The Mend", "Published One", "Published Two"]);
+  });
+
+  it.each([
+    ["the shelter publishes none", []],
+    ["every published one is adopted", [makePet({ id: "db-3", name: "Gone Home", status: "Adopted" })]],
+  ])("are said to be none when %s", async (_, pets) => {
+    const user = setupUser();
+    renderWithLanguage(<PetMatchQuiz open onOpenChange={vi.fn()} pets={pets} />);
+
+    await finishQuiz(user);
+
+    expect(screen.getByRole("status")).toHaveTextContent(/no animals to match/i);
+    expect(ranked()).toEqual([]);
+  });
+
   it("are loaded from the server when the menu opens it, and not before", async () => {
     vi.mocked(getPublicPets).mockResolvedValue(published);
     const user = setupUser();

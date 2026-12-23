@@ -546,7 +546,7 @@ describe("usePetGalleryController", () => {
     it("hides archived animals from the public grid", () => {
       const { result } = renderController();
 
-      // Staff-only. The server actions filter them too; this is the client store's copy of
+      // Staff-only. The server actions filter them too; this is the gallery's own copy of
       // that rule, and the archived fixture is also `featured`, so nothing else hides it.
       expect(idsOf(result.current.state.filteredPets)).not.toContain(ARCHIVED_PET_ID);
       expect(result.current.state.filteredPets).toHaveLength(GALLERY_PETS.length - 1);

@@ -457,6 +457,11 @@ export function PetMatchQuiz(props: UsePetMatchQuizControllerProps) {
                   Loading our animals...
                 </p>
               )}
+              {petsMissing === "none" && (
+                <p role="status" className="text-sm text-muted-foreground">
+                  There are no animals to match right now. Please check back soon.
+                </p>
+              )}
               {petsMissing === "failed" && (
                 <p role="alert" className="text-sm text-destructive">
                   We could not load our animals. Close the quiz and open it again to retry.

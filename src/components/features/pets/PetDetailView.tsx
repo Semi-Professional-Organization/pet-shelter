@@ -77,7 +77,7 @@ export function PetDetailView(props: PetDetailViewProps) {
   const chipTags = tagsWithoutTraining(pet.tags);
   const rehabStage = isInRehabilitation ? getRehabStageLabel(pet, isMs) : undefined;
   const rehabProgress = isInRehabilitation ? getRehabProgressPercent(pet) : undefined;
-  // Newest first, and never mutate the array the store handed us.
+  // Newest first, and never mutate the array the page passed in.
   const updates = [...(pet.updates ?? [])].sort((a, b) => b.date.localeCompare(a.date));
 
   const tabItems: { id: PetDetailTab; label: string; icon: React.ComponentType<{ className?: string }>; count?: number }[] = [

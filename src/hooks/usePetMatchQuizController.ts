@@ -4,12 +4,16 @@ import { useState, useMemo, useEffect } from "react";
 import { Pet } from "@/types/pet";
 import { QuizAnswers, PetMatchResult } from "@/types/match";
 import { matchPetsWithQuiz } from "@/lib/domain/matchEngine";
+import { normalizePetStatus } from "@/lib/domain/stateMachine";
 import { getPublicPets } from "@/actions/pets";
 
 export interface UsePetMatchQuizControllerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The animals to rank. Without them, as from the menu, the quiz asks the server when it opens. */
+  /**
+   * The published animals; the adopted ones among them are not ranked. Without them, as from the
+   * menu, the quiz asks the server when it opens.
+   */
   pets?: Pet[];
   onSelectPet?: (pet: Pet) => void;
   onApplyForPet?: (pet: Pet) => void;
@@ -24,7 +28,13 @@ export function usePetMatchQuizController({
 }: UsePetMatchQuizControllerProps) {
   const [loadedPets, setLoadedPets] = useState<Pet[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
-  const pets = givenPets ?? loadedPets;
+  const published = givenPets ?? loadedPets;
+  // Only the adopted ones go: an animal in rehabilitation or pending can still find a home, and the
+  // quiz has its own caution for the first.
+  const pets = useMemo(
+    () => published && published.filter((pet) => normalizePetStatus(pet.status) !== "Adopted"),
+    [published]
+  );
 
   // On every opening, so a visitor who leaves the page open sees the current animals, and one whose
   // load failed can close the quiz and open it again. No `src/data/pets.json` fallback here: it
@@ -119,8 +129,14 @@ export function usePetMatchQuizController({
       answers,
       isCalculated,
       matchResults,
-      /** Why there may be no matches to show yet: the animals are not here. */
-      petsMissing: pets ? null : loadFailed ? ("failed" as const) : ("loading" as const),
+      /** Why there are no matches to show: the animals are not here yet, or there are none. */
+      petsMissing: pets
+        ? pets.length === 0
+          ? ("none" as const)
+          : null
+        : loadFailed
+          ? ("failed" as const)
+          : ("loading" as const),
     },
     handlers: {
       setStep,
