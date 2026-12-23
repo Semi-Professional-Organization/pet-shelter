@@ -69,7 +69,7 @@ describe("match quiz, first-time owner", () => {
     expect(score(luna({ status })).experienceScore).toBe(12);
   });
 
-  it.each(["Under Veterinary Care", "under-veterinary-care"])(
+  it.each(["Under Veterinary Care", "under-veterinary-care", "Under\u2013Veterinary\u2013Care", "Under Veterinary Care\u200B"])(
     "counts the tag %j as special needs, over an easy temperament",
     (tag) => {
       const result = score(luna({ tags: ["Gentle", tag] }));
@@ -78,7 +78,7 @@ describe("match quiz, first-time owner", () => {
     }
   );
 
-  it.each(["Gentle", "Friendly", "Easy-going", "easy going", "easygoing", "Easy", "Shy, Gentle"])(
+  it.each(["Gentle", "Friendly", "Easy-going", "easy going", "easygoing", "Easy", "Shy, Gentle", "Easy\u2013going", "Gentle\u200B"])(
     "rewards the temperament tag %j",
     (tag) => {
       const result = score(luna({ tags: [tag] }));
