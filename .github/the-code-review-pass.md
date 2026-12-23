@@ -148,7 +148,6 @@ post a pass.
    session: a new session, a rebase or a merge of `main` does not reset it. A pull request that
    changes only files that do not count as code needs no pass and writes "no pass needed" in the list.
 
-   During the ten-PR trial, follow the [report instructions](../tasks/open/midwife-review-trial.md).
    Use this trial record on every PR, including zero-pass PRs. Preserve per-pass counts as
    reported. Record reratings separately. Write "not measured" for missing observations.
 
