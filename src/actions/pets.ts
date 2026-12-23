@@ -143,9 +143,9 @@ async function readPetForEdit(id: string): Promise<Pet | null> {
  * a stale screen from a current one. Optional for other callers; the admin table always sends it.
  *
  * `status` is compared by every write that takes this (#291). `updatedAt` is the version an edit
- * form opened with, compared by `updatePet` only (#335). `null` says the animal had none, as the
- * bundled animals an outage shows; leaving the key out, as a page loaded before this check
- * existed does, skips the version check.
+ * form opened with, compared by `updatePet` only (#335). `null` says the animal had none, as with no
+ * database configured; leaving the key out, as a page loaded before this check existed does, skips
+ * the version check.
  */
 export type ExpectedPetState = { status: Pet["status"]; updatedAt?: string | null };
 

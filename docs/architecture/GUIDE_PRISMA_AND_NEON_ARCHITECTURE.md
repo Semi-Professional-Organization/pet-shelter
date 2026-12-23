@@ -183,7 +183,7 @@ Try Prisma Query (against Neon)
 
 **The admin area has no fallback.** Staff sessions are rows in the database, so while a configured database is down nobody can sign in and every admin action is refused. If only a board's own query fails, the board shows the same error screen, not demo records.
 
-**A pet's own page has none either.** Next.js saves `/pets/[id]`, so a page made from memory would outlive the outage. A page saved earlier stays up; one that was not shows an error until the database answers. This covers what the server sends: the browser still prefers its own copy of an animal it knows (`tasks/open/the-browser-pet-store-skips-a-database-only-pet.md`).
+**A pet's own page has none either.** Next.js saves `/pets/[id]`, so a page made from memory would outlive the outage. A page saved earlier stays up; one that was not shows an error until the database answers. The browser keeps no copy of its own, so the page shows the animal the server sent.
 
 ### How to Check if You Are Using Live Database vs Memory Fallback:
 - **Using Live Database:** No warnings in terminal; modifications persist across server restarts.

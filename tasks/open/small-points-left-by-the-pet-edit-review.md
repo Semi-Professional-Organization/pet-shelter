@@ -2,7 +2,7 @@
 
 **Status:** CONFIRMED · opened 2026-12-24 · read from the code in the review of #335
 
-Five Low findings about an edit whose form waits for the server. No other admin's save is lost in
+Eight Low findings about an edit whose form waits for the server. No other admin's save is lost in
 any of them.
 
 - **Closing the form does not cancel a save already sent.** The form is locked while an edit is saved,
@@ -21,5 +21,12 @@ any of them.
 - **A failed second read hides the refusal.** When a write matches nothing, the action reads the animal
   again to send its stored copy. If that read fails, the form shows the read's error, which does not
   say that nothing was saved. The fix: refuse without the copy.
+- **An answered write sends the table back to its first page.** Each new copy of a row resets the paging,
+  so an admin who changed a status and pressed Next before the answer came is put back on page 1. The
+  fix: turn off the table's own page reset, and reset it where a filter changes.
+- **The refusal says "after you opened this form".** The version compared is the table row's, so the
+  change may be older than the form: made after the page loaded. The fix: say "since this page loaded".
+- **A screen reader is not told that a save is running.** The locked form leaves the accessibility tree,
+  its "Saving..." button included. The fix: a status line in the dialog, outside the form.
 
 **Settles when:** each is fixed, or accepted on record.

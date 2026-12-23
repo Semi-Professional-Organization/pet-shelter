@@ -153,6 +153,9 @@ Diogenes checked the fixes on `1eed8c3d` and accepted them, with no new defect i
 - Medium, older than this change and filed: `pet-profiles-show-vet-records-nobody-made.md`.
 - Low: two comments corrected with the fix; the other five are recorded, three of them before.
 
+**Pass 3 (`high`, on `a45f06a7`): no Critical, High or Medium, five Low.** Two were a comment and a
+guide this change had made false, corrected with the merge of #492. Three are recorded.
+
 **From #492.** The owner deferred one Medium to this branch: a "Needs Socialising" tag set by staff did
 not reach the profile or the quiz of an animal whose id is in the bundled file. Deleting the browser
 copy closes it, and a test pins it on the profile.
