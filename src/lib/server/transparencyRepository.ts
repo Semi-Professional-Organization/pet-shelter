@@ -20,6 +20,7 @@ import {
   sortReportsNewestFirst,
 } from "../domain/transparency";
 import { HOME_METRIC_KEYS, isHomeMetricKey } from "../domain/metrics";
+import { describeFailureWithoutValues } from "@/lib/failureForLog";
 import { registerStateReset } from "@/lib/stateResets";
 
 /**
@@ -291,7 +292,7 @@ export async function readTransparencySnapshot(
     return project(state, "database", includeUnpublished, rowLimit, totals);
   } catch (err) {
     if (isProduction()) {
-      console.error("[transparency] ledger read failed", err);
+      console.error("[transparency] ledger read failed", describeFailureWithoutValues(err));
       return emptySnapshot("unavailable");
     }
     // Development: fall back to the bundled dataset so the page is workable
@@ -406,7 +407,7 @@ export async function readAllocationSummary(): Promise<AllocationSummaryData> {
     };
   } catch (err) {
     if (isProduction()) {
-      console.error("[transparency] allocation summary read failed", err);
+      console.error("[transparency] allocation summary read failed", describeFailureWithoutValues(err));
       return { allocation: [], totalSen: 0, impactStats: [], source: "unavailable" };
     }
 
@@ -456,7 +457,7 @@ export async function readHomeImpactStats(): Promise<ImpactStatRecord[]> {
     }));
   } catch (err) {
     if (isProduction()) {
-      console.error("[transparency] home impact stats read failed", err);
+      console.error("[transparency] home impact stats read failed", describeFailureWithoutValues(err));
       return [];
     }
     return memory().impactStats.filter(

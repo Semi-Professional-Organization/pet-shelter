@@ -403,7 +403,8 @@ export async function submitCaretakerQuestionAction(
       sponsorEmail: session.email,
       tier,
       message: trimmed,
-    })
+    }),
+    "caretaker question email"
   );
 
   return { success: true };
