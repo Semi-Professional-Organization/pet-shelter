@@ -23,7 +23,7 @@ class TransitionError extends Error {}
  * not a reload: a reload loses what was typed in the dialog and which decision emails are still owed.
  */
 export const APPLICATION_CHANGE_UNCONFIRMED_MESSAGE =
-  "We could not confirm that this change was saved. Before trying again, open the applications board in another tab and check.";
+  "We could not confirm that this change was saved. Before trying again, open the application in another tab and check its status and review notes.";
 
 /**
  * A configured database refused or could not take a new application. Thrown

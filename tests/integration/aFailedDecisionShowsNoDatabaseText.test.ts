@@ -22,7 +22,7 @@ import { scheduleApplicationInterview, updateApplicationStatus } from "@/actions
  */
 const NOTES = "Applicant disclosed a past eviction.";
 const UNCONFIRMED =
-  "We could not confirm that this change was saved. Before trying again, open the applications board in another tab and check.";
+  "We could not confirm that this change was saved. Before trying again, open the application in another tab and check its status and review notes.";
 
 const UNDER_REVIEW = makeDbApplication({ id: "itest-refused", petId: null, status: "UNDER_REVIEW" });
 

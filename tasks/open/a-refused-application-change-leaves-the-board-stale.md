@@ -8,5 +8,8 @@ because another reviewer moved the application on, the row returns to the status
 every retry is refused the same way until the page is reloaded. A row someone else deleted stays in
 the same way. `main` does the same.
 
+Telling the reviewer to reload has a cost: it loses what they typed in the dialog and the board's
+record of decision emails still owed. The refusal for a lost race already says "reload and retry".
+
 **Settles when:** a refusal brings the server's list with it, or the message tells the reviewer to
 reload, with a component or action test.
