@@ -36,6 +36,7 @@ import {
   SidebarProvider,
   SidebarRail,
   SidebarTrigger,
+  useSidebar,
 } from "@/components/ui/sidebar";
 
 // Keyed by section href so adding a section without an icon fails to compile.
@@ -63,7 +64,15 @@ export interface AdminShellProps {
   children: ReactNode;
 }
 
-export function AdminShell({
+export function AdminShell(props: AdminShellProps) {
+  return (
+    <SidebarProvider>
+      <AdminShellFrame {...props} />
+    </SidebarProvider>
+  );
+}
+
+function AdminShellFrame({
   userName,
   userRole,
   navLinks,
@@ -74,11 +83,14 @@ export function AdminShell({
   onSignOut,
   children,
 }: AdminShellProps) {
+  const { setOpenMobile } = useSidebar();
   const activeLabel =
     navLinks.find((tab) => tab.href === activeHref)?.label ?? "Staff Portal";
 
+  const closeMobile = () => setOpenMobile(false);
+
   return (
-    <SidebarProvider>
+    <>
       <Sidebar collapsible="icon" className="border-sidebar-border">
         <SidebarHeader className="border-b border-sidebar-border px-3 py-3">
           <div className="flex items-center gap-2.5 overflow-hidden">
@@ -114,6 +126,7 @@ export function AdminShell({
                             <Link
                               href={tab.href}
                               aria-current={isActive ? "page" : undefined}
+                              onClick={closeMobile}
                             />
                           }
                         >
@@ -154,6 +167,7 @@ export function AdminShell({
                       target="_blank"
                       rel="noopener noreferrer"
                       data-testid="volunteer-responses-shortcut"
+                      onClick={closeMobile}
                     />
                   }
                 >
@@ -165,7 +179,14 @@ export function AdminShell({
             <SidebarMenuItem>
               <SidebarMenuButton
                 tooltip="Live Public Site"
-                render={<Link href="/" target="_blank" rel="noopener noreferrer" />}
+                render={
+                  <Link
+                    href="/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={closeMobile}
+                  />
+                }
               >
                 <ExternalLink aria-hidden="true" />
                 <span>Live Public Site</span>
@@ -174,7 +195,10 @@ export function AdminShell({
             <SidebarMenuItem>
               <SidebarMenuButton
                 tooltip="Sign Out"
-                onClick={onSignOut}
+                onClick={() => {
+                  closeMobile();
+                  onSignOut();
+                }}
                 className="text-destructive hover:text-destructive"
               >
                 <LogOut aria-hidden="true" />
@@ -204,6 +228,6 @@ export function AdminShell({
 
         <div className="@container/admin w-full flex-1 p-6 sm:p-8 lg:p-10">{children}</div>
       </SidebarInset>
-    </SidebarProvider>
+    </>
   );
 }

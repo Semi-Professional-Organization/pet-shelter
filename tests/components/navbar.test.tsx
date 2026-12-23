@@ -291,4 +291,3 @@ describe("the trimmed public navbar", () => {
     );
   });
 });
-

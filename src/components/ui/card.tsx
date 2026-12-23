@@ -3,8 +3,6 @@ import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
 
-// Radius lives in each variant because tailwind-merge does not treat custom
-// --radius-card and rounded-sm as conflicting utilities.
 const cardVariants = cva(
   "group/card flex flex-col gap-(--card-spacing) overflow-hidden py-(--card-spacing) text-sm text-card-foreground",
   {

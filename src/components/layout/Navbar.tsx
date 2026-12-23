@@ -133,7 +133,7 @@ export function Navbar() {
             href="/"
             className="flex min-w-0 items-center gap-2.5 focus-visible:outline-primary-foreground lg:shrink-0"
           >
-            <div className="flex size-9 items-center justify-center overflow-hidden rounded-mark bg-brand-mark text-primary-foreground shadow-brand-sm ring-1 ring-brand-mark-ring">
+            <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-mark bg-brand-mark text-primary-foreground shadow-brand-sm ring-1 ring-brand-mark-ring">
               <Image
                 src="/android-icon-192x192.png"
                 alt=""
@@ -230,7 +230,7 @@ export function Navbar() {
             <LanguageToggle showIcon={false} />
             <Sheet open={isMobileOpen} onOpenChange={setIsMobileOpen}>
               <SheetTrigger
-                className="inline-flex size-9 items-center justify-center rounded-md text-primary-foreground hover:bg-accent-subtle-strong focus-visible:outline-primary-foreground"
+                className="inline-flex size-9 items-center justify-center rounded-md text-primary-foreground hover:bg-primary-hover focus-visible:outline-primary-foreground"
                 aria-label={t("nav.openMenu")}
               >
                 <Menu className="size-5" aria-hidden="true" />

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { setMockLocation } from "../setup/nextMocks";
 import { normalizeRole, ROLES } from "@/lib/security/permissions";
 
@@ -164,5 +165,27 @@ describe("admin sidebar shell", () => {
 
     expect(screen.getByRole("main")).toHaveTextContent("Verifying Staff Session...");
   });
-});
 
+  it("closes the mobile sidebar sheet when a section link is clicked", async () => {
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { value: 375, configurable: true });
+    try {
+      signedInAs(ROLES.SUPER_ADMIN);
+      const user = userEvent.setup();
+
+      render(
+        <AdminLayout>
+          <p>section</p>
+        </AdminLayout>
+      );
+
+      await user.click(screen.getByRole("button", { name: "Toggle Sidebar" }));
+      const nav = await screen.findByRole("navigation", { name: "Admin Tabs" });
+      await user.click(within(nav).getByRole("link", { name: /Applications/i }));
+
+      expect(screen.queryByRole("navigation", { name: "Admin Tabs" })).not.toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { value: originalWidth, configurable: true });
+    }
+  });
+});
