@@ -5,7 +5,7 @@ import PetProfilePage from "@/app/pets/[id]/page";
 import { parseAdoptionFee } from "@/lib/domain/adoptionFee";
 
 const { getPetById } = vi.hoisted(() => ({ getPetById: vi.fn() }));
-vi.mock("@/actions/pets", () => ({ getPetById, getPets: vi.fn() }));
+vi.mock("@/actions/pets", () => ({ getPetById }));
 vi.mock("@/components/features/pets/PetDetailView", () => ({ PetDetailView: () => null }));
 vi.mock("@/components/features/sponsors", () => ({ PetExclusiveMediaPanel: () => null }));
 
