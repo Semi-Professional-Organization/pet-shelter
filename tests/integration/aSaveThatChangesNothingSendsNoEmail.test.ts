@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
-import { getPrismaDouble, makeDbApplication, resetPrismaDouble, type PrismaDouble } from "./support/prismaDouble";
+import {
+  asTheNextTransactionStarts,
+  getPrismaDouble,
+  makeDbApplication,
+  resetPrismaDouble,
+  type PrismaDouble,
+} from "./support/prismaDouble";
 import { signInAs } from "../setup/authSession";
 
 vi.mock("@/lib/server/prisma", async () => {
@@ -23,8 +29,8 @@ import { sendApplicationStatusUpdateEmail } from "@/lib/email";
  *
  * The email went out on every save with the box ticked, which it is by default, so an internal
  * note added to an application approved last month sent "Application Approved!" a second time.
- * A decision the action could not read beforehand is emailed from the row the save wrote (#380),
- * so there is no skipped email to retry.
+ * The email goes to the row the save's own transaction read (#380), so there is no skipped email
+ * to retry.
  */
 const ROW = makeDbApplication({ id: "itest-app-unchanged", status: "APPROVED", petId: null });
 
@@ -42,11 +48,12 @@ beforeEach(async () => {
   await signInAs("COORDINATOR");
 });
 
-/** The read before the transaction fails, and the mirror lacks the row; the transaction reads it. */
-function firstReadFails() {
+/** Any read outside the transaction fails, and the mirror lacks the row; the transaction reads it. */
+function onlyTheTransactionCanRead(row: typeof ROW) {
   vi.stubEnv("STRICT_PERSISTENCE", "false");
   vi.stubEnv("DATABASE_URL", "postgresql://double.invalid/never-dialled");
-  double.adoptionApplication.findUnique.mockRejectedValueOnce(new Error("connection reset"));
+  double.adoptionApplication.findUnique.mockRejectedValue(new Error("connection reset"));
+  asTheNextTransactionStarts(double, () => double.adoptionApplication.findUnique.mockResolvedValue(row));
 }
 
 const save = (extra: Partial<Parameters<typeof updateApplicationStatus>[0]> = {}) =>
@@ -79,13 +86,14 @@ describe("a save that changes neither the status nor the message", () => {
   });
 
   it("raises no skipped-email warning when the application could not be read: none was due", async () => {
-    firstReadFails();
+    onlyTheTransactionCanRead(ROW);
     expect(await save()).toEqual({ success: true, nothingToEmail: true });
   });
 
   it("compares with the status the transaction read, not the read before it", async () => {
-    // Another reviewer approved it, and emailed the applicant, between the two reads.
-    double.adoptionApplication.findUnique.mockResolvedValueOnce({ ...ROW, status: "UNDER_REVIEW" });
+    // Another reviewer approved it, and emailed the applicant, before the transaction read it.
+    double.adoptionApplication.findUnique.mockResolvedValue({ ...ROW, status: "UNDER_REVIEW" });
+    asTheNextTransactionStarts(double, () => double.adoptionApplication.findUnique.mockResolvedValue(ROW));
 
     expect(await save()).toEqual({ success: true, nothingToEmail: true });
     expect(sendApplicationStatusUpdateEmail).not.toHaveBeenCalled();
@@ -102,23 +110,32 @@ describe("a save with something to tell the applicant", () => {
     );
   });
 
-  it("emails a status the action's earlier read already showed, when the transaction changed it", async () => {
-    double.adoptionApplication.findUnique
-      .mockResolvedValueOnce(ROW)
-      .mockResolvedValue({ ...ROW, status: "UNDER_REVIEW" });
+  it("emails an unchanged status to an applicant still owed the email about it", async () => {
+    expect(await save({ emailOwed: true })).toEqual({ success: true });
+    expect(sendApplicationStatusUpdateEmail).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: ROW.id }),
+      "APPROVED",
+      undefined
+    );
+  });
+
+  it("emails a status an earlier read already showed, when the transaction changed it", async () => {
+    double.adoptionApplication.findUnique.mockResolvedValue(ROW);
+    asTheNextTransactionStarts(double, () =>
+      double.adoptionApplication.findUnique.mockResolvedValue({ ...ROW, status: "UNDER_REVIEW" })
+    );
 
     expect(await save()).toEqual({ success: true });
     expect(sendApplicationStatusUpdateEmail).toHaveBeenCalledTimes(1);
   });
 });
 
-describe("a decision whose application the action could not read first (#380)", () => {
+describe("a decision whose application only the transaction could read (#380)", () => {
   it.each([
     ["with no message", undefined],
     ["with a message", "Welcome!"],
   ])("is emailed %s from the row the save wrote, with no warning", async (_label, applicantMessage) => {
-    double.adoptionApplication.findUnique.mockResolvedValue({ ...ROW, status: "UNDER_REVIEW" });
-    firstReadFails();
+    onlyTheTransactionCanRead({ ...ROW, status: "UNDER_REVIEW" });
 
     expect(await save({ applicantMessage })).toEqual({ success: true });
     expect(sendApplicationStatusUpdateEmail).toHaveBeenCalledExactlyOnceWith(
@@ -154,8 +171,7 @@ describe("a decision whose application the action could not read first (#380)", 
   });
 
   it("hands the email no review notes", async () => {
-    double.adoptionApplication.findUnique.mockResolvedValue({ ...ROW, status: "UNDER_REVIEW" });
-    firstReadFails();
+    onlyTheTransactionCanRead({ ...ROW, status: "UNDER_REVIEW" });
 
     await save();
 

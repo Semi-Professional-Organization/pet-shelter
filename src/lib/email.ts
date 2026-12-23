@@ -606,7 +606,7 @@ Phone: ${SHELTER_PHONE}
  * 4. Sends Meet & Greet / Interview scheduling invitation to the applicant.
  */
 export async function sendInterviewInvitationEmail(
-  app: AdoptionApplicationRecord,
+  app: Pick<AdoptionApplicationRecord, "id" | "petName" | "applicantName" | "email">,
   details: InterviewDetails
 ): Promise<EmailResult> {
   const subject = `📅 Meet & Greet Invitation for ${app.petName} - ${SHELTER_NAME}`;
