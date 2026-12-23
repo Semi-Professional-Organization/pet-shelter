@@ -1,3 +1,28 @@
+# #244 and #64: the quick view's photo and the profile's price (2026-12-23)
+
+**Branch:** `fix/quick-view-photo-and-price` · part of #186
+
+Problem: every pet in the gallery's quick view showed the same stock photo, and the profile's
+structured data turned "RM 150.00" into a price of 15000.
+Claim: each pet shows its own photo, and the price is one amount from the fee text, or no offer.
+
+- [x] Tests first, red on both (the parser table run against the old expression)
+- [x] The dialog derives its photo from the pet and remembers only the source that failed
+- [x] `parseAdoptionFee`, used by the profile's JSON-LD
+- [x] Decision file, two ledger entries deleted, one opened
+- [x] Gates
+
+## Review
+
+The owner chose the price rule on 2026-12-23
+(`tasks/decisions/2026-12-23-json-ld-price-takes-the-first-amount.md`).
+
+Not done, on purpose: the "Free (RM 0)" wording in the dialog, the profile and the adoption wizard;
+whether Product is the right schema type; a structured fee field; the admin form. `PetCard` copies
+its photo into state the same way the dialog did and was not touched
+(`tasks/open/pet-card-keeps-the-photo-it-mounted-with.md`). The quick view was not checked again in a
+real browser after the fix.
+
 # Better Auth, step 2: the tables (2026-12-23)
 
 **Branch:** `feat/better-auth-schema` · plan `docs/tasks/TARGET_BETTER_AUTH_MIGRATION.md`, claim and
