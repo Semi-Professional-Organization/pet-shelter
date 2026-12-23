@@ -83,6 +83,26 @@ describe("RehabNeedsSection", () => {
     expect(medicalTab).toHaveAttribute("aria-pressed", "true");
     expect(allTab).toHaveAttribute("aria-pressed", "false");
   });
+
+  it("uses the Malay item name in the Shopee link label when BM is active", () => {
+    renderWithLanguage(
+      <RehabNeedsSection
+        initialNeeds={[sampleNeed]}
+        initialCategories={[
+          {
+            category: "MEDICAL",
+            labelEn: "Medical Supplies",
+            labelMs: "Bekalan Perubatan",
+          },
+        ]}
+      />,
+      { language: "ms" }
+    );
+
+    expect(
+      screen.getByRole("link", { name: `Cari ${sampleNeed.nameMs} di Shopee` })
+    ).toHaveAttribute("href", sampleNeed.shopeeLink);
+  });
 });
 
 describe("BulletinsPageIntro", () => {

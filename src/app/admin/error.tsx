@@ -3,6 +3,8 @@
 import { useEffect } from "react";
 import { DatabaseZap } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { IconTile } from "@/components/ui/icon-tile";
 
 /**
  * Shown inside the console, tabs and all, when a section cannot be rendered.
@@ -23,27 +25,30 @@ export default function AdminSectionError({
   }, [error]);
 
   return (
-    <div role="alert" className="flex flex-col items-center justify-center gap-4 p-8 text-center">
-      <div className="flex size-12 items-center justify-center bg-muted text-foreground border border-border">
-        <DatabaseZap className="size-6" aria-hidden="true" />
-      </div>
+    <Card
+      role="alert"
+      className="mx-auto max-w-lg items-center gap-4 px-6 text-center sm:px-8"
+    >
+      <IconTile variant="subtle" size="lg">
+        <DatabaseZap aria-hidden="true" />
+      </IconTile>
 
-      <div className="space-y-1.5 max-w-md">
+      <div className="max-w-md space-y-1.5">
         <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
           This section could not be loaded
         </h1>
-        <p className="text-sm text-muted-foreground leading-relaxed">
+        <p className="text-sm leading-relaxed text-muted-foreground">
           The database may be out of reach. You do not need to sign in again. Wait a few minutes, then
           try again.
         </p>
         {error.digest && (
-          <p className="text-xs text-muted-foreground font-mono">Reference: {error.digest}</p>
+          <p className="font-mono text-xs text-muted-foreground">Reference: {error.digest}</p>
         )}
       </div>
 
       <Button type="button" variant="outline" onClick={retry}>
         Try Again
       </Button>
-    </div>
+    </Card>
   );
 }

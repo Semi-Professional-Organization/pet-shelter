@@ -1,5 +1,6 @@
 import { requireAdminSection } from "@/lib/security/adminSectionGate";
 import { listMembers } from "@/actions/members";
+import { AdminPageHeader } from "@/components/admin/AdminPrimitives";
 import { MemberDataTable } from "@/components/admin/MemberDataTable";
 
 // The roster reflects live role and status changes, so it must never be
@@ -42,18 +43,13 @@ export default async function AdminMembersPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-          Staff &amp; Permissions
-        </h1>
-        <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
-          Review requests for access, invite shelter staff, assign the access level their work
-          requires, and suspend accounts that should no longer reach the admin console.
-        </p>
-      </div>
+      <AdminPageHeader
+        title="Staff & Permissions"
+        description="Review requests for access, invite shelter staff, assign the access level their work requires, and suspend accounts that should no longer reach the admin console."
+      />
 
       {loadError && (
-        <div className="border border-destructive/30 bg-destructive/10 p-3.5 text-xs text-destructive">
+        <div role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3.5 text-xs text-destructive">
           {loadError}
         </div>
       )}
