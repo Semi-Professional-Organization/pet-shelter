@@ -12,7 +12,7 @@ export const FORBIDDEN_COPY = {
   heading: "You do not have access to this area",
   body:
     "Your staff account does not carry the permission required for this page. If you " +
-    "believe this is a mistake, ask a Super Admin to review your role under Staff & Permissions.",
+    "believe this is a mistake, ask a Super Admin to review your role on the Staff page.",
   /** /admin, not a section: it sends each role to the first section it can open. */
   backHref: "/admin",
   backLabel: "Back to Admin",
