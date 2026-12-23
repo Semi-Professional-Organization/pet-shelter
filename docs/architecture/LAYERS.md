@@ -97,7 +97,7 @@ Row mappers (`DbPetRecord` → `Pet`, `DbApplicationRecord` → `AdoptionApplica
 
 **Staff sign-in does not fall back.** With a `DATABASE_URL`, sessions exist only in the database. During an outage `getVerifiedSession` throws `SessionCheckUnavailableError`: nobody can sign in, every admin action is refused, and nobody is signed out (`tasks/decisions/2026-12-23-a-database-outage-closes-the-admin-area.md`). With no `DATABASE_URL`, and never in production, `auth.ts` uses an in-memory store holding the five demo accounts.
 
-`atomicUpdateApplicationStatus` is the one transactional path; treat it as the template for any future multi-row mutation.
+`changeInDatabase` in `applicationRepository.ts`, behind `atomicUpdateApplicationStatus` and `scheduleApplicationMeeting`, is the template for a multi-row mutation: read inside the transaction, lock the shared row first, and write only where the row is still as read.
 
 #### The ledger exception — `donationLedger.ts`
 
