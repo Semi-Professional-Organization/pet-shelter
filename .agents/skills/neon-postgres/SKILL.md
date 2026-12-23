@@ -38,7 +38,7 @@ Use the CLI (default) or MCP server to list organizations and projects. Let the 
 
 ### 2. Get the connection string
 
-Use the CLI (default), `neon env pull`, or the MCP server to get the connection string. Store it in `.env` as `DATABASE_URL`. Read the file first before modifying it, to avoid overwriting existing values.
+Use the CLI or the MCP server to select the intended branch. In Pet Shelter, scope `DATABASE_URL` to the command process. It takes precedence over `.env.local`, then `.env` (see `prisma/env.ts`). Verify the resolved host and database against the intended branch before running a write. Never print credentials or overwrite local env files.
 
 #### When to use pooled vs direct connections
 

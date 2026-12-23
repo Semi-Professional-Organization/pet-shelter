@@ -123,12 +123,12 @@ post a pass.
    existing status. That status alone does not establish current coverage. If a new pass is required,
    run it before reporting ready or arming a merge. If the existing pass still covers the head,
    repost with the same `--read` and current K when the status is missing or stale.
-   When reviews are required, pin the current PR head SHA and run
-   `node scripts/ops/review-status.mjs check <pr> --head <pinned SHA>`. Require success and
-   passing CI for that SHA. Keep the reviewed target branch fixed through merge. Re-read the
-   target immediately before submission and require a fresh pass if it differs from the pinned
-   branch. Use a target guard when available. A head-only merge API cannot prevent a concurrent
-   retarget, so coordinate with maintainers to avoid retargeting during merge.
+   When reviews are required, pin the current head SHA, target branch and target tip SHA.
+   Require passing CI on the pinned head. Immediately before submission, confirm the branch
+   and run `node scripts/ops/review-status.mjs check <pr> --head <head SHA> --base <target tip SHA>`.
+   Require success. If the target branch changes, run a fresh pass. If its tip moves, refresh
+   the pins and reassess coverage. Use a target guard where available. A head-only merge API
+   cannot prevent a concurrent retarget or rewind. Keep the target stable during submission.
    Submit the merge with the same expected head SHA. If it moves,
    reassess coverage and checks before retrying. Do not arm automatic merges that can accept
    later pushes without these checks. Do not assume a remote branch rule enforces this local check.

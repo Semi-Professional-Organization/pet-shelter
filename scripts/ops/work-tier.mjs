@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
-import { expectedPrLabels, isEntryPoint, ISSUE_TYPE_TO_PR_TYPE } from "../ci/lib/pr-facts.mjs";
+import { expectedPrLabels, isEntryPoint, validateIssueFields } from "../ci/lib/pr-facts.mjs";
 
 export function issueTier(issue) {
+	validateIssueFields(issue);
 	const { type, priority, effort, labels = [], subIssueCount } = issue;
 	if (subIssueCount !== undefined && (!Number.isSafeInteger(subIssueCount) || subIssueCount < 0))
 		throw new Error("Supply subIssueCount as a non-negative integer");
@@ -15,9 +16,6 @@ export function issueTier(issue) {
 		if (subIssueCount > 0) return result("T4", 0);
 	}
 	if (missing.length) return result(null, 0);
-	if (!ISSUE_TYPE_TO_PR_TYPE.has(type) || !["Urgent", "High", "Medium", "Low"].includes(priority)
-		|| !["S", "M", "L"].includes(effort))
-		throw new Error("Invalid issue type, priority or effort");
 	if (priority === "Urgent") return result("T3", 1);
 	if (effort === "L" && (type === "Maintenance" || type === "Investigation"))
 		return result("T4", 2);

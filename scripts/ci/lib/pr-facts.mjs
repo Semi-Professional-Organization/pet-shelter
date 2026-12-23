@@ -37,6 +37,15 @@ export const ISSUE_TYPE_TO_PR_TYPE = new Map([
 	["Task", "type:task"],
 	["Investigation", "type:investigation"],
 ]);
+export function validateIssueFields(issue) {
+	if (!issue || typeof issue !== "object" || Array.isArray(issue)
+		|| (issue.tracker !== undefined && typeof issue.tracker !== "boolean")
+		|| (issue.type != null && !ISSUE_TYPE_TO_PR_TYPE.has(issue.type))
+		|| (issue.priority != null && !["Urgent", "High", "Medium", "Low"].includes(issue.priority))
+		|| (issue.effort != null && !["S", "M", "L"].includes(issue.effort)))
+		throw new Error("Invalid issue or linked issue type, priority, effort or tracker flag");
+}
+
 const MAINTENANCE_PREFIXES = new Set([
 	"refactor",
 	"chore",
@@ -560,6 +569,7 @@ export function expectedPrLabels({
 	const headline = String(pullRequest?.title ?? "").trim();
 	const prefix =
 		/^([a-z]+)(?:\([^)]*\))?!?:/i.exec(headline)?.[1]?.toLowerCase() ?? null;
+	if (issue != null) validateIssueFields(issue);
 	const workIssue = issue && !issue.tracker ? issue : null;
 	const issueTypeLabel = workIssue
 		? (ISSUE_TYPE_TO_PR_TYPE.get(workIssue.type) ?? null)

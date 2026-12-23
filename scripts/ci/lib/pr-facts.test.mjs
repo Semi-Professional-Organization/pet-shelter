@@ -136,3 +136,10 @@ test("a provisional PR tier lists missing linked issue inputs", () => {
 	input.issue.effort = "M";
 	assert.deepEqual(classify("pr", input), { tier: "T3", rule: 4, missing: [] });
 });
+
+test("malformed linked facts cannot silently lower a PR tier", () => {
+	const issue = { type: "Feature", priority: "Urgent", effort: "L", tracker: false };
+	assert.equal(classify("pr", pr("chore", { product: 12 }, issue)).rule, 2);
+	for (const invalid of [{ tracker: "false" }, { priority: "urgent" }, { effort: "XL" }, { type: "Other" }])
+		assert.throws(() => classify("pr", pr("chore", { product: 12 }, { ...issue, ...invalid })), /linked issue/);
+});
