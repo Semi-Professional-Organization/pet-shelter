@@ -18,6 +18,9 @@ Linux container, because their fake sops is a shell script. No session ran the f
 against the real sops: agents are denied both. **Not done, on purpose:** #69 stays open until the owner
 decrypts the real file, which no session does; yarn and pnpm still do not start from `secrets:run` on
 Windows; Dependabot's new title shape shows at its next weekly update.
+
+---
+
 # The raw-session guard reads JavaScript files again (2026-12-23)
 
 **Branch:** `test/raw-session-guard-lists-js` · no issue; follows the review of the pull request for #147 and #154, part of #192
