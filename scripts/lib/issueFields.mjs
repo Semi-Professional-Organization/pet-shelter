@@ -132,17 +132,16 @@ export function planFields(config, issues) {
     const labels = [...new Set([...have.labels, ...want.labels])];
     const facts = { ...have, labels, subIssueCount: issue.subIssueCount };
     for (const { field, to } of changes) facts[field] = to;
-    let result;
+    let tier = null;
     try {
-      result = issueTier(facts);
+      const result = issueTier(facts);
+      tier = result.tier;
+      if (missing.length && !(result.rule === 0 && tier)) notes.push(`#${key} lacks ${missing.join(", ")}.`);
     } catch (error) {
       // A new organization option may not yet have a work-tier rule.
       const fields = VALUES.map((field) => field + "=" + (facts[field] ?? "unset"));
-      notes.push(`#${key} skipped (${fields.join(", ")}): ${error.message}`);
-      continue;
+      notes.push(`#${key} untiered (${fields.join(", ")}): ${error.message}`);
     }
-    const { tier, rule } = result;
-    if (missing.length && !(rule === 0 && tier)) notes.push(`#${key} lacks ${missing.join(", ")}.`);
     const target = tier && "tier:" + tier;
     if (target) labels.push(target);
     const add = sorted(labels.filter((label) => !issue.labels.includes(label)));

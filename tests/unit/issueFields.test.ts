@@ -25,9 +25,13 @@ const issue = (over = {}) => ({ id: "I_1", number: 1, title: "One", subIssueCoun
 describe("planFields", () => {
   it("isolates unsupported field values without blocking other issues", () => {
     const plan = planFields({ issues: { 1: { ...entry, effort: undefined }, 2: entry } },
-      [issue({ effort: "XL" }), issue({ number: 2, labels: ["area/db"] })]);
-    expect(plan.actions.map(({ number }: { number: number }) => number)).toEqual([2]);
-    expect(plan.notes).toContainEqual(expect.stringMatching(/#1.*skipped.*XL/));
+      [issue({ type: "Task", effort: "XL", labels: ["tier:T2", "security"] }), issue({ number: 2, labels: ["area/db"] })]);
+    expect(plan.actions.map(({ number }: { number: number }) => number)).toEqual([1, 2]);
+    expect(plan.actions[0].changes).toEqual([
+      { field: "type", from: "Task", to: "Bug" },
+      { field: "labels", add: ["area/db"], remove: ["tier:T2"] },
+    ]);
+    expect(plan.notes).toContainEqual(expect.stringMatching(/#1.*untiered.*XL/));
   });
 
   it("classifies retained effort without assigning effort to a parent", () => {
