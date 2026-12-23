@@ -1,5 +1,10 @@
 [
   {
+    "route": "src/app/api/cron/expired-volunteer-applications/route.ts",
+    "rule": "C4",
+    "reason": "Vercel's daily job calls it with GET. It deletes old rows and returns no body, so there is no collection."
+  },
+  {
     "route": "src/app/api/notifications/unsubscribe/route.ts",
     "rule": "C9",
     "reason": "RFC 8058 one-click POST: mail providers send no custom headers, so no Idempotency-Key can arrive, and unsubscribing twice writes the same values."

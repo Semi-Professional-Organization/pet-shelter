@@ -119,6 +119,8 @@ Two further properties are enforced structurally rather than by convention:
 - **Gapless numbering.** `ReceiptSequence` is a counter row incremented inside the same transaction as the `Donation` insert, so a number is consumed if and only if the receipt exists. A Postgres `SEQUENCE` cannot do this — a rolled-back transaction burns its value permanently, and a hole in a statutory receipt series reads to an auditor as a destroyed receipt. `@@unique([sequenceScope, sequenceValue])` is the guarantee; the transaction is only the mechanism.
 - **Append-only.** No update or delete is exported, and `Donation` has no `updatedAt`. Corrections are issued as new offsetting records, as in any accounting ledger.
 
+`volunteerApplicationRepository.ts` goes one step further and has no in-memory mode at all: with no database, a volunteer application is refused (`tasks/decisions/2026-12-23-volunteer-applications-are-stored-or-refused.md`).
+
 ### L-B3 — Domain rules
 
 |  |  |
@@ -165,7 +167,7 @@ Zod 4. The rule (Blueprint Tenet 3): **every value crossing into a Server Action
 - **Sessions** — not JWT. A staff session is a row in `auth_sessions`, kept by Better Auth (`src/lib/server/auth.ts`), and ends 24 h after sign-in. `session.ts` writes the HTTP-only `hope_staff_session` cookie, which holds the row's token signed with `BETTER_AUTH_SECRET`. Delete the row and that browser is signed out. The session says who is signed in; `dal.ts` re-reads their role and status on every guarded request. The library's HTTP route is not mounted. Sponsor sessions are separate: the cookie is the whole session, signed with `SESSION_SECRET` (`sponsorSession.ts`).
 - **Passwords** — `crypto.scrypt`, 16-byte random salt, 64-byte derived key, compared with `timingSafeEqual`. *(The README says bcrypt. The code is scrypt — verified.)*
 - **RBAC** — five roles and a permission matrix (`permissions.ts`), with the older role names kept as aliases. `assertHasPermission(user, permission)` is the guard to use; it throws `UnauthorizedError` / `ForbiddenError`, as does the older `assertAuthorized(user, roles)`. `verifyAdminSession()` returns the signed-in member when they hold the permission asked for, `null` when they do not, and throws when the session cannot be checked; a staff session is the only way in.
-- **Rate limiting / idempotency** — in-memory `Map`, sliding window (login 5/min). Per-process only: does not survive a restart and does not scale horizontally. Externalize before any multi-instance deployment. **Exception:** registration's two budgets use `checkSharedRateLimit` (`sharedRateLimit.ts`), a fixed window held in the `rate_limit_buckets` table through `src/lib/server/rateLimitBuckets.ts` (L-B2), which fails closed when the table cannot be read (#213).
+- **Rate limiting / idempotency** — in-memory `Map`, sliding window (login 5/min). Per-process only: does not survive a restart and does not scale horizontally. Externalize before any multi-instance deployment. **Exception:** the budgets for registration (#213) and volunteer applications (#263) use `checkSharedRateLimit` (`sharedRateLimit.ts`), a fixed window held in the `rate_limit_buckets` table through `src/lib/server/rateLimitBuckets.ts` (L-B2), which fails closed when the table cannot be read.
 
 ⚠️ **Admin pages gate on the server; actions still gate themselves.** Every admin section's page calls `requireAdminSection(href)` (`src/lib/security/adminSectionGate.ts`) before rendering, which reads the same table (`src/lib/security/adminSections.ts`) as the nav in `src/app/admin/layout.tsx` and the `/admin` landing, so a new section needs a table entry and that call. `src/proxy.ts` answers `/admin/members` with a real HTTP 403 from the same table, on the member's stored role; when it cannot read the session, it leaves the answer to the page. The layout's client redirect is a convenience. None of these is the boundary: every admin Server Action must re-check authorization itself.
 
@@ -196,11 +198,11 @@ A textbook port/adapter: the `StorageProvider` interface with `LocalStorageProvi
 
 |  |  |
 |---|---|
-| **Files** | `src/actions/{pets,applications,auth,donations,settings,audit}.ts` (`"use server"`) · `src/app/api/upload/route.ts` |
+| **Files** | `src/actions/{pets,applications,auth,donations,settings,audit}.ts` (`"use server"`) · `src/app/api/**/route.ts` |
 | **Owns** | The app's entire public write/query API |
 | **May import** | L-B2 through L-B7 |
 
-**Server Actions are the API.** There is exactly one REST route, and only because it must accept `multipart/form-data`: `/api/upload` authenticates via `verifyAdminSession()`, enforces a 5 MB cap, an allow-list of four image MIME types, and **magic-number signature validation** to defeat MIME spoofing.
+**Server Actions are the API.** A route handler exists only for what an action cannot do: a mail provider's unsubscribe call, a sponsor's media beside a prerendered page, the daily deletion Vercel calls, and an upload. `/api/upload` accepts `multipart/form-data`, authenticates via `verifyAdminSession()`, enforces a 5 MB cap, an allow-list of four image MIME types, and **magic-number signature validation** to defeat MIME spoofing.
 
 The canonical shape of an action — each step is a different layer:
 
