@@ -36,7 +36,7 @@ Playwright's WebKit 27.2.
 
 **PR 1, what a card reads from a pet: #423, #428, #426, #424, #427.** ROUTINE. Tiers: #426 T3, others T2.
 - [x] `PetCard.tsx`: photo from `pet.image`, remembering only a failed source; icons by `petTagKey`;
-      combined tags by `petTagParts`, split only when they name training or every part is known.
+      combined tags by `petTagParts`, split when every part is known, else only the training taken out.
 - [x] `pet-icons.ts`: the scoop, as chosen. `ceiling:` lines in `petTags.ts`, `adoptionFee.ts`,
       `PetDetailDialog.tsx`.
 - [x] Tests first: `PetCard.test.tsx`, `petTags.test.ts`, `adoptionFee.test.ts`, `pets.postgres.test.ts`.
@@ -68,6 +68,9 @@ Accepted items go to one `tasks/decisions/` entry and `ceiling:` comments. All s
   and `tasks/open/one-null-tag-in-the-database-fails-every-catalogue-read.md` holds the rest.
 - The first review pass found that splitting any combined tag with one known part turned "No cats, dogs
   or kids" into a "no cats" icon and a chip "dogs or kids". The card now shows such a tag as typed.
+- The second pass found the same fault when the tag also names training. Only the training is now
+  taken out. Its lesser points (two spellings, two missing `ceiling:` lines, the decision's wording)
+  went in with it.
 - Deliberately not done: a CHECK constraint on `pets.tags` (a production migration, for the owner).
 - Running the unit and integration suites side by side on a busy machine gave 21 timeouts in files
   this change does not touch. CI ran both clean.

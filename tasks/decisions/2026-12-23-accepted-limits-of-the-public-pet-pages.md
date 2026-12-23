@@ -1,14 +1,18 @@
 # Some limits of the public pet pages are accepted as they are
 
 **Decided:** 2026-12-23, by the owner, with the plan for the second round of the public pet pages
-(#186). Each was recorded by a review as Low. The faults beside them were fixed; these stay.
+(#186). Each was recorded by a review as Low, beside faults that two pull requests fix: #476 for the
+card, and #484 for the gallery.
 
 **Tags** (from #426)
 
 - A comma splits a qualified tag: "House trained, not yet reliable" counts as house trained, on the
   profile, in the quiz and now on the gallery card. It follows from
-  `2026-12-23-combined-pet-tags-are-read-part-by-part.md`. The card splits a tag only when it names
-  training or every part has an icon, so "No cats, dogs or kids" is still shown as typed.
+  `2026-12-23-combined-pet-tags-are-read-part-by-part.md`.
+- The card departs from that decision in two ways, because it draws icons. It splits a tag with no
+  training in it when every part has an icon ("Playful, sponsor-needed"), where the profile and quick
+  view show it as typed. And it keeps what is left beside a training whole unless all of it is known,
+  so "No cats, dogs or kids, house trained" does not become a chip "dogs or kids".
 - A search of several words matches across a tag's word boundaries, so "is a" finds "Disabled". It
   can only widen a search.
 

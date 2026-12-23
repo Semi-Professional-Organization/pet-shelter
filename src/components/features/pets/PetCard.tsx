@@ -97,14 +97,21 @@ function tagIconFor(tag: string): LucideIcon | undefined {
 }
 
 /**
- * A combined tag's parts when it names training, as the Training row reads it, or when every part has
- * an icon. Otherwise the tag as typed: the "no" in "No cats, dogs or kids" is meant for all of it.
+ * A combined tag's parts when every one has an icon. Otherwise only its training is taken out, and
+ * the rest stays whole: the "no" in "No cats, dogs or kids" is meant for all of it.
+ * ceiling: "No cats, puppy" is two icons, so a "no" meant for a list of known tags is lost.
  */
 function cardTags(tag: string): string[] {
   if (typeof tag !== "string") return [];
   const parts = petTagParts(tag);
-  const isListOfTags = parts.some(trainingKindFor) || (parts.length > 0 && parts.every(tagIconFor));
-  return isListOfTags ? parts : [tag];
+  if (parts.length > 0 && parts.every(tagIconFor)) return parts;
+  const training = parts.filter(trainingKindFor);
+  return training.length === 0 ? [tag] : [...training, parts.filter((part) => !trainingKindFor(part)).join(", ")];
+}
+
+/** One tag for each meaning, whatever its spelling. */
+function uniqueTags(tags: string[]): string[] {
+  return [...new Map(tags.map((tag) => [trainingKindFor(tag) ?? petTagKey(tag), tag])).values()];
 }
 
 /**
@@ -179,6 +186,7 @@ function TagIcon({ tag, Icon }: { tag: string; Icon: LucideIcon }) {
 export function PetCard({ pet, onSelectPet, onAdoptPet, onSponsorPet }: PetCardProps) {
   const { t, isMs } = useLanguage();
   // Only the failure is state: a copied source would outlive a change of photo.
+  // ceiling: remembers one failed photo, so a broken one that comes back is asked for again.
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const imgSrc = pet.image && pet.image !== failedSrc ? pet.image : FALLBACK_PET_IMAGE;
   const status = getPetStatusPresentation(pet.status);
@@ -289,7 +297,7 @@ export function PetCard({ pet, onSelectPet, onAdoptPet, onSponsorPet }: PetCardP
               screens have no hover, so there the name shows beside the icon. Screen readers always get
               the name. See `TagIcon` for the hover label. */}
           <ul className="flex flex-wrap items-center gap-1.5 pt-1">
-            {[...new Set(pet.tags.flatMap(cardTags))].map((tag, idx) => {
+            {uniqueTags(pet.tags.flatMap(cardTags)).map((tag, idx) => {
               const training = trainingKindFor(tag);
               const Icon = tagIconFor(tag);
               if (!Icon) {

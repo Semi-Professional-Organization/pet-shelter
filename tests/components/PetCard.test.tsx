@@ -115,13 +115,12 @@ describe("PetCard", () => {
       expect(container.querySelector("li.bg-secondary")).toBeNull();
     });
 
-    it("splits a combined tag into its icons, and keeps an unknown part as a chip", () => {
+    it("takes the training out of a combined tag, and keeps a half-known rest whole", () => {
       const { container } = renderCard({ tags: ["House-Trained, playful; Loves Belly Rubs"] });
 
       expect(container.querySelector("svg.lucide-house-check")).not.toBeNull();
-      expect(container.querySelector("svg.lucide-volleyball")).not.toBeNull();
       const chips = [...container.querySelectorAll("li.bg-secondary")].map((chip) => chip.textContent);
-      expect(chips).toEqual(["Loves Belly Rubs"]);
+      expect(chips).toEqual(["playful, Loves Belly Rubs"]);
     });
 
     // Split, "No cats, dogs or kids" would read as a card that welcomes dogs and kids.
@@ -134,15 +133,26 @@ describe("PetCard", () => {
       }
     );
 
+    it("does not split a list with a 'no' in front because the tag also names training", () => {
+      const { container } = renderCard({ tags: ["No cats, dogs or kids, house trained"] });
+      expect(container.querySelector("svg.lucide-house-check")).not.toBeNull();
+      expect(container.querySelector("svg.lucide-ban")).toBeNull();
+      expect(screen.getByText("No cats, dogs or kids")).toBeInTheDocument();
+    });
+
     it("splits a combined tag without training when every part is known", () => {
       const { container } = renderCard({ tags: ["Playful, sponsor-needed"] });
       expect(container.querySelector("svg.lucide-volleyball")).not.toBeNull();
       expect(container.querySelector("svg.lucide-heart-handshake")).not.toBeNull();
     });
 
-    it("draws a tag once when a combined tag repeats it", () => {
-      const { container } = renderCard({ tags: ["House-Trained, Leash Trained", "Leash Trained"] });
-      expect(container.querySelectorAll("svg.lucide-footprints")).toHaveLength(1);
+    it.each([
+      [["House-Trained, Leash Trained", "leash_trained"], "lucide-footprints"],
+      [["Litter Trained", "Litter Box Trained"], "lucide-litter-box"],
+      [["Playful, Gentle", "playful"], "lucide-volleyball"],
+    ])("draws the tags %j with one icon for each meaning", (tags, iconClass) => {
+      const { container } = renderCard({ tags });
+      expect(container.querySelectorAll(`svg.${iconClass}`)).toHaveLength(1);
     });
 
     it("skips a NULL or non-string tag instead of throwing", () => {
