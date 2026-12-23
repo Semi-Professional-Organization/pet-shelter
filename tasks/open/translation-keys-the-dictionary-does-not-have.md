@@ -1,4 +1,4 @@
-# Seventeen translation keys the code calls do not exist, so they render English on the Malay site
+# `t()` accepts any string, and the Malay for seventeen keys added on 2026-12-23 is unreviewed
 
 **Status:** open · opened 2026-10-14 · measured at `c9a45e3`
 
@@ -6,7 +6,22 @@
 returns the `fallback` it was given, and finally the path itself. When a key exists in neither
 dictionary, the caller's English fallback is what every visitor sees — including on the Malay site,
 with nothing logged and nothing failing. Typing `t()` to accept only real keys surfaced eighteen;
-one has since been resolved, and seventeen remain.
+all eighteen now exist, as the next section says.
+
+## What changed on 2026-12-23
+
+The seventeen keys in the table below now exist in both dictionaries, with the English each call
+already showed (sixteen added here; `nav.sponsorPortal` arrived with #432). `Footer` reads
+`nav.sponsorPortal` through the typed `t`, so `untypedT` is gone.
+`tests/unit/translationKeysExist.test.ts` reads every literal key in `src` and fails on one that is
+missing from either dictionary; it cannot see a key built at run time.
+
+**The Malay was drafted by an agent and no Malay speaker has read it.** The fields with legal weight
+are `identificationLabel`, `identificationHint`, `landlordApprovalLabel`, `landlordApprovalHint` and
+`homeVisitAgreement` under `adoptionForm`. The wizard still calls the untyped `t` with English
+fallbacks; they are dead text now, since every key resolves.
+
+The rest of this entry is the record from 2026-10-14.
 
 ## How it was found
 
@@ -76,7 +91,6 @@ The no-provider fallback inside `useLanguage` was also a second, diverged copy o
 fallback string *ahead of* the dictionary and never interpolated, so `Footer` rendered outside a
 provider printed "ROS Reg: {regNo}". Both paths now call one `translate()` function.
 
-**Settles when:** the seventeen remaining keys are added to both dictionaries — with Malay a person has
-reviewed, since several sit on legally meaningful form fields — or their call sites are changed to
-keys that exist; the twenty dynamic call sites are typed as `TranslationKey`; and `t` itself then
-takes `TranslationKey`, at which point `useTypedTranslation` is redundant and should be deleted.
+**Settles when:** a Malay speaker has read the seventeen strings; the twenty dynamic call sites are
+typed as `TranslationKey`; and `t` itself then takes `TranslationKey`, at which point
+`useTypedTranslation` and the key scan are redundant and should be deleted.
