@@ -121,8 +121,8 @@ review of the delete before it is relied on. Nothing merges until the owner says
   changes no query. That was wrong: one of its tests asserted the text of a changed log line, and CI
   failed on it (`lessons/2026-12-23-a-suite-you-cannot-run-can-still-assert-the-line-you-changed.md`).
 - **Fixed after review pass 1:** that test; all ten put-off emails now name their job, and the compiler
-  asks for it. That adds a few words to `applications.ts`, `donations.ts` and `sponsorships.ts`, on lines
-  no open pull request touches. A failed photo update names the sponsorship. Two assertions that could no
+  asks for it. That adds a few words to `applications.ts`, `donations.ts` and `sponsorships.ts`, and
+  a trial merge with #354, #473, #474 and #475 finds no new conflict in code. A failed photo update names the sponsorship. Two assertions that could no
   longer fail can again, and four sentences in the runbook and the ledger were made true.
 - **Filed:** `open/an-email-that-cannot-be-sent-logs-the-mail-clients-own-text.md`, on lines not changed here.
 

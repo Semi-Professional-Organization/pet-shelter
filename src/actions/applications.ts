@@ -431,8 +431,8 @@ export async function updateApplicationStatus(
     // a copy of the message, since a failed send is not reported here.
     const recipient = result.application;
     if (recipient && emailDue) {
-      scheduleAfterResponse(
-        () => sendApplicationStatusUpdateEmail(recipient, validated.status, applicantMessage),
+      scheduleAfterResponse(() =>
+        sendApplicationStatusUpdateEmail(recipient, validated.status, applicantMessage),
         "application status email"
       );
     }
@@ -572,8 +572,8 @@ export async function scheduleApplicationInterview(
 
     // Dispatch interview invitation email to applicant
     if (validated.notifyApplicant !== false) {
-      scheduleAfterResponse(
-        () => sendInterviewInvitationEmail(app, {
+      scheduleAfterResponse(() =>
+        sendInterviewInvitationEmail(app, {
           interviewDate: validated.interviewDate,
           interviewTime: validated.interviewTime,
           location: validated.location,
