@@ -29,6 +29,8 @@ import {
 } from "@/lib/validations/pet";
 import { createPet, updatePet, updatePetStatus, getPetById } from "@/actions/pets";
 import { getPetMedicalTimeline } from "@/lib/domain/medicalTimeline";
+import { withDerivedAge } from "@/lib/domain/petAge";
+import { isIsoDate } from "@/lib/domain/transparency";
 import { findMemberRow, signInAsAdmin, TEST_ADMIN_ACTOR } from "../setup/authSession";
 import { wireTransaction } from "../integration/support/prismaDouble";
 import { prisma } from "@/lib/server/prisma";
@@ -438,6 +440,17 @@ describe("Nested Pet History Persistence (updates[] & medicalTimeline[])", () =>
       expect(petUpdateSchema.safeParse({ ...updateFirstSteps, date: "2026-08-02" }).success).toBe(true);
     });
 
+    it.each([
+      ["0026-01-01", true],
+      ["0096-02-29", true],
+      ["0026-02-29", false],
+      ["2026-02-31", false],
+    ])("gives isIsoDate's answer for %s (#118)", (date, exists) => {
+      expect(isIsoDate(date)).toBe(exists);
+      expect(petUpdateSchema.safeParse({ ...updateFirstSteps, date }).success).toBe(exists);
+      expect(medicalTimelineEventSchema.safeParse({ ...timelineIntake, date }).success).toBe(exists);
+    });
+
     it("should require clinical sign-off to be stated rather than inferred", () => {
       // `verified` is required on MedicalTimelineEvent. Mirroring that exactly —
       // instead of defaulting it — keeps the schema's input type assignable to
@@ -619,6 +632,20 @@ describe("Nested Pet History Persistence (updates[] & medicalTimeline[])", () =>
   });
 
   // --------------------------------------------------------------- builders --
+
+  describe("whether a birthday is an estimate", () => {
+    // The stored `false` matters. With the flag at its default, every reading agrees.
+    it.each([
+      ["", true],
+      ["2024-05-01", false],
+    ])("reads birthday %j stored as exact the same way everywhere (#126)", (birthDate, isEstimate) => {
+      const stored = { birthDate, birthDateIsEstimate: false };
+
+      expect(mapDbPetToPet(makeDbRow(stored)).birthDateIsEstimate).toBe(isEstimate);
+      expect(buildPetPersistencePayload(makePet(stored)).birthDateIsEstimate).toBe(isEstimate);
+      expect(withDerivedAge(makePet(stored)).birthDateIsEstimate).toBe(isEstimate);
+    });
+  });
 
   describe("Persistence Payload Split", () => {
     it("should keep buildPetPersistencePayload free of nested relations", () => {

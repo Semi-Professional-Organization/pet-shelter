@@ -70,12 +70,9 @@ const MAX_YEARS_AHEAD = 5;
  * A calendar day that exists and that Postgres can store.
  *
  * The existence half is `isIsoDate` from `@/lib/domain/transparency`, the
- * shared implementation — an earlier revision of this file carried a third copy
- * of it, and the copies had already diverged (`src/lib/validations/pet.ts`
- * still refuses years 0000-0099, which this one had been fixed for; recorded in
- * `tasks/open/three-calendar-day-validators-disagree.md`). It rejects 31
- * February rather than rolling it to 3 March, which a `Date.parse` check does
- * not, and the card would then print a different day from the one typed.
+ * shared implementation. It rejects 31 February rather than rolling it to 3
+ * March, which a `Date.parse` check does not, and the card would then print a
+ * different day from the one typed.
  *
  * The year-zero rule is the one thing added here. `isIsoDate` accepts year 0;
  * Postgres has no year zero, so letting it through trades a clear field message
