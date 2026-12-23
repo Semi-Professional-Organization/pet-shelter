@@ -1,3 +1,30 @@
+# Email sends: a time limit and a plain-text letter (2026-12-23)
+
+**Branch:** `fix/notification-email-sends` · closes #381 and #397, from the notification emails family (#405)
+
+Problem: a send waited on the provider with no limit of its own, so a provider that never answered
+left no audit entry; and the plain-text half of a decision email said only "Status: REJECTED".
+
+- [x] Tests for a provider that never answers and for each status's plain text, seen failing
+- [x] An eight-second limit on every send, recorded as EMAIL_FAILED
+- [x] The plain-text half carries the same letter as the HTML, status by status
+- [x] Gates, the code-review pass, then the PR, for the owner to merge
+
+## Review
+
+- **Verified** on the finished tree: typecheck, lint, docs and arch checks, unit, components,
+  integration and `next build` with throwaway secrets. Totals are in the PR description.
+- **Belief, not measured:** that a route with no `maxDuration` gets ten seconds. The limit's comment
+  says so. Nothing was sent through the real provider.
+- **Not done, on purpose:** #380, #396 and #401 from the same family. Each changes what a review
+  action does, or needs the owner to choose between a fix and a recorded decision. #379 and #384 wait
+  for the sponsorship flag PR (#354), which changes the same file.
+- **Review:** one independent pass at medium, no correctness bug, five Low. Recorded in
+  `tasks/open/emails-sent-one-after-another-can-outrun-the-route.md`: sends made in turn can still
+  outrun a route, and a stalled answer is logged as no answer. Left as they are: the test of the
+  limit only pins the number; the escaping guard stays in text mode after the plain-text letter;
+  the declined letter keeps a tracking link in plain text that its HTML never had.
+
 # Missing translation keys and the age filter (2026-12-23)
 
 **Branch:** `fix/missing-translation-keys` · part of #125, closes #429
