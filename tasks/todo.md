@@ -1,3 +1,171 @@
+# Rate-limit keys and writes: #284, #283, #285 (2026-12-23)
+
+**Branch:** `fix/rate-limit-keys-and-writes` · one PR for three issues in the family "Security,
+privacy and rate limits" (#372). Sensitive: every edit by a T3 model or better (work-tier: #284 is
+T3 by rule 3; #283 and #285 are T2 by rule 5 with a T3 edit minimum).
+
+**Status: built, gates green, PR open. Not merged; the owner merges.**
+
+## What was observed (phase 1)
+
+A probe file with four tests was run once and deleted. All four failed, as the issues say:
+
+- **#284 is real in the code.** Fifty attempts from one /64, each with a different host part,
+  against a budget of 3: none refused (`checkAddressRateLimit`, `src/lib/security/clientAddress.ts`
+  line 124, keys on the text `getClientAddress()` returns). The same probe showed a second fault
+  the issue does not name: one address written six ways (`2001:db8::1`, `2001:0db8:0:0:0:0:0:1`,
+  `2001:DB8::1`, `203.0.113.9`, `::ffff:203.0.113.9`, `::ffff:cb00:7109`) drew six budgets.
+- **#284 is not reachable on the Vercel hostname today.** `pet-shelter-phi.vercel.app` has two A
+  records and no AAAA record (looked up 2026-12-23), so a browser cannot reach it over IPv6 and
+  the trusted header carries IPv4 there. Belief, not observed: that this holds for every hostname
+  that serves the site, and that Vercel writes the header in one spelling. The fault is live on a
+  self-hosted deployment that sets `TRUSTED_PROXY_HEADER`, and the day the platform adds IPv6.
+- **#283 is real.** Five requests for one email from one network address, then one from a second
+  address: refused, "Too many access requests. Please wait 60 seconds" (`requestAccessAction`,
+  `src/actions/auth.ts` line 303). The five used different letter case and padding, so the
+  normalised key is also now observed.
+- **#285 is real.** Twenty refused checks on one spent key issued twenty `INSERT ... ON CONFLICT`
+  statements (`spendRateLimitBucket`, `src/lib/server/rateLimitBuckets.ts`). No timeout is set on
+  the statement or the pool: read in the code, twice, not probed.
+
+Which layer enforces each limit in production:
+
+- Staff sign-in, sponsor sign-in and sign-up, invitation redemption, adoption application and
+  tracking: a per-process `Map` in each Vercel function instance (`checkRateLimit`). Each warm
+  instance counts by itself. Sign-in after Better Auth (#408) still goes only through
+  `loginAction`; the library serves no route of its own and its own limiter is not used.
+- Staff access requests, and the alert to Super Admins: the `rate_limit_buckets` table in
+  production Postgres, one row per budget, failing closed (`checkSharedRateLimit`).
+- The address in every address budget: `x-vercel-forwarded-for`, believed only when `VERCEL` is
+  set. Nothing in dev or test shows what that header holds in production.
+
+## Decisions for the owner, with a recommendation each
+
+1. **#284, prefix length.** /64 (recommended): one home, one phone and one server each get one
+   budget, and phones on a carrier each have their own /64, so shared networks are not lumped
+   together the way IPv4 CGNAT lumps them. Its limit: a customer whose provider hands out a /56
+   has 256 budgets, and a /48 has 65,536. /56 or /48 close more of that but put a whole small
+   provider or campus on one budget. Whatever the length, written as a `ceiling:` and a decision
+   entry. IPv4 keys do not change; IPv6 budgets reset once on deploy.
+2. **#283, the email budget on access requests.** Drop it (recommended). A request sends no email
+   to the address typed, a repeat request for a known address changes nothing, the address budget
+   (10 a minute, shared) bounds each caller and the cap of 25 live requests bounds the list. A
+   caller with many addresses defeats the email budget by varying the email, so it protects
+   nothing the other two do not. Other choices: key it on caller and email together (one more
+   write per request for almost no bound), or keep it and record the nuisance as accepted.
+3. **#285, the timeout.** 3 seconds on the budget statement (recommended), set with
+   `set_config('statement_timeout', ..., true)` in the same transaction. Costs two extra round
+   trips per check. On timeout the check fails closed, "temporarily unavailable", as any other
+   database error does now.
+4. **#284 is not reachable in production today.** Fix it anyway (recommended): it is small, and
+   the spelling fault and self-hosted deployments are real.
+
+## Plan (after approval; tests first, each seen failing)
+
+- [x] **#284** A pure function in `clientAddress.ts` turns a trusted address into its budget key:
+      IPv4 as it is, IPv4 written inside IPv6 as that IPv4, any other IPv6 as its /64 in one
+      spelling. `checkAddressRateLimit` keys on it. Tests: rotation inside a /64 is refused; two
+      /64s get a budget each; six spellings of one address share one budget; a zone id and junk
+      still give no key.
+- [x] **#283** (if choice 2 is "drop") Remove the `register:email:` check from
+      `requestAccessAction`. Tests: the owner of an address is not refused after a stranger's
+      five tries; the address budget still refuses the eleventh request. Update the three tests
+      that assert the email budget, the 2026-12-16 decision's wording by a new decision entry, and
+      delete `tasks/open/a-shared-email-budget-can-lock-out-one-invitee.md` (both halves settle).
+- [x] **#285** One statement that refuses from a read when the row is at its limit in a live
+      window, and otherwise spends by the same atomic upsert; the timeout from choice 3 around
+      it. The sweep is rolled only after a write. Tests: twenty refused checks issue no write; an
+      admitted check still writes once; a statement that times out answers `unavailable`. The
+      SQL is new, so it is run against a real Postgres before the push if one can be started
+      locally, otherwise first in CI's Postgres suite. That suite has eight tests on this table; I
+      have read their names and one body, and will read all of them before the push. One is
+      added for the refused path writing nothing.
+- [x] No migration. If one turns out to be needed, stop and ask first.
+- [x] Decision entries: the prefix length; the email budget; refusals read, admissions write.
+- [x] Gates: typecheck, lint, docs:check, arch:check, test, test:components, test:integration,
+      `next build` with three throwaway secrets inline.
+- [x] PR with `Closes #283`, `Closes #284`, `Closes #285`, `Part of #372`; check-pr-issues; the
+      independent review at `high`; review status posted. No merge.
+
+## Revised after an adversarial review of the plan (2026-12-23, owner said go)
+
+The owner approved the recommendations subject to this review (Diogenes, Opus 5.6, xhigh). Where
+this section and the plan above disagree, this section wins.
+
+- **#285, two statements, not one.** A plain autocommit `SELECT` asks whether the row is spent in a
+  live window (`count >= limit AND "expiresAt" > now()`), and `checkSharedRateLimit` refuses from
+  it directly, never through `count > limit`. Otherwise the existing upsert runs, text unchanged,
+  so it stays the only thing that admits and the Postgres suite's assertions on
+  `spendRateLimitBucket` hold. No CTE. A refusal is one read and holds no row lock.
+- **#285, the timeout wraps the upsert only**, in `prisma.$transaction([set_config, upsert],
+  { maxWait: 10_000, timeout: 5_000 })`. Without the options Prisma allows 2 s to get a connection
+  and begin, which would refuse the first request after Neon idles. It is three extra round trips,
+  not two, and only on an admitted attempt. `statement_timeout` counts from the statement reaching
+  the server: it covers a lock wait and a slow server, not a dead network, so the `ceiling:` in
+  `rateLimitBuckets.ts` is narrowed, not deleted.
+- **#285, the sweep roll moves below the refusal return.** No new return value.
+- **#283, say what it does not fix.** Dropping the budget removes the "too many" refusal. It does
+  not stop someone filing a request in another person's name first, which blocks the owner for 7
+  days or for good once rejected (limit 5 in
+  `tasks/open/the-public-access-request-form-has-known-limits.md`). The decision entry and the PR
+  say so. The shared-NAT note in the email-budget entry moves to the decision before the entry is
+  deleted.
+- **#284, three corrections.** A zone id is accepted by `net.isIP`, so it is stripped and the /64
+  used, never "no key" (no key means unlimited). `64:ff9b::/96` (NAT64) is keyed as the IPv4 in
+  its last 32 bits, or every IPv4 client behind a translator would share one /64. If
+  canonicalising ever fails, the key is the address as given, never null.
+- **Tests.** The unit double needs `$transaction`, or the outage tests pass on a `TypeError`.
+  Tests that assert the email budget: `sharedRateLimit.test.ts` (three), `authSessionDal.test.ts`
+  near line 554, and `auth.test.ts` near line 751, which would go vacuous and must assert on
+  the address budget. "A refusal writes nothing" is proved in Postgres by the row's `xmin` being
+  unchanged, and the timeout by a second transaction holding the row lock; both run only in CI.
+- **Documents that become false and are corrected:** the three `tasks/open/` entries (all
+  deleted, each claim accounted for), the comments that cite them, `LAYERS.md`,
+  `INERT_SECURITY_CONTROLS.md`, `src/lib/domain/member.ts` near line 102, the `RateLimitBucket`
+  comment in `schema.prisma`, the `ceiling:` in `clientAddress.ts`, and item 1 of the public
+  access-request limits.
+- **PR #442.** Its test double has no `$transaction` and expects exactly two `$queryRaw` calls, so
+  whichever PR merges second must update `tests/integration/volunteerApplicationIntake.test.ts`.
+  Its `volunteer:email:` budget stays: each stored application sends an email, so it bounds
+  something real.
+
+## Out of scope, to be recorded in `tasks/open/` in phase 2
+
+- Staff sign-in has the same shape as #283: five wrong passwords a minute for one email refuse
+  its owner on that instance. That is the usual lockout trade-off and is not in these issues.
+- PR #442 (volunteer intake) adds `volunteer:email:` with the same shape as #283, and edits two
+  comment lines in `clientAddress.ts`. Its callers pick up the /64 key and the read-first check
+  with no change. Whichever PR merges second merges `main` first.
+- The sweep of expired rows gets no single-flight guard and no timeout: once refusals stop
+  reaching it, it runs on about one admitted request in fifty.
+- The other address budgets stay per-instance (`checkRateLimit`). Moving them to the shared table
+  is its own change.
+
+## Review
+
+- **Built by** an Opus 5.6 worker at xhigh effort, at the owner's instruction, from the revised
+  plan above; the session that planned it read the whole source diff and ran every gate itself.
+- **Verified** on the finished tree: typecheck, lint (0 errors, 11 old warnings), docs:check,
+  arch:check, unit 3162 passed, components 527, integration 252, and `next build` with three
+  throwaway secrets. Each new unit test was seen failing before its fix; the raw lines are in
+  the PR description.
+- **Not verified locally:** the Postgres suite. It holds the only proof that
+  `set_config('statement_timeout', ..., true)` reaches the upsert through Prisma's `pg`
+  adapter, that a refusal writes nothing (`xmin` unchanged), and that the timeout leaves the
+  connection. Its first run is in CI. Whether production uses Neon's pooled endpoint was not
+  checked; Neon documents this form of the setting for it.
+- **Changed on the way:** one statement with a CTE became a read and then the old upsert; the
+  transaction got explicit limits; a zone id is stripped, not refused; NAT64 is keyed as IPv4.
+  The plan said the Postgres suite has eight tests on this table; it had seven.
+- **Not done, on purpose:** no second budget on a shorter IPv6 prefix; no guard or timeout on the
+  sweep; no move of the other address budgets to the shared table; nothing in staff sign-in's
+  per-email budget; nothing in PR #442's files. Each is a `tasks/open/` entry. With no trusted
+  address header, access requests now have only the cap of 25; the decision entry says so.
+- **A rule broken:** the worker checked its tests by breaking ten controls in this tree, one at a
+  time, where `.claude/templates/triage-rules.md` section 5 asks for a scratch copy. All were
+  restored; the full suites ran green afterwards.
+- **Review:** (filled in after the independent pass)
+
 # An unconfirmed save says what was skipped (2026-12-23)
 
 **Branch:** `fix/unconfirmed-save-says-what-was-skipped` · closes #401, from the notification emails family (#405)

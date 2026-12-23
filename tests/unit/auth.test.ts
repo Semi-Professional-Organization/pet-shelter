@@ -688,6 +688,13 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
       expect(lastAudit()).toMatchObject({ entityId: REQUEST.email, details: { outcome: "full" } });
     });
 
+    it("spends the address budget and no budget on the email", async () => {
+      await requestAccessAction(REQUEST);
+
+      expect(vi.mocked(checkAddressRateLimit).mock.calls).toEqual([["register", 10, 60_000, { shared: true }]]);
+      expect(vi.mocked(checkSharedRateLimit)).not.toHaveBeenCalled();
+    });
+
     it("still takes the 25th request when 24 are waiting", async () => {
       vi.mocked(countLiveAccessRequests).mockResolvedValue(24);
 
@@ -707,7 +714,6 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
       expect(res.success).toBe(false);
       expect(res.error).toMatch(message);
       expect(vi.mocked(checkAddressRateLimit)).not.toHaveBeenCalled();
-      expect(vi.mocked(checkSharedRateLimit)).not.toHaveBeenCalled();
       for (const fn of [unusablePasswordHash, countLiveAccessRequests, findMemberByEmail, createAccessRequest]) {
         expect(vi.mocked(fn)).not.toHaveBeenCalled();
       }
@@ -748,7 +754,7 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
         const res = await requestAccessAction({ ...REQUEST, email });
 
         expect(res).toStrictEqual({ success: false, error: "Please enter a valid email address." });
-        expect(vi.mocked(checkSharedRateLimit)).not.toHaveBeenCalled();
+        expect(vi.mocked(checkAddressRateLimit)).not.toHaveBeenCalled();
         expect(vi.mocked(findMemberByEmail)).not.toHaveBeenCalled();
         expect(vi.mocked(createAccessRequest)).not.toHaveBeenCalled();
       }

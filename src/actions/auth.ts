@@ -78,9 +78,7 @@ export async function loginAction(credentials: {
   // fast one account can be attacked and does nothing about the attack that
   // actually works against a staff directory: one common password tried once
   // against every address in turn, which never spends a second attempt on any
-  // single key. Same defect as the registration limiter below, same fix, and
-  // fixed here too because leaving one of two identical holes open is how the
-  // next reader concludes the shape is acceptable.
+  // single key.
   const loginAddressLimit = await checkAddressRateLimit("login", 20, 60000);
   if (loginAddressLimit.limited) {
     return {
@@ -275,33 +273,26 @@ export async function requestAccessAction(data: {
 
   // 1. Rate limiting
   //
-  // Two *independent* budgets, and deliberately not one composite key. The address budget
-  // bounds how many requests one caller can file under different addresses; it only works
-  // because the email is absent from its key. The email budget bounds how often one address
-  // can be submitted. `register:${email}` alone was the defect recorded in
-  // `tasks/decisions/2026-09-08-rate-limit-keys-carry-no-attacker-supplied-value.md`: the
-  // email is attacker-supplied, so varying it drew a fresh budget on every request, and folding
-  // the IP into that key only narrows it further.
+  // One budget, on the caller's network address, spent before anything about the account is read.
+  // The email is in no key here. The caller chooses it, so a key holding it draws a fresh budget
+  // for every new email, and a budget on the email alone lets anyone who knows an address spend
+  // it and have the address's owner refused.
   //
-  // Both are held in Postgres (`checkSharedRateLimit`), so every serverless instance spends the
-  // same budget (#213). With a DATABASE_URL, a budget that cannot be read refuses the request.
-  // The bucket names keep their `register` prefix from before #322; renaming them would only
-  // reset every budget once.
+  // Held in Postgres, so every serverless instance spends the same budget. With a DATABASE_URL, a
+  // budget that cannot be read refuses the request. Renaming `register` would only reset every
+  // budget once.
   //
-  // ceiling: many addresses still get one address budget each; MAX_OUTSTANDING_ACCESS_REQUESTS
-  // bounds what that does to the approval list.
+  // ceiling: a caller with many network addresses gets one budget for each.
+  // MAX_OUTSTANDING_ACCESS_REQUESTS bounds what that does to the approval list.
   //
-  // ceiling: the email budget is global, so anyone who knows an address can keep it refused by
-  // spending 5 tries a minute on it. Recorded in
-  // `tasks/open/a-shared-email-budget-can-lock-out-one-invitee.md`.
+  // ceiling: everyone behind one public address (an office, a mobile carrier) shares one budget,
+  // so one of them can use it up for the rest.
   //
-  // ceiling: the address budget runs only where `getClientAddress()` can return an address it is
-  // allowed to believe; see that function for why a guessed address is worse than none.
+  // ceiling: the budget runs only where `getClientAddress()` can return an address it is allowed
+  // to believe; see that function for why a guessed address is worse than none. Elsewhere only
+  // MAX_OUTSTANDING_ACCESS_REQUESTS applies.
   const addressLimit = await checkAddressRateLimit("register", 10, 60000, { shared: true });
   if (addressLimit.limited) return requestRefusal(addressLimit);
-
-  const rateLimit = await checkSharedRateLimit(`register:email:${email}`, 5, 60000);
-  if (!rateLimit.success) return requestRefusal(rateLimit);
 
   // 2. Record the request.
   //
