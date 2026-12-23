@@ -39,6 +39,13 @@ the component suite beside it, and four of the other five passed on a rerun. The
 `suspendedMemberContentActions`, is a hook timeout that main has too
 (`tasks/open/a-suspended-member-test-failed-once-in-a-full-run.md`).
 
+## Review
+
+Pass 1, fresh context, level `high`, at `dd792e79`: 0 Critical, 0 High, 0 Medium, 2 Low. One Low was
+a wrong claim in a ledger entry of this branch, corrected there. The other is a code comment, filed as
+`tasks/open/the-century-reading-comment-gives-no-real-reason.md`. No Diogenes review ran: the change
+is size S and the brief authorized the code-review pass.
+
 ## Left out on purpose
 
 - An intake date field: `tasks/open/staff-cannot-enter-or-correct-an-intake-date.md`.
