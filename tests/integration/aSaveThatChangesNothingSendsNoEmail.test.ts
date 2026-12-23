@@ -42,7 +42,7 @@ beforeEach(async () => {
   await signInAs("COORDINATOR");
 });
 
-/** The action's own read fails and serves the mirror, which lacks the row; the transaction reads it. */
+/** The read before the transaction fails, and the mirror lacks the row; the transaction reads it. */
 function firstReadFails() {
   vi.stubEnv("STRICT_PERSISTENCE", "false");
   vi.stubEnv("DATABASE_URL", "postgresql://double.invalid/never-dialled");
@@ -83,7 +83,7 @@ describe("a save that changes neither the status nor the message", () => {
     expect(await save()).toEqual({ success: true, nothingToEmail: true });
   });
 
-  it("compares with the status the transaction read, not the action's earlier read", async () => {
+  it("compares with the status the transaction read, not the read before it", async () => {
     // Another reviewer approved it, and emailed the applicant, between the two reads.
     double.adoptionApplication.findUnique.mockResolvedValueOnce({ ...ROW, status: "UNDER_REVIEW" });
 
@@ -130,6 +130,26 @@ describe("a decision whose application the action could not read first (#380)", 
       }),
       "APPROVED",
       applicantMessage
+    );
+  });
+
+  it("writes to the address the database holds, not this instance's older copy", async () => {
+    // `app-001` is a fixture, so this instance's mirror holds it with the fixture's address. The
+    // database's row was corrected since. The first version of #380 emailed the mirror's copy.
+    const corrected = makeDbApplication({
+      id: "app-001",
+      status: "UNDER_REVIEW",
+      petId: null,
+      email: "corrected@db.test",
+      applicantName: "Corrected Name",
+    });
+    double.adoptionApplication.findUnique.mockResolvedValue(corrected);
+
+    expect(await save({ id: "app-001", status: "REJECTED" })).toEqual({ success: true });
+    expect(sendApplicationStatusUpdateEmail).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: "app-001", email: "corrected@db.test", applicantName: "Corrected Name" }),
+      "REJECTED",
+      undefined
     );
   });
 

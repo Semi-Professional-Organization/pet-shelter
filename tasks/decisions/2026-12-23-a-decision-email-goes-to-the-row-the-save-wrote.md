@@ -9,7 +9,9 @@ to save again (#369, #376).
 
 - **The save answers with who to write to.** `atomicUpdateApplicationStatus` returns `application`:
   the id, pet name, applicant name, email and phone of the row its transaction read. The action
-  emails from that and makes no read of its own.
+  emails from that and makes no read of its own. With a database it is never this instance's
+  in-memory copy, which can be older than the row; the first version of this change used that copy
+  and a review caught it.
 - **No warning is returned any more.** A save that succeeds has a row, so it has an address.
 - **The email is handed no review notes.** It used to be handed the whole application record and
   trusted not to read them.

@@ -18,6 +18,11 @@ no email and the reviewer was told to save again.
   action no longer fills them; the applications board is being moved to new primitives (#420) and
   removing them there would collide. #396 waits for the same work. #401 is next.
 - **Not verified:** the Postgres-backed suite runs only in CI. Nothing was checked in a browser.
+- **Review, pass 1:** one Medium, and it was a fault in this change. With a database the email was
+  addressed from this instance's in-memory copy of the application, not the row the transaction
+  read, so a corrected address in the database was ignored. Fixed, with a test where the two
+  disagree. Four Low: two became true with the fix, and two are recorded in
+  `tasks/open/a-status-save-reads-this-instances-copy-for-its-audit-entry.md`.
 
 # Email sends: a time limit and a plain-text letter (2026-12-23)
 

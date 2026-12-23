@@ -453,7 +453,7 @@ export function applicantKey({ email, applicantName }: Pick<ClosedApplication, "
  * `ownDuplicates` instead.
  *
  * `application` is who to write to about the decision, from the row the transaction read, or the
- * mirror's when there is no database. The caller's own earlier read may have failed (#380). It
+ * mirror's when there is no database and the mirror is the store. The caller's own earlier read may have failed (#380). It
  * carries what an email needs and none of the review notes.
  */
 export async function atomicUpdateApplicationStatus(
@@ -720,7 +720,12 @@ export async function atomicUpdateApplicationStatus(
   const closed = closedSiblings.map(toClosedApplication);
   const turnedDown = closed.filter((app) => applicantKey(app) !== approvedKey);
   const ownDuplicates = closed.filter((app) => applicantKey(app) === approvedKey).map((app) => app.id);
-  const { id, petName, applicantName, email, phone } = currentApp;
+  // Who to write to, from the transaction's own row when there is a database. `currentApp` is
+  // the mirror's copy, which this instance may have held since before the row was corrected.
+  const readInTransaction = currentDbApp as DbApplicationRecord | null;
+  const { id, petName, applicantName, email, phone } = readInTransaction
+    ? mapDbApplicationToRecord(readInTransaction)
+    : currentApp;
   return {
     success: true,
     statusUnchanged: statusUnchanged || undefined,
