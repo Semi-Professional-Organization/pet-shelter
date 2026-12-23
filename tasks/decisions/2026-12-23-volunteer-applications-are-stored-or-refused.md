@@ -19,5 +19,6 @@
   member with the Volunteer Coordinator role. It carries the applicant's details, because until #264
   there is no screen that shows them. Its subject carries only the application's id: subjects are copied
   into the audit log, which nothing can be removed from.
+- **No minimum age** (owner, 2026-12-23). The server neither asks for an age nor refuses one.
 - **Not built:** a list for the coordinator (#264), a status or an edit on an application, and anything
   that holds shifts. See `../open/no-source-of-volunteer-shifts-is-recorded.md`.

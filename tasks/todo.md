@@ -18,7 +18,7 @@ Before the change:
 - [x] Model, validator, repository, action, email
 - [x] `migration.sql`, `rollback.sql` and a rehearsal; both also run on a real PostgreSQL 17
 - [x] Decision, two open entries, the layer guide
-- [x] Gates, on the tree merged with main at `aecf0293`
+- [x] Gates, on the tree merged with main at `22a92e40`
 - [x] Independent review: five reviewers and a check of each finding
 - [ ] The pull request and its numbered code-review pass
 - [ ] Owner: apply `migration.sql` to production, then merge
@@ -26,7 +26,7 @@ Before the change:
 ## Review
 
 - **Verified** on the merged tree: typecheck, lint (0 errors, the 11 warnings main has), docs, api, arch
-  and skill checks; unit 3107, integration 275, components 527; `next build` with throwaway secrets.
+  and skill checks; unit 3118, integration 275, components 527; `next build` with throwaway secrets.
 - **On PostgreSQL 17.12, local and throwaway:** the 100 database tests; `db:check-drift` reports none
   after the migration; the migration runs twice, runs for two people at once, and gives up after 5 s
   behind a held lock; the rollback refuses while a row exists and drops an empty table.
