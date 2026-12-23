@@ -120,25 +120,25 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-card flex flex-col justify-center py-10 px-6 sm:px-8 lg:px-10">
+    <div className="flex min-h-screen flex-col justify-center bg-work-ground px-6 py-10 sm:px-8 lg:px-10">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground mb-6"
+          className="mb-6 inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground hover:text-foreground"
         >
-          <ArrowLeft className="size-4" />
+          <ArrowLeft className="size-4" aria-hidden="true" />
           Back to Public Shelter Site
         </Link>
 
-        <div className="flex items-center gap-2.5 mb-2">
-          <div className="flex size-10 items-center justify-center bg-primary text-primary-foreground">
-            <PawPrint className="size-5" />
+        <div className="mb-2 flex items-center gap-2.5">
+          <div className="flex size-10 items-center justify-center rounded-mark bg-primary text-primary-foreground">
+            <PawPrint className="size-5" aria-hidden="true" />
           </div>
           <div>
-            <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground leading-tight">
+            <h1 className="font-heading text-2xl font-bold leading-tight tracking-tight text-foreground">
               Hope for Strays
             </h1>
-            <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Shelter Management & Staff Portal
             </p>
           </div>
@@ -146,47 +146,43 @@ export default function AdminLoginPage() {
       </div>
 
       <div className="mt-4 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="border border-border bg-background shadow-xs">
+        <div className="overflow-hidden rounded-card bg-work-panel">
           {/* Tab Selector */}
           <div className="grid grid-cols-2 border-b border-border text-xs font-bold uppercase tracking-wider">
             <button
               type="button"
               aria-pressed={activeTab === "login"}
               onClick={() => switchTab("login")}
-              className={`py-3.5 flex items-center justify-center gap-2 transition-colors border-b-2 ${
+              className={`flex items-center justify-center gap-2 border-b-2 py-3.5 transition-colors ${
                 activeTab === "login"
-                  ? "border-foreground text-foreground bg-background"
-                  : "border-transparent text-muted-foreground hover:text-foreground bg-muted/40"
+                  ? "border-primary-ink bg-work-panel text-primary-ink"
+                  : "border-transparent bg-muted/40 text-muted-foreground hover:text-foreground"
               }`}
             >
-              <LogIn className="size-3.5" />
+              <LogIn className="size-3.5" aria-hidden="true" />
               Sign In
             </button>
             <button
               type="button"
               aria-pressed={activeTab === "request"}
               onClick={() => switchTab("request")}
-              className={`py-3.5 flex items-center justify-center gap-2 transition-colors border-b-2 ${
+              className={`flex items-center justify-center gap-2 border-b-2 py-3.5 transition-colors ${
                 activeTab === "request"
-                  ? "border-foreground text-foreground bg-background"
-                  : "border-transparent text-muted-foreground hover:text-foreground bg-muted/40"
+                  ? "border-primary-ink bg-work-panel text-primary-ink"
+                  : "border-transparent bg-muted/40 text-muted-foreground hover:text-foreground"
               }`}
             >
-              <UserPlus className="size-3.5" />
+              <UserPlus className="size-3.5" aria-hidden="true" />
               Request Access
             </button>
           </div>
 
           <div className="p-6 sm:p-8">
-            {/* Both live regions stay mounted, so a message is announced when it arrives. The
-                body is not a `space-y-*` stack: that gave each empty region a bottom margin,
-                24px above the form on every visit. Each banner carries its own margin instead.
-                The countdown is hidden from them: it ticks every second, and the message
-                already says how long to wait. */}
+            {/* Keep both live regions mounted without margin or parent space-y-* so empty slots add no gap. */}
             <div role="alert">
               {error && (
-                <div className="mb-6 bg-destructive/10 border border-destructive/30 p-3.5 text-xs text-destructive flex items-center gap-2">
-                  {countdown ? <Clock className="size-4 shrink-0 animate-spin" /> : <AlertCircle className="size-4 shrink-0" />}
+                <div className="mb-6 flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3.5 text-xs text-destructive">
+                  {countdown ? <Clock className="size-4 shrink-0 animate-spin" aria-hidden="true" /> : <AlertCircle className="size-4 shrink-0" aria-hidden="true" />}
                   <span>
                     {error}{" "}
                     <span aria-hidden="true">
@@ -199,8 +195,8 @@ export default function AdminLoginPage() {
 
             <div role="status">
               {success && (
-                <div className="mb-6 bg-success-surface border border-success-accent/30 p-3.5 text-xs text-success-text flex items-center gap-2">
-                  <CheckCircle2 className="size-4 shrink-0" />
+                <div className="mb-6 flex items-center gap-2 rounded-md border border-success-border bg-success-surface p-3.5 text-xs text-success-text">
+                  <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
                   <span>{success}</span>
                 </div>
               )}
@@ -211,14 +207,14 @@ export default function AdminLoginPage() {
               <div className="space-y-5">
                 <div>
                   <h2 className="text-base font-bold text-foreground">Sign In to Staff Portal</h2>
-                  <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
                     Access shelter records, applications, and animal management.
                   </p>
                 </div>
 
                 <form onSubmit={handleLoginSubmit} className="space-y-4">
                   <div className="space-y-1.5">
-                    <Label htmlFor="login-email" className="text-xs font-bold uppercase tracking-wider">
+                    <Label htmlFor="login-email" className="text-xs font-semibold">
                       Staff Email
                     </Label>
                     <Input
@@ -228,12 +224,12 @@ export default function AdminLoginPage() {
                       value={loginData.email}
                       onChange={(e) => setLoginData((prev) => ({ ...prev, email: e.target.value }))}
                       placeholder="admin@hopeforstrays.org"
-                      className="text-sm py-2.5"
+                      className="py-2.5 text-sm"
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="login-password" className="text-xs font-bold uppercase tracking-wider">
+                    <Label htmlFor="login-password" className="text-xs font-semibold">
                       Password
                     </Label>
                     <div className="relative">
@@ -244,15 +240,16 @@ export default function AdminLoginPage() {
                         value={loginData.password}
                         onChange={(e) => setLoginData((prev) => ({ ...prev, password: e.target.value }))}
                         placeholder="••••••••"
-                        className="text-sm py-2.5 font-mono pr-10"
+                        className="py-2.5 pr-10 font-mono text-sm"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                         tabIndex={-1}
+                        aria-label={showPassword ? "Hide password" : "Show password"}
                       >
-                        {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                        {showPassword ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
                       </button>
                     </div>
                   </div>
@@ -260,45 +257,12 @@ export default function AdminLoginPage() {
                   <Button
                     type="submit"
                     disabled={isSubmitting || (countdown !== null && countdown > 0)}
-                    className="w-full text-xs font-semibold uppercase tracking-wider py-2.5 mt-2"
+                    className="mt-2 w-full gap-1.5 py-2.5"
                   >
-                    <Lock className="size-3.5 mr-1.5" />
+                    <Lock className="size-3.5" aria-hidden="true" />
                     {isSubmitting ? "Authenticating..." : "Sign In to Portal"}
                   </Button>
                 </form>
-
-                {/* The offline demo only. Every one of these passwords is published in this
-                    repository, and loginAction refuses them in production; see
-                    src/lib/security/publishedPasswords.ts. Gated here so a production page
-                    neither advertises them nor ships them in its bundle. */}
-                {process.env.NODE_ENV !== "production" && (
-                  <div className="border-t border-border pt-4 bg-muted/20 -mx-6 -mb-6 sm:-mx-8 sm:-mb-8 p-4 sm:p-6 space-y-2.5 text-xs">
-                    <div className="flex items-center gap-1.5 font-bold text-foreground">
-                      <ShieldCheck className="size-4 text-success-text " />
-                      <span>1-Click Quick Demo Staff Sign In</span>
-                    </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
-                      {[
-                        { role: "Super Admin", email: "admin@hopeforstrays.org", pass: "admin123" },
-                        { role: "Volunteer Coord.", email: "coordinator@hopeforstrays.org", pass: "coord123" },
-                        { role: "Animal Manager", email: "animals@hopeforstrays.org", pass: "animal123" },
-                        { role: "Content Editor", email: "content@hopeforstrays.org", pass: "content123" },
-                        { role: "Staff", email: "staff@hopeforstrays.org", pass: "staff123" },
-                      ].map((demo) => (
-                        <Button
-                          key={demo.role}
-                          type="button"
-                          variant="outline"
-                          size="xs"
-                          onClick={() => handleQuickDemoLogin(demo.email, demo.pass)}
-                          className="text-2xs font-semibold"
-                        >
-                          {demo.role}
-                        </Button>
-                      ))}
-                    </div>
-                  </div>
-                )}
               </div>
             )}
 
@@ -310,12 +274,12 @@ export default function AdminLoginPage() {
                   <h2 id="request-access-heading" className="text-base font-bold text-foreground">
                     Request Staff Access
                   </h2>
-                  <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
                     A Super Admin reviews every request. If yours is approved, you will receive an
                     invitation email to set your password. Requests lapse after{" "}
                     {ACCESS_REQUEST_TTL_DAYS} days.
                   </p>
-                  <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">
+                  <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
                     We keep your name, email and note to review the request.
                   </p>
                 </div>
@@ -326,7 +290,7 @@ export default function AdminLoginPage() {
                   className="space-y-3.5"
                 >
                   <div className="space-y-1">
-                    <Label htmlFor="request-name" className="text-xs font-bold uppercase tracking-wider">
+                    <Label htmlFor="request-name" className="text-xs font-semibold">
                       Full Name
                     </Label>
                     <Input
@@ -338,12 +302,12 @@ export default function AdminLoginPage() {
                       value={requestData.name}
                       onChange={(e) => setRequestData((prev) => ({ ...prev, name: e.target.value }))}
                       placeholder="e.g. Nurul Huda"
-                      className="text-sm py-2"
+                      className="py-2 text-sm"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <Label htmlFor="request-email" className="text-xs font-bold uppercase tracking-wider">
+                    <Label htmlFor="request-email" className="text-xs font-semibold">
                       Email Address
                     </Label>
                     <Input
@@ -355,14 +319,14 @@ export default function AdminLoginPage() {
                       value={requestData.email}
                       onChange={(e) => setRequestData((prev) => ({ ...prev, email: e.target.value }))}
                       placeholder="you@example.com"
-                      className="text-sm py-2"
+                      className="py-2 text-sm"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <Label htmlFor="request-note" className="text-xs font-bold uppercase tracking-wider">
+                    <Label htmlFor="request-note" className="text-xs font-semibold">
                       How are you connected to the shelter?{" "}
-                      <span className="font-normal normal-case tracking-normal text-muted-foreground">
+                      <span className="font-normal text-muted-foreground">
                         (optional)
                       </span>
                     </Label>
@@ -374,9 +338,9 @@ export default function AdminLoginPage() {
                       value={requestData.note}
                       onChange={(e) => setRequestData((prev) => ({ ...prev, note: e.target.value }))}
                       placeholder="e.g. I volunteer at the Saturday adoption drives."
-                      className="text-sm py-2"
+                      className="py-2 text-sm"
                     />
-                    <p id="request-note-count" className="text-2xs text-muted-foreground text-right">
+                    <p id="request-note-count" className="text-right text-2xs text-muted-foreground">
                       {requestData.note.length}/{ACCESS_REQUEST_NOTE_MAX_LENGTH} characters
                     </p>
                   </div>
@@ -384,9 +348,9 @@ export default function AdminLoginPage() {
                   <Button
                     type="submit"
                     disabled={isSubmitting || (countdown !== null && countdown > 0)}
-                    className="w-full text-xs font-semibold uppercase tracking-wider py-2.5 mt-3"
+                    className="mt-3 w-full gap-1.5 py-2.5"
                   >
-                    <Send className="size-3.5 mr-1.5" />
+                    <Send className="size-3.5" aria-hidden="true" />
                     {/* Not "Request Access": that is the view switcher's name, and a screen
                         reader's button list held two of them. */}
                     {isSubmitting ? "Sending request..." : "Send Request"}
@@ -395,6 +359,38 @@ export default function AdminLoginPage() {
               </div>
             )}
           </div>
+
+          {/* The offline demo only. Every one of these passwords is published in this
+              repository, and loginAction refuses them in production; see
+              src/lib/security/publishedPasswords.ts. Gated here so a production page
+              neither advertises them nor ships them in its bundle. */}
+          {activeTab === "login" && process.env.NODE_ENV !== "production" && (
+            <div className="space-y-2.5 border-t border-border bg-muted/30 px-6 py-5 text-xs sm:px-8">
+              <div className="flex items-center gap-1.5 font-bold text-foreground">
+                <ShieldCheck className="size-4 text-success-text" aria-hidden="true" />
+                <span>1-Click Quick Demo Staff Sign In</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 pt-1 sm:grid-cols-3">
+                {[
+                  { role: "Super Admin", email: "admin@hopeforstrays.org", pass: "admin123" },
+                  { role: "Volunteer Coord.", email: "coordinator@hopeforstrays.org", pass: "coord123" },
+                  { role: "Animal Manager", email: "animals@hopeforstrays.org", pass: "animal123" },
+                  { role: "Content Editor", email: "content@hopeforstrays.org", pass: "content123" },
+                  { role: "Staff", email: "staff@hopeforstrays.org", pass: "staff123" },
+                ].map((demo) => (
+                  <Button
+                    key={demo.role}
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    onClick={() => handleQuickDemoLogin(demo.email, demo.pass)}
+                  >
+                    {demo.role}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

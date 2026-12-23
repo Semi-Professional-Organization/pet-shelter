@@ -9,6 +9,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { adminFieldSelectClass } from "@/components/admin/AdminPrimitives";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -323,36 +324,36 @@ export function ApplicationDetailDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-2xl max-h-[92vh] overflow-y-auto p-6 sm:p-8 bg-card border-border">
-        <DialogHeader className="mb-4 pb-3 border-b border-border">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <DialogContent className="sm:max-w-2xl max-h-[92vh] overflow-y-auto p-6 sm:p-8">
+        <DialogHeader className="mb-4 border-b border-border pb-3">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <div>
               <DialogTitle className="font-heading text-2xl font-bold">
                 Application for {application.petName}
               </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+              <DialogDescription className="mt-0.5 text-xs text-muted-foreground">
                 Submitted on {application.createdAt} by {application.applicantName} (Ref:{" "}
-                <code className="font-mono text-foreground font-semibold">{application.id}</code>)
+                <code className="font-mono font-semibold text-foreground">{application.id}</code>)
               </DialogDescription>
             </div>
 
             {/* Quick Actions Header: Copy Link & WhatsApp */}
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex shrink-0 items-center gap-2">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={handleCopyTrackingLink}
-                className="text-xs font-semibold gap-1.5 h-8 px-2.5"
+                className="h-8 gap-1.5 px-2.5 text-xs font-semibold"
                 title="Copy public tracking link for applicant"
               >
                 {copiedLink ? (
                   <>
-                    <Check className="size-3.5 text-success-accent" /> Copied Link
+                    <Check className="size-3.5 text-success-text" aria-hidden="true" /> Copied Link
                   </>
                 ) : (
                   <>
-                    <Copy className="size-3.5" /> Copy Tracking Link
+                    <Copy className="size-3.5" aria-hidden="true" /> Copy Tracking Link
                   </>
                 )}
               </Button>
@@ -360,70 +361,70 @@ export function ApplicationDetailDialog({
               <a
                 href={waUrl}
                 target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 bg-success-solid hover:bg-success-solid text-white text-xs font-semibold px-2.5 h-8 rounded-md transition shadow-xs"
+                rel="noopener noreferrer"
+                className="inline-flex h-8 items-center gap-1.5 rounded-control bg-success-solid px-2.5 text-xs font-semibold text-success-on-solid shadow-brand-xs transition-opacity hover:opacity-90"
               >
-                <MessageCircle className="size-3.5" /> WhatsApp
+                <MessageCircle className="size-3.5" aria-hidden="true" /> WhatsApp
               </a>
             </div>
           </div>
         </DialogHeader>
 
         {errorMessage && (
-          <div role="alert" className="bg-destructive/10 border border-destructive/30 p-3 text-xs text-destructive flex items-center gap-2 rounded-md">
-            <XCircle className="size-4 shrink-0" />
+          <div role="alert" className="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+            <XCircle className="size-4 shrink-0" aria-hidden="true" />
             <span>{errorMessage}</span>
           </div>
         )}
 
         {successMessage && (
-          <div role="status" className="tone-soft tone-success border p-3 text-xs flex items-center gap-2 rounded-md">
-            <CheckCircle2 className="size-4 shrink-0" />
+          <div role="status" className="tone-soft tone-success flex items-center gap-2 rounded-md border p-3 text-xs">
+            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
             <span>{successMessage}</span>
           </div>
         )}
 
         <div className="space-y-6">
           {/* 1. Applicant Contact Info */}
-          <div className="border border-border bg-background p-4 space-y-2.5 rounded-lg shadow-sm">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
-              <User className="size-3.5" /> Applicant Profile
+          <div className="space-y-2.5 rounded-sm bg-background p-4 text-xs ring-1 ring-border">
+            <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-foreground">
+              <User className="size-3.5" aria-hidden="true" /> Applicant Profile
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-muted-foreground">
+            <div className="grid grid-cols-1 gap-3 text-xs text-muted-foreground sm:grid-cols-2">
               <div>
                 <span className="font-medium text-foreground">Name: </span>
                 <span>{application.applicantName}</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <Phone className="size-3 text-foreground" />
-                <a href={`tel:${application.phone}`} className="text-foreground hover:underline font-mono">
+                <Phone className="size-3 text-foreground" aria-hidden="true" />
+                <a href={`tel:${application.phone}`} className="font-mono text-foreground hover:underline">
                   {application.phone}
                 </a>
               </div>
               <div className="flex items-center gap-1.5">
-                <Mail className="size-3 text-foreground" />
+                <Mail className="size-3 text-foreground" aria-hidden="true" />
                 <a href={`mailto:${application.email}`} className="text-foreground hover:underline">
                   {application.email}
                 </a>
               </div>
               <div className="flex items-start gap-1.5">
-                <MapPin className="size-3 text-foreground shrink-0 mt-0.5" />
+                <MapPin className="mt-0.5 size-3 shrink-0 text-foreground" aria-hidden="true" />
                 <span>{application.address}</span>
               </div>
             </div>
           </div>
 
           {/* 2. Living Situation & Experience */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="border border-border bg-background p-4 space-y-2 text-xs rounded-lg shadow-sm">
-              <h3 className="font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
-                <Home className="size-3.5" /> Residence
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="space-y-2 rounded-sm bg-background p-4 text-xs ring-1 ring-border">
+              <h3 className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-foreground">
+                <Home className="size-3.5" aria-hidden="true" /> Residence
               </h3>
               <p><strong className="text-foreground">Housing:</strong> {application.housingType.replace(/_/g, " ")}</p>
               <p><strong className="text-foreground">Fenced Gate/Yard:</strong> {application.hasFencedYard}</p>
             </div>
 
-            <div className="border border-border bg-background p-4 space-y-2 text-xs rounded-lg shadow-sm">
+            <div className="space-y-2 rounded-sm bg-background p-4 text-xs ring-1 ring-border">
               <h3 className="font-bold uppercase tracking-wider text-foreground">
                 Pet Experience
               </h3>
@@ -437,7 +438,7 @@ export function ApplicationDetailDialog({
 
           {/* Applicant Statement */}
           {application.applicantNotes && (
-            <div className="bg-muted/30 border border-border p-4 text-xs space-y-1 rounded-lg">
+            <div className="space-y-1 rounded-sm bg-muted/30 p-4 text-xs">
               <span className="font-bold uppercase tracking-wider text-foreground">Applicant Statement:</span>
               <p className="text-muted-foreground leading-relaxed italic">
                 &ldquo;{application.applicantNotes}&rdquo;
@@ -468,13 +469,13 @@ export function ApplicationDetailDialog({
           {canReview && (
           <fieldset disabled={busy || closing || changing} className="min-w-0 space-y-6">
           {/* Tab Navigation */}
-          <div className="border-b border-border flex gap-4 pt-2">
+          <div className="flex gap-4 overflow-x-auto border-b border-border pt-2">
             <button
               type="button"
               onClick={() => setActiveTab("review")}
-              className={`pb-2 text-xs font-bold uppercase tracking-wider transition-colors border-b-2 ${
+              className={`whitespace-nowrap border-b-2 pb-2 text-xs font-bold uppercase tracking-wider transition-colors ${
                 activeTab === "review"
-                  ? "border-primary text-primary-ink"
+                  ? "border-primary-ink text-primary-ink"
                   : "border-transparent text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -483,25 +484,25 @@ export function ApplicationDetailDialog({
             <button
               type="button"
               onClick={() => setActiveTab("interview")}
-              className={`pb-2 text-xs font-bold uppercase tracking-wider transition-colors border-b-2 flex items-center gap-1.5 ${
+              className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 pb-2 text-xs font-bold uppercase tracking-wider transition-colors ${
                 activeTab === "interview"
-                  ? "border-primary text-primary-ink"
+                  ? "border-primary-ink text-primary-ink"
                   : "border-transparent text-muted-foreground hover:text-foreground"
               }`}
             >
-              <Calendar className="size-3.5" />
+              <Calendar className="size-3.5" aria-hidden="true" />
               Schedule Meet & Greet
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("homeVisit")}
-              className={`pb-2 text-xs font-bold uppercase tracking-wider transition-colors border-b-2 flex items-center gap-1.5 ${
+              className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 pb-2 text-xs font-bold uppercase tracking-wider transition-colors ${
                 activeTab === "homeVisit"
-                  ? "border-primary text-primary-ink"
+                  ? "border-primary-ink text-primary-ink"
                   : "border-transparent text-muted-foreground hover:text-foreground"
               }`}
             >
-              <House className="size-3.5" />
+              <House className="size-3.5" aria-hidden="true" />
               Home Visit
             </button>
           </div>
@@ -522,7 +523,7 @@ export function ApplicationDetailDialog({
                         type="button"
                         onClick={() => setEnteredStatus(option)}
                         aria-pressed={status === option}
-                        className={`py-2 px-3 rounded-lg text-xs font-semibold border transition ${
+                        className={`rounded-sm border px-3 py-2 text-xs font-semibold transition ${
                           status === option
                             ? presentation.pillClass
                             : "bg-background border-border text-muted-foreground hover:text-foreground"
@@ -550,7 +551,7 @@ export function ApplicationDetailDialog({
               </div>
 
               {/* Email dispatch toggle */}
-              <div className="flex items-center gap-2 p-3 bg-muted/40 border border-border rounded-md text-xs">
+              <div className="flex items-center gap-2 rounded-sm border border-border bg-muted/40 p-3 text-xs">
                 <input
                   id="notify-applicant"
                   type="checkbox"
@@ -600,7 +601,7 @@ export function ApplicationDetailDialog({
                   type="button"
                   size="sm"
                   onClick={handleSave}
-                  className="text-xs font-semibold uppercase tracking-wider px-6"
+                  className="px-6"
                 >
                   {saving ? "Saving..." : "Save Decision"}
                 </Button>
@@ -611,7 +612,7 @@ export function ApplicationDetailDialog({
           {/* Tab 2: Schedule Meet & Greet */}
           {activeTab === "interview" && (
             <form onSubmit={handleScheduleInterview} className="space-y-4">
-              <div className="p-3 tone-soft tone-info border rounded-lg text-xs">
+              <div className="tone-soft tone-info rounded-sm border p-3 text-xs">
                 Scheduling a Meet & Greet moves a submitted application to <strong>Under Review</strong> (any other status stays as it is) and adds the session to the applicant&apos;s live tracking dashboard. The invitation email goes out only if the box below is ticked.
               </div>
 
@@ -648,7 +649,7 @@ export function ApplicationDetailDialog({
                     id="meetingType"
                     value={meetingType}
                     onChange={(e) => setMeetingType(e.target.value as "in_person" | "video_call")}
-                    className="w-full bg-background border border-input rounded-md px-3 py-2 text-xs font-semibold text-foreground"
+                    className={adminFieldSelectClass}
                   >
                     <option value="in_person">In-Person Shelter Visit (Petaling Jaya)</option>
                     <option value="video_call">Virtual Video Call (Google Meet / Zoom)</option>
@@ -680,7 +681,7 @@ export function ApplicationDetailDialog({
                 />
               </div>
 
-              <div className="flex items-center gap-2 p-3 bg-muted/40 border border-border rounded-md text-xs">
+              <div className="flex items-center gap-2 rounded-sm border border-border bg-muted/40 p-3 text-xs">
                 <input
                   id="notify-interview"
                   type="checkbox"
@@ -697,7 +698,7 @@ export function ApplicationDetailDialog({
               {/* Scheduling adds the meeting to the stored notes and closes the dialog. Kept open, the
                   next save would write the text typed before the meeting over it (#362). */}
               {hasUnsavedNotes && (
-                <p role="status" className="p-3 tone-soft tone-warning border rounded-lg text-xs">
+                <p role="status" className="tone-soft tone-warning rounded-sm border p-3 text-xs">
                   The review notes you typed are not saved, and scheduling will discard them. To keep them, save them
                   on the Review &amp; Decision tab first.
                 </p>
@@ -716,15 +717,15 @@ export function ApplicationDetailDialog({
                 <Button
                   type="submit"
                   size="sm"
-                  className="text-xs font-semibold uppercase tracking-wider px-6 gap-1.5"
+                  className="gap-1.5 px-6"
                 >
                   {scheduling ? (
                     <>
-                      <Loader2 className="size-3.5 animate-spin" /> Scheduling...
+                      <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> Scheduling...
                     </>
                   ) : (
                     <>
-                      <Calendar className="size-3.5" /> Confirm Meet & Greet
+                      <Calendar className="size-3.5" aria-hidden="true" /> Confirm Meet & Greet
                     </>
                   )}
                 </Button>
@@ -735,7 +736,7 @@ export function ApplicationDetailDialog({
           {/* Tab 3: Record Home Visit */}
           {activeTab === "homeVisit" && (
             <form onSubmit={handleRecordHomeVisit} className="space-y-4">
-              <div className="p-3 tone-soft tone-info border rounded-lg text-xs">
+              <div className="tone-soft tone-info rounded-sm border p-3 text-xs">
                 Record the pre-adoption home visit once it has taken place. It lights the
                 <strong> Home Visit</strong> step on the applicant&apos;s live tracking page; the
                 application&apos;s status stays as it is, and no email is sent.
@@ -787,15 +788,15 @@ export function ApplicationDetailDialog({
                 <Button
                   type="submit"
                   size="sm"
-                  className="text-xs font-semibold uppercase tracking-wider px-6 gap-1.5"
+                  className="gap-1.5 px-6"
                 >
                   {recordingHomeVisit ? (
                     <>
-                      <Loader2 className="size-3.5 animate-spin" /> Recording...
+                      <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> Recording...
                     </>
                   ) : (
                     <>
-                      <House className="size-3.5" /> Record Home Visit
+                      <House className="size-3.5" aria-hidden="true" /> Record Home Visit
                     </>
                   )}
                 </Button>

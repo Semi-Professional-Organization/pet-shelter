@@ -5,15 +5,19 @@ import { flexRender, useTable } from "@tanstack/react-table";
 import { adminTableFeatures, type AdminColumnDef } from "./adminTableFeatures";
 import { AdoptionApplicationRecord, ApplicationStatus } from "@/types/application";
 import { ApplicationDetailDialog } from "@/components/admin/ApplicationDetailDialog";
+import {
+  AdminPaginationBar,
+  AdminToolbar,
+  adminSelectClass,
+} from "@/components/admin/AdminPrimitives";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   Search,
   XCircle,
   Eye,
   Trash2,
-  ChevronLeft,
-  ChevronRight,
   RotateCcw,
   SlidersHorizontal,
   Download,
@@ -155,7 +159,7 @@ export function ApplicationDataTable({
                 <select
                   value={app.status}
                   onChange={(e) => handleQuickStatus(app.id, e.target.value as ApplicationStatus)}
-                  className="bg-background border border-input text-xs font-medium px-2 py-1 focus:ring-1 focus:ring-foreground"
+                  className="rounded-md border border-input bg-work-ground px-2 py-1 text-xs font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
                   aria-label={`Change status for application from ${app.applicantName}`}
                 >
                   {APPLICATION_STATUS_SEQUENCE.map((status) => (
@@ -212,9 +216,9 @@ export function ApplicationDataTable({
   return (
     <div className="space-y-6">
       {statusError && (
-        <div className="bg-destructive/10 border border-destructive/30 p-3.5 text-xs text-destructive flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3.5 text-xs text-destructive">
           <div className="flex items-center gap-2">
-            <XCircle className="size-4 shrink-0" />
+            <XCircle className="size-4 shrink-0" aria-hidden="true" />
             <span>{statusError}</span>
           </div>
           <Button variant="ghost" size="xs" onClick={() => setStatusError(null)} className="text-xs">
@@ -229,7 +233,7 @@ export function ApplicationDataTable({
           <div
             key={app.id}
             role="alert"
-            className="tone-soft tone-warning border p-3.5 text-xs flex items-center justify-between gap-2"
+            className="tone-soft tone-warning flex items-center justify-between gap-2 rounded-md border p-3.5 text-xs"
           >
             <span>{`${app.applicantName}: ${emailWarnings[app.id]}`}</span>
             <Button
@@ -249,7 +253,7 @@ export function ApplicationDataTable({
         {closedNotices.map((notice) => (
           <div
             key={notice.id}
-            className="tone-soft tone-info border p-3.5 text-xs flex items-center justify-between gap-2"
+            className="tone-soft tone-info flex items-center justify-between gap-2 rounded-md border p-3.5 text-xs"
           >
             <span>{notice.text}</span>
             <Button
@@ -266,12 +270,11 @@ export function ApplicationDataTable({
       </div>
 
       {/* Top Toolbar */}
-      <div className="border border-border bg-card p-4 sm:p-5 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
-        
+      <AdminToolbar>
         {/* Search & Status Filter */}
         <div className="flex flex-1 flex-wrap items-center gap-3">
           <div className="relative min-w-[240px] flex-1 sm:flex-none">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" aria-hidden="true" />
             <Input
               placeholder="Search applicant or pet..."
               value={globalFilter}
@@ -288,7 +291,7 @@ export function ApplicationDataTable({
               id="filter-app-status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-background border border-input text-xs font-semibold px-3 py-2 text-foreground focus:ring-1 focus:ring-foreground"
+              className={adminSelectClass}
             >
               <option value="all">All Applications ({applications.length})</option>
               {buildApplicationStatusFilterOptions(applications).map((option) => (
@@ -309,7 +312,7 @@ export function ApplicationDataTable({
               }}
               className="text-xs text-muted-foreground hover:text-foreground"
             >
-              <RotateCcw className="size-3 mr-1" /> Reset
+              <RotateCcw className="size-3 mr-1" aria-hidden="true" /> Reset
             </Button>
           )}
         </div>
@@ -322,16 +325,16 @@ export function ApplicationDataTable({
             title="Export filtered records to RFC-4180 CSV"
             className="text-xs font-semibold gap-1 text-foreground"
           >
-            <Download className="size-3" /> Export CSV ({filteredData.length})
+            <Download className="size-3" aria-hidden="true" /> Export CSV ({filteredData.length})
           </Button>
           {/* No "Reset Sample Data" here. It rewrote the browser's copy of the board,
               which the board no longer shows (the page always passes the server's
               applications), so it changed nothing anyone could see. */}
         </div>
-      </div>
+      </AdminToolbar>
 
       {/* TanStack Table Container */}
-      <div className="border border-border bg-card overflow-hidden">
+      <Card size="none">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm border-collapse">
             <thead className="border-b border-border bg-muted/40 text-xs font-bold uppercase tracking-wider text-muted-foreground">
@@ -361,7 +364,7 @@ export function ApplicationDataTable({
               ) : (
                 <tr>
                   <td colSpan={columns.length} className="p-8 text-center text-muted-foreground">
-                    <SlidersHorizontal className="size-6 mx-auto mb-2 text-muted-foreground/60" />
+                    <SlidersHorizontal className="size-6 mx-auto mb-2 text-muted-foreground/60" aria-hidden="true" />
                     <p className="text-sm font-medium">No adoption applications found.</p>
                   </td>
                 </tr>
@@ -370,38 +373,18 @@ export function ApplicationDataTable({
           </table>
         </div>
 
-        {/* Pagination Bar */}
-        <div className="border-t border-border p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground bg-background">
-          <div>
-            Showing <strong className="text-foreground">{table.getRowModel().rows.length}</strong> of{" "}
-            <strong className="text-foreground">{filteredData.length}</strong> applications
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="xs"
-              onClick={() => table.previousPage()}
-              disabled={!table.getCanPreviousPage()}
-              className="text-xs"
-            >
-              <ChevronLeft className="size-3.5 mr-0.5" /> Previous
-            </Button>
-            <span className="font-mono px-2">
-              Page {table.state.pagination.pageIndex + 1} of {table.getPageCount() || 1}
-            </span>
-            <Button
-              variant="outline"
-              size="xs"
-              onClick={() => table.nextPage()}
-              disabled={!table.getCanNextPage()}
-              className="text-xs"
-            >
-              Next <ChevronRight className="size-3.5 ml-0.5" />
-            </Button>
-          </div>
-        </div>
-      </div>
+        <AdminPaginationBar
+          shownCount={table.getRowModel().rows.length}
+          totalCount={filteredData.length}
+          itemLabel="applications"
+          pageIndex={table.state.pagination.pageIndex}
+          pageCount={table.getPageCount()}
+          canPrevious={table.getCanPreviousPage()}
+          canNext={table.getCanNextPage()}
+          onPrevious={() => table.previousPage()}
+          onNext={() => table.nextPage()}
+        />
+      </Card>
 
       {/* Review Dialog */}
       <ApplicationDetailDialog
@@ -416,7 +399,7 @@ export function ApplicationDataTable({
 
       {/* Delete / Archive Confirmation */}
       <Dialog open={!!deleteCandidate} onOpenChange={(o) => !o && setDeleteCandidate(null)}>
-        <DialogContent className="sm:max-w-md bg-card border-border p-6">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-destructive">
               Delete Adoption Application

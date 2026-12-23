@@ -16,7 +16,9 @@ import {
 } from "lucide-react";
 
 import { FaqFormDialog } from "@/components/admin/FaqFormDialog";
+import { AdminToolbar, adminSelectClass } from "@/components/admin/AdminPrimitives";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   Dialog,
@@ -41,9 +43,6 @@ import { cn } from "@/lib/utils";
 
 type CategoryFilter = (typeof FAQ_CATEGORIES)[number] | "all";
 type PublishedFilter = "all" | "published" | "draft";
-
-const selectClass =
-  "bg-background border border-input px-3 py-2 text-sm text-foreground focus:ring-2 focus:ring-foreground";
 
 /** Matches a record against the toolbar query, across both languages. */
 function matches(faq: FaqRecord, query: string): boolean {
@@ -167,15 +166,15 @@ export function FaqDataTable({ initialFaqs }: { initialFaqs: FaqRecord[] }) {
   return (
     <div className="space-y-5">
       {/* Toolbar */}
-      <div className="flex flex-col lg:flex-row lg:items-end gap-3 lg:justify-between">
-        <div className="flex flex-col sm:flex-row gap-3 flex-1">
-          <div className="relative flex items-center border-b border-input focus-within:border-b-ring transition-colors sm:max-w-xs flex-1">
-            <Search aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <AdminToolbar>
+        <div className="flex flex-1 flex-wrap items-center gap-3">
+          <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
+            <Search aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search questions and answers…"
-              className="pl-3 border-b-transparent focus-visible:border-b-transparent"
+              className="py-2 pl-9 text-xs sm:text-sm"
               aria-label="Search FAQ entries"
             />
           </div>
@@ -183,7 +182,7 @@ export function FaqDataTable({ initialFaqs }: { initialFaqs: FaqRecord[] }) {
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value as CategoryFilter)}
-            className={selectClass}
+            className={adminSelectClass}
             aria-label="Filter by category"
           >
             <option value="all">All categories</option>
@@ -197,7 +196,7 @@ export function FaqDataTable({ initialFaqs }: { initialFaqs: FaqRecord[] }) {
           <select
             value={published}
             onChange={(e) => setPublished(e.target.value as PublishedFilter)}
-            className={selectClass}
+            className={adminSelectClass}
             aria-label="Filter by publication status"
           >
             <option value="all">Published &amp; drafts</option>
@@ -207,10 +206,10 @@ export function FaqDataTable({ initialFaqs }: { initialFaqs: FaqRecord[] }) {
         </div>
 
         <Button onClick={handleOpenCreate} className="shrink-0">
-          <Plus className="size-4" />
+          <Plus className="size-4" aria-hidden="true" />
           Add FAQ
         </Button>
-      </div>
+      </AdminToolbar>
 
       <p className="text-xs text-muted-foreground">
         {faqs.length} total · {publishedCount} published · {faqs.length - publishedCount} draft
@@ -220,20 +219,20 @@ export function FaqDataTable({ initialFaqs }: { initialFaqs: FaqRecord[] }) {
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 border border-destructive/40 bg-destructive/10 px-4 py-3 rounded-xl text-sm text-destructive"
+          className="flex items-start gap-2.5 rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
         >
-          <AlertCircle className="size-4 mt-0.5 shrink-0" />
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
 
       {/* Grouped table */}
       {groups.length === 0 ? (
-        <div className="border border-border rounded-2xl bg-muted/30 px-6 py-12 text-center">
+        <Card className="px-6 py-12 text-center">
           <p className="text-sm text-muted-foreground">
             No FAQ entries match the current filters.
           </p>
-        </div>
+        </Card>
       ) : (
         <div className={cn("space-y-8", isPending && "opacity-60 pointer-events-none")}>
           {groups.map((group) => (
@@ -245,7 +244,7 @@ export function FaqDataTable({ initialFaqs }: { initialFaqs: FaqRecord[] }) {
                 </span>
               </h2>
 
-              <div className="border border-border rounded-xl overflow-hidden bg-background divide-y divide-border">
+              <Card size="none" className="divide-y divide-border/60">
                 {group.rows.map((faq) => {
                   const position = group.fullOrder.findIndex((f) => f.id === faq.id);
                   const isFirst = position === 0;
@@ -283,17 +282,17 @@ export function FaqDataTable({ initialFaqs }: { initialFaqs: FaqRecord[] }) {
                       {/* Content */}
                       <div className="flex-1 min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-3xs font-bold uppercase tracking-wider text-muted-foreground tabular-nums border border-border px-1.5 py-0.5 rounded">
+                          <span className="rounded-sm border border-border px-1.5 py-0.5 text-2xs font-bold uppercase tracking-wider text-muted-foreground tabular-nums">
                             #{faq.displayOrder}
                           </span>
                           {!faq.isPublished && (
-                            <span className="text-3xs font-bold uppercase tracking-wider bg-muted text-muted-foreground px-2 py-0.5 rounded">
+                            <span className="rounded-sm bg-muted px-2 py-0.5 text-2xs font-bold uppercase tracking-wider text-muted-foreground">
                               Draft
                             </span>
                           )}
                           {!faq.questionMs && (
                             <span
-                              className="text-3xs font-bold uppercase tracking-wider bg-muted/60 text-muted-foreground px-2 py-0.5 rounded"
+                              className="rounded-sm bg-muted/60 px-2 py-0.5 text-2xs font-bold uppercase tracking-wider text-muted-foreground"
                               title="No Bahasa Malaysia translation; Malay visitors see the English copy"
                             >
                               EN only
@@ -348,7 +347,7 @@ export function FaqDataTable({ initialFaqs }: { initialFaqs: FaqRecord[] }) {
                     </div>
                   );
                 })}
-              </div>
+              </Card>
             </section>
           ))}
         </div>
@@ -392,8 +391,7 @@ export function FaqDataTable({ initialFaqs }: { initialFaqs: FaqRecord[] }) {
               Cancel
             </Button>
             <Button
-              variant="default"
-              className="bg-destructive text-white hover:bg-destructive/90"
+              variant="destructive"
               onClick={() => {
                 const target = deleteCandidate;
                 setDeleteCandidate(null);

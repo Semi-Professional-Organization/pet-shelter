@@ -6,8 +6,6 @@ import { adminTableFeatures, type AdminColumnDef } from "./adminTableFeatures";
 import {
   AlertCircle,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Clock,
   Loader2,
   MailWarning,
@@ -22,7 +20,13 @@ import {
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import {
+  AdminPaginationBar,
+  AdminToolbar,
+  adminSelectClass,
+} from "@/components/admin/AdminPrimitives";
 import {
   Dialog,
   DialogContent,
@@ -177,7 +181,7 @@ export function MemberDataTable({
                   {member.name}
                 </span>
                 {isSelf && (
-                  <span className="text-2xs uppercase font-bold tracking-wider px-1.5 py-0.5 bg-muted text-muted-foreground border border-border">
+                  <span className="rounded-md border border-border bg-muted px-1.5 py-0.5 text-2xs font-bold uppercase tracking-wider text-muted-foreground">
                     You
                   </span>
                 )}
@@ -199,7 +203,7 @@ export function MemberDataTable({
           return (
             <span
               title={ROLE_DESCRIPTIONS[role]}
-              className={`inline-flex items-center border px-2 py-0.5 text-2xs font-bold uppercase tracking-wider ${ROLE_BADGE[role]}`}
+              className={`inline-flex items-center rounded-md border px-2 py-0.5 text-2xs font-bold uppercase tracking-wider ${ROLE_BADGE[role]}`}
             >
               {ROLE_LABELS[role]}
             </span>
@@ -220,7 +224,7 @@ export function MemberDataTable({
           return (
             <div className="space-y-1">
               <span
-                className={`inline-flex items-center border px-2 py-0.5 text-2xs font-bold uppercase tracking-wider ${STATUS_BADGE[member.status]}`}
+                className={`inline-flex items-center rounded-md border px-2 py-0.5 text-2xs font-bold uppercase tracking-wider ${STATUS_BADGE[member.status]}`}
               >
                 {STATUS_LABEL[member.status]}
               </span>
@@ -436,8 +440,8 @@ export function MemberDataTable({
           this stack's margin, so the wrappers opt out of it and the banners carry their own. */}
       <div role="status" className="mb-0">
         {notice && (
-          <div className="mb-6 border border-success-border bg-success-surface p-3.5 text-xs text-success-text flex items-center gap-2">
-            <CheckCircle2 className="size-4 shrink-0" />
+          <div className="mb-6 flex items-center gap-2 rounded-md border border-success-border bg-success-surface p-3.5 text-xs text-success-text">
+            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
             <span>{notice}</span>
           </div>
         )}
@@ -445,8 +449,8 @@ export function MemberDataTable({
 
       <div role="alert" className="mb-0">
         {error && (
-          <div className="mb-6 border border-destructive/30 bg-destructive/10 p-3.5 text-xs text-destructive flex items-center gap-2">
-            <AlertCircle className="size-4 shrink-0" />
+          <div className="mb-6 flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3.5 text-xs text-destructive">
+            <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
             <span>{error}</span>
           </div>
         )}
@@ -461,10 +465,10 @@ export function MemberDataTable({
       />
 
       {/* Toolbar */}
-      <div className="border border-border bg-card p-4 sm:p-5 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+      <AdminToolbar>
         <div className="flex flex-1 flex-wrap items-center gap-3">
           <div className="relative min-w-[220px] flex-1 sm:flex-none">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" aria-hidden="true" />
             <Input
               placeholder="Filter by name, email or role..."
               value={globalFilter}
@@ -484,7 +488,7 @@ export function MemberDataTable({
               id="filter-member-status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
-              className="bg-background border border-input text-xs font-semibold px-3 py-2 text-foreground focus:ring-1 focus:ring-foreground"
+              className={adminSelectClass}
             >
               <option value="all">All Members ({counts.all})</option>
               {(Object.keys(STATUS_LABEL) as UserStatus[]).map((status) => (
@@ -502,13 +506,13 @@ export function MemberDataTable({
           onClick={handleOpenInvite}
           className="gap-1.5 text-xs font-semibold"
         >
-          <UserPlus className="size-3.5" />
+          <UserPlus className="size-3.5" aria-hidden="true" />
           Invite Staff Member
         </Button>
-      </div>
+      </AdminToolbar>
 
       {/* Roster */}
-      <div className="border border-border bg-card overflow-hidden">
+      <Card size="none">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm border-collapse">
             <thead className="border-b border-border bg-muted/40 text-xs font-bold uppercase tracking-wider text-muted-foreground">
@@ -545,7 +549,7 @@ export function MemberDataTable({
               ) : (
                 <tr>
                   <td colSpan={columns.length} className="p-8 text-center text-muted-foreground">
-                    <Users className="size-6 mx-auto mb-2 text-muted-foreground/60" />
+                    <Users className="size-6 mx-auto mb-2 text-muted-foreground/60" aria-hidden="true" />
                     <p className="text-sm font-medium">
                       {listsRequests
                         ? "No requests match the selected filters."
@@ -558,38 +562,18 @@ export function MemberDataTable({
           </table>
         </div>
 
-        <div className="border-t border-border p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground bg-background">
-          <div>
-            Showing <strong className="text-foreground">{table.getRowModel().rows.length}</strong> of{" "}
-            <strong className="text-foreground">{filteredMembers.length}</strong>{" "}
-            {listsRequests ? "requests" : "staff accounts"}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="xs"
-              onClick={() => table.previousPage()}
-              disabled={!table.getCanPreviousPage()}
-              className="text-xs"
-            >
-              <ChevronLeft className="size-3.5 mr-0.5" /> Previous
-            </Button>
-            <span className="font-mono px-2">
-              Page {table.state.pagination.pageIndex + 1} of {table.getPageCount() || 1}
-            </span>
-            <Button
-              variant="outline"
-              size="xs"
-              onClick={() => table.nextPage()}
-              disabled={!table.getCanNextPage()}
-              className="text-xs"
-            >
-              Next <ChevronRight className="size-3.5 ml-0.5" />
-            </Button>
-          </div>
-        </div>
-      </div>
+        <AdminPaginationBar
+          shownCount={table.getRowModel().rows.length}
+          totalCount={filteredMembers.length}
+          itemLabel={listsRequests ? "requests" : "staff accounts"}
+          pageIndex={table.state.pagination.pageIndex}
+          pageCount={table.getPageCount()}
+          canPrevious={table.getCanPreviousPage()}
+          canNext={table.getCanNextPage()}
+          onPrevious={() => table.previousPage()}
+          onNext={() => table.nextPage()}
+        />
+      </Card>
 
       <ApproveAccessRequestDialog
         target={approveTarget}
@@ -643,7 +627,7 @@ export function MemberDataTable({
             {CANONICAL_ROLES.map((role) => (
               <label
                 key={role}
-                className={`flex cursor-pointer items-start gap-3 border p-3 transition-colors ${
+                className={`flex cursor-pointer items-start gap-3 rounded-sm border p-3 transition-colors ${
                   pendingRole === role
                     ? "border-foreground bg-muted/50"
                     : "border-border hover:bg-muted/30"
