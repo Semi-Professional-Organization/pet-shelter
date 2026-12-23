@@ -9,7 +9,7 @@ was looking at, and `assertAsSeen` in `src/lib/server/applicationRepository.ts` 
 - **Held from the first entry.** Until the reviewer picks a status or types, the dialog follows the
   board's list. After that it keeps what they began from, because the list also moves after this
   browser's own actions, such as recording a home visit. Sending the newest list would then replace a
-  note nobody here had read.
+  note nobody here had read. Opening the Schedule tab holds it too: that tab does not show the status.
 - **Two stored values are accepted:** what was seen, and what this same save would store. The second lets
   a reviewer try again after the first answer was lost.
 - **Scheduling compares the status only.** It adds to the notes, so it cannot lose a colleague's. The

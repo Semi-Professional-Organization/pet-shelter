@@ -973,6 +973,18 @@ describe("a save from a dialog the list has moved under", () => {
     expect(within(dialog).getByLabelText(/Coordinator Instructions/i)).toHaveValue("Bring the dog.");
   });
 
+  /** Review pass 2 of #517: that tab shows no status, so a colleague's rejection passed as seen. */
+  it("holds the status from when the Schedule tab was opened, though nothing is typed there", async () => {
+    const view = render(boardOf([SEEN]));
+    const user = setupUser();
+    const dialog = await openDetail();
+    await user.click(within(dialog).getByRole("button", { name: /Schedule Meet & Greet/i }));
+    view.rerender(boardOf([{ ...SEEN, status: "REJECTED" }]));
+    await user.click(within(dialog).getByRole("button", { name: /Confirm Meet & Greet/i }));
+
+    expect(actions.scheduleApplicationInterview.mock.calls[0][0].seen).toEqual({ status: "UNDER_REVIEW" });
+  });
+
   const GONE = { success: false, error: "Application not found", gone: true };
 
   it.each([

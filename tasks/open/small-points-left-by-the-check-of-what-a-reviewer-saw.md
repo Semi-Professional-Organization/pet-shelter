@@ -13,5 +13,10 @@
    in local time and then takes the UTC day. Older than #517. `shelterClock` would give the right day.
 5. **`findServerApplicationByIdAsync` has no caller left** outside tests. Its cases in
    `tests/integration/trackingLookupReadsTheDatabase.test.ts` should move to the reader the site uses.
+6. **An edited second try after a lost answer blames somebody else.** If the first save did go through and
+   the reviewer changes the text before trying again, the refusal says "someone else changed this
+   application". The stored values are shown and saving again works.
+7. **The Schedule tab's advice needs the email box ticked.** It says to save an unsaved message on the
+   Review tab first. With the box unticked, a save neither sends the message nor keeps it.
 
 **Settles when:** each point is fixed, or the owner declines it here.

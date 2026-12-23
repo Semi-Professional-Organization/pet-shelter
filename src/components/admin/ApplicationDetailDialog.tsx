@@ -113,9 +113,10 @@ export function ApplicationDetailDialog({
   const [enteredStatus, setEnteredStatus] = useState<ApplicationStatus | null>(null);
   const [enteredNotes, setEnteredNotes] = useState<string | null>(null);
   const [applicantMessage, setApplicantMessage] = useState("");
-  // The status and notes the reviewer began from, held from their first entry. Until then the fields
-  // follow the board's list; after it, a list that moved underneath must not be saved over unread
-  // (#364). A refusal, which shows the stored values, moves it on.
+  // The status and notes the reviewer began from, held from their first entry, or from opening the
+  // Schedule tab. Until then the fields follow the board's list; after it, a list that moved
+  // underneath must not be saved over unread (#364). A refusal, which shows the stored values, moves
+  // it on.
   const [heldSeen, setHeldSeen] = useState<SeenApplication | null>(null);
   // What a refusal said is stored now.
   const [storedNow, setStoredNow] = useState<SeenApplication | null>(null);
@@ -198,7 +199,7 @@ export function ApplicationDetailDialog({
   const seen = heldSeen ?? listed;
   const status = enteredStatus ?? seen.status;
   const notes = enteredNotes ?? seen.adminReviewNotes;
-  /** Called with every entry on the review tab; only the first one holds. */
+  /** Called with every entry on the review tab, and on opening the Schedule tab; only the first one holds. */
   const holdSeen = () => setHeldSeen((held) => held ?? listed);
   // An approval closes the animal's other open applications. One that names no animal closes none.
   const approving = status === "APPROVED" && seen.status !== "APPROVED" && !!application.petId;
@@ -551,7 +552,11 @@ export function ApplicationDetailDialog({
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab("interview")}
+              onClick={() => {
+                // That tab does not show the status, so one that moves underneath would go unseen.
+                holdSeen();
+                setActiveTab("interview");
+              }}
               className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 px-2 pt-1.5 pb-2 text-sm font-semibold transition-colors focus-visible:-outline-offset-2 ${
                 activeTab === "interview"
                   ? "border-primary-ink text-primary-ink"

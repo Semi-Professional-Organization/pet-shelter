@@ -76,6 +76,8 @@ Then D, as one pull request:
   failed read made a home visit report a live application as deleted. The third follows from the owner's
   rule: `tasks/open/an-approval-given-again-after-a-return-is-refused.md`. The Lows left are in
   `tasks/open/small-points-left-by-the-check-of-what-a-reviewer-saw.md`.
+- **Review pass 2, on `d4f60055`:** both fixes hold. One new Medium, fixed test first: a status that moved
+  while the Schedule tab was open passed as seen. Two Lows joined the same open entry.
 - **Not covered:** a meeting whose answer was lost and which is scheduled again is noted twice, as before.
   The new message says to check first.
 
