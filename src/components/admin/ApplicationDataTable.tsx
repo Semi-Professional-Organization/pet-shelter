@@ -261,8 +261,10 @@ export function ApplicationDataTable({
           </div>
         ))}
 
-      {/* Always mounted: a screen reader announces text put into a live region it already knows. */}
-      <div role="status" className={closedNotices.length > 0 ? "space-y-3" : "sr-only"}>
+      {/* Always mounted: a screen reader announces text put into a live region it already knows.
+          `aria-live` is written out because the text arrives while the review dialog is open, and
+          Base UI hides everything outside a dialog but the elements that carry the attribute. */}
+      <div role="status" aria-live="polite" className={closedNotices.length > 0 ? "space-y-3" : "sr-only"}>
         {closedNotices.map((notice) => (
           <div
             key={notice.id}
@@ -347,7 +349,10 @@ export function ApplicationDataTable({
       </AdminToolbar>
 
       {/* TanStack Table Container */}
-      <Card size="none">
+      <Card
+        size="none"
+        className="has-[h2:focus]:outline-2 has-[h2:focus]:outline-offset-2 has-[h2:focus]:outline-ring"
+      >
         <h2 ref={listHeadingRef} tabIndex={-1} className="sr-only">
           Applications list
         </h2>

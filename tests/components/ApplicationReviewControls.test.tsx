@@ -420,6 +420,8 @@ describe("the applicants an approval closes", () => {
     await user.click(within(dialog).getByRole("button", { name: /Save Decision/i }));
 
     const notice = await screen.findByText(/Approving Sarah Tan closed 1 other application for Barnaby: Ahmad Razak\./);
+    // Written while the dialog is open, which hides all but `aria-live` regions from a screen reader.
+    expect(notice.closest("[aria-live='polite']")).not.toBeNull();
     expect(notice).toHaveTextContent(/being emailed/);
     expect(notice).not.toHaveTextContent(/own/);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

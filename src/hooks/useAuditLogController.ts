@@ -16,6 +16,8 @@ const AUDIT_ENTRIES_LOADED = 250;
 export interface ExportNotice {
   tone: "success" | "warning" | "danger";
   text: string;
+  /** Goes away by itself. Not for one that says a file is incomplete or was not made. */
+  brief?: true;
 }
 
 export function useAuditLogController() {
@@ -26,6 +28,13 @@ export function useAuditLogController() {
   const [activeTab, setActiveTab] = useState<AuditTabFilter>("all");
   const [exportNotice, setExportNotice] = useState<ExportNotice | null>(null);
   const [isExporting, setIsExporting] = useState(false);
+
+  // Tied to the notice on screen, so one export's timer cannot take down the next one's warning.
+  useEffect(() => {
+    if (!exportNotice?.brief) return;
+    const timer = setTimeout(() => setExportNotice(null), 4000);
+    return () => clearTimeout(timer);
+  }, [exportNotice]);
 
   const loadLogs = useCallback(async () => {
     try {
@@ -164,15 +173,15 @@ export function useAuditLogController() {
           setExportNotice({
             tone: "warning",
             text: "No donation records found to export.",
+            brief: true,
           });
-          setTimeout(() => setExportNotice(null), 4000);
           return;
         }
         exportReceiptsToCsv(receiptLogs);
         setExportNotice({
           tone: "warning",
           text: `The donation ledger holds no records, so ${auditKnown} record(s) were exported from ` +
-            `the audit trail instead. That source is a filter over the 250 most recent audit ` +
+            `the audit trail instead. That source is a filter over the ${AUDIT_ENTRIES_LOADED} most recent audit ` +
             `entries of any kind and may be missing older donations. Check it before relying on it.`,
         });
         return;
@@ -203,8 +212,8 @@ export function useAuditLogController() {
       setExportNotice({
         tone: "success",
         text: `Exported ${ledger.length} donation record(s) from the donation ledger.`,
+        brief: true,
       });
-      setTimeout(() => setExportNotice(null), 4000);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Export failed";
       setExportNotice({
@@ -223,8 +232,8 @@ export function useAuditLogController() {
       setExportNotice({
         tone: "warning",
         text: "No audit log records available to export.",
+        brief: true,
       });
-      setTimeout(() => setExportNotice(null), 4000);
       return;
     }
     exportAuditLogsToCsv(targetLogs);
@@ -242,8 +251,8 @@ export function useAuditLogController() {
     setExportNotice({
       tone: "success",
       text: `Exported ${targetLogs.length} audit log record(s) to CSV.`,
+      brief: true,
     });
-    setTimeout(() => setExportNotice(null), 4000);
   }, [filteredLogs, logs]);
 
   return {
