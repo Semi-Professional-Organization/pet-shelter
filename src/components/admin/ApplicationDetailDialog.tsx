@@ -38,6 +38,7 @@ import {
   shelterClock,
   splitInterviewDateTime,
 } from "@/lib/domain/applicationWorkflow";
+import { localDayString } from "@/lib/domain/calendarDay";
 import {
   HOME_VISIT_NOT_YET_MESSAGE,
   type ApplicationChangeRefusal,
@@ -169,7 +170,7 @@ export function ApplicationDetailDialog({
       // Default next interview date to tomorrow
       const tomorrow = new Date();
       tomorrow.setDate(tomorrow.getDate() + 1);
-      setInterviewDate(tomorrow.toISOString().split("T")[0]);
+      setInterviewDate(localDayString(tomorrow));
 
       const visit = homeVisitDefault(application.homeVisitAt);
       setHomeVisitDate(visit.date);
