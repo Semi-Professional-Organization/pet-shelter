@@ -253,7 +253,7 @@ function ApplicationTrackerContent() {
               {error && (
                 <div
                   role="alert"
-                  className="mt-4 flex items-start gap-2.5 rounded-md border border-destructive/30 bg-destructive/10 p-4 text-xs font-semibold text-destructive animate-in"
+                  className="mt-4 flex items-start gap-2.5 rounded-sm border border-destructive/30 bg-destructive/10 p-4 text-xs font-semibold text-destructive animate-in"
                 >
                   <AlertCircle className="size-4 shrink-0 mt-0.5" />
                   <span>{error}</span>
@@ -269,7 +269,7 @@ function ApplicationTrackerContent() {
               <Card>
                 <CardContent className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">
                   {result.petImage ? (
-                    <div className="relative size-20 sm:size-24 rounded-md overflow-hidden shrink-0">
+                    <div className="relative size-20 sm:size-24 rounded-sm overflow-hidden shrink-0">
                       <Image
                         src={result.petImage}
                         alt={result.petName}
@@ -278,7 +278,7 @@ function ApplicationTrackerContent() {
                       />
                     </div>
                   ) : (
-                    <div className="size-20 sm:size-24 rounded-md bg-muted flex items-center justify-center shrink-0">
+                    <div className="size-20 sm:size-24 rounded-sm bg-muted flex items-center justify-center shrink-0">
                       <Heart className="size-8 text-muted-foreground" />
                     </div>
                   )}
@@ -342,7 +342,7 @@ function ApplicationTrackerContent() {
                           <div
                             key={milestone}
                             aria-current={currentStep === index ? "step" : undefined}
-                            className={`p-4 rounded-md border text-center space-y-1.5 transition-colors ${
+                            className={`p-4 rounded-sm border text-center space-y-1.5 transition-colors ${
                               reached
                                 ? isDecision
                                   ? "tone-soft tone-success"
@@ -372,7 +372,7 @@ function ApplicationTrackerContent() {
 
                     {/* Scheduled Interview Card */}
                     {result.interviewDetails && (
-                      <div className="p-5 rounded-md tone-soft tone-info border space-y-3 animate-in">
+                      <div className="p-5 rounded-sm tone-soft tone-info border space-y-3 animate-in">
                         <div className="flex items-center gap-2">
                           <Calendar className="size-4 text-info-accent " />
                           <h4 className="text-xs font-bold uppercase tracking-wider">
@@ -442,7 +442,7 @@ function ApplicationTrackerContent() {
 
                     {/* Approved State Celebration Card */}
                     {result.status === "APPROVED" && (
-                      <div className="p-5 rounded-md tone-soft tone-success border space-y-3 animate-in">
+                      <div className="p-5 rounded-sm tone-soft tone-success border space-y-3 animate-in">
                         <div className="flex items-center gap-2 text-success-text ">
                           <FileCheck2 className="size-5" />
                           <h4 className="text-sm font-bold">
@@ -487,7 +487,7 @@ function ApplicationTrackerContent() {
 
                     {/* Under Review Guidance Card */}
                     {result.status === "UNDER_REVIEW" && !result.interviewDetails && (
-                      <div className="p-4 rounded-md tone-soft tone-warning border text-xs space-y-1">
+                      <div className="p-4 rounded-sm tone-soft tone-warning border text-xs space-y-1">
                         <p className="font-semibold">
                           {t("tracking.reviewTitle", "Review Currently in Progress")}
                         </p>

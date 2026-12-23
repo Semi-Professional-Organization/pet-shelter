@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useOptimistic, startTransition } from "react";
+import { useState, useCallback, useMemo, useOptimistic, startTransition } from "react";
 import { SortingState } from "@tanstack/react-table";
 import { AdoptionApplicationRecord, ApplicationStatus } from "@/types/application";
 import type { ApplicantsClosedByApproval, UpdateApplicationStatusResult } from "@/lib/validations/application";
@@ -119,8 +119,13 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
   // the server's status may be one the reviewer has already changed, so nothing may be saved over it.
   const isActiveAppChanging =
     activeAppForDetail !== null && applications.find((app) => app.id === activeAppId) !== activeAppForDetail;
-  const setActiveAppForDetail = (app: AdoptionApplicationRecord | null) => setActiveAppId(app?.id ?? null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
+  // Keeps its reference, as the table's columns depend on it: rebuilt columns mount every row's
+  // buttons again, and the dialog then has no button to give the focus back to when it closes.
+  const openApplication = useCallback((app: AdoptionApplicationRecord) => {
+    setActiveAppId(app.id);
+    setIsDetailOpen(true);
+  }, []);
   const [deleteCandidate, setDeleteCandidate] = useState<AdoptionApplicationRecord | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   // Decisions saved but not emailed, by application id. Apart from `statusError`, which the next
@@ -204,47 +209,26 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
   const dismissClosedNotice = (id: string) =>
     setClosedNotices((current) => current.filter((notice) => notice.id !== id));
 
-  const handleQuickStatus = (id: string, nextStatus: ApplicationStatus) => {
-    setStatusError(null);
-    const emailOwed = emailsOwed[id] || undefined;
-    runChange({ id, patch: { status: nextStatus } }, () => serverUpdateStatus({ id, status: nextStatus, emailOwed }))
-      .then((serverRes) => {
-        if (serverRes && !serverRes.success) {
-          setStatusError(serverRes.error || "Failed to update application status.");
-        } else if (serverRes?.nothingToEmail) {
-          // Someone else made this change first. Shown where a refusal is: this board was out of date.
-          setStatusError("The application already had that status, so no email was sent.");
-        } else {
-          recordEmail(id, serverRes?.warning);
-        }
-        recordClosed(id, serverRes?.closed);
-      })
-      .catch((err) => {
-        console.warn("Background server action sync:", err);
-        setStatusError(err instanceof Error ? err.message : "Failed to update application status.");
-      });
-  };
-
   /**
    * The decision dialog's save. Applied on screen at once, but the answer is the
    * server's: the dialog waits for it, so a refused transition is reported where it was
    * made rather than after the dialog has said it worked.
    *
-   * `notes` are the reviewers' own and are stored; `applicantMessage` is what the decision
+   * `notes` are the reviewers' own and are stored, or kept as the server has them when undefined; `applicantMessage` is what the decision
    * email tells the applicant, kept only in the audit log. A `warning` comes with a decision
    * that was saved but not emailed, `nothingToEmail` with one that had nothing to tell them.
    */
   const handleUpdateStatusWithNotes = async (
     id: string,
     status: ApplicationStatus,
-    notes: string,
+    notes: string | undefined,
     notifyApplicant = true,
     applicantMessage?: string
   ): Promise<UpdateApplicationStatusResult> => {
     setStatusError(null);
     const emailOwed = emailsOwed[id] || undefined;
     try {
-      const serverRes = await runChange({ id, patch: { status, adminReviewNotes: notes } }, () =>
+      const serverRes = await runChange({ id, patch: { status, ...(notes === undefined ? {} : { adminReviewNotes: notes }) } }, () =>
         serverUpdateStatus({ id, status, adminReviewNotes: notes, notifyApplicant, applicantMessage, emailOwed })
       );
       if (serverRes && !serverRes.success) {
@@ -303,13 +287,12 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
       setGlobalFilter,
       setStatusFilter,
       setSorting,
-      setActiveAppForDetail,
+      openApplication,
       setIsDetailOpen,
       setDeleteCandidate,
       setStatusError,
       setEmailWarning,
       dismissClosedNotice,
-      handleQuickStatus,
       handleUpdateStatusWithNotes,
       confirmDelete,
       handleExportCsv,

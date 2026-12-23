@@ -50,7 +50,7 @@ describe("the applications board's rows while a change is in flight", () => {
       initialProps: { list: serverList },
     });
 
-    act(() => result.current.handlers.handleQuickStatus(APPLICATION.id, "UNDER_REVIEW"));
+    act(() => void result.current.handlers.handleUpdateStatusWithNotes(APPLICATION.id, "UNDER_REVIEW", ""));
     const shown = result.current.state.filteredData;
     // The guard: the change is on screen, so the overlay is what is being rendered.
     expect(shown[0].status).toBe("UNDER_REVIEW");

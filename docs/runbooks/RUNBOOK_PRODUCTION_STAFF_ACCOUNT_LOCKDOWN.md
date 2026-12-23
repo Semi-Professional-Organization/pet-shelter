@@ -95,7 +95,7 @@ With no `RESEND_API_KEY`, `src/lib/email.ts` writes an `EMAIL_SENT` audit row wi
 `simulated: true` and sends nothing. The simulated send logs the template, recipient and subject —
 **not the body, so no link can be recovered from logs**. In production that means:
 
-- **Staff invitations cannot be delivered.** "Invite" in Staff & Permissions creates a pending
+- **Staff invitations cannot be delivered.** "Invite" on the Staff page creates a pending
   account whose link nobody receives, and approving an access request (#322) sends the same
   invitation. Do not use either to create the Super Admin.
 - Applicants get no confirmation, staff get no new-application alert, donors get no e-receipt email,
@@ -107,7 +107,7 @@ Enabling email is `docs/runbooks/EMAIL_DELIVERABILITY_BEST_PRACTICES.md`. Until 
 
 Production was seeded once: one `DATABASE_SEEDED` audit row, 2026-08-15 10:58 UTC, sixteen minutes
 after `e0884e9` committed the seed. That version of `prisma/seed.ts` wrote four accounts; the two
-marked "later seed" exist only if it was run again. Check the roster in Staff & Permissions.
+marked "later seed" exist only if it was run again. Check the roster on the Staff page.
 
 | Id | Email | Published password | Seeded by |
 |---|---|---|---|
@@ -134,8 +134,8 @@ Do this **before** the published-password fix deploys.
    and refuses them at sign-in forever after, which would lock this account out. You are signed in
    as STAFF. Sign out.
 3. **Promote it.** Sign in as `admin@hopeforstrays.org` (the seeded account — this is the last time).
-   **Staff & Permissions** → your account → role **Super Admin**. Sign out.
-4. **Suspend the seeded accounts.** Sign in as **your** account. **Staff & Permissions** → set every
+   **Staff** → your account → role **Super Admin**. Sign out.
+4. **Suspend the seeded accounts.** Sign in as **your** account. **Staff** → set every
    account from §3 that appears to **Suspended**. The app refuses to suspend yourself or the last
    active Super Admin, which is why step 3 comes first.
 5. **Verify.**
