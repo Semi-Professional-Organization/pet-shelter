@@ -105,7 +105,7 @@ Files: `ApplicationDataTable.tsx`; `AuditLogViewer.tsx`, `useAuditLogController.
 
 ## Collisions
 
-- **#463** (ready, checks green, not merged): the dialog, table, hook, audit viewer and hook, `email.ts`
+- **#463** (merged as `4f08a018`; open when this was planned): the dialog, table, hook, audit viewer and hook, `email.ts`
   (another function), the #364 entry, `tasks/todo.md`. C and D follow it; A meets it only in the ledger.
 - **#354:** `translations.ts`, other lines; `tasks/todo.md`. **#420** (no PR yet): `ApplicationDataTable.tsx`.
 - **Better Auth step 4:** none found.
@@ -153,7 +153,11 @@ Files: `ApplicationDataTable.tsx`; `AuditLogViewer.tsx`, `useAuditLogController.
   permission check. It was not worked around: the container was removed and CI ran the Postgres tests.
 - **Left out of A on purpose:** the date helper reads `2026-02-31` and `2:00 pm` as other values. New open
   entry. The page cannot send either.
-- **Not done:** anything on the live site.
+- **Code review, pass 1** (high, `f1cc0089`): five Low in scope, none higher, so it stopped. Three were in
+  documents and are fixed. Two are code comments and are in
+  `tasks/open/small-points-left-by-the-save-transaction.md` for batch C. Two older faults it met are in
+  open entries.
+- **Not done:** anything on the live site, and a Diogenes completion review, which was not authorized.
 
 # The raw-session guard reads JavaScript files again (2026-12-23)
 
@@ -957,7 +961,8 @@ Not done, on purpose: showing a failed send on the board
 (`tasks/open/a-failed-decision-email-is-only-in-the-audit-log.md`), a time limit on sends, a confirm
 step on the table's status menu (settled since by `tasks/decisions/2026-12-23-applications-are-decided-in-the-dialog-only.md`), a rejection text of its own for this case,
 wording in the email's plain-text half (`tasks/open/a-rejection-email-in-plain-text-says-only-rejected.md`),
-and scheduling's own way to approve (`tasks/open/scheduling-can-approve-again-without-telling-anyone.md`).
+and scheduling's own way to approve (settled since by
+`tasks/decisions/2026-12-23-a-save-works-from-the-row-its-transaction-read.md`).
 
 # #295, #296, #293: decryption, refused-write logs, preference links (2026-12-23)
 

@@ -16,8 +16,9 @@ A decision and a scheduled meet and greet are now one change, `changeApplication
 - **Refused, not retried or merged.** The write is conditional on the status and the notes as read. If
   either moved in between, the reviewer is told to reload and retry. An append could have been retried
   safely, but a decision could not, and one answer for both is easier to trust.
-- **One statement for a meeting.** The note and the interview columns are written together, so the
-  review notes and the applicant's tracking page cannot name different meetings.
+- **One statement for a meeting.** The note and the interview columns are written together, so neither
+  can be saved without the other. They still differ for the few malformed values in
+  `tasks/open/the-interview-date-helper-reads-some-times-it-should-refuse.md`.
 - **A date or time that cannot be read is refused before anything is written.** It used to be written
   into the notes and emailed, while the tracking page kept the earlier meeting.
 
