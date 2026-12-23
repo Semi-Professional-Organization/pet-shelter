@@ -138,6 +138,6 @@
     "433": { "type": "Bug", "priority": "Medium", "effort": "M", "labels": ["area/frontend"] },
     "435": { "type": "Task", "priority": "Low", "effort": "S", "labels": ["area/tooling"] },
     "445": { "type": "Bug", "priority": "Low", "effort": "S", "labels": ["area/frontend"] },
-    "446": { "type": "Task", "priority": "Low", "effort": "S", "labels": ["area/tests", "area/backend"] }
+    "446": { "type": "Task", "priority": "Low", "effort": "S", "labels": ["area/backend", "area/tests"] }
   }
 }
