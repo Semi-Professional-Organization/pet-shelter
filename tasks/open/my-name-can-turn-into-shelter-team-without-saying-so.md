@@ -5,8 +5,8 @@
 In `/admin/bulletins`, "My name" signs a new notice with the editor's display name. If that name is
 blank or contains an "@", `bylineForNewNotice` signs "Shelter Team" instead, so that an email address
 is never published. The save reports success and does not mention the change, and the help text under
-the choice still says it publishes your own name. An edit does not offer "My name", so the editor
-would have to correct their display name and post the notice again.
+the choice still says it publishes your own name. An edit does not offer "My name", and no screen
+renames an active member, so the editor cannot put it right in the app.
 
 It needs a display name that is an email address, which the invite and access-request forms accept.
 Refusing one there would remove most of the problem.
