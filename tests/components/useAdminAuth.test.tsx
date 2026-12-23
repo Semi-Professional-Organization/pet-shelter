@@ -103,11 +103,16 @@ describe("useAdminAuth", () => {
     const { result } = renderHook(() => useAdminAuth());
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     document.cookie = "hope_admin_token=legacy; path=/";
-    vi.spyOn(localStorage, "removeItem").mockImplementation(() => {
+    // Spy where removeItem lives: jsdom's Storage inherits it, and a spy set on the object itself is
+    // stored as an item there and never runs. The shim in componentSetup.ts, if installed, owns it.
+    const owner = Object.hasOwn(localStorage, "removeItem") ? localStorage : Object.getPrototypeOf(localStorage);
+    const removeItem = vi.spyOn(owner, "removeItem").mockImplementation(() => {
       throw new DOMException("The operation is insecure.", "SecurityError");
     });
 
     await expect(result.current.logout()).resolves.toBe(true);
+    // Logout met the blocked storage; without this a spy that never installed passes.
+    expect(removeItem).toHaveBeenCalledWith(STORAGE_KEY);
     expect(document.cookie).not.toContain("hope_admin_token=legacy");
   });
 
