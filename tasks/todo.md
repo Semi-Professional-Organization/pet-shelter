@@ -1,7 +1,7 @@
 # Bulletins, #188 (#120, #115, #116): plan (2026-12-23)
 
-**Branch:** `fix/bulletins-family-188` · **Status: built, in review. Not merged; the owner
-merges.** Read at `4f08a018`. The owner accepted every recommendation below on 2026-12-23.
+**Branch:** `fix/bulletins-family-188` · **Status: built and reviewed in PR #493. Not merged;
+the owner merges.** Read at `4f08a018`. The owner accepted every recommendation below on 2026-12-23.
 
 ## Verdicts
 
@@ -50,12 +50,12 @@ or "my name"), never a name; the server turns it into text, and refuses a key it
 - [x] #120, component, for each layout: Malay notice shows Malay and not its English on the Malay
       site; the reverse on the English site; an untranslated notice shows its English on both. The
       image `alt` and video `title` are read from the attribute.
-- [ ] #120, Postgres (first run is in CI; `settingsAndContent.postgres.test.ts`, runs only in CI): the round trip reads
+- [x] #120, Postgres (passed in CI; `settingsAndContent.postgres.test.ts`, runs only in CI): the round trip reads
       its Malay title through the public feed. No caller there compares the whole public shape.
 - [x] #115, unit: each team key stores its name; "my name" stores the session's; an unknown key and
       a posted `authorName` never reach the write; an edit with no choice leaves the byline alone.
 - [x] #115, component: the select's options and default, for a new notice and for an edit.
-- [ ] The production build (first run is in CI) still lists `/` and `/bulletins` as static, five minutes.
+- [x] The production build (in CI) still lists `/` and `/bulletins` as static, five minutes.
 
 ## Questions for the owner
 
@@ -109,11 +109,16 @@ falling after two rounds, stop and ask. Anything outside the approved issues goe
   edit, and a wrong default team.
 - **Not run here:** `next build` and the Postgres suite. The machine was overloaded and C: nearly full,
   so `npm ci` hit its 30-minute limit and the tests ran through a link to another worktree's install,
-  which Turbopack does not accept. CI runs both.
+  which Turbopack does not accept. CI ran both, and both passed.
 - **Slow, not broken:** under that load 20 unit tests failed and nine component files did not start in
   the full run. All passed when run again with two workers; six of the files needed longer time limits.
 - **Not done, on purpose:** #116 waits for staff to edit the notices, so its entry stays open with the
   owner's decision in it. Team names stay English on the Malay site. No migration.
+- **Reviews:** two code-review passes at `high`, nothing above Low in either. The completion review
+  found one Medium: a member whose name is an email address would have published it. Fixed, test
+  first. Two Lows are left, each with an entry in `tasks/open/`: "My name" can become "Shelter Team"
+  without saying so, and English fallback text is not marked as English.
+- **Before the merge:** someone reads the Malay fields of the live notices, as agreed in question 4.
 
 # One home for the home page's standards, and no unread keys: #122 (2026-12-23)
 
