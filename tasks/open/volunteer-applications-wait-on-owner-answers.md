@@ -12,12 +12,15 @@ one until #264 adds the form and the coordinator's list. Before those go live:
    little, because it reads its sender from the settings table. A failed alert and a month's silence
    delete an application nobody read, so send one real application, open the link in the email, and
    read it with the coordinator's own account.
-2. **The deletion has to be seen running.** The night after the merge, the project's Cron Jobs page in
-   Vercel should show `/api/cron/expired-volunteer-applications` and a run that answered 204. A run that
-   fails is tried again only the next day, and nobody is told.
+2. **The deletion has to be seen running.** Once a deployment that holds `vercel.json` is live, the
+   project's Cron Jobs page in Vercel should list `/api/cron/expired-volunteer-applications`. It runs
+   between 3 and 4am in Malaysia. The free plan keeps logs for one hour and Observability for 12, so on
+   the first day look at the route in Observability before about 3pm: it should show one call and no
+   error. A run that fails is tried again only the next day, and nobody is told. The proof that does not
+   expire comes later: no row in `volunteer_applications` is ever older than 33 days.
 3. **A month can end before the next orientation.** The FAQ puts orientation on the first Saturday, and
    those are 35 days apart about a third of the time: someone who applies on 2 January 2027 is deleted
-   on 2 February, before the orientation on 6 February. Six weeks would cover every gap. It is one
+   by 3 February, before the orientation on 6 February. Six weeks would cover every gap. It is one
    number, `RETENTION_MS` in `src/lib/server/volunteerApplicationRepository.ts`. For the owner.
 4. **The privacy notice.** `/privacy` names no purpose for volunteers' details and no period. To add
    with the form: "Contacting people who apply to volunteer, and arranging when they can help." and

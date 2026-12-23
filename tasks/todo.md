@@ -25,7 +25,7 @@ Before the change:
       no personal details, project days in place of CSR, no fostering, and the pass's three Low points
 - [x] The pass over the second version: one Medium and one Low, both settled
 - [x] Third version: the deletion runs once a day, not after the next application
-- [ ] The pass over the third version
+- [x] The pass over the third version: nothing Medium or above
 - [ ] Owner: apply `migration.sql` to production, then merge
 
 ## Review
@@ -46,6 +46,9 @@ Before the change:
 - **Pass 2 found one Medium:** the deletion waited for the next application, so with nobody applying it
   never ran, while the notice says about a month. Now it runs daily. Its Low, a phone number typed in
   full-width digits, is still refused, and the code says so.
+- **Pass 3 found nothing Medium or above.** Its one Low was disproved. A separate look at the daily job
+  found two mistakes in the open entry, both corrected: the free plan keeps logs for one hour, so the
+  check it described would have shown nothing, and its example date was a day early.
 - **Not done, on purpose:** a daily budget per address, because the adoption form allows as much on the
   same mail account; a retry for a failed email; a check for repeats; the form and the coordinator's
   list (#264); any table of shifts, because no source says what the shifts are. Kept against a critic's
