@@ -233,11 +233,16 @@ describe("checkSharedRateLimit against Postgres", () => {
   }, 20_000);
 
   it("leaves no statement timeout on the connection it used", async () => {
-    // Fills the pool, so the spend has to use one of these connections.
-    const before = await statementTimeoutByConnection();
-
     await spendRateLimitBucket(hashed(key()), 60_000, 2);
 
-    expect(await statementTimeoutByConnection()).toEqual(before);
+    // Not "the same as before": earlier tests in this file spend on every pooled connection, so
+    // a timeout that leaked would already be on all of them.
+    const settings = Object.values(await statementTimeoutByConnection());
+    expect(settings.length).toBeGreaterThan(0);
+    for (const setting of settings) {
+      const [limited] = await prisma.$queryRaw<{ ms: number }[]>`
+        SELECT (EXTRACT(EPOCH FROM ${setting}::interval) * 1000)::int AS "ms"`;
+      expect(limited.ms).not.toBe(SPEND_STATEMENT_TIMEOUT_MS);
+    }
   }, 20_000);
 });

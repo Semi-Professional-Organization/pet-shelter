@@ -2,7 +2,8 @@
 
 **Status:** open · opened 2026-12-23 · read from the code
 
-Only staff access requests, and the alert they send to Super Admins, count in the database. Every
+Only staff access requests, the alert they send to Super Admins, and volunteer applications count in
+the database. Every
 other limit on a network address counts in the memory of one server instance (`checkRateLimit`): staff
 sign-in, sponsor sign-in and sign-up, accepting an invitation, adoption applications and tracking.
 Vercel can run several instances, and each keeps its own count, so a caller whose requests are spread
