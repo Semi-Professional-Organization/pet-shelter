@@ -23,7 +23,7 @@ in no group until a follow-up pull request.
 ## Review
 
 - **Verified** on the finished tree, with `main` merged in: typecheck, lint, docs check, unit
-  (3147), components (531), integration (252) and `next build` with throwaway secrets. The first
+  (3148), components (531), integration (291) and `next build` with throwaway secrets. The first
   unit run, before the merge, had four hook timeouts in `src` suites this branch does not touch,
   while the machine was busy; both later runs passed whole.
 - **Measured, not assumed:** GitHub's list of what a merge closes leaves out commit messages. Of
@@ -45,9 +45,15 @@ in no group until a follow-up pull request.
 - **Review, pass 1** (fresh context, `code-review high`, read `31bd8e72`): no Critical, High or
   Medium, four Low, so the review stopped. One was a false sentence in the new ledger entry about
   letter case on Windows, corrected after running it. Three were in the issue check. Two are
-  recorded, not fixed: `tasks/open/the-pull-request-issue-check-has-two-small-gaps.md`. The third
-  was new with this change, a `Refs` list running on across a table cell; the owner asked for it
-  fixed here, with a test seen failing first, and a second pass reads that fix.
+  recorded, not fixed: `tasks/open/the-issue-scripts-have-small-gaps-left-by-their-review.md`.
+  The third was new with this change, a `Refs` list running on across a table cell; the owner
+  asked for it fixed here, with a test seen failing first.
+- **Review, pass 2** (fresh context, `code-review high`, read `a3451e7a`, every file whole): no
+  Critical, High or Medium, seven Low, so the review stopped again. Five are in the code and are
+  added to the same entry, not fixed. The one to know: the table-cell fault has a sibling, a list
+  running on between blocks of raw HTML written with nothing between them. Two were not code and
+  were corrected: bare issue numbers in the entry's examples, which the public mirror would have
+  linked to unrelated issues, and a pull request description left stale by the fix.
 
 # Volunteer applications, the server half, #263 (2026-12-23)
 
