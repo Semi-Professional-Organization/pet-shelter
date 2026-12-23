@@ -3,7 +3,8 @@
 **Branch:** `fix/pet-edit-faults` · one PR, family "Admin pet form and birth dates" (#185). Lane
 ROUTINE; work tier T3.
 
-**Status: approved by the owner on 2026-12-23, every recommendation below. Built in a fresh thread.**
+**Status: built; waits for the owner's merge word.** Approved by the owner on 2026-12-23, every
+recommendation below.
 
 **No database migration.** `pets.updatedAt` has been in the schema since 2026-08-26 and Prisma sets
 it on every write to the row, an approval's included.
@@ -85,7 +86,7 @@ below is the decision. The fees and Daisy's texts are the owner's to correct, be
     admin edit writes nothing to `localStorage`; the quiz ranks the given list, from both openings.
   - The three store suites go or move to the table: their history, gallery and QR rules are pinned in
     `tests/unit/petEdit.test.ts`; I check each case before deleting it.
-- [ ] **#335** The version match, for edits.
+- [x] **#335** The version match, for edits.
   - `Pet` carries `updatedAt`. The form sends the one it opened with; `updatePet` refuses a different
     one, and the write has it in its `where`. A caller that sends none is not checked, so an admin
     page open during the deploy keeps working.
@@ -97,9 +98,37 @@ below is the decision. The fees and Daisy's texts are the owner's to correct, be
   - Postgres, seen first in CI: the two-edit case and the approval case on real `updatedAt` values,
     in `tests/integration/db/pets.postgres.test.ts`.
   - Decisions: one new entry amending 2026-12-16 (status token) and 2026-10-20 (the form's lock).
-- [ ] **#324** A decision entry; delete the open entry; the C9 exemption names the decision.
-- [ ] Delete the settled `tasks/open/` files; file the broken production upload as a new entry.
+- [x] **#324** A decision entry; delete the open entry; the C9 exemption names the decision.
+- [x] Delete the settled `tasks/open/` files; file the broken production upload as a new entry.
 - [ ] Gates, Diogenes, code-review pass, ledger, close-out.
+
+## Review
+
+**What changed from the plan.**
+
+- An edit is no longer shown before it is stored, and its form waits for the answer. A refusal that
+  arrives after the form has closed loses the typed text, which is the fault itself.
+- The write matches on the version too, not only the action's check before it, so a save made between
+  the read and the write is refused.
+- A refused stale status change also returns the stored animal, so its row is current again.
+
+**Found on the way.**
+
+- #335 closes two of the three cases in `a-photo-email-can-be-dropped-by-an-out-of-date-screen.md`,
+  which is narrowed to the third.
+- The quiz opened from the menu ends in two buttons that only close it. Confirmed by running it, and
+  filed as `the-menus-match-quiz-buttons-go-nowhere.md`.
+- `npm run test:db` was not run here: port 5432 on this machine belongs to another project. The five
+  cases under "two admins editing one animal (#335)" in `pets.postgres.test.ts` run in CI only.
+
+**Not done, on purpose.**
+
+- Text typed after Save is pressed and before the answer is lost when the form closes. Locking the
+  fields needs a wrapper around the whole form, which two open pull requests also edit.
+- Archive and status stay enabled on a new row until it is stored, and are refused as "Pet not found"
+  in that moment, as before.
+- Public pages now carry each animal's `updatedAt` in their data. It says when the row changed and
+  nothing about who changed it, so it is not stripped.
 
 ## Where this meets other branches
 
@@ -125,6 +154,24 @@ are fixed; the rest goes to `tasks/open/`. If in-scope findings are not falling 
 stop and ask.
 
 ---
+
+# One home for the home page's standards, and no unread keys: #122 (2026-12-23)
+
+**Branch:** `fix/unused-copy-keys-122` · third of three pull requests for #187
+
+- [x] `tests/unit/translationKeysHaveReaders.test.ts`, seen failing with 92 unread keys.
+- [x] `HomeStandardsSection` reads its eight keys. The dictionary took the page's Malay, so the section's
+      HTML is identical before and after in both languages (compared with a throwaway test).
+- [x] The other 84 keys deleted from the type and both languages: 370 keys become 286.
+- [x] Two tests that read deleted keys now read live ones or name the label.
+
+**Not done, on purpose:** thirteen places repeat a live key word for word, and three phrases have different
+Malay in place and in the dictionary. The first group needs a look at each, the second a person's choice.
+Both are listed in `tasks/open/home-page-copy-is-duplicated-outside-the-dictionary.md`, so #122 stays open.
+
+**Review:** two counted passes, the second after a merge of main. The first had six Low findings. Five were ledger wording and are fixed; the sixth, and the second pass's only one, are in
+`tasks/open/loose-ends-from-the-translation-and-pet-age-reviews.md`. All gates pass. One unrelated unit
+file timed out in the full run and passed alone.
 
 # Malay pet ages, and where the language choice lives: #49, #123 (2026-12-23)
 
@@ -210,7 +257,6 @@ option costs all caching and still serves it English.
 - The match quiz prints sex, size and energy in English on the Malay site.
 - "Meet Our Animals" has three Malay wordings across the hero, navbar, gallery and transparency page.
 
----
 
 # The raw-session guard reads JavaScript files again (2026-12-23)
 

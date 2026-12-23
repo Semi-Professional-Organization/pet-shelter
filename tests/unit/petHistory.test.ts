@@ -30,7 +30,7 @@ import {
 import { createPet, updatePet, updatePetStatus, getPetById } from "@/actions/pets";
 import { getPetMedicalTimeline } from "@/lib/domain/medicalTimeline";
 import { findMemberRow, signInAsAdmin, TEST_ADMIN_ACTOR } from "../setup/authSession";
-import { wireTransaction } from "../integration/support/prismaDouble";
+import { makeDbPet, wireTransaction } from "../integration/support/prismaDouble";
 import { prisma } from "@/lib/server/prisma";
 import { Pet, MedicalTimelineEvent, PetUpdate } from "@/types/pet";
 import petsData from "@/data/pets.json";
@@ -67,7 +67,10 @@ const prismaSpies = vi.hoisted(() => {
     }),
     petCreate: op("pet.create"),
     petUpdate: op("pet.update"),
-    petUpdateMany: op("pet.updateMany"),
+    petUpdateManyAndReturn: vi.fn(async (args?: unknown) => {
+      void args;
+      return [] as unknown[];
+    }),
     petUpdateDeleteMany: op("petUpdate.deleteMany"),
     petUpdateCreateMany: op("petUpdate.createMany"),
     timelineDeleteMany: op("medicalTimelineEvent.deleteMany"),
@@ -97,7 +100,7 @@ vi.mock("@/lib/server/prisma", () => {
       findMany: prismaSpies.petFindMany,
       create: prismaSpies.petCreate,
       update: prismaSpies.petUpdate,
-      updateMany: prismaSpies.petUpdateMany,
+      updateManyAndReturn: prismaSpies.petUpdateManyAndReturn,
     },
     petUpdate: {
       deleteMany: prismaSpies.petUpdateDeleteMany,
@@ -983,8 +986,8 @@ describe("Nested Pet History Persistence (updates[] & medicalTimeline[])", () =>
       prismaSpies.transaction.mockClear();
       prismaSpies.petUpdateDeleteMany.mockClear();
       prismaSpies.timelineDeleteMany.mockClear();
-      // A status write is a conditional `updateMany`; one row matched.
-      prismaSpies.petUpdateMany.mockResolvedValueOnce({ count: 1 });
+      // A status write is a conditional `updateManyAndReturn`; one row matched.
+      prismaSpies.petUpdateManyAndReturn.mockResolvedValueOnce([makeDbPet({ id: petId })]);
 
       expect((await updatePetStatus(petId, "Available")).success).toBe(true);
 
@@ -993,7 +996,7 @@ describe("Nested Pet History Persistence (updates[] & medicalTimeline[])", () =>
       expect(prismaSpies.transaction).not.toHaveBeenCalled();
       expect(prismaSpies.petUpdateDeleteMany).not.toHaveBeenCalled();
       expect(prismaSpies.timelineDeleteMany).not.toHaveBeenCalled();
-      const args = prismaSpies.petUpdateMany.mock.calls.at(-1)?.[0] as { data: Record<string, unknown> };
+      const args = prismaSpies.petUpdateManyAndReturn.mock.calls.at(-1)?.[0] as { data: Record<string, unknown> };
       expect(args.data).toEqual({
         status: "Available",
         rehabStage: null,

@@ -40,7 +40,8 @@ list, and the save sends what is shown. It moves without a notice, so a message 
 status can go out with the new one if the reviewer does not look again (review round 16). A notice
 belongs with the refusal below.
 
-The same shape for animals is `tasks/open/two-admins-editing-one-pet-is-last-write-wins.md`.
+The same shape for animals was settled by refusing an edit of an older copy:
+`tasks/decisions/2026-12-23-an-edit-of-an-older-copy-is-refused.md`.
 
 **Settles when:** a write to an application's notes is refused, or merged, when the notes changed
 since the copy it was built from. For example, the guard also compares the notes the transaction

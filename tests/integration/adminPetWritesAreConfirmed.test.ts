@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, beforeAll, afterEach, vi } from "vite
 import initialPets from "@/data/pets.json";
 import {
   getPrismaDouble,
+  holdPetRow,
   makeDbPet,
   resetPrismaDouble,
   type PrismaDouble,
@@ -69,10 +70,7 @@ beforeEach(async () => {
   resetPrismaDouble(double);
   vi.stubEnv("STRICT_PERSISTENCE", "false");
   vi.stubEnv("DATABASE_URL", "postgresql://itest/unreachable");
-  double.pet.findUnique.mockImplementation(async (args: { where: { id: string } }) =>
-    args.where.id === PET_ID ? makeDbPet({ id: PET_ID, name: fixture.name, status: "Available" }) : null
-  );
-  double.pet.updateMany.mockResolvedValue({ count: 1 });
+  holdPetRow(double, makeDbPet({ id: PET_ID, name: fixture.name, status: "Available" }));
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
   await signInAsAdmin();
@@ -100,7 +98,7 @@ describe("a database outage refuses every admin pet write (#204)", () => {
   });
 
   it("a status change", async () => {
-    double.pet.updateMany.mockRejectedValue(outage());
+    double.pet.updateManyAndReturn.mockRejectedValue(outage());
 
     const result = await updatePetStatus(PET_ID, "Pending");
 
@@ -137,7 +135,7 @@ describe("a database outage refuses every admin pet write (#204)", () => {
 
     const result = await toggleArchivePet(PET_ID, true);
 
-    expect(result).toEqual({ success: true });
+    expect(result).toMatchObject({ success: true, data: { id: PET_ID, isArchived: true } });
     expect(findServerPetById(PET_ID)?.isArchived).toBe(true);
   });
 });
@@ -154,7 +152,7 @@ describe("an archive writes the id it found, and only that (#292)", () => {
   it("writes the stored id, and audits it", async () => {
     const result = await toggleArchivePet(PET_ID, true);
 
-    expect(result).toEqual({ success: true });
+    expect(result).toMatchObject({ success: true, data: { id: PET_ID, isArchived: true } });
     expect(double.pet.update).toHaveBeenCalledTimes(1);
     const { where, data } = double.pet.update.mock.calls[0][0];
     expect(where).toEqual({ id: PET_ID });

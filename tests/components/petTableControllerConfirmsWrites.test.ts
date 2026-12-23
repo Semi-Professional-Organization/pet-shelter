@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, act, waitFor } from "@testing-library/react";
 import type { Pet } from "@/types/pet";
 import type { PetFormInput } from "@/lib/validations/pet";
-import { buildNewPet } from "@/lib/domain/petEdit";
+import { buildNewPet, mergePetEdit, withStatus } from "@/lib/domain/petEdit";
 
 /**
  * What the admin table does around the server's answer. The Server Actions are doubled.
@@ -12,6 +12,8 @@ import { buildNewPet } from "@/lib/domain/petEdit";
  * - #291: each write carries the status the row showed when the admin acted.
  * - #208: a status change out of rehabilitation clears the row's rehabilitation fields.
  * - #273: a stored photo the edit dropped is deleted only once the server confirms the save.
+ * - #335: an edit waits for the server and names the version its form opened with, and every write's
+ *   row becomes the server's copy, so the next edit starts from what is stored.
  */
 vi.mock("@/actions/pets", () => ({
   createPet: vi.fn(),
@@ -22,8 +24,11 @@ vi.mock("@/actions/pets", () => ({
 
 import * as actions from "@/actions/pets";
 import { usePetTableController } from "@/hooks/usePetTableController";
+import { PetEditRefusedError } from "@/lib/domain/petEdit";
 
 const SERVER_ID = "pet-0b6b6f2e-7c1d-4a8e-9f00-000000000001";
+const OPENED = "2026-12-01T08:00:00.000Z";
+const SAVED = "2026-12-01T09:00:00.000Z";
 
 const form = (overrides: Partial<PetFormInput> = {}): PetFormInput => ({
   name: "Row",
@@ -48,6 +53,14 @@ const form = (overrides: Partial<PetFormInput> = {}): PetFormInput => ({
 const row = (overrides: Partial<Pet> = {}): Pet & { applicationCount: number } => ({
   ...buildNewPet("db-row", form()),
   applicationCount: 2,
+  updatedAt: OPENED,
+  ...overrides,
+});
+
+/** The animal as the server returns it from a write: `row()` without the table's own count. */
+const stored = (overrides: Partial<Pet> = {}): Pet => ({
+  ...buildNewPet("db-row", form()),
+  updatedAt: SAVED,
   ...overrides,
 });
 
@@ -55,9 +68,18 @@ const fetchSpy = vi.fn();
 
 beforeEach(() => {
   vi.mocked(actions.createPet).mockReset();
-  vi.mocked(actions.updatePet).mockReset().mockResolvedValue({ success: true });
-  vi.mocked(actions.updatePetStatus).mockReset().mockResolvedValue({ success: true });
-  vi.mocked(actions.toggleArchivePet).mockReset().mockResolvedValue({ success: true });
+  vi.mocked(actions.updatePet).mockReset().mockImplementation(async (_id, data) => ({
+    success: true,
+    data: { ...mergePetEdit(stored(), data), updatedAt: SAVED },
+  }));
+  vi.mocked(actions.updatePetStatus).mockReset().mockImplementation(async (_id, status) => ({
+    success: true,
+    data: withStatus(stored(), status),
+  }));
+  vi.mocked(actions.toggleArchivePet).mockReset().mockImplementation(async (_id, isArchived) => ({
+    success: true,
+    data: stored({ isArchived }),
+  }));
   fetchSpy.mockReset().mockResolvedValue(new Response(null, { status: 200 }));
   vi.stubGlobal("fetch", fetchSpy);
 });
@@ -71,7 +93,7 @@ describe("a new pet (#304)", () => {
   it("takes the id the server stored, and an edit without a reload is sent with it", async () => {
     vi.mocked(actions.createPet).mockImplementation(async (data) => ({
       success: true,
-      data: buildNewPet(SERVER_ID, data),
+      data: { ...buildNewPet(SERVER_ID, data), updatedAt: SAVED },
     }));
     const { result } = renderHook(() => usePetTableController([row()]));
 
@@ -91,7 +113,7 @@ describe("a new pet (#304)", () => {
       SERVER_ID,
       expect.objectContaining({ description: "Edited at once." }),
       undefined,
-      { status: "Available" }
+      { status: "Available", updatedAt: SAVED }
     );
   });
 
@@ -173,6 +195,7 @@ describe("the status the row showed (#291, #208)", () => {
 
     expect(actions.updatePet).toHaveBeenCalledWith("db-row", expect.anything(), undefined, {
       status: "Pending",
+      updatedAt: OPENED,
     });
   });
 });
@@ -223,7 +246,7 @@ describe("writes that overlap on one row", () => {
 
     act(() => result.current.handlers.handleStatusChange("db-row", "Pending"));
     act(() => result.current.handlers.handleStatusChange("db-row", "Adopted"));
-    await act(async () => first.resolve({ success: true }));
+    await act(async () => first.resolve({ success: true, data: stored({ status: "Pending" }) }));
     await act(async () => second.resolve({ success: false, error: "The database did not confirm this change." }));
 
     expect(shown(result).status).toBe("Pending");
@@ -240,35 +263,36 @@ describe("writes that overlap on one row", () => {
     act(() => result.current.handlers.setArchiveCandidate({ pet: shown(result), archive: true }));
     act(() => result.current.handlers.handleConfirmArchive());
     await act(async () => status.resolve({ success: false, error: "The database did not confirm this change." }));
-    await act(async () => archive.resolve({ success: true }));
+    await act(async () => archive.resolve({ success: true, data: stored({ isArchived: true }) }));
 
     expect(shown(result)).toMatchObject({ status: "Available", isArchived: true });
   });
 });
 
 describe("a stored photo the edit dropped (#273)", () => {
+  const withoutG2 = () => form({ image: "/uploads/new-main.webp", galleryImages: ["/uploads/g1.webp"] });
+
   /** Opens the row and saves it without its second gallery photo and with a new primary photo. */
   async function saveWithoutG2(
     result: { current: ReturnType<typeof usePetTableController> }
   ): Promise<void> {
     act(() => result.current.handlers.handleOpenEdit(result.current.state.pets[0]));
     await act(async () => {
-      await result.current.handlers.handleFormSubmit(
-        form({ image: "/uploads/new-main.webp", galleryImages: ["/uploads/g1.webp"] })
-      );
+      // The form waits for the answer, which the test gives; a refusal rejects.
+      void result.current.handlers.handleFormSubmit(withoutG2()).catch(() => {});
     });
   }
 
   it("is deleted only after the server confirms the save, and nothing it still holds", async () => {
-    let confirm!: (value: { success: boolean }) => void;
-    vi.mocked(actions.updatePet).mockReturnValue(new Promise((resolve) => (confirm = resolve)));
+    const answer = deferred();
+    vi.mocked(actions.updatePet).mockReturnValue(answer.promise);
     const { result } = renderHook(() => usePetTableController([row()]));
 
     await saveWithoutG2(result);
-    // Saved locally, not yet by the server: the record may still be rolled back to these files.
+    // Not saved by the server yet: a refusal would leave the record with these files.
     expect(deletedFiles()).toEqual([]);
 
-    await act(async () => confirm({ success: true }));
+    await act(async () => answer.resolve({ success: true, data: mergePetEdit(stored(), withoutG2()) }));
 
     await waitFor(() => expect(deletedFiles().sort()).toEqual(["g2.webp", "main.webp"]));
   });
@@ -282,5 +306,145 @@ describe("a stored photo the edit dropped (#273)", () => {
     await waitFor(() => expect(result.current.state.statusError).toBe("stale"));
     expect(deletedFiles()).toEqual([]);
     expect(result.current.state.pets[0].galleryImages).toEqual(["/uploads/g1.webp", "/uploads/g2.webp"]);
+  });
+});
+
+describe("an edit waits for the server, and the row is the server's copy (#335)", () => {
+  const CHANGED = "This animal was changed after you opened this form. Nothing was saved.";
+  const shown = (result: { current: ReturnType<typeof usePetTableController> }) =>
+    result.current.state.pets.find((p) => p.id === "db-row")!;
+
+  /** Opens the row's form and submits it. Resolves to the error the form was given, or null. */
+  async function submitEdit(
+    result: { current: ReturnType<typeof usePetTableController> },
+    data: PetFormInput
+  ): Promise<unknown> {
+    act(() => result.current.handlers.handleOpenEdit(shown(result)));
+    let refusal: unknown = null;
+    await act(async () => {
+      refusal = await result.current.handlers.handleFormSubmit(data).then(
+        () => null,
+        (err: unknown) => err
+      );
+    });
+    return refusal;
+  }
+
+  it("shows nothing of an edit until it is stored, and holds the row's Edit meanwhile", async () => {
+    const answer = deferred();
+    vi.mocked(actions.updatePet).mockReturnValue(answer.promise);
+    const { result } = renderHook(() => usePetTableController([row()]));
+
+    act(() => result.current.handlers.handleOpenEdit(shown(result)));
+    let settled = false;
+    act(() => {
+      void result.current.handlers.handleFormSubmit(form({ description: "Typed by A." })).then(() => (settled = true));
+    });
+
+    expect(shown(result).description).toBe("Stored description.");
+    expect(result.current.state.savingIds.has("db-row")).toBe(true);
+    expect(settled).toBe(false);
+
+    await act(async () => answer.resolve({ success: true, data: stored({ description: "Typed by A." }) }));
+
+    expect(settled).toBe(true);
+    expect(shown(result)).toMatchObject({ description: "Typed by A.", updatedAt: SAVED, applicationCount: 2 });
+    expect(result.current.state.savingIds.has("db-row")).toBe(false);
+  });
+
+  it("leaves a form opened while an edit was saving alone", async () => {
+    const answer = deferred();
+    vi.mocked(actions.updatePet).mockReturnValue(answer.promise);
+    const other = row({ id: "other-row", name: "Other" });
+    const { result } = renderHook(() => usePetTableController([row(), other]));
+
+    act(() => result.current.handlers.handleOpenEdit(shown(result)));
+    act(() => void result.current.handlers.handleFormSubmit(form()));
+    // Cancelled while saving, and another animal opened.
+    act(() => result.current.handlers.setIsFormOpen(false));
+    act(() => result.current.handlers.handleOpenEdit(other));
+    await act(async () => answer.resolve({ success: true, data: stored() }));
+
+    expect(result.current.state.isFormOpen).toBe(true);
+    expect(result.current.state.editingPet?.id).toBe("other-row");
+  });
+
+  it.each([
+    ["a status change", "handleStatusChange"],
+    ["an archive", "handleConfirmArchive"],
+  ] as const)("starts the next edit from another admin's text, not the old one, after %s", async (_, write) => {
+    // Another admin's description was stored after this table loaded; the write's answer carries it.
+    const answer = { success: true as const, data: stored({ description: "Typed by B." }) };
+    vi.mocked(actions.updatePetStatus).mockResolvedValue(answer);
+    vi.mocked(actions.toggleArchivePet).mockResolvedValue(answer);
+    const { result } = renderHook(() => usePetTableController([row()]));
+
+    act(() => result.current.handlers.setArchiveCandidate({ pet: shown(result), archive: true }));
+    await act(async () => result.current.handlers[write]("db-row", "Pending"));
+
+    // A new version beside the old text would pass the server's check and erase B's.
+    expect(shown(result)).toMatchObject({ description: "Typed by B.", updatedAt: SAVED, applicationCount: 2 });
+    act(() => result.current.handlers.handleOpenEdit(shown(result)));
+    expect(result.current.state.editingPet?.description).toBe("Typed by B.");
+  });
+
+  it("hands a refusal to the form, deletes no photo, and takes the stored animal", async () => {
+    vi.mocked(actions.updatePet).mockResolvedValue({
+      success: false,
+      error: CHANGED,
+      current: stored({ description: "Typed by B." }),
+    });
+    const { result } = renderHook(() => usePetTableController([row()]));
+
+    const refusal = await submitEdit(result, form({ description: "Typed by A.", galleryImages: [] }));
+
+    expect(refusal).toBeInstanceOf(PetEditRefusedError);
+    expect((refusal as Error).message).toBe(CHANGED);
+    // The table says so too, for a form closed while it was saving.
+    expect(result.current.state.statusError).toBe(CHANGED);
+    expect(result.current.state.isFormOpen).toBe(true);
+    expect(deletedFiles()).toEqual([]);
+    expect(shown(result)).toMatchObject({ description: "Typed by B.", updatedAt: SAVED, applicationCount: 2 });
+    expect(result.current.state.savingIds.size).toBe(0);
+
+    act(() => result.current.handlers.handleOpenEdit(shown(result)));
+    expect(result.current.state.statusError).toBeNull();
+  });
+
+  it("says an edit with no answer may have been saved, and keeps the row", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.mocked(actions.updatePet).mockRejectedValue(new Error("Failed to fetch"));
+    const { result } = renderHook(() => usePetTableController([row()]));
+
+    const refusal = await submitEdit(result, form({ description: "Typed by A." }));
+
+    expect((refusal as Error).message).toMatch(/may or may not have been saved/);
+    expect(result.current.state.statusError).toMatch(/may or may not have been saved/);
+    expect(shown(result)).toMatchObject({ description: "Stored description.", updatedAt: OPENED });
+    expect(result.current.state.savingIds.size).toBe(0);
+  });
+
+  it("says when the animal it opened had no version", async () => {
+    const { result } = renderHook(() => usePetTableController([row({ updatedAt: undefined })]));
+
+    await submitEdit(result, form());
+
+    expect(vi.mocked(actions.updatePet).mock.calls[0][3]).toEqual({ status: "Available", updatedAt: null });
+  });
+
+  it("holds a new row's Edit until the server has stored it", async () => {
+    const answer = deferred();
+    vi.mocked(actions.createPet).mockReturnValue(answer.promise);
+    const { result } = renderHook(() => usePetTableController([]));
+
+    await act(async () => {
+      await result.current.handlers.handleFormSubmit(form({ name: "Newcomer" }));
+    });
+    expect(result.current.state.savingIds.has(result.current.state.pets[0].id)).toBe(true);
+
+    await act(async () => answer.resolve({ success: true, data: stored({ id: SERVER_ID }) }));
+
+    expect(result.current.state.pets.map((p) => p.id)).toEqual([SERVER_ID]);
+    expect(result.current.state.savingIds.size).toBe(0);
   });
 });
