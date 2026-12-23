@@ -79,19 +79,21 @@ Models: `User`, `Pet`, `AdoptionApplication`, `AuditLog`, `ShelterSettings`, plu
 
 |  |  |
 |---|---|
-| **Files** | `src/lib/server/petRepository.ts` · `src/lib/server/applicationRepository.ts` · `src/lib/server/userStore.ts` · `src/lib/domain/auditLog.ts` · `src/lib/server/donationLedger.ts` |
-| **Also here** | `src/lib/server/petMappers.ts` (pure row ↔ domain projection) · `src/lib/server/rehabNeedsCatalog.ts` and `src/lib/server/faqCatalog.ts` (fixture-only, **no Prisma**) |
-| **Owns** | Every SQL call; row → domain mapping; the in-memory fallback |
-| **May import** | L-B1, L-B3, L-B4, and L-B5 for the `SessionUser` actor type |
+| **Files** | `src/lib/server/petRepository.ts` · `src/lib/server/applicationRepository.ts` · `src/lib/server/memberStore.ts` · `src/lib/server/auth.ts` · `src/lib/domain/auditLog.ts` · `src/lib/server/donationLedger.ts` |
+| **Also here** | `src/lib/server/petMappers.ts` (pure row ↔ domain projection) · `src/lib/server/rehabNeedsCatalog.ts` and `src/lib/server/faqCatalog.ts` (fixture-only, **no Prisma**) · `src/lib/server/userStore.ts` (the five demo staff accounts, **no Prisma**) |
+| **Owns** | Every SQL call; row → domain mapping; the in-memory fallback; the staff session store |
+| **May import** | L-B1, L-B3, L-B4, and L-B5 for the `SessionUser` actor type and, in `auth.ts` and `memberStore.ts`, password hashing, roles, secrets and guard errors |
 
 **Verified**: every importer of `@/lib/server/prisma` in `src/` lives inside `src/lib/server/`, with exactly one exception — `src/lib/domain/auditLog.ts`, which every repository calls and so cannot sit inside the layer it instruments without a cycle. That property is what makes persistence swappable and lets the test suite run with no database. `tests/unit/layerBoundaries.test.ts` now enforces this as a **path rule** rather than a filename list, so adding a repository needs no test edit — but adding a *second* exception outside the directory fails until this document is updated too.
 
-Row mappers (`DbPetRecord` → `Pet`, `DbApplicationRecord` → `AdoptionApplicationRecord`, `DbUserRecord` → `UserRecord`) live here and nowhere else.
+Row mappers (`DbPetRecord` → `Pet`, `DbApplicationRecord` → `AdoptionApplicationRecord`, `RawMember` → `MemberRecord`) live here and nowhere else.
 
 **The dual-layer fallback**: every Prisma call is wrapped in try/catch. On error — or when the table is empty — the store returns module-level arrays seeded from `src/data/*.json`. Writes mutate both the database and the in-memory array. Consequences to design around:
 
 - The whole app, admin portal, and test suite run with **no `DATABASE_URL` at all**.
 - **DB errors are swallowed** (a development-only `console.warn`). If a write reports success but does not persist, suspect the fallback path before suspecting the caller.
+
+**Staff sign-in does not fall back.** With a `DATABASE_URL`, sessions exist only in the database. During an outage `getVerifiedSession` throws `SessionCheckUnavailableError`: nobody can sign in, every admin action is refused, and nobody is signed out (`tasks/decisions/2026-12-23-a-database-outage-closes-the-admin-area.md`). With no `DATABASE_URL`, and never in production, `auth.ts` uses an in-memory store holding the five demo accounts.
 
 `atomicUpdateApplicationStatus` is the one transactional path; treat it as the template for any future multi-row mutation.
 
@@ -158,14 +160,14 @@ Zod 4. The rule (Blueprint Tenet 3): **every value crossing into a Server Action
 |---|---|
 | **Files** | `src/lib/security/{session,crypto,rbac,rateLimit,sharedRateLimit,idempotency,secrets,adminSession}.ts` |
 | **Owns** | Authentication, authorization, abuse control |
-| **May import** | L-B4, and L-B2 for `dal.ts` (user lookups) and `sharedRateLimit.ts` (`rateLimitBuckets.ts`, plus `scheduleAfterResponse` for its sweep) |
+| **May import** | L-B4, and L-B2 for `session.ts` (`auth.ts`), `dal.ts` (member lookups) and `sharedRateLimit.ts` (`rateLimitBuckets.ts`, plus `scheduleAfterResponse` for its sweep) |
 
-- **Sessions** — not JWT. `sealSession` produces `base64url(payload).hmac` (`createHmac("sha256", …)`) signed with `SESSION_SECRET`, stored in the HTTP-only `hope_shelter_session` cookie, 24 h expiry.
+- **Sessions** — not JWT. A staff session is a row in `auth_sessions`, kept by Better Auth (`src/lib/server/auth.ts`), and ends 24 h after sign-in. `session.ts` writes the HTTP-only `hope_staff_session` cookie, which holds the row's token signed with `BETTER_AUTH_SECRET`. Delete the row and that browser is signed out. The session says who is signed in; `dal.ts` re-reads their role and status on every guarded request. The library's HTTP route is not mounted. Sponsor sessions are separate: the cookie is the whole session, signed with `SESSION_SECRET` (`sponsorSession.ts`).
 - **Passwords** — `crypto.scrypt`, 16-byte random salt, 64-byte derived key, compared with `timingSafeEqual`. *(The README says bcrypt. The code is scrypt — verified.)*
-- **RBAC** — five roles and a permission matrix (`permissions.ts`), with the older role names kept as aliases. `assertHasPermission(user, permission)` is the guard to use; it throws `UnauthorizedError` / `ForbiddenError`, as does the older `assertAuthorized(user, roles)`. `verifyAdminSession()` returns the signed-in member when they hold the permission asked for, and `null` otherwise; the signed session is the only way in.
+- **RBAC** — five roles and a permission matrix (`permissions.ts`), with the older role names kept as aliases. `assertHasPermission(user, permission)` is the guard to use; it throws `UnauthorizedError` / `ForbiddenError`, as does the older `assertAuthorized(user, roles)`. `verifyAdminSession()` returns the signed-in member when they hold the permission asked for, `null` when they do not, and throws when the session cannot be checked; a staff session is the only way in.
 - **Rate limiting / idempotency** — in-memory `Map`, sliding window (login 5/min). Per-process only: does not survive a restart and does not scale horizontally. Externalize before any multi-instance deployment. **Exception:** registration's two budgets use `checkSharedRateLimit` (`sharedRateLimit.ts`), a fixed window held in the `rate_limit_buckets` table through `src/lib/server/rateLimitBuckets.ts` (L-B2), which fails closed when the table cannot be read (#213).
 
-⚠️ **Admin pages gate on the server; actions still gate themselves.** Every admin section's page calls `requireAdminSection(href)` (`src/lib/security/adminSectionGate.ts`) before rendering, which reads the same table (`src/lib/security/adminSections.ts`) as the nav in `src/app/admin/layout.tsx` and the `/admin` landing, so a new section needs a table entry and that call. `src/proxy.ts` answers `/admin/members` with a real HTTP 403 from the same table, on the cookie's role. The layout's client redirect is a convenience. None of these is the boundary: every admin Server Action must re-check authorization itself.
+⚠️ **Admin pages gate on the server; actions still gate themselves.** Every admin section's page calls `requireAdminSection(href)` (`src/lib/security/adminSectionGate.ts`) before rendering, which reads the same table (`src/lib/security/adminSections.ts`) as the nav in `src/app/admin/layout.tsx` and the `/admin` landing, so a new section needs a table entry and that call. `src/proxy.ts` answers `/admin/members` with a real HTTP 403 from the same table, on the member's stored role; when it cannot read the session, it leaves the answer to the page. The layout's client redirect is a convenience. None of these is the boundary: every admin Server Action must re-check authorization itself.
 
 ### L-B6 — Services & integrations
 
@@ -204,8 +206,7 @@ The canonical shape of an action — each step is a different layer:
 
 ```
 "use server"
-  → getCurrentSession()               // L-B5
-  → assertAuthorized(user, [ROLES…])  // L-B5
+  → requirePermission(PERMISSIONS.…)  // L-B5
   → checkRateLimit(...)               // L-B5
   → schema.parse(input)               // L-B4
   → validate*Transition(...)          // L-B3
@@ -387,7 +388,7 @@ Recorded rather than silently fixed; amending `CLAUDE.md` is the maintainer's ca
 
 | `CLAUDE.md` says | Verified reality |
 |---|---|
-| `userStore` is one of the *client* stores | It has no `"use client"` directive, imports `@/lib/server/prisma`, and is server-side L-B2 — it now lives at `src/lib/server/userStore.ts`. Only the six modules in `src/lib/client/` are client stores. |
+| `userStore` is one of the *client* stores | It has no `"use client"` directive and is server-side L-B2: `src/lib/server/userStore.ts` holds the five demo staff accounts. Only the six modules in `src/lib/client/` are client stores. |
 | The Zod enums in `validations/pet.ts` "still only know the three original statuses" | `PET_STATUS_VALUES` contains all five, including both rehab spellings. |
 | `PET_TRANSITION_GRAPH` "still only knows the three original statuses" | It has all five plus a `normalizePetStatus` alias resolver. |
 | "`npx tsc --noEmit` currently fails" — the whole *Work in progress / known broken* section | That propagation was completed. `tsc` is clean outside `scratch/`; the suite is green. The section is stale. |

@@ -34,7 +34,7 @@ Hope for Strays is built on Next.js 16 (App Router + Turbopack) with a resilient
                │                              │
 ┌──────────────▼──────────────┐ ┌─────────────▼───────────────┐
 │     Security & Domain       │ │   Resilient Storage Engine  │
-│  - HMAC-SHA256 Sessions     │ │   - PostgreSQL (Prisma 7)   │
+│  - Staff Sessions in the DB │ │   - PostgreSQL (Prisma 7)   │
 │  - Declarative RBAC Guards  │ │   - Memory Cache Fallback   │
 │  - Finite State Machine     │ │   - Resend Email Dispatch   │
 └─────────────────────────────┘ └─────────────────────────────┘
@@ -59,7 +59,8 @@ Key environment variables:
 | Variable | Description | Default / Example |
 |---|---|---|
 | `DATABASE_URL` | PostgreSQL connection string. An empty value runs the app with in-memory fixtures. `next dev` refuses a non-local target unless `ALLOW_REMOTE_DB=true` is set for a disposable remote database. The Prisma CLI and seed still default to the local container. | *(no app default)* `postgresql://postgres:postgrespassword@localhost:5432/pet_shelter?schema=public` for the Docker Compose database |
-| `SESSION_SECRET` | HMAC-SHA256 key for sealing cookies (32+ chars) | `dev-only-insecure-session-secret-change-me-before-deploy` *(the development default; production refuses to boot on it)* |
+| `BETTER_AUTH_SECRET` | Signs the staff session cookie (32+ chars) | `dev-only-insecure-better-auth-secret-change-me-before-deploy` *(the development default; production refuses it, and nobody can sign in)* |
+| `SESSION_SECRET` | HMAC-SHA256 key for sponsor sessions, emailed links and the shared rate limits, and the source of the field encryption key (32+ chars). Never rotate it to end a staff session | `dev-only-insecure-session-secret-change-me-before-deploy` *(the development default; production refuses to boot on it)* |
 | `RESEND_API_KEY` | Resend API key for transactional emails | `re_123456789...` *(optional; simulated if omitted)* |
 | `SHELTER_NOTIFICATION_EMAIL` | Destination for incoming staff alerts | `applications@hopeforstrays.org` |
 | `PRISMA_LOG` | Enable verbose Prisma query logging | `false` |
@@ -116,8 +117,8 @@ Five canonical roles, declared in `prisma/schema.prisma` and mapped to permissio
 4. **VOLUNTEER_COORDINATOR**: Volunteer applications and settings.
 5. **STAFF**: Standard read-only operational access.
 
-`ADMIN`, `COORDINATOR` and `VOLUNTEER` are **deprecated aliases**, kept only so existing rows and
-live session cookies stay readable. `normalizeRole()` folds them onto `SUPER_ADMIN`,
+`ADMIN`, `COORDINATOR` and `VOLUNTEER` are **deprecated aliases**, kept only so existing rows stay
+readable. `normalizeRole()` folds them onto `SUPER_ADMIN`,
 `VOLUNTEER_COORDINATOR` and `STAFF` — so granting `ADMIN` grants Super Admin, and granting
 `COORDINATOR` grants settings access. Never assign one.
 
@@ -129,6 +130,11 @@ live session cookies stay readable. `normalizeRole()` folds them onto `SUPER_ADM
 **Credentials are deliberately not reproduced here.** Read them from `prisma/seed.ts`, which is the
 only copy — a table in this file is a second copy, and the last one drifted until it named accounts
 that do not exist.
+
+With a `DATABASE_URL`, only accounts in that database can sign in. Seed a new local database first
+(`npm run db:seed:local`), and seed one again if it was last seeded before sign-in read `auth_accounts`
+(December 2026). With no `DATABASE_URL`, and never in production, the same five accounts sign in
+from memory and nobody else can.
 
 There is no quick PIN. The universal `1234` fallback was removed outright rather than gated
 (`src/actions/auth.ts`), and `tests/unit/auth.test.ts` fails if it ever returns. Any document still
@@ -215,7 +221,7 @@ npm start
 
 ### Incident: Database Connection Failure / Offline Mode
 * **Symptom**: PostgreSQL container is down or `DATABASE_URL` is unreachable.
-* **Behavior**: The storage engine (`src/lib/server/petRepository.ts`, `src/lib/server/applicationRepository.ts`) logs diagnostic warnings and transparently falls back to in-memory caching.
+* **Behavior**: The storage engine (`src/lib/server/petRepository.ts`, `src/lib/server/applicationRepository.ts`) logs diagnostic warnings and transparently falls back to in-memory caching. That covers the public site. The admin area closes: staff sessions are in the database, so nobody can sign in, and every admin action is refused. Signed-in members are not signed out, and carry on once the database is back.
 * **Resolution**:
   1. Check container health: `docker-compose ps`
   2. Restart PostgreSQL: `docker-compose restart postgres`

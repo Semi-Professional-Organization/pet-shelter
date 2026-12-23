@@ -35,7 +35,7 @@ A frequent point of confusion is whether the application uses **Prisma** or **Ne
 ┌──────────────────────────────────────▼──────────────────────────────────────┐
 │              Resilient In-Memory Fallback Engine (Safety Net)               │
 │  - src/lib/server/*.ts (RAM caches seeded from src/data/*.json)             │
-│  - Ensures the site remains online even during network or database outages   │
+│  - Keeps the public site online during network or database outages           │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -146,6 +146,8 @@ Whenever you want to add a new property (e.g. adding `microchipNumber` to `Pet`)
 4. **Use in Server Actions:**
    `prisma.pet.create({ data: { name: "Buddy", microchipNumber: "985141000..." } })` is now fully typed and validated.
 
+A new column on `User` has to be in production **before** the code that adds it merges, because staff sign-in reads every `users` column in the schema. The order is in [RUNBOOK_RELEASE_AND_ROLLBACK.md §3](../runbooks/RUNBOOK_RELEASE_AND_ROLLBACK.md#3-shipping-a-migration-so-that-rollback-stays-safe).
+
 ---
 
 ### Workflow 3: Neon Database Branching for Pull Requests
@@ -177,7 +179,9 @@ Try Prisma Query (against Neon)
 
 ### Why does this exist?
 - **Zero-Downtime Resilience**: If Neon undergoes scheduled maintenance, cold start pauses, or internet connectivity is temporarily disrupted, the public catalog (`/pets`) still renders from memory instead of showing an unhandled crash screen.
-- **Offline Local Development**: New contributors can clone the repo and run `npm run dev` immediately without needing Docker or a live database configured.
+- **Offline Local Development**: New contributors can clone the repo and run `npm run dev` immediately without needing Docker or a live database configured. The five demo staff accounts can sign in that way, never in production.
+
+**The admin area has no fallback.** Staff sessions are rows in the database, so while a configured database is down nobody can sign in and every admin action is refused.
 
 ### How to Check if You Are Using Live Database vs Memory Fallback:
 - **Using Live Database:** No warnings in terminal; modifications persist across server restarts.

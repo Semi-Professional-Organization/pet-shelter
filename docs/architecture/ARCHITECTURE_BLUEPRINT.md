@@ -97,10 +97,10 @@ This visual system should remain stable through future design iterations unless 
 * XSS attacks can read `localStorage` effortlessly. Revoking a compromised JWT requires building an external token revocation blacklist, negating the statelessness of JWTs.
 
 #### The Elegant Alternative
-* **Encrypted / HMAC-Signed HTTP-Only Cookies**:
+* **Database Sessions Named by a Signed HTTP-Only Cookie**:
   * Attributes: `HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=86400`.
   * Cannot be read or modified by client-side JavaScript.
-  * Verified server-side on every request in microseconds using `node:crypto`.
+  * The session is a PostgreSQL row, read on every guarded request. Deleting the row signs that browser out at once.
 
 ```typescript
 // Declarative Permission Evaluation
@@ -216,7 +216,7 @@ export function assertAuthorized(user: { role: Role } | null, requiredRoles: Rol
 | Capability | Tier 1: Zero-Bloat Minimum (Current) | Tier 2: Scaling Trigger | Tier 3: High-Scale Upgrade |
 |---|---|---|---|
 | **Database** | Single Managed PostgreSQL | Read IOPS > 70% | Read Replicas + PgBouncer |
-| **Authentication** | Signed HTTP-Only Cookie Session | Cross-domain API / Mobile App | OAuth2 / PKCE + Auth.js |
+| **Authentication** | Better Auth Sessions in PostgreSQL, HTTP-Only Cookie | Cross-domain API / Mobile App | OAuth2 / PKCE |
 | **Job Queue** | In-Memory / Postgres `SKIP LOCKED` | > 100 concurrent jobs/sec | BullMQ on Redis |
 | **Rate Limiter** | In-Memory Sliding Window | Multi-instance Horizontal Scale | Redis Token Bucket |
 | **Audit Logs** | PostgreSQL `AuditLog` table | High write volume (> 10M rows) | Partitioned Table / Cold S3 |

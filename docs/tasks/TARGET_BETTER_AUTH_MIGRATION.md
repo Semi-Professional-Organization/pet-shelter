@@ -1,9 +1,9 @@
 # Target: staff authentication on self-hosted Better Auth
 
-**Status:** approved by the owner on 2026-12-23, with all three decisions answered yes. Step 1 is
-done. Step 2 is built: the owner applies its `migration.sql` before its pull request merges. Steps 3
-to 5 are not started. Written against `84210c5e`. Claim and kill conditions:
-`tasks/open/CLAIM-better-auth-migration.md`.
+**Status:** approved by the owner on 2026-12-23, with all three decisions answered yes. Steps 1 and 2 are
+merged, and production has the tables. Step 3 is built and waits for the owner, who has steps to take
+before and after it merges. Steps 4 and 5 are not started. Written against `84210c5e`. Claim and kill
+conditions: `tasks/open/CLAIM-better-auth-migration.md`.
 
 ## What changes, and what does not
 
@@ -29,7 +29,7 @@ of the `users` table with only additions made to it (two roles and two statuses,
 | With no database, a seeded account can sign in (memory adapter) | MEASURED |
 | `auth.api` works with no HTTP route mounted | MEASURED (sign-in and session read only) |
 | Better Auth hashes a password for an unknown address too (no timing leak) | MEASURED: 114 ms against 116 ms for a known one |
-| A Server Action's sign-in sets the cookie, and `proxy.ts` can answer 403 from the session | MEASURED on Next 16.4.6 (K5 to K7 in the claim) |
+| A Server Action's sign-in sets the cookie, and `proxy.ts` can answer 403 from the session | MEASURED on Next 16.4.6 and 16.5.3 (K5 to K7, T1 and T2 in the claim) |
 
 ## Design
 
@@ -61,8 +61,9 @@ Each needs a test that fails if it is lost.
 | Sign-in limits per address and per email | `loginAction` |
 | `AUTH_LOGIN_*` audit events, and `lastLoginAt` | `loginAction` |
 | Same reply for a pending or rejected request as for a wrong password | `loginAction` |
-| A deleted member has no session, even a seeded id | `dal.ts`, `readFallbackAuthState` |
+| A deleted member has no session, even a seeded id | `dal.ts` |
 | Stored role is never widened (VOLUNTEER is not STAFF) | `session.ts`, `dal.ts` |
+| No answer from the database is never "allowed", "signed out" or "wrong password" | `dal.ts`, `adminSession.ts`, `loginAction`, the admin layout |
 | A 403 status, not a 200, on `/admin/members` | `proxy.ts` |
 | **`SESSION_SECRET` stays and is never rotated by this work**: it also derives the field encryption key, signs notification links and keys the shared rate limits | `crypto.ts`, `notificationTokens.ts`, `sharedRateLimit.ts`, `sponsorSession.ts` |
 
@@ -83,14 +84,14 @@ Each needs a test that fails if it is lost.
 4. **Password reset and "sign out everywhere"**, sent through Resend, with the reset also writing
    `users.passwordHash`. This also closes the invited-then-suspended dead end in
    `tasks/open/staff-account-flows-with-no-way-forward.md`, if the owner wants it to.
-5. **Contract**, after step 4 has run in production for a while: drop `users.passwordHash` and the
-   old session code. The order differs from step 2; see below. MFA (`twoFactor` plugin) can follow
-   at any point after step 3.
+5. **Contract**, after step 4 has run in production for a while: drop `users.passwordHash`, and stop
+   clearing the retired `hope_shelter_session` cookie. The order differs from step 2; see below. MFA
+   (`twoFactor` plugin) can follow at any point after step 3.
 
 ## What steps 2 to 5 must also do
 
 Found on 2026-12-23 by the step 3 spike and by reading the code. Each was run on a throwaway database
-or read in the source. Only step 2 is built.
+or read in the source. Steps 2 and 3 are built.
 
 **Step 2, the schema**
 
@@ -100,58 +101,31 @@ or read in the source. Only step 2 is built.
 
 **Step 3, the switch**
 
-- **Owner, before it merges:** set `BETTER_AUTH_SECRET` in Vercel, for production and preview.
-  Without it the site serves and no member can sign in.
-- **Owner, to try the pull request's preview:** run `backfill.sql` and `verify-backfill.sql` on the
-  branch Vercel previews use. Without the copied rows nobody can sign in there.
-- Better Auth returns the raw session token with the session. Copy out only id, email, name, role and
-  expiry, because the browser keeps what sign-in returns in `localStorage`.
-- Set `expiresIn` to 24 hours, `disableSessionRefresh`, and the cookie's name and `secure` flag.
-  Left alone, they are 7 days, sliding, and decided by the base URL.
-- Better Auth signs in a suspended member, so our own status check stays, at sign-in and on every
-  read. It also tells no difference between "wrong password" and "blocked" except by error code.
-- `acceptInvitation` starts a session too. It must write the account row in the same write as the
-  password, only while the member is still `INVITED`. An upsert, not a create: a create fails on a row
-  that is already there, and the person cannot accept.
-- The seed and the emergency Super Admin SQL in `RUNBOOK_PRODUCTION_STAFF_ACCOUNT_LOCKDOWN.md` create
-  a member with no account row, who could not sign in. Both need one.
-- Better Auth refuses a password over 128 characters, even a correct one, and the invitation form has
-  no maximum. Raise the limit or cap the form.
-- Pass it only the cookie header: given all headers, it stores the member's IP address and browser.
-- A suspended member keeps the "signed out" page they see today only if the check for a cookie stays
-  a check for a cookie. `proxy.ts` needs its own answer when the database is down.
-- The memory adapter must refuse production, as the seed fallback does now, and `proxy.ts` may not
-  share its memory with the Server Actions.
-- Clear the old `hope_shelter_session` cookie at sign-in and sign-out, or a rollback revives it.
-- Eight unit suites passed only through the outage fallback that decision 1 removes. Done first: they
-  now sign in through the harness and are admitted by the member check.
-- Playwright signs in once and reuses the session: the limit is five sign-ins a minute per address.
+Built as designed above. The choices it had to make are in
+`tasks/decisions/2026-12-23-staff-sessions-are-better-auths-behind-our-own-functions.md` and
+`tasks/decisions/2026-12-23-a-database-outage-closes-the-admin-area.md`. It differs from this plan once:
+the sealed-cookie code is deleted here, not in step 5, because nothing calls it any more.
+
+What later steps and anybody changing sign-in must keep:
+
 - Pin the exact `better-auth` version. 1.7.0 to 1.7.2 had a required column that later 1.7 releases
   dropped, so a minor update can change the tables. Leave its `joins` option off (`schema.prisma` says
   why).
+- Better Auth reads every `users` column that `schema.prisma` lists, at sign-in and on every session
+  read. A new `users` column must be in production before the code that adds it.
 - Do not list `passwordHash` in `user.additionalFields`. The library would then load the hash and hand
   it to the function that sends the reset email.
-- Keep one test that signs in through `auth.api` with the generated client on Postgres. The library
-  checks the client, not the database, so nothing else notices a missing column.
-- Declare `role` and `status` with `input: false`. Without it, the library's own `updateUser` lets a
-  member change their role.
-- Better Auth reads every `users` column that `schema.prisma` lists, at sign-in and on every session
-  read. From this step on, a new `users` column must be in production before the code that adds it.
-- Pass the secret as `secrets: [{ version: 1, value }]`. A `BETTER_AUTH_SECRETS` variable in the
-  environment beats the `secret` option. A weak secret only logs a warning, so our own check must
-  refuse it. Build the auth object on first use, or a missing secret can stop the whole site.
-- Pass `transaction: true` to the Prisma adapter. The default is off.
-- The `nextCookies` plugin swallows a failed cookie write, and sign-in still reports success. Our test
-  mock of `next/headers` does not reach it. Calling with `returnHeaders: true` and setting the cookie
-  ourselves should avoid both. That was not tried in a real Server Action.
-- Suspending deletes the member's sessions in the same Prisma transaction as the status, and
-  reactivating deletes them again. The library's `deleteUserSessions` ignores a surrounding transaction.
-- When the database is down, sign-in throws something that is not an `APIError`. Say that sign-in is
-  unavailable, not that the password is wrong.
-- An invitation can now be accepted and the session still fail to start. Say "activated, please sign in".
-- Nothing deletes an expired session unless its own cookie comes back, so `auth_sessions` only grows.
-  Delete a member's expired rows when they sign in.
-- `verifiedSessionOnly.test.ts` must also look for `getSession`, the new way to read an unchecked session.
+- The library's `deleteUserSessions` ignores a surrounding transaction. Delete the rows through Prisma,
+  as suspending a member does.
+
+Its known limits:
+
+- Signing out while the database is down clears the browser's cookie and leaves the session's row, so a
+  copy of that cookie works again until its 24 hours end.
+- A member's expired sessions are deleted when they next sign in. Somebody who never returns leaves
+  theirs behind.
+- The library refuses an address our invitation form would refuse, which matters only for a member added by
+  hand in SQL. The two checks agreed on all 468 addresses tried.
 
 **Step 4, password reset**
 

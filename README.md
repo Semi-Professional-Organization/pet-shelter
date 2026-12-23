@@ -70,7 +70,7 @@ Comprehensive guides are organized in the [`docs/`](docs/) directory and synchro
 - **Public Transparency Ledger (`/transparency`)**: "Where Your Money Goes" — a verified expense ledger with per-category allocation shares *computed from the ledger rather than hand-written*, headline impact counters, a chronological purchase feed carrying clinic/supplier invoice references, and downloadable ROS/AGM audited statements. Editable at `/admin/transparency` by `ADMIN` and `COORDINATOR`.
 
 ### 6. 🔐 Admin Management & Role-Based Access Control (RBAC)
-- **Role Permissions**: `ADMIN`, `COORDINATOR`, `STAFF`, and `VOLUNTEER` (the four values in `prisma/schema.prisma`) with scrypt-hashed credentials, brute-force rate limiting, and signed-session protection.
+- **Role Permissions**: `ADMIN`, `COORDINATOR`, `STAFF`, and `VOLUNTEER` (the four values in `prisma/schema.prisma`) with scrypt-hashed credentials, brute-force rate limiting, and sessions kept in the database, so a suspension or a sign-out applies on the next request.
 - **Admin Management**: Full CRUD for animals, soft-delete archiving, application review status workflows, and audit logging.
 
 ---
