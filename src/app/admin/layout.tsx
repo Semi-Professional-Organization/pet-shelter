@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { PawPrint } from "lucide-react";
 import { useAdminAuth } from "@/lib/client/adminAuth";
@@ -8,6 +9,7 @@ import { PERMISSIONS, roleHasPermission } from "@/lib/security/permissions";
 import { adminSectionsFor } from "@/lib/security/adminSections";
 import { getVolunteerFormLinks } from "@/actions/settings";
 import { AdminShell } from "@/components/layout/AdminShell";
+import { Button } from "@/components/ui/button";
 
 export default function AdminLayout({
   children,
@@ -20,10 +22,13 @@ export default function AdminLayout({
   // /admin/invite is reached from an emailed link by someone with no session yet.
   const isPublicAdminRoute = pathname === "/admin/login" || pathname === "/admin/invite";
 
-  const { user, isAuthenticated, isLoading, logout } = useAdminAuth({
+  // No session check on those two pages: they render as they are, so the answer
+  // would be a member-row read nobody uses.
+  const { user, isAuthenticated, isLoading, checkFailed, logout } = useAdminAuth({
     syncWithServer: !isPublicAdminRoute,
   });
   const [volunteerResponsesUrl, setVolunteerResponsesUrl] = useState("");
+  const [signOutState, setSignOutState] = useState<"idle" | "pending" | "failed">("idle");
 
   const canOpenVolunteerResponses = roleHasPermission(
     user?.role,
@@ -47,10 +52,10 @@ export default function AdminLayout({
   }, [isLoading, isAuthenticated, canOpenVolunteerResponses]);
 
   useEffect(() => {
-    if (!isLoading && !isAuthenticated && !isPublicAdminRoute) {
+    if (!isLoading && !isAuthenticated && !checkFailed && !isPublicAdminRoute) {
       router.push("/admin/login");
     }
-  }, [isLoading, isAuthenticated, isPublicAdminRoute, router]);
+  }, [isLoading, isAuthenticated, checkFailed, isPublicAdminRoute, router]);
 
   if (isPublicAdminRoute) {
     return <main className="w-full flex-1">{children}</main>;
@@ -70,7 +75,27 @@ export default function AdminLayout({
   }
 
   if (!isAuthenticated) {
-    return null;
+    if (!checkFailed) return null;
+    // Nobody can say who this is, so there is no console to draw. Not the sign-in form: the member may
+    // still be signed in, and in an outage that form cannot work either.
+    return (
+      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-work-ground p-8 text-center">
+        <div role="alert" className="max-w-md space-y-1.5">
+          <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
+            Your sign-in could not be checked
+          </h1>
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            You have not been signed out. Wait a few minutes, then try again.
+          </p>
+        </div>
+        <Button type="button" variant="outline" onClick={() => window.location.reload()}>
+          Try Again
+        </Button>
+        <Link href="/admin/login" className="text-xs text-muted-foreground underline hover:text-foreground">
+          Go to the sign-in page
+        </Link>
+      </main>
+    );
   }
 
   // Gate on the server-reported role so VOLUNTEER never inherits STAFF sections via normalizeRole.
@@ -84,9 +109,9 @@ export default function AdminLayout({
       activeHref={pathname}
       volunteerResponsesUrl={volunteerResponsesUrl}
       canOpenVolunteerResponses={canOpenVolunteerResponses}
-      onSignOut={() => {
-        logout();
-        router.push("/admin/login");
+      onSignOut={async () => {
+        setSignOutState("pending");
+        setSignOutState((await logout()) ? "idle" : "failed");
       }}
     >
       {children}

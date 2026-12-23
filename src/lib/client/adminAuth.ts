@@ -18,7 +18,7 @@ export interface AdminUser {
 type AuthResult = { success: boolean; error?: string; retryAfterSeconds?: number };
 
 /**
- * Keeps the browser's copy of a session the server confirmed or has just sealed: the
+ * Keeps the browser's copy of a session the server confirmed or has just started: the
  * console's fallback should its first session check fail. Guarded, because storage access
  * throws where site data is blocked, and losing the copy costs only that fallback.
  *
@@ -55,7 +55,7 @@ function forgetCachedUser(): void {
  *
  * The browser's cached user is what the console falls back on if its first session
  * check fails, so it must describe the new session: `signInStaff` caches the session the
- * server sealed, and the invitation page calls `cacheUser`, before either gets here.
+ * server started, and the invitation page calls `cacheUser`, before either gets here.
  */
 export function enterAdminConsole(): void {
   // The rule's advice, useRouter().push(), is exactly the navigation the layout bounced.
@@ -101,7 +101,7 @@ type AccessRequestResult = {
  *
  * Deliberately caches no user and leaves nobody to `enterAdminConsole`: asking signs no one
  * in, and a cached user here would hand the console a fallback session the server never
- * sealed.
+ * started.
  */
 export async function requestStaffAccess(data: {
   name: string;
@@ -148,6 +148,7 @@ export function useAdminAuth({ syncWithServer = true }: { syncWithServer?: boole
   });
 
   const [isLoading, setIsLoading] = useState(true);
+  const [checkFailed, setCheckFailed] = useState(false);
 
   // Synchronize with server session on mount
   useEffect(() => {
@@ -157,6 +158,7 @@ export function useAdminAuth({ syncWithServer = true }: { syncWithServer?: boole
       try {
         const res = await getCurrentUserAction();
         if (mounted) {
+          setCheckFailed(false);
           if (res.user) {
             setUser(res.user);
             cacheUser(res.user);
@@ -179,6 +181,7 @@ export function useAdminAuth({ syncWithServer = true }: { syncWithServer?: boole
         // to hand the layout the verified session from a server component instead of
         // asking for it from the client.
         console.error("Error syncing session:", e);
+        if (mounted) setCheckFailed(true);
       } finally {
         if (mounted) setIsLoading(false);
       }
@@ -190,17 +193,22 @@ export function useAdminAuth({ syncWithServer = true }: { syncWithServer?: boole
     };
   }, [syncWithServer]);
 
-  const logout = useCallback(async () => {
+  /** False when no answer came: the browser may still hold its cookie, so nothing here changes. */
+  const logout = useCallback(async (): Promise<boolean> => {
     try {
       await logoutAction();
     } catch (e) {
       console.error("Logout error", e);
+      return false;
     }
     setUser(null);
+    // Nobody is what they asked for now, not a check that failed.
+    setCheckFailed(false);
     forgetCachedUser();
     if (typeof window !== "undefined") {
       document.cookie = `hope_admin_token=; path=/; max-age=0; SameSite=Lax`;
     }
+    return true;
   }, []);
 
   // No normalised `role` is offered here. It existed to fold a deprecated alias
@@ -211,6 +219,8 @@ export function useAdminAuth({ syncWithServer = true }: { syncWithServer?: boole
     user,
     isAuthenticated: !!user,
     isLoading,
+    /** The server gave no answer, so a missing `user` does not mean "signed out". */
+    checkFailed,
     logout,
   };
 }

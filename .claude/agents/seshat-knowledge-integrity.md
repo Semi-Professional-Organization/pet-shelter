@@ -87,10 +87,8 @@ apply it as written — do not paraphrase it from memory. Then:
   closed is recorded as closed, never re-homed as a false open item.
 - Refuse anything carrying an operational fence (production hazard note, incident-time warning,
   human-only ops or regulatory procedure) unless another live page carries it too.
-- Repoint every inbound reference in the same commit, found by RAW TEXT SEARCH. The link checker
-  is lychee: yarn check:links lists the files that it reads, and lychee.toml holds its settings.
-  It reads Markdown and HTML links, and skips links in code, web links, and every file under
-  docs/archive/. Bare-backtick paths and all code references are invisible to it.
+- Repoint every inbound reference in the same commit, found by RAW TEXT SEARCH.
+  Include paths in prose, code spans and source files. Read the matches before moving a page.
 Move with `git mv`; never delete.
 
 OUTPUT:

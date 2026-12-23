@@ -3,17 +3,10 @@
 import { checkRateLimit } from "@/lib/security/rateLimit";
 import { checkAddressRateLimit } from "@/lib/security/clientAddress";
 import { checkSharedRateLimit } from "@/lib/security/sharedRateLimit";
-import { verifyPassword } from "@/lib/security/crypto";
-import {
-  setSessionCookie,
-  clearSessionCookie,
-  getCurrentSession,
-  SessionUser,
-} from "@/lib/security/session";
+import { clearSessionCookies, endSession, getCurrentSession, startSession, type SessionUser } from "@/lib/security/session";
 import { getVerifiedSession } from "@/lib/security/dal";
 import { recordAuditLog } from "@/lib/domain/auditLog";
-import { findUserByEmail, UserRecord } from "@/lib/server/userStore";
-import { normalizeRole } from "@/lib/security/rbac";
+import { SessionCheckUnavailableError, normalizeRole } from "@/lib/security/rbac";
 import {
   countLiveAccessRequests,
   createAccessRequest,
@@ -57,28 +50,25 @@ export interface AccessRequestResponse {
   retryAfterSeconds?: number;
 }
 
-/**
- * Internal helper to seal session and issue signed cookie.
- */
-async function establishSession(user: Pick<UserRecord, "id" | "email" | "name" | "role">): Promise<SessionUser> {
-  return setSessionCookie({
-    id: user.id,
-    email: user.email,
-    name: user.name,
-    role: user.role,
-  });
-}
+const INVALID_CREDENTIALS_MESSAGE = "Invalid staff email or password. Please check your credentials.";
+
+const SIGN_IN_UNAVAILABLE_MESSAGE =
+  "Sign-in is unavailable right now. This does not mean your password is wrong. Please try again in a few minutes.";
 
 /**
  * Validates and authenticates existing staff or volunteers.
+ *
+ * The order is part of the protection: both limits are spent before anything about the account is
+ * looked at, and the account's status is told only to somebody who gave its password.
  */
 export async function loginAction(credentials: {
   email: string;
   password: string;
 }): Promise<AuthResponse> {
-  const emailKey = (credentials.email || "").trim().toLowerCase();
-
-  if (!emailKey || !credentials.password) {
+  // The shape is checked, because anybody can post to this. The library's refusal of a password that is
+  // no string would be reported as an outage.
+  const emailKey = typeof credentials?.email === "string" ? credentials.email.trim().toLowerCase() : "";
+  if (!emailKey || typeof credentials.password !== "string" || !credentials.password) {
     return { success: false, error: "Email and password are required." };
   }
 
@@ -109,21 +99,28 @@ export async function loginAction(credentials: {
     };
   }
 
-  // 2. Fetch User & Verify Password
+  // 2. Check the password and start the session
   //
-  // A password this public repository publishes is not a credential in production,
-  // whichever store vouches for the account: the Postgres rows the seed wrote, or
-  // userStore's in-memory copy of the same seed when no database answers. Refused
-  // before the lookup, so the caller learns nothing about the account. Outside
-  // production the seeded logins are the offline demo, as in sponsorRepository.ts.
+  // A password this public repository publishes is not a credential in production, whichever store
+  // vouches for the account. Refused before the lookup, so the caller learns nothing about the
+  // account. Outside production the seeded logins are the offline demo, as in sponsorRepository.ts.
   const refusesPublishedPassword =
     process.env.NODE_ENV === "production" && isPublishedStaffPassword(credentials.password);
-  const user = refusesPublishedPassword ? null : await findUserByEmail(emailKey);
-  // master removed the universal "1234" fallback outright rather than gating it
-  // to non-production, which is the stricter of the two fixes. Kept as-is.
-  const isValidPassword = user ? await verifyPassword(credentials.password, user.passwordHash) : false;
 
-  if (!user || !isValidPassword) {
+  let started: Awaited<ReturnType<typeof startSession>>;
+  try {
+    started = refusesPublishedPassword
+      ? { ok: false, reason: "invalid-credentials" }
+      : await startSession(emailKey, credentials.password);
+  } catch (error) {
+    // An outage is not a failed attempt: no audit entry, and never "wrong password".
+    if (error instanceof SessionCheckUnavailableError) {
+      return { success: false, error: SIGN_IN_UNAVAILABLE_MESSAGE };
+    }
+    throw error;
+  }
+
+  if (!started.ok && started.reason === "invalid-credentials") {
     recordAuditLog({
       actorId: "anonymous",
       actorEmail: emailKey,
@@ -138,50 +135,42 @@ export async function loginAction(credentials: {
       },
     });
 
-    return {
-      success: false,
-      error: "Invalid staff email or password. Please check your credentials.",
-    };
+    return { success: false, error: INVALID_CREDENTIALS_MESSAGE };
   }
 
-  // 3. Account Status Gate
-  // A suspended member must not be able to obtain a fresh 24-hour session, and
-  // an invitee's password hash is unusable until they redeem their link.
-  //
-  // `status` rides along on the same userStore row that supplied the password
-  // hash, so this costs no extra query. In-memory demo accounts report ACTIVE.
-  if (user.status !== USER_STATUSES.ACTIVE) {
+  // 3. The password was right, and the account may not sign in. No session was started.
+  if (!started.ok) {
+    const { member } = started;
     recordAuditLog({
-      actorId: user.id,
-      actorEmail: user.email,
-      actorRole: normalizeRole(user.role),
+      actorId: member.id,
+      actorEmail: member.email,
+      actorRole: normalizeRole(member.role),
       action: "AUTH_LOGIN_BLOCKED",
       entity: "Auth",
-      entityId: user.id,
-      details: { reason: `Account status is ${user.status}` },
+      entityId: member.id,
+      details: { reason: `Account status is ${member.status}` },
     });
 
-    // An access request (PENDING or REJECTED) holds an unusable hash, so reaching here would
-    // need a matched password nobody chose. Should it happen anyway, it is answered as a wrong
-    // password: there is no invitation to point at, and a declined requester gets none.
+    // An access request (PENDING or REJECTED) has no password anybody chose, so reaching here would
+    // need one set by hand. Should it happen anyway, it is answered as a wrong password: there is no
+    // invitation to point at, and a declined requester gets none.
     const isAccessRequest =
-      user.status === USER_STATUSES.PENDING || user.status === USER_STATUSES.REJECTED;
+      member.status === USER_STATUSES.PENDING || member.status === USER_STATUSES.REJECTED;
     return {
       success: false,
       error:
-        user.status === USER_STATUSES.SUSPENDED
+        member.status === USER_STATUSES.SUSPENDED
           ? "This staff account has been suspended. Contact a shelter administrator."
           : isAccessRequest
-            ? "Invalid staff email or password. Please check your credentials."
+            ? INVALID_CREDENTIALS_MESSAGE
             : "This account has not been activated yet. Please use the invitation link sent to your email.",
     };
   }
 
-  // 4. Establish Session & Record Audit Log
-  // Normalised so a row still carrying a deprecated alias issues a canonical
-  // session; a role changed in /admin/members applies from the next sign-in.
-  const effectiveRole = normalizeRole(user.role);
-  const session = await establishSession({ ...user, role: effectiveRole });
+  // 4. Record the sign-in
+  // Normalised, so a row still carrying a deprecated alias shows a canonical role in the browser and
+  // the audit log. Authorization reads the stored one.
+  const user: SessionUser = { ...started.user, role: normalizeRole(started.user.role) };
 
   // Awaited deliberately. Serverless hosts suspend execution once the response
   // is sent, so a fire-and-forget write here can simply be dropped — and this
@@ -191,13 +180,13 @@ export async function loginAction(credentials: {
   recordAuditLog({
     actorId: user.id,
     actorEmail: user.email,
-    actorRole: effectiveRole,
+    actorRole: user.role,
     action: "AUTH_LOGIN_SUCCESS",
     entity: "Auth",
     entityId: user.id,
   });
 
-  return { success: true, user: session };
+  return { success: true, user };
 }
 
 /**
@@ -385,10 +374,20 @@ export async function requestAccessAction(data: {
 }
 
 /**
- * Clears session and logs logout audit trail.
+ * Ends the session and logs logout audit trail.
+ *
+ * Works with the database down, but then nobody can say who signed out, so there is no audit entry.
  */
 export async function logoutAction(): Promise<{ success: boolean }> {
-  const currentSession = await getCurrentSession();
+  let currentSession: SessionUser | null;
+  try {
+    currentSession = await getCurrentSession();
+  } catch (error) {
+    if (!(error instanceof SessionCheckUnavailableError)) throw error;
+    // The browser keeps its cookie until this answers, so no second wait for a delete that would fail too.
+    await clearSessionCookies();
+    return { success: true };
+  }
 
   if (currentSession) {
     recordAuditLog({
@@ -401,7 +400,7 @@ export async function logoutAction(): Promise<{ success: boolean }> {
     });
   }
 
-  await clearSessionCookie();
+  await endSession();
   return { success: true };
 }
 
@@ -410,9 +409,10 @@ export async function logoutAction(): Promise<{ success: boolean }> {
  *
  * Read through the DAL rather than from the cookie. The admin layout decides from this
  * answer whether anyone is signed in and which tabs to draw, and every page and action
- * behind those tabs re-reads the member row. Answered from the cookie, it showed a
- * suspended member the console, a demoted one the tabs of a role they no longer hold,
- * and a VOLUNTEER the STAFF role its sign-in was sealed with, until the cookie expired.
+ * behind those tabs re-reads the member row.
+ *
+ * Throws when the member cannot be checked. The layout keeps its console on a thrown call and
+ * signs out on `{ user: null }`, so an outage must never be answered as "nobody".
  */
 export async function getCurrentUserAction(): Promise<{ user: SessionUser | null }> {
   return { user: await getVerifiedSession() };

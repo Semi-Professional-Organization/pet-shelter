@@ -1,9 +1,13 @@
 import { cache } from "react";
 import { findMemberAuthStateById } from "@/lib/server/memberStore";
-import { findUserById } from "@/lib/server/userStore";
+import type { MemberAuthState } from "@/lib/domain/member";
+import { findOfflineMemberAuthState } from "@/lib/server/auth";
+import { describeFailureWithoutValues } from "@/lib/failureForLog";
+import { isDatabaseNotConfigured } from "@/lib/persistenceMode";
 import { getCurrentSession, type SessionUser } from "./session";
 import {
   ForbiddenError,
+  SessionCheckUnavailableError,
   UnauthorizedError,
   assertHasPermission,
   type Permission,
@@ -13,101 +17,59 @@ import { USER_STATUSES } from "./permissions";
 /**
  * Server-side Data Access Layer for authorization.
  *
- * The session cookie is stateless and lives for 24 hours, so a role change or
- * a suspension made in /admin/members would otherwise not take effect until
- * the victim's cookie expired. Every guarded entry point resolves the session
- * through here, which re-reads the member's live role and status.
+ * A session says who signed in up to 24 hours ago. What they may do is read here, from the member's
+ * live row, on every guarded request, so a role change or a suspension applies on the next one.
+ * Suspending a member also deletes their sessions; this is what holds when that did not happen, as
+ * after a suspension by hand in SQL.
  */
 
 /**
- * Returns the current session with role refreshed from the database, or null
- * when unauthenticated, suspended, or still pending invitation.
+ * Returns the current session with name, email and role as stored now, or null for nobody: signed
+ * out, suspended, deleted, or never activated.
  *
- * Failure mode is deliberate: an explicit SUSPENDED/INVITED row denies access,
- * but an *unreachable* database falls back to the cookie's own claims. The rest
- * of this codebase (userStore, auditLog) is built to degrade to in-memory
- * operation when Postgres is offline, and failing every admin request closed on
- * a transient outage would be a worse trade than a suspension taking effect one
- * session late. Revisit if the in-memory fallback is ever removed.
+ * When the database cannot answer, this throws instead of choosing. Nothing is let through on a
+ * session nobody can check, and "nobody" would be wrong: the console signs a member out on it
+ * (`useAdminAuth`), and they would come back to a sign-in form that cannot work either. Decided by
+ * the owner on 2026-12-23
+ * (`tasks/decisions/2026-12-23-a-database-outage-closes-the-admin-area.md`).
  *
- * A *reachable* database that simply has no such row is the opposite case, and
- * is handled by `readFallbackAuthState` below.
+ * @throws {SessionCheckUnavailableError}
  */
 async function readVerifiedSession(): Promise<SessionUser | null> {
   const session = await getCurrentSession();
   if (!session) return null;
 
-  try {
-    // Queried through the repository rather than Prisma directly: only
-    // src/lib/server/ may reach the client (LAYERS.md §L-B2), and this module
-    // is authorization policy, not data access.
-    const authState = (await findMemberAuthStateById(session.id)) ?? (await readFallbackAuthState(session.id));
+  const authState = await readAuthState(session.id);
 
-    // Nothing vouches for this id in either store, so the account does not
-    // exist: a row deleted straight out of the database, or a session id that
-    // never named a real member.
-    if (!authState) return null;
+  // An allow-list: INVITED, PENDING, REJECTED and SUSPENDED are refused without being named, and so
+  // is an id no store holds.
+  if (authState?.status !== USER_STATUSES.ACTIVE) return null;
 
-    if (authState.status !== USER_STATUSES.ACTIVE) return null;
-
-    return {
-      ...session,
-      name: authState.name,
-      email: authState.email,
-      // Raw, for the same reason getCurrentSession() no longer normalises:
-      // folding VOLUNTEER onto STAFF would grant it STAFF's application read.
-      role: authState.role as SessionUser["role"],
-    };
-  } catch {
-    return session;
-  }
+  return {
+    id: session.id,
+    name: authState.name,
+    email: authState.email,
+    // Raw, for the reason `getCurrentSession` gives: folding VOLUNTEER onto STAFF would grant it
+    // STAFF's application read.
+    role: authState.role as SessionUser["role"],
+    expiresAt: session.expiresAt,
+  };
 }
 
-/**
- * The auth state of an account that has no `users` row, or null if it has no
- * identity at all.
- *
- * **Refuses outright in production.** `findUserById` falls back to `userStore`'s
- * in-memory map, which `ensureInitialized()` seeds with five hardcoded demo
- * accounts — `usr-admin-01` among them, SUPER_ADMIN, ACTIVE, with a hash of a
- * compile-time password. Consulting that map when the database is reachable
- * meant deleting `usr-admin-01` from Postgres revoked nothing: the seed vouched
- * for it and handed back a full SUPER_ADMIN session. The first version of this
- * fix closed the deleted-member hole for every id *except* the five where it
- * mattered most, and review caught it rather than a test.
- *
- * The fallback's only legitimate subjects are development artefacts — the seeded
- * logins, and accounts `createUser` wrote to memory while Postgres was down. In
- * production neither should authorise anything, so the reachable database is the
- * sole authority and a missing row is final. That is also the honest answer to
- * "name the layer that enforces this boundary": in production it is Postgres.
- *
-
- * This replaces a `if (!member) return session` fall-through. That line handed
- * back the cookie's own claims whenever the row was missing, so a member
- * *deleted* from a perfectly reachable database kept every capability their
- * cookie asserted until it expired — up to 24 hours of full authority for an
- * account that no longer exists. Inverting the one guarantee this module is
- * here to provide.
- *
- * It could not simply be deleted: the seeded demo logins in `userStore` have no
- * `users` row on a reachable-but-unseeded database, and denying them would lock
- * every local and offline session out of /admin. So the question is narrowed
- * from "is the row missing?" to "does *any* store still vouch for this id?".
- * `findUserById` is the right authority because it is the same lookup that
- * authenticated them — Prisma first, then the in-memory seed — so an id it
- * cannot produce is one nothing can.
- */
-async function readFallbackAuthState(
-  id: string
-): Promise<{ role: string; status: string; name: string; email: string } | null> {
-  if (process.env.NODE_ENV === "production") return null;
-
-  // Only the four authorization-relevant fields are lifted out; the rest of the
-  // record includes a password hash, which has no business in policy code.
-  const user = await findUserById(id);
-  if (!user) return null;
-  return { role: user.role, status: user.status, name: user.name, email: user.email };
+async function readAuthState(id: string): Promise<MemberAuthState | null> {
+  try {
+    // Queried through the repository rather than Prisma directly: only src/lib/server/ may reach the
+    // client (LAYERS.md §L-B2), and this module is authorization policy, not data access.
+    return await findMemberAuthStateById(id);
+  } catch (error) {
+    // Development with no database: the member is in the in-memory store that signed them in. In
+    // production that store vouches for five accounts with published passwords, so it never answers.
+    if (isDatabaseNotConfigured(error) && process.env.NODE_ENV !== "production") {
+      return findOfflineMemberAuthState(id);
+    }
+    console.error("[auth] A member could not be checked:", describeFailureWithoutValues(error));
+    throw new SessionCheckUnavailableError();
+  }
 }
 
 /**
@@ -131,21 +93,10 @@ async function readFallbackAuthState(
 export const getVerifiedSession = cache(readVerifiedSession);
 
 /**
- * Whether the request carries a sealed, unexpired session cookie at all, verified or not.
- *
- * Tells "nobody is signed in" from "signed in as someone the DAL will not honour"
- * (suspended, deleted, held only in the in-memory store), which want different pages.
- * Never authorizes anything: a true here says nothing about who may do what.
- */
-export async function hasSessionCookie(): Promise<boolean> {
-  return (await getCurrentSession()) !== null;
-}
-
-/**
  * Resolves a verified session holding `permission`, or throws.
  *
- * Throws `UnauthorizedError` (401) when signed out and `ForbiddenError` (403)
- * when signed in without the capability.
+ * Throws `UnauthorizedError` (401) when signed out, `ForbiddenError` (403) when signed in without the
+ * capability, and `SessionCheckUnavailableError` (503) when neither can be known.
  */
 export async function requirePermission(permission: Permission): Promise<SessionUser> {
   const session = await getVerifiedSession();

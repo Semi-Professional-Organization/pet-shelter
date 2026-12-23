@@ -2,11 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/security/dal";
-import {
-  ForbiddenError,
-  PERMISSIONS,
-  UnauthorizedError,
-} from "@/lib/security/rbac";
+import { PERMISSIONS, isAuthorizationError } from "@/lib/security/rbac";
 import { checkRateLimit } from "@/lib/security/rateLimit";
 import { recordAuditLog } from "@/lib/domain/auditLog";
 import {
@@ -101,8 +97,7 @@ function revalidateLedger(): void {
  */
 function toMessage(err: unknown, fallback: string): string {
   if (
-    err instanceof UnauthorizedError ||
-    err instanceof ForbiddenError ||
+    isAuthorizationError(err) ||
     err instanceof DuplicateReportError ||
     err instanceof RateLimitedError
   ) {

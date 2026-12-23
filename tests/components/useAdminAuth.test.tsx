@@ -57,7 +57,8 @@ describe("useAdminAuth", () => {
   });
 
   it("keeps the cached user when the server cannot be reached", async () => {
-    // A thrown call is not an answer: nothing says the session ended.
+    // A thrown call is not an answer: nothing says the session ended. It is also what a
+    // database outage looks like from here.
     localStorage.setItem(STORAGE_KEY, JSON.stringify(CACHED));
     actions.getCurrentUserAction.mockRejectedValue(new Error("fetch failed"));
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -66,6 +67,9 @@ describe("useAdminAuth", () => {
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.user).toEqual(CACHED);
+    expect(result.current.isAuthenticated).toBe(true);
+    // Kept for the next page load too, which may come before the server is back.
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual(CACHED);
   });
 
   it("caches the member a sign-in returns, as the console's fallback", async () => {
@@ -94,7 +98,7 @@ describe("useAdminAuth", () => {
 
   it("signs out cleanly where the browser blocks storage", async () => {
     // A throwing removeItem used to reject logout before it cleared the legacy token
-    // cookie, and the layout calls it without awaiting.
+    // cookie.
     actions.getCurrentUserAction.mockResolvedValue({ user: null });
     const { result } = renderHook(() => useAdminAuth());
     await waitFor(() => expect(result.current.isLoading).toBe(false));
@@ -103,7 +107,23 @@ describe("useAdminAuth", () => {
       throw new DOMException("The operation is insecure.", "SecurityError");
     });
 
-    await expect(result.current.logout()).resolves.toBeUndefined();
+    await expect(result.current.logout()).resolves.toBe(true);
     expect(document.cookie).not.toContain("hope_admin_token=legacy");
+  });
+
+  it("forgets that a check failed once a later one is answered", async () => {
+    // The admin layout stays mounted across /admin/login, where it asks nothing.
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    actions.getCurrentUserAction.mockRejectedValueOnce(new Error("down")).mockResolvedValue({ user: null });
+    const { result, rerender } = renderHook((props) => useAdminAuth(props), {
+      initialProps: { syncWithServer: true },
+    });
+    await waitFor(() => expect(result.current.checkFailed).toBe(true));
+
+    rerender({ syncWithServer: false });
+    rerender({ syncWithServer: true });
+
+    await waitFor(() => expect(result.current.checkFailed).toBe(false));
+    expect(result.current.isAuthenticated).toBe(false);
   });
 });

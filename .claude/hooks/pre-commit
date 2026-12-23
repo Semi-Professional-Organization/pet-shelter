@@ -37,7 +37,7 @@ printf '%s' "$diff" | grep -qE 'postgres(ql)?://[^ "'"'"']*:[^ @"'"'"']+@' \
   && say "a database URL with inline credentials is being committed"
 printf '%s' "$diff" | grep -qE '\bre_[A-Za-z0-9_-]{20,}' \
   && say "a Resend API key literal is being committed"
-printf '%s' "$diff" | grep -qE '^\+\s*(ADMIN_SECRET_KEY|SESSION_SECRET|RESEND_API_KEY|DATABASE_URL(_UNPOOLED)?)\s*=\s*\S' \
+printf '%s' "$diff" | grep -qE '^\+\s*(ADMIN_SECRET_KEY|SESSION_SECRET|BETTER_AUTH_SECRET|RESEND_API_KEY|DATABASE_URL(_UNPOOLED)?)\s*=\s*\S' \
   && say "a secret assignment with a value is being committed"
 
 # 3. Direct commits to the default branch.

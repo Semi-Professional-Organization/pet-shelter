@@ -179,13 +179,12 @@ forms of the gate are therefore exercised.
 ### A separate session namespace
 
 Sponsor sessions use `hope_sponsor_session` (`src/lib/security/sponsorSession.ts`), not the
-staff `hope_shelter_session`. Two reasons:
+staff `hope_staff_session`. Two reasons:
 
 1. Sharing one cookie would mean a caretaker who donates gets signed out of the admin
    console.
-2. `loginAction` in `src/actions/auth.ts` accepts the literal password `"1234"` for any
-   account (`src/actions/auth.ts:64`). Reusing that cookie or that code path would extend a
-   development backdoor to every sponsor account.
+2. A staff session is a row in `auth_sessions` that belongs to a `users` member, and a sponsor
+   is not one. The sponsor cookie is the whole session, signed with `SESSION_SECRET`.
 
 `sponsorLoginAction` verifies password hashes only. There is a regression test
 (`does NOT accept the staff development password '1234'`) whose job is to stop a future
@@ -254,8 +253,8 @@ certificate carries the same number.
 ## 7. Storage and the memory fallback
 
 `src/lib/sponsorStore.ts` follows the Prisma-first / memory-fallback shape already used by
-`userStore` and `serverStore`, so the portal is demonstrable and testable without Postgres
-running.
+`petRepository` and `applicationRepository`, so the portal is demonstrable and testable without
+Postgres running.
 
 One consequence worth knowing before that first run: `SponsorContribution.targetPetId` is
 a foreign key to `Pet`, but `getServerPetsAsync` serves `src/data/pets.json` whenever the

@@ -32,14 +32,14 @@ import {
 } from "@/actions/sponsors";
 import {
   SPONSOR_SESSION_COOKIE_NAME,
+  getCurrentSponsorSession,
   sealSponsorSession,
   unsealSponsorSession,
 } from "@/lib/security/sponsorSession";
-import {
-  SESSION_COOKIE_NAME,
-  sealSession,
-  unsealSession,
-} from "@/lib/security/session";
+import { signPayload, verifySignature } from "@/lib/security/crypto";
+import { getCurrentSession } from "@/lib/security/session";
+import { STAFF_SESSION_COOKIE_NAME } from "@/lib/server/auth";
+import { signInAs, TEST_ADMIN } from "../setup/authSession";
 import { getSponsorDashboard, getSponsorWall } from "@/lib/domain/sponsorAccess";
 import { resetSponsorRepository } from "@/lib/server/sponsorRepository";
 import { resetRateLimitStore } from "@/lib/security/rateLimit";
@@ -270,9 +270,9 @@ describe("Sponsor login", () => {
   });
 
   it("does NOT accept the staff development password '1234'", async () => {
-    // `loginAction` in @/actions/auth accepts "1234" for any staff account. Sponsor
+    // `loginAction` in @/actions/auth once accepted "1234" for any staff account. Sponsor
     // authentication deliberately does not go through that code path, and this test is
-    // what stops the backdoor being reintroduced by a future refactor that "unifies" them.
+    // what stops such a backdoor reaching sponsors through a refactor that "unifies" them.
     const result = await sponsorLoginAction({
       email: "gold@example.com",
       password: "1234",
@@ -321,34 +321,58 @@ describe("Sponsor login", () => {
   });
 
   it("does not let a sponsor token pass as a staff session", async () => {
-    // Both namespaces are signed with the same HMAC key, so a signature check alone
-    // cannot say which one a token came from. Without a type claim, pasting a sponsor
-    // cookie into hope_shelter_session yielded a SessionUser with no role.
-    const sponsorToken = sealSponsorSession({
-      sponsorId: "spn-gold-01",
-      email: "gold@example.com",
-      name: "Datin Sofia Rahman",
-    });
+    await sponsorLoginAction({ email: "gold@example.com", password: "gold123" });
+    const sponsorToken = cookieStore.get(SPONSOR_SESSION_COOKIE_NAME)!.value;
+    expect(unsealSponsorSession(sponsorToken)?.sponsorId).toBe("spn-gold-01");
 
-    expect(unsealSession(sponsorToken)).toBeNull();
+    cookieStore.set(STAFF_SESSION_COOKIE_NAME, { name: STAFF_SESSION_COOKIE_NAME, value: sponsorToken });
+
+    expect(await getCurrentSession()).toBeNull();
   });
 
   it("does not let a staff token pass as a sponsor session", async () => {
-    const staffToken = sealSession({
-      id: "usr-admin-01",
-      email: "admin@hopeforstrays.org",
-      name: "Dr. Sarah Tan",
-      role: "ADMIN",
-    });
+    // Throws unless this cookie signs a member in.
+    await signInAs(TEST_ADMIN);
+    const staffToken = cookieStore.get(STAFF_SESSION_COOKIE_NAME)!.value;
 
-    expect(unsealSponsorSession(staffToken)).toBeNull();
+    cookieStore.set(SPONSOR_SESSION_COOKIE_NAME, { name: SPONSOR_SESSION_COOKIE_NAME, value: staffToken });
+
+    expect(await getCurrentSponsorSession()).toBeNull();
+    expect(await getSponsorDashboard()).toBeNull();
+  });
+
+  it("does not let a token of another type pass as a sponsor session, though the key signed it", () => {
+    // Staff cookies issued before Better Auth, and notification links still, are signed with
+    // this same HMAC key, so the type claim is what says which kind a token is. This one has
+    // everything a sponsor session has except that claim.
+    const sponsor = { sponsorId: "spn-gold-01", email: "gold@example.com", name: "Datin Sofia Rahman" };
+    const payload = Buffer.from(
+      JSON.stringify({ ...sponsor, expiresAt: Date.now() + 60_000 }),
+      "utf8"
+    ).toString("base64url");
+    const signature = signPayload(payload);
+
+    expect(verifySignature(payload, signature)).toBe(true);
+    expect(unsealSponsorSession(sealSponsorSession(sponsor))).not.toBeNull();
+    expect(unsealSponsorSession(`${payload}.${signature}`)).toBeNull();
   });
 
   it("uses a different cookie from the staff session", async () => {
     await sponsorLoginAction({ email: "gold@example.com", password: "gold123" });
 
-    expect(SPONSOR_SESSION_COOKIE_NAME).not.toBe(SESSION_COOKIE_NAME);
-    expect(cookieStore.has(SESSION_COOKIE_NAME)).toBe(false);
+    expect(cookieStore.has(SPONSOR_SESSION_COOKIE_NAME)).toBe(true);
+    expect(SPONSOR_SESSION_COOKIE_NAME).not.toBe(STAFF_SESSION_COOKIE_NAME);
+    expect(cookieStore.has(STAFF_SESSION_COOKIE_NAME)).toBe(false);
+  });
+
+  it("leaves a caretaker who is also a sponsor signed in to the console", async () => {
+    await signInAs(TEST_ADMIN);
+
+    await sponsorLoginAction({ email: "gold@example.com", password: "gold123" });
+    expect((await getCurrentSession())?.id).toBe(TEST_ADMIN.id);
+
+    await sponsorLogoutAction();
+    expect((await getCurrentSession())?.id).toBe(TEST_ADMIN.id);
   });
 });
 

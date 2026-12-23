@@ -52,7 +52,7 @@ recipient may be a real shelter address.
 
 ## 4. Secrets in the working tree
 
-`.env.local` holds `ADMIN_SECRET_KEY`, `SESSION_SECRET`, `RESEND_API_KEY`, and two database URLs
+`.env.local` holds `ADMIN_SECRET_KEY`, `SESSION_SECRET`, `RESEND_API_KEY`, sometimes `BETTER_AUTH_SECRET`, and two database URLs
 with credentials. `obsidian-api.http` holds the Obsidian API key. Both are gitignored — the veto is
 on anything that could move a literal value out of them: a new committed file, a log line, a test
 fixture, an error message, a paste into a report.

@@ -16,10 +16,8 @@ export const dynamic = "force-dynamic";
  * the pet inventory itself, and sign-in pushed everyone to `/admin/pets`, so a STAFF
  * or Content Editor account's first screen was a page it cannot open.
  *
- * The role is read through the DAL, not from the cookie. The cookie is sealed at
- * sign-in and outlives a role change or a suspension made since, while every
- * section's page gate reads the live row; choosing the landing from the cookie would
- * send a demoted member into a section that then refuses them.
+ * The role is read through the DAL, as every section's page gate reads it, so a member
+ * is never sent into a section that then refuses them.
  */
 export default async function AdminIndexPage() {
   // The same answer as every section's gate when nobody is verified: the sign-in form

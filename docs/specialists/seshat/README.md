@@ -59,10 +59,7 @@ them as findings about one past sweep and an agent at the point of work needs th
    warning, a human-only ops or regulatory procedure — unless another live page carries it too.
    Archiving the only page that holds one removes a fence without establishing the threat is gone.
 5. **Repoint every inbound reference in the same commit, and do not trust the link checker to
-   find them.** If configured, lychee can check links: `yarn check:links` lists the files that it reads, and `lychee.toml`
-   holds its settings. It reads Markdown and HTML links, and skips links in code, web links, and
-   every file under `docs/archive/`. Bare-backtick paths and every reference in code are
-   invisible to it. Use a raw text search and read the hits.
+   find them.** Use a raw text search that includes prose, code spans and source files. Read the hits.
 
 Move with `git mv`; never delete. Every move must reverse as a rename in one commit.
 

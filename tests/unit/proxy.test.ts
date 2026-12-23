@@ -1,66 +1,178 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { NextRequest } from "next/server";
 import { proxy, config } from "@/proxy";
-import { sealSession, SESSION_COOKIE_NAME } from "@/lib/security/sessionToken";
-import { ROLES, type Role } from "@/lib/security/permissions";
+import { mockCookieStore } from "../setup/nextMocks";
+import { addAccount, identityForRole, signInAs } from "../setup/authSession";
+import { STAFF_SESSION_COOKIE_NAME, endStaffSession, getStaffAuth, readStaffSession } from "@/lib/server/auth";
+import { requireAdminSection } from "@/lib/security/adminSectionGate";
+import { SessionCheckUnavailableError } from "@/lib/security/rbac";
+import { ROLES, USER_STATUSES, type Role } from "@/lib/security/permissions";
 import { FORBIDDEN_COPY } from "@/lib/presentation/accessDenialCopy";
 
 /**
  * The proxy is the only thing that can attach a real HTTP status to an
  * unauthorized admin request — a page calling `forbidden()` has already begun
- * streaming a 200. It was previously untested; these cases pin the status
- * matrix so the guard cannot be silently weakened.
+ * streaming a 200. These cases pin what it answers and what it leaves to the page.
+ *
+ * The page's half is asked through `requireAdminSection`, the gate every section's page
+ * calls (`adminSectionPages.test.ts` pins that). With no database, both read one store.
  */
 
-function request(path: string, cookie?: string): NextRequest {
+const MEMBERS = "/admin/members";
+const PAGE_401 = { digest: "NEXT_HTTP_ERROR_FALLBACK;401" };
+const PAGE_403 = { digest: "NEXT_HTTP_ERROR_FALLBACK;403" };
+
+/** Signs in and returns the cookie the browser then holds. */
+async function cookieFor(role: Role): Promise<string> {
+  await signInAs(role);
+  return mockCookieStore.get(STAFF_SESSION_COOKIE_NAME)!.value;
+}
+
+/** A request as a browser sends it: the cookie's value is encoded, as Next writes it. */
+function request(path: string, cookie?: string, method = "GET"): NextRequest {
   return new NextRequest(`http://localhost:3000${path}`, {
-    headers: cookie ? { cookie: `${SESSION_COOKIE_NAME}=${cookie}` } : {},
+    method,
+    headers: cookie ? { cookie: `${STAFF_SESSION_COOKIE_NAME}=${encodeURIComponent(cookie)}` } : {},
   });
 }
 
-function sessionFor(role: Role, maxAgeSeconds = 3600): string {
-  return sealSession(
-    {
-      id: `usr-${role}`,
-      email: `${role.toLowerCase()}@hopeforstrays.org`,
-      name: `${role} User`,
-      role,
-    },
-    maxAgeSeconds
-  );
+/** What the proxy did: passed the request on, sent it elsewhere, or answered with a status. */
+async function answerTo(req: NextRequest): Promise<string | number> {
+  const res = await proxy(req);
+  if (res.headers.get("x-middleware-next") === "1") return "passed on";
+  const target = res.headers.get("location");
+  return target ? `${res.status} to ${new URL(target).pathname}` : res.status;
 }
 
-/** Proxy signals "continue" with a 200 NextResponse.next(). */
-function isPassThrough(response: { status: number; headers: Headers }): boolean {
-  return response.status === 200 && response.headers.get("content-type") === null;
+const SIGN_IN_FORM = "307 to /admin/login";
+
+/** Changes one character, away from the end: the last one of the signature does not always count. */
+function changeCharacterAt(cookie: string, index: number): string {
+  return cookie.slice(0, index) + (cookie[index] === "a" ? "b" : "a") + cookie.slice(index + 1);
 }
+
+const STAFF_MEMBER = identityForRole(ROLES.STAFF);
+
+const suspendStaffMember = () => addAccount({ ...STAFF_MEMBER, status: USER_STATUSES.SUSPENDED });
+
+/**
+ * Every way a cookie stops being honoured. Each is done to a signed-in STAFF member's cookie and
+ * returns the one their browser then sends; `status` is what the session's store says of it.
+ */
+const NOT_HONOURED: { name: string; status: string | null; spoil: (cookie: string) => Promise<string> }[] = [
+  {
+    name: "an expired session",
+    status: null,
+    spoil: async (cookie) => {
+      const { adapter } = await getStaffAuth().$context;
+      await adapter.update({
+        model: "session",
+        where: [{ field: "userId", value: STAFF_MEMBER.id }],
+        update: { expiresAt: new Date(Date.now() - 1000) },
+      });
+      return cookie;
+    },
+  },
+  {
+    name: "a deleted session",
+    status: null,
+    spoil: async (cookie) => {
+      await endStaffSession(cookie);
+      return cookie;
+    },
+  },
+  {
+    name: "a session token that was edited",
+    status: null,
+    spoil: async (cookie) => changeCharacterAt(cookie, 0),
+  },
+  {
+    name: "a signature that was edited",
+    status: null,
+    spoil: async (cookie) => changeCharacterAt(cookie, cookie.indexOf(".") + 1),
+  },
+  {
+    name: "a session token without its signature",
+    status: null,
+    spoil: async (cookie) => cookie.split(".")[0],
+  },
+  {
+    name: "a suspended member with a session",
+    status: USER_STATUSES.SUSPENDED,
+    spoil: async (cookie) => {
+      await suspendStaffMember();
+      return cookie;
+    },
+  },
+  {
+    name: "a suspended member without a session",
+    status: null,
+    spoil: async (cookie) => {
+      await suspendStaffMember();
+      await endStaffSession(cookie);
+      return cookie;
+    },
+  },
+  {
+    name: "a deleted member",
+    status: null,
+    spoil: async (cookie) => {
+      const { adapter } = await getStaffAuth().$context;
+      await adapter.delete({ model: "user", where: [{ field: "id", value: STAFF_MEMBER.id }] });
+      return cookie;
+    },
+  },
+];
+
+/** The session store fails, as it does with the database down. */
+async function breakSessionStore(): Promise<void> {
+  const { internalAdapter } = await getStaffAuth().$context;
+  vi.spyOn(internalAdapter, "findSession").mockRejectedValue(new Error("connection refused"));
+  vi.spyOn(console, "error").mockImplementation(() => {});
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe("Proxy route guard", () => {
   describe("/admin/members", () => {
-    // These three were 401s reading "Your session has ended". A request without a valid
-    // session now goes to the sign-in form, which is what every section's page gate answers
-    // for the same request (tasks/decisions/2026-10-19-sessions-change-by-document-load.md).
-    function sentToSignIn(res: { status: number; headers: Headers }): boolean {
-      return res.status === 307 && new URL(res.headers.get("location")!).pathname === "/admin/login";
-    }
-
-    it("sends a visitor with no session cookie to sign in", () => {
-      expect(sentToSignIn(proxy(request("/admin/members")))).toBe(true);
+    it("sends a visitor with no session cookie to sign in", async () => {
+      expect(await answerTo(request(MEMBERS))).toBe(SIGN_IN_FORM);
     });
 
-    it("sends a malformed or tampered cookie to sign in", () => {
-      const valid = sessionFor(ROLES.SUPER_ADMIN);
-      // Flip the last hex character; a fixed suffix is a no-op when the signature already ends in it.
-      const tampered = `${valid.slice(0, -1)}${valid.endsWith("a") ? "b" : "a"}`;
+    it("sends a browser that holds only the retired cookie to sign in", async () => {
+      // What every staff browser held on the day sessions moved to the database.
+      const req = new NextRequest(`http://localhost:3000${MEMBERS}`, {
+        headers: { cookie: "hope_shelter_session=payload.signature" },
+      });
 
-      expect(sentToSignIn(proxy(request("/admin/members", "not-a-token")))).toBe(true);
-      expect(sentToSignIn(proxy(request("/admin/members", tampered)))).toBe(true);
+      expect(await answerTo(req)).toBe(SIGN_IN_FORM);
     });
 
-    it("sends an expired session to sign in", () => {
-      // sealSession stamps expiry from now; a negative TTL is already past.
-      const expired = sessionFor(ROLES.SUPER_ADMIN, -60);
-      expect(sentToSignIn(proxy(request("/admin/members", expired)))).toBe(true);
+    it.each(NOT_HONOURED)("leaves $name to the page, which answers 401", async ({ status, spoil }) => {
+      const cookie = await cookieFor(ROLES.STAFF);
+      // While it is honoured, both refuse the role. After, neither 403 may come back.
+      expect(await answerTo(request(MEMBERS, cookie))).toBe(403);
+      await expect(requireAdminSection(MEMBERS)).rejects.toMatchObject(PAGE_403);
+
+      const spoiled = await spoil(cookie);
+      mockCookieStore.seed(STAFF_SESSION_COOKIE_NAME, spoiled);
+
+      expect(await answerTo(request(MEMBERS, spoiled))).toBe("passed on");
+      await expect(requireAdminSection(MEMBERS)).rejects.toMatchObject(PAGE_401);
+      // Last, because reading an expired session deletes it.
+      expect((await readStaffSession(spoiled))?.status ?? null).toBe(status);
+    });
+
+    it("leaves a suspended Super Admin to the page, which answers 401", async () => {
+      const cookie = await cookieFor(ROLES.SUPER_ADMIN);
+      await expect(requireAdminSection(MEMBERS)).resolves.toMatchObject({ role: ROLES.SUPER_ADMIN });
+
+      await addAccount({ ...identityForRole(ROLES.SUPER_ADMIN), status: USER_STATUSES.SUSPENDED });
+
+      expect(await answerTo(request(MEMBERS, cookie))).toBe("passed on");
+      await expect(requireAdminSection(MEMBERS)).rejects.toMatchObject(PAGE_401);
     });
 
     it.each([
@@ -68,56 +180,83 @@ describe("Proxy route guard", () => {
       ROLES.CONTENT_EDITOR,
       ROLES.VOLUNTEER_COORDINATOR,
       ROLES.STAFF,
-    ])("returns 403 for %s", (role) => {
-      const res = proxy(request("/admin/members", sessionFor(role)));
-      expect(res.status).toBe(403);
+    ])("returns 403 for %s", async (role) => {
+      expect(await answerTo(request(MEMBERS, await cookieFor(role)))).toBe(403);
     });
 
     it.each([ROLES.COORDINATOR, ROLES.VOLUNTEER])(
       "returns 403 for the deprecated alias %s",
-      (role) => {
-        expect(proxy(request("/admin/members", sessionFor(role))).status).toBe(403);
+      async (role) => {
+        expect(await answerTo(request(MEMBERS, await cookieFor(role)))).toBe(403);
       }
     );
 
-    it("admits a SUPER_ADMIN", () => {
-      const res = proxy(request("/admin/members", sessionFor(ROLES.SUPER_ADMIN)));
-      expect(isPassThrough(res)).toBe(true);
+    // The page gate is asked too: the proxy also passes on a cookie nobody honours.
+    it.each([
+      ["a SUPER_ADMIN", ROLES.SUPER_ADMIN],
+      // A stored row may still carry the alias, and it may be the only administrator's.
+      ["a member still stored as ADMIN", ROLES.ADMIN],
+    ])("admits %s", async (_who, role) => {
+      const cookie = await cookieFor(role);
+
+      expect(await answerTo(request(MEMBERS, cookie))).toBe("passed on");
+      await expect(requireAdminSection(MEMBERS)).resolves.toMatchObject({ role });
     });
 
-    it("admits a pre-migration ADMIN cookie", () => {
-      // Migration safety: sessions issued before the RBAC change must keep
-      // working, or deploying it locks the only administrator out.
-      const res = proxy(request("/admin/members", sessionFor(ROLES.ADMIN)));
-      expect(isPassThrough(res)).toBe(true);
+    it("admits a member promoted since they signed in, with the same cookie", async () => {
+      const cookie = await cookieFor(ROLES.STAFF);
+      expect(await answerTo(request(MEMBERS, cookie))).toBe(403);
+
+      await addAccount({ ...STAFF_MEMBER, role: ROLES.SUPER_ADMIN });
+
+      expect(await answerTo(request(MEMBERS, cookie))).toBe("passed on");
+      await expect(requireAdminSection(MEMBERS)).resolves.toMatchObject({ role: ROLES.SUPER_ADMIN });
     });
 
-    it("guards nested paths under the prefix", () => {
-      expect(proxy(request("/admin/members/usr-1", sessionFor(ROLES.STAFF))).status).toBe(403);
+    it("refuses a member demoted since they signed in, with the same cookie", async () => {
+      const cookie = await cookieFor(ROLES.SUPER_ADMIN);
+      expect(await answerTo(request(MEMBERS, cookie))).toBe("passed on");
+
+      await addAccount({ ...identityForRole(ROLES.SUPER_ADMIN), role: ROLES.STAFF });
+
+      expect(await answerTo(request(MEMBERS, cookie))).toBe(403);
     });
 
-    it("lets a Server Action answer for itself, signed out or refused", () => {
+    it("leaves the answer to the page when the session store cannot be read", async () => {
+      const cookie = await cookieFor(ROLES.STAFF);
+      expect(await answerTo(request(MEMBERS, cookie))).toBe(403);
+
+      await breakSessionStore();
+
+      expect(await answerTo(request(MEMBERS, cookie))).toBe("passed on");
+      // Neither the sign-in form nor the 401 page: nothing says the session ended.
+      await expect(requireAdminSection(MEMBERS)).rejects.toBeInstanceOf(SessionCheckUnavailableError);
+    });
+
+    it("guards nested paths under the prefix", async () => {
+      expect(await answerTo(request(`${MEMBERS}/usr-1`, await cookieFor(ROLES.STAFF)))).toBe(403);
+    });
+
+    it("lets a Server Action answer for itself, signed out or refused", async () => {
       // Each members action re-checks the live role through the DAL and returns a refusal
       // the client can read. A redirect here had the browser re-POST to the sign-in page,
-      // which answered "Server Action not found". Fails against the proxy that redirected.
-      const action = (cookie?: string) =>
-        new NextRequest("http://localhost:3000/admin/members", {
-          method: "POST",
-          headers: {
-            "next-action": "7f3a9c",
-            ...(cookie ? { cookie: `${SESSION_COOKIE_NAME}=${cookie}` } : {}),
-          },
-        });
+      // which answered "Server Action not found".
+      const cookie = await cookieFor(ROLES.STAFF);
+      expect(await answerTo(request(MEMBERS))).toBe(SIGN_IN_FORM);
+      expect(await answerTo(request(MEMBERS, cookie))).toBe(403);
 
-      expect(isPassThrough(proxy(action()))).toBe(true);
-      expect(isPassThrough(proxy(action(sessionFor(ROLES.STAFF))))).toBe(true);
+      expect(await answerTo(request(MEMBERS, undefined, "POST"))).toBe("passed on");
+      expect(await answerTo(request(MEMBERS, cookie, "POST"))).toBe("passed on");
     });
   });
 
   describe("denial responses", () => {
-    it("are HTML, uncacheable and non-indexable", () => {
-      const res = proxy(request("/admin/members", sessionFor(ROLES.STAFF)));
+    const deny = async () => proxy(request(MEMBERS, await cookieFor(ROLES.STAFF)));
 
+    it("are HTML, uncacheable and non-indexable", async () => {
+      const res = await deny();
+
+      expect(res.status).toBe(403);
       expect(res.headers.get("content-type")).toContain("text/html");
       expect(res.headers.get("cache-control")).toBe("no-store");
       expect(res.headers.get("x-robots-tag")).toBe("noindex");
@@ -126,26 +265,26 @@ describe("Proxy route guard", () => {
     it("send a refused member to /admin, which lands each role on a section it opens", async () => {
       // Was /admin/pets, which refuses every role this response is shown to except an
       // Animal Manager, so "Back to Admin" led to a second refusal.
-      const body = await proxy(request("/admin/members", sessionFor(ROLES.STAFF))).text();
+      const body = await (await deny()).text();
 
       expect(body).toContain('href="/admin"');
       expect(body).not.toContain("/admin/pets");
     });
 
-    it("say what the in-app 403 page says, and what only the proxy can be wrong about", async () => {
-      // Two hand-kept copies of these words had drifted apart. The proxy reads the cookie's
-      // role, so it alone adds the line for a member whose role changed since sign-in.
-      const body = await proxy(request("/admin/members", sessionFor(ROLES.STAFF))).text();
+    it("say what the in-app 403 page says, and nothing about signing in again", async () => {
+      // Two hand-kept copies of these words had drifted apart. The proxy reads the stored
+      // role, so a changed role needs no new sign-in and advising one would be wrong.
+      const body = await (await deny()).text();
 
       expect(body).toContain(FORBIDDEN_COPY.heading);
       expect(body).toContain(FORBIDDEN_COPY.body.replace("&", "&amp;"));
-      expect(body).toContain("sign out and sign in again");
+      expect(body).not.toMatch(/sign in again/i);
     });
 
     it("leak nothing about the protected resource", async () => {
-      const res = proxy(request("/admin/members", sessionFor(ROLES.STAFF)));
-      const body = await res.text();
+      const body = await (await deny()).text();
 
+      expect(body).toContain(FORBIDDEN_COPY.heading);
       expect(body).not.toMatch(/hopeforstrays\.org/);
       expect(body).not.toMatch(/lastLogin|inviteToken|passwordHash/i);
     });
@@ -156,8 +295,8 @@ describe("Proxy route guard", () => {
     // the function must also be inert if one ever does.
     it.each(["/admin/login", "/admin/invite", "/admin/pets", "/pets", "/"])(
       "passes %s through untouched",
-      (path) => {
-        expect(isPassThrough(proxy(request(path)))).toBe(true);
+      async (path) => {
+        expect(await answerTo(request(path))).toBe("passed on");
       }
     );
   });

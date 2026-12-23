@@ -73,9 +73,10 @@ describe("failed settings persistence (#202)", () => {
   });
 
   it("surfaces failure from updateShelterSettings when the database write fails", async () => {
+    // Before the stub: which session store is used is settled when the auth module first loads.
+    await signInAsAdmin();
     vi.stubEnv("STRICT_PERSISTENCE", "false");
     vi.stubEnv("DATABASE_URL", "postgresql://itest/unreachable");
-    await signInAsAdmin();
 
     double.shelterSettings.findUnique.mockResolvedValue(null);
     double.shelterSettings.upsert.mockRejectedValue(

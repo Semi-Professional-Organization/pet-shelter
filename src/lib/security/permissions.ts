@@ -14,9 +14,9 @@ export const ROLES = {
   VOLUNTEER_COORDINATOR: "VOLUNTEER_COORDINATOR",
   STAFF: "STAFF",
 
-  // Deprecated aliases. Retained because existing `users.role` rows and
-  // already-issued session cookies still carry them. Never assign these to a
-  // new record; `normalizeRole` folds them into the canonical set on read.
+  // Deprecated aliases. Retained because existing `users.role` rows still carry
+  // them. Never assign these to a new record; `normalizeRole` folds them into the
+  // canonical set on read.
   ADMIN: "ADMIN",
   COORDINATOR: "COORDINATOR",
   VOLUNTEER: "VOLUNTEER",

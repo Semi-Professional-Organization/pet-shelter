@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import {
   DEV_SECRET_DEFAULTS,
   SecretConfigurationError,
+  getBetterAuthSecret,
   getSessionSecret,
   resetSecretWarnings,
   assertSecretsConfigured,
@@ -25,6 +26,24 @@ const PLACEHOLDER = "replace-me-with-a-random-32-plus-character-secret";
  */
 const RETIRED_INVITE_DEFAULT = "dev-only-insecure-staff-invite-code-change-me";
 const RETIRED_ADMIN_DEFAULT = "dev-only-insecure-admin-secret-key-change-me";
+
+/**
+ * Still in git history, so still public: placeholders from earlier versions of
+ * .env.example, the hardcoded fallbacks the source used before 3b43293, and the
+ * same for the two secrets that no longer exist, which stay refused in the slots
+ * that remain.
+ */
+const PUBLISHED_VALUES = [
+  PLACEHOLDER,
+  "generate-a-secure-random-32-character-secret-key-here",
+  "hope-for-strays-secret-key-32-chars-long-secure-salt!",
+  "replace-me-with-a-random-admin-secret-key",
+  "generate-a-secure-admin-secret-key-here",
+  "hope_shelter_admin_secret_key_2026",
+  "replace-me-with-a-random-staff-invite-code",
+  RETIRED_INVITE_DEFAULT,
+  RETIRED_ADMIN_DEFAULT,
+];
 
 describe("resolveSecret", () => {
   beforeEach(() => {
@@ -96,6 +115,30 @@ describe("resolveSecret", () => {
       expect(getSessionSecret()).toBe(STRONG);
     });
 
+    it("returns a strong BETTER_AUTH_SECRET unchanged", () => {
+      vi.stubEnv("BETTER_AUTH_SECRET", STRONG);
+
+      expect(getBetterAuthSecret()).toBe(STRONG);
+    });
+
+    it.each<[string, string | undefined, RegExp]>([
+      ["unset", undefined, /is not set/],
+      ["31 characters long", STRONG.slice(0, 31), /shorter than the required 32/],
+      ["its own development default", DEV_SECRET_DEFAULTS.BETTER_AUTH_SECRET, /documented development default/],
+      ["the session secret's development default", DEV_SECRET_DEFAULTS.SESSION_SECRET, /this repository publishes/],
+      ...PUBLISHED_VALUES.map((value): [string, string, RegExp] => [
+        `the published value ${value}`,
+        value,
+        /this repository publishes/,
+      ]),
+    ])("refuses BETTER_AUTH_SECRET when it is %s", (_label, value, reason) => {
+      vi.stubEnv("BETTER_AUTH_SECRET", value);
+
+      expect(() => getBetterAuthSecret()).toThrow(SecretConfigurationError);
+      expect(() => getBetterAuthSecret()).toThrow(reason);
+      expect(() => getBetterAuthSecret()).toThrow(/^BETTER_AUTH_SECRET is /);
+    });
+
     it("never leaks the resolved value in the thrown message", () => {
       vi.stubEnv("TEST_SECRET", DEV_DEFAULT);
 
@@ -148,6 +191,14 @@ describe("resolveSecret", () => {
 
       expect(getSessionSecret()).toBe(DEV_SECRET_DEFAULTS.SESSION_SECRET);
     });
+
+    it.each(["development", "test"])("signs staff in on the development default with NODE_ENV=%s", (environment) => {
+      vi.stubEnv("NODE_ENV", environment);
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      vi.stubEnv("BETTER_AUTH_SECRET", undefined);
+
+      expect(getBetterAuthSecret()).toBe(DEV_SECRET_DEFAULTS.BETTER_AUTH_SECRET);
+    });
   });
 
   describe("named secret accessors", () => {
@@ -173,8 +224,9 @@ describe("resolveSecret", () => {
       for (const value of Object.values(DEV_SECRET_DEFAULTS)) {
         expect(value).toMatch(/dev-only-insecure/);
       }
-      // The HMAC key must satisfy its own minimum length even in development.
+      // Signing keys must satisfy their own minimum length even in development.
       expect(DEV_SECRET_DEFAULTS.SESSION_SECRET.length).toBeGreaterThanOrEqual(32);
+      expect(DEV_SECRET_DEFAULTS.BETTER_AUTH_SECRET.length).toBeGreaterThanOrEqual(32);
     });
 
     it("does not resurrect the removed credential literals as defaults", () => {
@@ -188,11 +240,13 @@ describe("resolveSecret", () => {
 
 describe("assertSecretsConfigured", () => {
   const STRONG_SESSION = "b41f8c02d97e653a1cf0a8b25d6e34917fa0c8b3e25d71f4";
+  const STRONG_AUTH = "6d0e7b92c4f1583ab7d29e40c6f8135a92be07d4c1f36a58";
 
   /**
-   * A secret that gates one feature, beside the real session secret. The app has
-   * none today; the rule for them is still the app's
-   * (tasks/decisions/2026-10-27-only-the-session-secret-can-stop-the-boot.md).
+   * A secret that gates one feature, beside the real session secret. The rule for
+   * them is the app's own
+   * (tasks/decisions/2026-10-27-only-the-session-secret-can-stop-the-boot.md);
+   * the app's own such secret, BETTER_AUTH_SECRET, has its tests beside these.
    */
   const featureSecret = () => resolveSecret("FEATURE_SECRET", { devDefault: DEV_DEFAULT });
   const WITH_A_FEATURE_SECRET = [
@@ -213,9 +267,10 @@ describe("assertSecretsConfigured", () => {
   describe("production", () => {
     beforeEach(() => {
       vi.stubEnv("NODE_ENV", "production");
+      vi.stubEnv("BETTER_AUTH_SECRET", STRONG_AUTH);
     });
 
-    it("passes when the session secret is strong", () => {
+    it("passes, and logs nothing, when both secrets are strong", () => {
       vi.stubEnv("SESSION_SECRET", STRONG_SESSION);
       const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
@@ -239,6 +294,34 @@ describe("assertSecretsConfigured", () => {
       expect(() => assertSecretsConfigured()).not.toThrow();
       expect(error).not.toHaveBeenCalled();
       expect(warn).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["unset", undefined, "not set"],
+      ["short", "jkmpq2", "shorter than the required 32 characters"],
+      ["its development default", DEV_SECRET_DEFAULTS.BETTER_AUTH_SECRET, "still set to the documented development default"],
+      ["a published value", PLACEHOLDER, "set to a value this repository publishes"],
+    ])("boots with BETTER_AUTH_SECRET %s, and logs that staff sign-in is disabled", (_label, value, reason) => {
+      vi.stubEnv("SESSION_SECRET", STRONG_SESSION);
+      vi.stubEnv("BETTER_AUTH_SECRET", value);
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      expect(() => assertSecretsConfigured()).not.toThrow();
+
+      expect(error).toHaveBeenCalledTimes(1);
+      const logged = String(error.mock.calls[0][0]);
+      expect(logged).toContain(`BETTER_AUTH_SECRET is ${reason}`);
+      expect(logged).toContain("staff sign-in is disabled");
+      if (value) expect(logged).not.toContain(value);
+    });
+
+    it("refuses to boot on a bad SESSION_SECRET, and does not blame a bad BETTER_AUTH_SECRET for it", () => {
+      vi.stubEnv("SESSION_SECRET", undefined);
+      vi.stubEnv("BETTER_AUTH_SECRET", undefined);
+
+      expect(() => assertSecretsConfigured()).toThrow(
+        /^Refusing to start: SESSION_SECRET unsafe for production\. 2 .*\n.*SESSION_SECRET is not set.*\n.*BETTER_AUTH_SECRET is not set/
+      );
     });
 
     // Only the session secret may stop the boot
@@ -481,21 +564,7 @@ describe("assertSecretsConfigured", () => {
       ).toThrow(/publishes/);
     });
 
-    // Still in git history, so still public: placeholders from earlier versions of
-    // .env.example, the hardcoded fallbacks the source used before 3b43293, and the
-    // same for the two secrets that no longer exist, which stay refused in the slot
-    // that remains.
-    it.each([
-      PLACEHOLDER,
-      "generate-a-secure-random-32-character-secret-key-here",
-      "hope-for-strays-secret-key-32-chars-long-secure-salt!",
-      "replace-me-with-a-random-admin-secret-key",
-      "generate-a-secure-admin-secret-key-here",
-      "hope_shelter_admin_secret_key_2026",
-      "replace-me-with-a-random-staff-invite-code",
-      RETIRED_INVITE_DEFAULT,
-      RETIRED_ADMIN_DEFAULT,
-    ])("refuses SESSION_SECRET set to the published value %s", (value) => {
+    it.each(PUBLISHED_VALUES)("refuses SESSION_SECRET set to the published value %s", (value) => {
       vi.stubEnv("SESSION_SECRET", value);
 
       expect(() => getSessionSecret()).toThrow(/SESSION_SECRET is set to a value this repository publishes/);
@@ -519,6 +588,7 @@ describe("assertSecretsConfigured", () => {
 
     it("does not throw when secrets are unset, so local onboarding still works", () => {
       vi.stubEnv("SESSION_SECRET", undefined);
+      vi.stubEnv("BETTER_AUTH_SECRET", undefined);
       vi.spyOn(console, "warn").mockImplementation(() => {});
 
       expect(() => assertSecretsConfigured()).not.toThrow();
@@ -639,6 +709,7 @@ describe(".env.example authentication secrets", () => {
   // the policy the app runs rather than a second copy of it.
   const SECRETS = [
     ["SESSION_SECRET", DEV_SECRET_DEFAULTS.SESSION_SECRET, getSessionSecret],
+    ["BETTER_AUTH_SECRET", DEV_SECRET_DEFAULTS.BETTER_AUTH_SECRET, getBetterAuthSecret],
   ] as const;
 
   beforeEach(() => {
@@ -702,6 +773,7 @@ describe("no operator-facing file publishes a secret production accepts", () => 
   // exactly what production accepts; what the scan reads is set out in `collect`.
   const GUARDED = {
     SESSION_SECRET: getSessionSecret,
+    BETTER_AUTH_SECRET: getBetterAuthSecret,
   } as const;
   type GuardedName = keyof typeof GUARDED;
   const NAMES = Object.keys(GUARDED) as GuardedName[];
@@ -761,7 +833,7 @@ describe("no operator-facing file publishes a secret production accepts", () => 
         const name = named[0];
         // An assignment (`NAME=value`, quoted or not) is always a value, so it is
         // read at any length. A quoted token elsewhere may be prose ("strong",
-        // "none"), so it is read only at 8+ characters. The session secret has a
+        // "none"), so it is read only at 8+ characters. Both secrets have a
         // minimum of 32, so a shorter quoted value is refused anyway.
         const values = [
           ...[...line.matchAll(QUOTED_8_PLUS)].map((m) => m[1]),
@@ -793,15 +865,15 @@ describe("no operator-facing file publishes a secret production accepts", () => 
   it("finds the published values it is supposed to be checking", () => {
     // Without this, a scan that silently matches nothing is indistinguishable
     // from a repository with nothing to find, and every assertion below passes
-    // vacuously. The session secret's three, one in each file, are what is left
-    // since STAFF_INVITE_SECRET (#322) and ADMIN_SECRET_KEY (2026-12-23) went;
-    // naming the files, not counting values, so a new runbook does not fail this.
-    expect(published.map((p) => p.file)).toEqual(
-      expect.arrayContaining([
-        ".env.example",
-        `${RUNBOOKS}/OPERATIONAL_RUNBOOK.md`,
-        `${RUNBOOKS}/RUNBOOK_PRODUCTION_MEDIA_STORAGE.md`,
-      ])
+    // vacuously. Each secret has one in each of these files; naming the files, not
+    // counting values, so a new runbook does not fail this.
+    const files = [
+      ".env.example",
+      `${RUNBOOKS}/OPERATIONAL_RUNBOOK.md`,
+      `${RUNBOOKS}/RUNBOOK_PRODUCTION_MEDIA_STORAGE.md`,
+    ];
+    expect(published.map((p) => `${p.name} in ${p.file}`)).toEqual(
+      expect.arrayContaining(NAMES.flatMap((name) => files.map((file) => `${name} in ${file}`)))
     );
   });
 
