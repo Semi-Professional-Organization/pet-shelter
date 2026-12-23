@@ -7,10 +7,8 @@
  *   node scripts/install-git-hooks.mjs --uninstall commit-msg
  *
  * Copying one named hook rather than pointing `core.hooksPath` at `.claude/hooks`:
- * that config switch would install every file in the directory at once, and
- * `.claude/hooks/pre-commit` is deliberately not installed
- * (`tasks/open/pre-commit-hook-not-installed.md`). Installing a hook the human did
- * not ask for is the failure this avoids.
+ * that config switch would install every file in the directory at once. Installing a
+ * hook the human did not ask for is the failure this avoids.
  *
  * Resolves the hooks directory through `git rev-parse --git-path hooks`, so it is
  * correct inside a linked worktree, where `.git` is a file rather than a directory.
