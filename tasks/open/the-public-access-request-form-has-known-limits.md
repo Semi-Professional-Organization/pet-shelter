@@ -7,9 +7,10 @@ Super Admin approves. It shipped with the five limits below. The first three are
 marked `ceiling:` in the code; #322's review found the last two.
 
 1. **A flood can fill the approval list.** At most 25 live requests are held at once
-   (`MAX_OUTSTANDING_ACCESS_REQUESTS` in `src/lib/domain/member.ts`). The per-address and
-   per-email rate limits slow one source, but someone using many addresses can fill the list,
-   and real requests are then turned away until a Super Admin rejects the junk or it lapses.
+   (`MAX_OUTSTANDING_ACCESS_REQUESTS` in `src/lib/domain/member.ts`). The rate limit slows one
+   network address (one IPv4 address, or one IPv6 /64), but someone using many addresses can fill
+   the list, and real requests are then turned away until a Super Admin rejects the junk or it
+   lapses.
 2. **Some requests are never announced by email.** Super Admins get at most one "requests are
    waiting" email per 10 minutes. A request that arrives while that window is closed is not
    announced on its own, and if the mail provider fails, nothing is sent until the next window.

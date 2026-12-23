@@ -99,7 +99,7 @@ export const ACCESS_REQUEST_UNAVAILABLE_MESSAGE =
  * with the same neutral wording as any other refusal.
  *
  * ceiling: this bounds what a flood does to the approval list, not where it comes from.
- * The shared per-address and per-email budgets bound one source; a caller spread across many
+ * The shared per-address budget bounds one source; a caller spread across many network
  * addresses can still fill the list, and real requests are then refused until it drains or a
  * Super Admin rejects the junk. The upgrade is a CAPTCHA on the form.
  *

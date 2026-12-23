@@ -1,4 +1,8 @@
-import { spendRateLimitBucket, sweepExpiredRateLimitBuckets } from "@/lib/server/rateLimitBuckets";
+import {
+  readSpentRateLimitBucket,
+  spendRateLimitBucket,
+  sweepExpiredRateLimitBuckets,
+} from "@/lib/server/rateLimitBuckets";
 import { scheduleAfterResponse } from "@/lib/scheduleAfterResponse";
 import { signPayload } from "./crypto";
 import { checkRateLimit, type RateLimitResult } from "./rateLimit";
@@ -12,7 +16,7 @@ import { checkRateLimit, type RateLimitResult } from "./rateLimit";
  */
 export type SharedRateLimitResult = RateLimitResult | { success: false; unavailable: true };
 
-/** Share of calls that also sweep expired rows. */
+/** Share of admitted checks that also sweep expired rows. */
 const SWEEP_PROBABILITY = 0.02;
 
 /**
@@ -30,9 +34,12 @@ export function rateLimitKeyDigest(key: string): string {
  * `checkRateLimit` is a per-process `Map`: on Vercel each warm instance counts
  * separately, so a caller spread across instances is not bounded by it. This
  * keeps the same arguments and success shape, but the count lives in
- * `rate_limit_buckets` and is advanced by one atomic upsert
- * (`spendRateLimitBucket`), so callers on different instances cannot both read
- * "under budget".
+ * `rate_limit_buckets`.
+ *
+ * A spent budget refuses from a plain read of its row, so a flood on one key
+ * writes nothing once the budget is gone. Only the atomic upsert
+ * (`spendRateLimitBucket`) admits, so two callers on different instances that
+ * both read "not spent" cannot both take the last place.
  *
  * **Fails closed.** With a `DATABASE_URL` configured, any error reading the
  * budget refuses with `{ success: false, unavailable: true }`. It never falls back to the
@@ -48,25 +55,19 @@ export function rateLimitKeyDigest(key: string): string {
  * key holds that in a single statement; a sliding window needs a row per hit.
  * Upgrade path: a two-window weighted count if the 2x burst ever matters.
  *
- * ceiling: every check is one upsert, refused or not, so a flood costs one
- * write per request. Fine at this shelter's volume. Upgrade
- * path: skip the write when the row is at its cap, and add a statement timeout
- * (`tasks/open/the-shared-rate-limit-writes-on-every-attempt.md`); a per-instance memory of
- * refusals was tried and removed in review (it outlived the row it copied).
+ * ceiling: a refusal still costs one query, so a flood on one key is a flood of
+ * reads, and a flood spread over many keys still writes once per admitted check.
+ * Fine at this shelter's volume. Upgrade path: a rate limit in front of the app.
  *
- * ceiling: expired rows are swept by about one call in fifty, so the table holds
- * at most the keys touched in the last window plus the unswept tail. Measured by
- * nothing yet; at this shelter's registration volume it is a few rows.
+ * ceiling: expired rows are swept by about one admitted check in fifty, so the
+ * table holds at most the keys touched in the last window plus the unswept tail.
+ * Measured by nothing yet; at this shelter's volume it is a few rows. The sweep
+ * has no timeout, and nothing stops two instances sweeping at once.
  * Upgrade path: a scheduled sweep if the table ever grows past a few thousand.
  *
  * ceiling: a production deploy with no `DATABASE_URL` takes the in-memory path,
- * and with it the per-process bound this replaces: a code guessed there stays
- * guessed. Every hosted deploy of this app sets `DATABASE_URL`; refusing
- * registration without one would need its own decision.
- *
- * ceiling: the address budget is keyed on the whole address, so a caller who
- * can rotate through an IPv6 prefix draws a fresh budget per address
- * (`tasks/open/address-budgets-key-the-whole-ipv6-address.md`).
+ * and with it the per-process bound this replaces. Every hosted deploy of this
+ * app sets `DATABASE_URL`; refusing without one would need its own decision.
  */
 export async function checkSharedRateLimit(
   key: string,
@@ -81,13 +82,16 @@ export async function checkSharedRateLimit(
   const hashedKey = rateLimitKeyDigest(key);
 
   try {
+    const spent = await readSpentRateLimitBucket(hashedKey, windowMs, limit);
+    if (spent) return { success: false, remaining: 0, retryAfterSeconds: spent.retryAfterSeconds };
+
     const { count, retryAfterSeconds } = await spendRateLimitBucket(hashedKey, windowMs, limit + 1);
+    if (count > limit) return { success: false, remaining: 0, retryAfterSeconds };
 
     // After the response, so no caller waits on it. A failed sweep costs only
     // table size; the next one retries it.
     if (Math.random() < SWEEP_PROBABILITY) scheduleAfterResponse(sweepExpiredRateLimitBuckets);
 
-    if (count > limit) return { success: false, remaining: 0, retryAfterSeconds };
     return { success: true, remaining: limit - count, retryAfterSeconds: 0 };
   } catch (err) {
     // The key is left out: it is built from an email or an address.
