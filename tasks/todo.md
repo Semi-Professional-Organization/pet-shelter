@@ -6,7 +6,8 @@
 - [x] Each application is a card where the admin area is narrower than 896px
 - [x] Closing the dialog gives the focus back to the button that opened it
 - [x] The Low points left by the review of #450
-- [ ] The code-review pass, then the owner's merge
+- [x] The code-review passes: three, two Medium findings fixed, nothing above Low at the last
+- [ ] The owner's merge
 
 ## Review
 
@@ -747,7 +748,7 @@ them on the board.
 
 Not done, on purpose: showing a failed send on the board
 (`tasks/open/a-failed-decision-email-is-only-in-the-audit-log.md`), a time limit on sends, a confirm
-step on the table's status menu (`tasks/open/the-status-menu-approves-without-a-confirm-step.md`), a rejection text of its own for this case,
+step on the table's status menu (settled since by `tasks/decisions/2026-12-23-applications-are-decided-in-the-dialog-only.md`), a rejection text of its own for this case,
 wording in the email's plain-text half (`tasks/open/a-rejection-email-in-plain-text-says-only-rejected.md`),
 and scheduling's own way to approve (`tasks/open/scheduling-can-approve-again-without-telling-anyone.md`).
 
