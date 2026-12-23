@@ -169,7 +169,7 @@ npx prisma db push
 The application features a resilient **two-tier data layer** across `src/lib/server/` — `petRepository.ts` and `applicationRepository.ts` carry it, while `rehabNeedsCatalog.ts` and `faqCatalog.ts` are fixture-only and have no database tier:
 
 ```
-Application Action (e.g. getApplications())
+Public list (e.g. the animals on /pets)
          │
          ▼
 Try Prisma Query (against Neon)
@@ -181,12 +181,14 @@ Try Prisma Query (against Neon)
 - **Zero-Downtime Resilience**: If Neon undergoes scheduled maintenance, cold start pauses, or internet connectivity is temporarily disrupted, the public catalog (`/pets`) still renders from memory instead of showing an unhandled crash screen.
 - **Offline Local Development**: New contributors can clone the repo and run `npm run dev` immediately without needing Docker or a live database configured. The five demo staff accounts can sign in that way, never in production.
 
-**The admin area has no fallback.** Staff sessions are rows in the database, so while a configured database is down nobody can sign in and every admin action is refused.
+**The admin area has no fallback.** Staff sessions are rows in the database, so while a configured database is down nobody can sign in and every admin action is refused. If only a board's own query fails, the board shows the same error screen, not demo records.
+
+**A pet's own page has none either.** Next.js saves `/pets/[id]`, so a page made from memory would outlive the outage. A page saved earlier stays up; one that was not shows an error until the database answers. This covers what the server sends: the browser still prefers its own copy of an animal it knows (`tasks/open/the-browser-pet-store-skips-a-database-only-pet.md`).
 
 ### How to Check if You Are Using Live Database vs Memory Fallback:
 - **Using Live Database:** No warnings in terminal; modifications persist across server restarts.
 - **Using Memory Fallback:** Terminal prints:
-  `[Database Store] Prisma applications query falling back to memory store: ...`
+  `[Database Store] Prisma pet query fallback notice: ...` (in development only; production does not log a failed read)
 
 ---
 
