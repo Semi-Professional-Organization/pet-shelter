@@ -41,7 +41,8 @@ function htmlInterpolations(source: string): Interpolation[] {
   let mode: "text" | "html" | null = null;
 
   source.split("\n").forEach((line, index) => {
-    if (/const plainText\s*=\s*`/.test(line)) mode = "text";
+    // `plainBody` is the status-update mail's plain-text letter, written beside each `messageBody`.
+    if (/const plainText\s*=\s*`/.test(line) || /plainBody\s*=\s*`/.test(line)) mode = "text";
     else if (/const html\s*=\s*wrapEmailHtml\(`/.test(line) || /const html\s*=\s*`/.test(line))
       mode = "html";
     else if (/messageBody\s*=\s*`/.test(line)) mode = "html";

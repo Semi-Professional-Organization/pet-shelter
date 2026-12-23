@@ -354,14 +354,6 @@ export async function submitApplication(
 }
 
 /**
- * What a reviewer is told when a decision was saved but its email could not be sent. Saving the
- * same decision again is allowed (an unchanged status is a legal transition), and sends it: the
- * board remembers the warning and says so with `emailOwed`.
- */
-const DECISION_NOT_EMAILED_WARNING =
-  "The decision was saved, but the applicant was not emailed, because we could not read their application at that moment. To send the email, open the application and save the decision again, with any message for them.";
-
-/**
  * Between the starts of two emails to closed applicants: four a second, well under the ten a
  * second Resend allows a team by default, past which it refuses the email.
  *
@@ -396,12 +388,16 @@ async function emailClosedApplicants(closed: ClosedApplication[]): Promise<void>
 }
 
 /**
- * Saves a review decision. `warning` comes only with `success: true`: the decision stands, but the
- * email asked for with it was never sent. `nothingToEmail` says none was due.
+ * Saves a review decision. `nothingToEmail` says no email was due.
  *
  * An email is due when the box is ticked and there is something to tell the applicant: a changed
- * status, a message, or a decision whose email was skipped before. Without that rule an internal
+ * status, a message, or a decision the board marks as owed one. Without that rule an internal
  * note on an application approved last month sent "Application Approved!" again (#361).
+ *
+ * The email is written to the row the save itself read, so it goes out even when this action
+ * could not read the application beforehand (#380). That case used to save, send nothing and
+ * return a `warning`; nothing returns one now. `emailOwed` still marks the applicants an
+ * approval closed without emailing them (#387).
  */
 export async function updateApplicationStatus(
   input: UpdateApplicationStatusInput
@@ -411,10 +407,6 @@ export async function updateApplicationStatus(
     assertHasPermission(session, PERMISSIONS.REVIEW_APPLICATIONS);
 
     const validated = updateApplicationStatusSchema.parse(input);
-    // No `|| findServerApplicationById`: the reader already serves the mirror when there is no
-    // database or it is down, and after an empty read the mirror holds only fixtures (#206).
-    const existingApp = await findServerApplicationByIdAsync(validated.id);
-
     const notifyApplicant = validated.notifyApplicant !== false;
     const applicantMessage = validated.applicantMessage || undefined;
 
@@ -433,23 +425,14 @@ export async function updateApplicationStatus(
     const emailDue =
       notifyApplicant && (!result.statusUnchanged || !!applicantMessage || !!validated.emailOwed);
 
-    // Outside strict persistence a failed read above answers from the mirror. When that lacks the
-    // row, the save can still succeed with nobody to write to (#369).
-    const emailSkipped = emailDue && !existingApp;
-
     // Non-blocking transactional email notification for status change. The applicant reads only
     // the message written for them, never the review notes saved above: those are the
     // reviewers' own (owner's decision on PR #334, 2026-12-18). The audit entry written above keeps
     // a copy of the message, since a failed send is not reported here.
-    if (existingApp && emailDue) {
-      const updatedApp: AdoptionApplicationRecord = {
-        ...existingApp,
-        status: validated.status,
-        adminReviewNotes: validated.adminReviewNotes ?? existingApp.adminReviewNotes,
-      };
-
+    const recipient = result.application;
+    if (recipient && emailDue) {
       scheduleAfterResponse(() =>
-        sendApplicationStatusUpdateEmail(updatedApp, validated.status, applicantMessage)
+        sendApplicationStatusUpdateEmail(recipient, validated.status, applicantMessage)
       );
     }
 
@@ -477,8 +460,7 @@ export async function updateApplicationStatus(
         ...(result.ownDuplicates ? { ownDuplicates: result.ownDuplicates } : {}),
       };
     }
-    if (emailSkipped) answer.warning = DECISION_NOT_EMAILED_WARNING;
-    else if (notifyApplicant && !emailDue) answer.nothingToEmail = true;
+    if (notifyApplicant && !emailDue) answer.nothingToEmail = true;
     return answer;
   } catch (err: unknown) {
     if (isAuthorizationError(err)) return { success: false, error: err.message };
@@ -499,6 +481,15 @@ export async function updateApplicationStatus(
  * (`readInterviewDetails`); it hands the applicant nothing else from the notes.
  */
 const MEET_AND_GREET_NOTE_MARKER = "[Meet & Greet Scheduled:";
+
+/**
+ * What a reviewer is told when the save behind a meet and greet could not be confirmed (#401).
+ * The note may be saved, so the meeting looks booked, and none of the steps after it ran. The
+ * tracking page reads the latest note when an application has no interview date, so only a
+ * meeting moved from one that set the date shows wrongly there.
+ */
+const MEET_AND_GREET_UNCONFIRMED_MESSAGE =
+  "We could not confirm that this meet and greet was saved. Before trying again, open the application in another tab and check its review notes. If the meeting is there, nothing that follows a save was done: no invitation was sent, the audit log has no entry for it, and the applicant's tracking page may still show an earlier meeting for this application. Scheduling it again does those steps and adds a second note for the same meeting.";
 
 /**
  * Schedules a meet and greet. Answers with the status it wrote; the board shows the rest from
@@ -533,7 +524,12 @@ export async function scheduleApplicationInterview(
     const status: ApplicationStatus = app.status === "SUBMITTED" ? "UNDER_REVIEW" : app.status;
     const written = await atomicUpdateApplicationStatus(app.id, status, { append: formattedNotes }, session);
     if (!written.success) {
-      return { success: false, error: written.error || "Failed to schedule interview" };
+      return {
+        success: false,
+        error: written.unconfirmed
+          ? MEET_AND_GREET_UNCONFIRMED_MESSAGE
+          : written.error || "Failed to schedule interview",
+      };
     }
 
     // Record the interview as structured data. The formatted note above stays

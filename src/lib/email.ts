@@ -41,6 +41,18 @@ function getTrackingUrl(appId: string, email: string): string {
 }
 
 /**
+ * How long one send waits for the provider. A send runs after the response, inside whatever time
+ * the route has left, and a provider that takes the connection and never answers would hold it
+ * until the platform stops the function, leaving neither EMAIL_SENT nor EMAIL_FAILED (#381).
+ *
+ * ceiling: one limit for every send, sized to fit a route with no `maxDuration` of its own, which
+ * is believed to get ten seconds on the current plan; that figure was not measured. An approval
+ * sends several emails at once, so they share this limit and do not add up. Raise it only together
+ * with the shortest route budget.
+ */
+export const EMAIL_SEND_TIMEOUT_MS = 8_000;
+
+/**
  * Deliverability-Optimized Transactional Email Dispatcher.
  */
 async function sendRawEmail({
@@ -105,9 +117,15 @@ async function sendRawEmail({
     };
   }
 
+  // A hand-made timer, not `AbortSignal.timeout`: this one is cleared as soon as the provider
+  // answers, and a test can advance it.
+  const limit = new AbortController();
+  const timer = setTimeout(() => limit.abort(), EMAIL_SEND_TIMEOUT_MS);
+
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
+      signal: limit.signal,
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,
@@ -173,7 +191,11 @@ async function sendRawEmail({
 
     return { success: true, messageId: data.id };
   } catch (err: unknown) {
-    const errorMsg = err instanceof Error ? err.message : "Unknown email dispatch failure";
+    const errorMsg = limit.signal.aborted
+      ? `No answer from the email provider within ${EMAIL_SEND_TIMEOUT_MS / 1000} seconds`
+      : err instanceof Error
+        ? err.message
+        : "Unknown email dispatch failure";
     console.error("[Email Network Error]", errorMsg);
 
     recordAuditLog({
@@ -192,6 +214,8 @@ async function sendRawEmail({
     });
 
     return { success: false, error: errorMsg };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -439,6 +463,10 @@ export async function sendApplicationStatusUpdateEmail(
   let subject = "";
   let statusTitle = "";
   let messageBody = "";
+  // The same letter as `messageBody`, for a mail program that shows plain text (#397). Written
+  // beside the HTML, status by status, so a change to one is made next to the other.
+  let plainBody = "";
+  const plainMessageUnder = (heading: string) => (notes ? `\n\n${heading}:\n${notes}` : "");
 
   // The status badge is coloured by the app's own status → tone mapping, so the inbox cannot
   // disagree with the admin table about what an approved application looks like. Every tone
@@ -471,6 +499,18 @@ export async function sendApplicationStatusUpdateEmail(
       </div>
       <p>If you have any questions or would like to confirm your arrival time, reply directly to this email or call us at <strong>${SHELTER_PHONE}</strong>.</p>
     `;
+    plainBody = `Congratulations ${app.applicantName}!
+Our adoption coordinator team has reviewed and approved your adoption application for ${petName}!
+
+Next Steps to Welcome ${petName} Home:
+1. Adoption Appointment: Visit our shelter at ${SHELTER_ADDRESS} to meet ${petName} and sign the adoption charter.
+2. Medical Dossier: We will provide full vaccination passports, deworming history, and microchip registration certificates (100% Free of charge).
+3. Starter Essentials: Bring a secure pet carrier (for cats) or leash/collar (for dogs) on adoption day.${plainMessageUnder("Coordinator Remarks")}
+
+View Official Adoption Dossier:
+${trackingUrl}
+
+If you have any questions or would like to confirm your arrival time, reply directly to this email or call us at ${SHELTER_PHONE}.`;
   } else if (newStatus === "UNDER_REVIEW") {
     subject = `Application Update: Review in Progress for ${petName} - ${SHELTER_NAME}`;
     statusTitle = `Your Application for ${petName} is Under Active Review`;
@@ -485,6 +525,16 @@ export async function sendApplicationStatusUpdateEmail(
       </div>
       <p>Thank you for your patience as we find loving, lifelong homes for our rescue animals.</p>
     `;
+    plainBody = `Dear ${app.applicantName},
+
+Our adoption coordinators are currently reviewing your application details, housing profile, and compatibility requirements for ${petName}.
+
+A team member may reach out to you via phone (${app.phone}) or email if additional verification or reference checks are required.${plainMessageUnder("Coordinator Notes")}
+
+Track Application Progress:
+${trackingUrl}
+
+Thank you for your patience as we find loving, lifelong homes for our rescue animals.`;
   } else if (newStatus === "REJECTED") {
     subject = `Adoption Application Status Update: ${petName} - ${SHELTER_NAME}`;
     statusTitle = `Application Status Update for ${petName}`;
@@ -499,23 +549,34 @@ export async function sendApplicationStatusUpdateEmail(
       ${messageUnder("Shelter Feedback")}
       <p>We receive multiple inquiries for our rescues, and our decisions are made solely with the animal's specific temperament and long-term wellbeing in mind. We warmly encourage you to check back for other wonderful animals who may be an ideal match for your home.</p>
     `;
+    plainBody = `Dear ${app.applicantName},
+
+Thank you so much for your interest in adopting ${petName} and for taking the time to share your application with us.
+
+After careful evaluation of ${petName}'s specific behavioral needs and current shelter applications, we regret to inform you that we are unable to proceed with this adoption match at this time.${plainMessageUnder("Shelter Feedback")}
+
+We receive multiple inquiries for our rescues, and our decisions are made solely with the animal's specific temperament and long-term wellbeing in mind. We warmly encourage you to check back for other wonderful animals who may be an ideal match for your home.
+
+Track Application Online:
+${trackingUrl}`;
   } else {
     subject = `Application Status Update: ${petName} (${newStatus})`;
     statusTitle = `Application Status: ${newStatus}`;
     messageBody = `<p>Your application status has been updated to <strong>${newStatus}</strong>.</p>
       ${messageUnder("Coordinator Notes")}`;
+    plainBody = `Dear ${app.applicantName},
+
+Your application status has been updated to ${newStatus}.${plainMessageUnder("Coordinator Notes")}
+
+Track Application Online:
+${trackingUrl}`;
   }
 
   const plainText = `
-Dear ${app.applicantName},
+${statusTitle}
+Application Ref: ${app.id}
 
-Status Update for ${petName} (Application Ref: ${app.id}):
-Status: ${newStatus}
-
-Track Application Online:
-${trackingUrl}
-
-${notes ? `Coordinator Notes:\n${notes}\n` : ""}
+${plainBody}
 
 Shelter Contact:
 ${SHELTER_NAME}

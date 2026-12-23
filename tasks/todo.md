@@ -1,3 +1,101 @@
+# An unconfirmed save says what was skipped (2026-12-23)
+
+**Branch:** `fix/unconfirmed-save-says-what-was-skipped` · closes #401, from the notification emails family (#405)
+
+Problem: when the database connection dropped after a status save committed, the reviewer was told
+only to check whether the change was saved. One who found it saved could not know that its audit
+entries and emails were never made, or that saving again would not make them.
+
+- [x] Tests that commit the writes, fail the transaction and read the answer, seen failing
+- [x] The status save's text names the audit entries and the emails, and what saving again does
+- [x] A meet and greet has its own text: the invitation, the audit entry, a moved meeting's date
+- [x] Gates, the code-review pass, then the PR, for the owner to merge
+
+## Review
+
+- **Verified** on the finished tree: typecheck, lint, docs and arch checks, unit, components,
+  integration and `next build` with throwaway secrets. Totals are in the PR description.
+- **Changed on the way:** the issue said the tracking page does not show the interview date. It
+  does, from the meeting note, unless the application already had a meeting; the text says only
+  that. The save now answers `unconfirmed` so the scheduling action can use its own words.
+- **Not done, on purpose:** the large version, which would check the database and complete the
+  steps (`tasks/decisions/2026-12-23-an-unconfirmed-save-tells-the-reviewer-and-completes-nothing.md`).
+  The second half of #401, an answer lost between server and browser, needs the board changed and
+  is now `tasks/open/a-lost-answer-to-the-browser-shows-the-browsers-own-error.md`; the board is
+  being moved to new primitives (#420). Under strict persistence, which production does not use,
+  scheduling still shows the error's own text; that is already in
+  `tasks/open/other-log-lines-print-a-database-errors-own-text.md`.
+- **Not verified:** the Postgres-backed suite runs only in CI; it asserts nothing about this text.
+  Nothing was checked in a browser, so how the longer text sits on the board is unseen.
+- **Review, pass 1:** six Low, nothing higher. Three were statements in the new texts that the
+  code does not bear out in every case, and were corrected: a second save does write the decision's
+  audit entry; a closed applicant the board marks as owed an email is emailed without a message;
+  and the tracking page shows an earlier meeting only when that one set the interview date. One was
+  a test that could not fail on the closed applicants' emails; it now can. Two are left: the pages
+  are not refreshed after an unconfirmed save, and scheduling under strict persistence, which was
+  already recorded.
+- **Review, pass 2:** the corrections hold; four Low, nothing higher, so the review stopped. Two are
+  loose tests and one is an older fault in the in-memory copy, all three recorded in
+  `tasks/open/the-unconfirmed-save-tests-are-looser-than-they-read.md`. The fourth was the PR
+  description quoting the first wording, now corrected. The gates were run again on the corrected
+  tree: integration is 252, the rest unchanged.
+
+# A decision email goes to the row the save wrote (2026-12-23)
+
+**Branch:** `fix/decision-email-from-written-row` · closes #380, from the notification emails family (#405)
+
+Problem: when the action could not read an application but the save went through, the applicant got
+no email and the reviewer was told to save again.
+
+- [x] The three tests that pinned the warning now expect the email, and were seen failing
+- [x] The save returns who to write to; the action emails from that
+- [x] Gates, the code-review pass, then the PR, for the owner to merge
+
+## Review
+
+- **Verified** on the finished tree: typecheck, lint, docs and arch checks, unit, components,
+  integration and `next build` with throwaway secrets. Totals are in the PR description.
+- **Changed on the way:** six tests compared the save's exact answer and now name `application`.
+- **Not done, on purpose:** the board's warning banner and its `warning` field stay, though this
+  action no longer fills them; the applications board is being moved to new primitives (#420) and
+  removing them there would collide. #396 waits for the same work. #401 is next.
+- **Not verified:** the Postgres-backed suite runs only in CI. Nothing was checked in a browser.
+- **Review, pass 1:** one Medium, and it was a fault in this change. With a database the email was
+  addressed from this instance's in-memory copy of the application, not the row the transaction
+  read, so a corrected address in the database was ignored. Fixed, with a test where the two
+  disagree. Four Low: two became true with the fix, and two are recorded in
+  `tasks/open/a-status-save-reads-this-instances-copy-for-its-audit-entry.md`.
+- **Review, pass 2:** the fix holds on every path; nothing Medium or above. Three Low, recorded in
+  the same entry or corrected in the PR description. The gates were run again on the fixed tree:
+  integration is 246, the rest unchanged.
+
+# Email sends: a time limit and a plain-text letter (2026-12-23)
+
+**Branch:** `fix/notification-email-sends` · closes #381 and #397, from the notification emails family (#405)
+
+Problem: a send waited on the provider with no limit of its own, so a provider that never answered
+left no audit entry; and the plain-text half of a decision email said only "Status: REJECTED".
+
+- [x] Tests for a provider that never answers and for each status's plain text, seen failing
+- [x] An eight-second limit on every send, recorded as EMAIL_FAILED
+- [x] The plain-text half carries the same letter as the HTML, status by status
+- [x] Gates, the code-review pass, then the PR, for the owner to merge
+
+## Review
+
+- **Verified** on the finished tree: typecheck, lint, docs and arch checks, unit, components,
+  integration and `next build` with throwaway secrets. Totals are in the PR description.
+- **Belief, not measured:** that a route with no `maxDuration` gets ten seconds. The limit's comment
+  says so. Nothing was sent through the real provider.
+- **Not done, on purpose:** #380, #396 and #401 from the same family. Each changes what a review
+  action does, or needs the owner to choose between a fix and a recorded decision. #379 and #384 wait
+  for the sponsorship flag PR (#354), which changes the same file.
+- **Review:** one independent pass at medium, no correctness bug, five Low. Recorded in
+  `tasks/open/emails-sent-one-after-another-can-outrun-the-route.md`: sends made in turn can still
+  outrun a route, and a stalled answer is logged as no answer. Left as they are: the test of the
+  limit only pins the number; the escaping guard stays in text mode after the plain-text letter;
+  the declined letter keeps a tracking link in plain text that its HTML never had.
+
 # Missing translation keys and the age filter (2026-12-23)
 
 **Branch:** `fix/missing-translation-keys` · part of #125, closes #429

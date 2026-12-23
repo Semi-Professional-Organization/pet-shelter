@@ -133,7 +133,7 @@ describe("the kept copy of the message to the applicant", () => {
     });
   });
 
-  it("is kept when the application could not be read, and so no email could go", async () => {
+  it("is kept, and emailed, when the application could not be read before the save", async () => {
     // Outside strict persistence, which refuses the save, the action's failed read serves the
     // mirror, here without the row; the status transaction then reads it and commits (review
     // round 1 of #365).
@@ -150,9 +150,13 @@ describe("the kept copy of the message to the applicant", () => {
       applicantMessage: "See you on Saturday",
     });
 
-    // Saved, and the reviewer is told no email went (#369).
-    expect(result).toEqual({ success: true, warning: expect.stringMatching(/applicant was not emailed/) });
-    expect(sendApplicationStatusUpdateEmail).not.toHaveBeenCalled();
+    // Saved, and emailed from the row the save wrote (#380), with the message and not the notes.
+    expect(result).toEqual({ success: true });
+    expect(sendApplicationStatusUpdateEmail).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: ROW.id, email: ROW.email }),
+      "UNDER_REVIEW",
+      "See you on Saturday"
+    );
     expect(decisionEntry()?.details?.applicantMessage).toBe("See you on Saturday");
   });
 
