@@ -224,7 +224,8 @@ async function alertSuperAdmins(now: Date): Promise<void> {
     countLiveAccessRequests(now),
   ]);
   // One email each, so no Super Admin's address is shown to the others. Five at a time, so that a
-  // provider that never answers costs them one time limit together and not one each.
+  // provider that never answers costs five of them one time limit together and not one each.
+  // ceiling: every further five add another EMAIL_SEND_TIMEOUT_MS.
   const outcomes = await settleWithConcurrency(recipients, 5, (to) =>
     sendAccessRequestAlertEmail({ to, liveRequestCount })
   );

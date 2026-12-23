@@ -74,10 +74,10 @@ Probe tests, run once and deleted. No email was sent: the provider was a stub.
 
 **PR 2, after #474 merges: Closes #446.** Tests only, if question 5 is answered as recommended.
 
-- [ ] The refused-decision test compares the whole answer with the repository's own constant in both
+- [x] The refused-decision test compares the whole answer with the repository's own constant in both
       modes, and says no answer contains the database's text. Proved by planting that fault.
-- [ ] The lost-answer tests silence `console.warn`, once, restored whatever happens.
-- [ ] No repository return shape changes, so no Postgres test needs editing.
+- [x] The lost-answer tests silence `console.warn`, once, restored whatever happens.
+- [x] No repository return shape changes, so no Postgres test needs editing.
 
 **Not mine to build:**
 
@@ -154,6 +154,21 @@ None of this changes that. What it does change now is the record: which emails w
   only Low points would need another pass. Two behaviour points are in
   `tasks/open/supporters-a-photo-update-did-not-reach-are-only-counted.md`.
 - Not checked: anything on Vercel or against the real mail provider.
+
+## Review: PR 2
+
+- The refused-decision test compares the whole answer with the repository's own text, with strict
+  persistence on and off. The lost-answer tests silence the level the failure is logged at, in one
+  helper, and fail if nothing was logged there.
+- Two faults were planted and taken out again. The database's text added to both answers: three tests
+  fail. The failure logged at another level: three tests fail.
+- No Postgres test changed, because no return shape did.
+- It also corrects four comments that the reviews of PR 1 found inexact, and pins two limits of PR 1:
+  five alerts at a time, and 30 of 250 sends begun.
+- Found and left: with strict persistence on, scheduling a meet and greet answers with the database's
+  own text. Production is not known to set that flag, and the case is already in
+  `tasks/open/other-log-lines-print-a-database-errors-own-text.md`.
+- **#384 is not closed here.** It waits for the pet edit work in #498, which was still a draft.
 
 # The API check reads the syntax tree, #323 (2026-12-23)
 
