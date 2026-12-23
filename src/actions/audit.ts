@@ -2,6 +2,7 @@
 
 import { getVerifiedSession } from "@/lib/security/dal";
 import { assertHasPermission, PERMISSIONS } from "@/lib/security/rbac";
+import { actionFailureMessage } from "@/lib/actionFailure";
 import { getAuditLogsAsync, AuditEntry } from "@/lib/domain/auditLog";
 
 export async function fetchAuditLogsAction(
@@ -15,7 +16,6 @@ export async function fetchAuditLogsAction(
     const logs = await getAuditLogsAsync(boundedLimit);
     return { success: true, data: logs };
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Failed to fetch audit logs";
-    return { success: false, error: msg };
+    return { success: false, error: actionFailureMessage(err, "Failed to fetch audit logs") };
   }
 }

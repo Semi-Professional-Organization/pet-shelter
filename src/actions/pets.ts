@@ -20,6 +20,7 @@ import {
   updateServerPet,
   archiveServerPet,
 } from "@/lib/server/petRepository";
+import { findVisiblePetById } from "@/lib/server/visiblePet";
 import { scheduleAfterResponse } from "@/lib/scheduleAfterResponse";
 import {
   diffNewGalleryImages,
@@ -84,35 +85,11 @@ export async function getAdminPets(): Promise<(Pet & { applicationCount: number 
  * mutations read with, and they must see the row they are about to write.
  */
 export async function getPetById(id: string): Promise<Pet | null> {
-  // `findServerPetByIdAsync`, not `findServerPetById`. The synchronous reader only searches the
-  // in-memory mirror, which a cold process initialises from `src/data/pets.json` — so an archive
-  // performed in another instance was invisible here, and the guard below read `isArchived` off
-  // a fixture. The same read also 404'd any animal that exists only in the database. The
-  // catalogue beside it has always gone through the async path (`getServerPetsAsync`); this is
-  // the single-animal read catching up with it.
-  //
-  // And an exact id match, not just a found one. The database lookup is case-sensitive; the
-  // in-memory fallback it drops to when that lookup finds nothing is not. So `/pets/PET-001`
-  // missed Postgres, fell through to the mirror, matched fixture `pet-001` — unarchived there —
-  // and served an animal the database had archived. Refusing any result whose id is not exactly
-  // the one requested makes both readers agree without assuming anything about id casing.
-  //
-  // The exact-id guard still earns its place, but it is no longer the only thing standing
-  // between this page and the fixture. A database that answers "no such row" for an id that
-  // *is* in `pets.json` used to fall through and publish the demo animal; the repository now
-  // returns null for that (`tasks/decisions/2026-09-22-a-pet-the-database-lacks-is-a-missing-pet.md`).
-  // One route to the mirror remains, no database configured, where its lookup lowercases and the
-  // guard below is what refuses `/pets/PET-001`. So do not delete the guard on the grounds that
-  // the repository "returns null now".
-  //
   // An unreadable database throws rather than answers. Next.js saves this page, so the demo
   // animal, or "not found" for a real one the mirror does not hold, was still served after the
   // database recovered (#203). A render that throws is not saved, and a page saved earlier stays up
   // (`tasks/decisions/2026-12-23-a-failed-read-is-not-shown-as-records.md`).
-  const requested = id.trim();
-  const pet = await findServerPetByIdAsync(requested, { onOutage: "refuse" });
-  if (!pet || pet.id !== requested || pet.isArchived) return null;
-  return pet;
+  return (await findVisiblePetById(id)).pet;
 }
 
 /**
@@ -303,8 +280,8 @@ export async function updatePet(
     if (wantsNotification && newPhotos.length > 0) {
       // Deferred with `after()` so the admin save returns immediately while the
       // fan-out runs on an invocation the platform keeps alive.
-      scheduleAfterResponse(() =>
-        dispatchPetPhotoUpdate({
+      scheduleAfterResponse(
+        () => dispatchPetPhotoUpdate({
           petId: id,
           petName: updated.name,
           newImageUrls: newPhotos,
@@ -312,7 +289,8 @@ export async function updatePet(
           notifySponsors: true,
           petIsArchived: updated.isArchived,
           actorEmail: actor.email,
-        })
+        }),
+        "photo update"
       );
     }
 

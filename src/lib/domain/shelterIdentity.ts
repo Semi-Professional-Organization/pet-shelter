@@ -28,6 +28,13 @@ export const SHELTER_WHATSAPP_DISPLAY = "+60 10-550 3056";
 /** Base `wa.me` link. Append `?text=<url-encoded message>` to pre-fill a chat. */
 export const SHELTER_WHATSAPP_URL = `https://wa.me/${SHELTER_WHATSAPP_NUMBER}`;
 
+/** The chat "Apply to Foster" opens. Interim: applications cannot record "foster" yet. */
+export function fosterInquiryUrl(petName: string): string {
+  return `${SHELTER_WHATSAPP_URL}?text=${encodeURIComponent(
+    `Hi Hope for Strays, I would like to foster ${petName}.`
+  )}`;
+}
+
 /**
  * The shelter's phone number for calls, the same line as WhatsApp (the owner's choice,
  * 2026-10-20). Before then every "Call" link, the navbar, the footer, the FAQ banner, the default

@@ -35,7 +35,7 @@ import { petAgeLabel } from "@/lib/domain/petAge";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { SHELTER_WHATSAPP_URL } from "@/lib/domain/shelterIdentity";
+import { fosterInquiryUrl } from "@/lib/domain/shelterIdentity";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import {
   getPetStatusPresentation,
@@ -352,9 +352,7 @@ export function PetCard({ pet, onSelectPet, onAdoptPet, onSponsorPet }: PetCardP
           </Button>
         ) : placement.foster ? (
           <a
-            href={`${SHELTER_WHATSAPP_URL}?text=${encodeURIComponent(
-              `Hi Hope for Strays, I would like to foster ${pet.name}.`
-            )}`}
+            href={fosterInquiryUrl(pet.name)}
             target="_blank"
             rel="noopener noreferrer"
             className={cn(

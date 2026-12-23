@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { describeFailureWithoutValues } from "@/lib/failureForLog";
 
 /**
  * Runs work after the HTTP response has been sent.
@@ -11,15 +12,18 @@ import { after } from "next/server";
  *
  * Falls back to a floating promise when called outside a request scope, so that
  * unit tests and scripts can exercise the same code paths.
+ *
+ * @param job Names the work in the log line when it fails. The error's own text is left out,
+ *            because it can quote a query, so nothing else there says which work it was.
  */
-export function scheduleAfterResponse(work: () => Promise<unknown>): void {
+export function scheduleAfterResponse(work: () => Promise<unknown>, job: string): void {
   // ceiling: lifecycle ownership is not durable delivery. Use a transactional
   // outbox if work must survive max-duration expiry or process loss and be retried.
   const guarded = () =>
     Promise.resolve()
       .then(work)
       .catch((err) => {
-        console.error("[Deferred Work] Failed after response:", err);
+        console.error(`[Deferred Work] ${job} failed after response:`, describeFailureWithoutValues(err));
       });
 
   try {

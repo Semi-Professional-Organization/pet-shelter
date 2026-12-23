@@ -225,7 +225,8 @@ describe("checkSharedRateLimit against Postgres", () => {
     // Postgres cancelled it. Prisma's own transaction limit would say something else.
     expect(String("reason" in spend && spend.reason)).toContain("statement timeout");
     expect(check).toEqual({ status: "fulfilled", value: { success: false, unavailable: true } });
-    expect(String(error.mock.calls[0]?.[1])).toContain("statement timeout");
+    // query_canceled, by its code alone: the message can quote a query.
+    expect(error.mock.calls[0]?.[1]).toMatchObject({ sqlState: "57014" });
     expect(waited).toBeGreaterThan(SPEND_STATEMENT_TIMEOUT_MS - 200);
     expect(waited).toBeLessThan(SPEND_STATEMENT_TIMEOUT_MS + 1_500);
     // Neither hit was counted.
