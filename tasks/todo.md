@@ -3,8 +3,8 @@
 **Branch:** `test/raw-session-guard-lists-js` · no issue; follows the review of the pull request for #147 and #154, part of #192
 
 Problem: moving `verifiedSessionOnly.test.ts` onto the shared file listing dropped `.js` and `.jsx`
-from what it scans. `tsconfig.json` has `allowJs` on, so a JavaScript file under `src/` that reads
-the raw session would have passed the guard.
+from what it scans. The bundler builds and serves a JavaScript file under `src/` as it does a
+TypeScript one, so such a file reading the raw session would have passed the guard.
 
 - [x] The guard lists every kind of module under `src/` (eight extensions), with the reason beside the list
 - [x] A case that runs the same scan over a fixture folder holding one file of each kind
@@ -38,7 +38,31 @@ the raw session would have passed the guard.
   The Lows, fixed in the same batch: the comment tied the need to `allowJs`, which governs type
   checking and not what is served; `.mjs`, `.cjs`, `.mts` and `.cts` were not scanned; the earlier
   decision entry had become false, now amended by a new one; and this line was a placeholder.
-- **Review, pass 2:** PASS2_LINE
+- **Review, pass 2:** a second fresh agent, same skill and level, read `54a24d60`: three Low, none
+  higher. Two were in this stream and are fixed here: the problem paragraph still gave the
+  `allowJs` reason, and this line was a placeholder again. The third is a test change, not pushed
+  for a minor point: the fixture case writes out its own list of eight kinds, so a kind added to
+  the guard's list needs no fixture. It is item 5 in
+  `tasks/open/the-restored-upload-and-walker-tests-have-loose-ends.md`.
+
+---
+
+# Applications are reviewed in the dialog, and fit a phone (2026-12-23)
+
+**Branch:** `feat/applications-review-flow` · part of #419, from the UI overhaul (#422)
+
+- [x] The status menu in each row is gone; "Review" opens the dialog, which saves and emails
+- [x] Each application is a card where the admin area is narrower than 896px
+- [x] Closing the dialog gives the focus back to the button that opened it
+- [x] The Low points left by the review of #450
+- [x] The code-review passes: three, two Medium findings fixed, nothing above Low at the last
+- [ ] The owner's merge
+
+## Review
+
+- **Verified:** tests first seen failing for the lost focus; Chromium at 320 to 1440px, light and dark.
+- **Not done, on purpose:** the other admin tables on phones; the board still returns to page one
+  after a change (`tasks/open/the-applications-board-returns-to-page-one-after-a-change.md`).
 
 ---
 
@@ -366,7 +390,7 @@ in no group until a follow-up pull request.
 - [x] Phone and desktop widths checked in a browser, in both languages
 - [x] A graded design review, filed in `tasks/open/the-design-review-of-2026-12-23.md`
 - [x] The code-review pass: five Low findings, listed in the design review entry
-- [ ] The owner's merge
+- [x] Merged as `997b0585` (#450)
 
 ## Review
 
@@ -774,7 +798,7 @@ them on the board.
 
 Not done, on purpose: showing a failed send on the board
 (`tasks/open/a-failed-decision-email-is-only-in-the-audit-log.md`), a time limit on sends, a confirm
-step on the table's status menu (`tasks/open/the-status-menu-approves-without-a-confirm-step.md`), a rejection text of its own for this case,
+step on the table's status menu (settled since by `tasks/decisions/2026-12-23-applications-are-decided-in-the-dialog-only.md`), a rejection text of its own for this case,
 wording in the email's plain-text half (`tasks/open/a-rejection-email-in-plain-text-says-only-rejected.md`),
 and scheduling's own way to approve (`tasks/open/scheduling-can-approve-again-without-telling-anyone.md`).
 
