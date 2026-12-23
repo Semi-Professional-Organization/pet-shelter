@@ -18,11 +18,9 @@ meet.
    announce it when it appears; only the visible notice is cut short. Fix sketch: keep the timer
    in a ref, clear it before scheduling a new one, and clear it on unmount.
 
-3. **An incomplete-export warning can vanish.** Moved here on 2026-12-23 from
-   `admin-donation-export-loose-ends.md` (#256). Every transient export notice in
-   `src/hooks/useAuditLogController.ts` starts a 4-second timer that clears the notice and is never
-   cancelled, so a timer from an earlier export can clear the incomplete-export warning that is
-   meant to stay. The fix is the one for item 2.
+3. **Fixed on 2026-12-23 by #463:** an earlier export's timer could clear the incomplete-export
+   warning on `/admin/audit`. The timer now belongs to the notice on screen, and
+   `tests/components/AuditLogViewer.test.tsx` covers it. Item 2 can take the same fix.
 
 **Settles when:** each timer is tied to what it belongs to, the tab or the latest notice, with a
 test for each, or a decision entry accepts them.
