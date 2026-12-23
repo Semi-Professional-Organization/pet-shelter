@@ -12,8 +12,10 @@ the plan).
 ## Review
 
 C6 is judged per handler, with the helpers it uses from the same file: a schema parse in one handler
-no longer clears another, and a parse of the body no longer clears a query read. **Not done, on
-purpose:** no new rule, and imports are not followed. The limits are in the `ceiling:` comment at the
+no longer clears another, and a parse of the body does not clear a query read. The first version
+tracked the query into the schema instead, and the first review pass found four conforming shapes it
+reported. A check that fails CI should be quiet when it cannot tell, so it now asks only whether the
+parse was of the body. **Not done, on purpose:** no new rule, and imports are not followed. The limits are in the `ceiling:` comment at the
 top of the checker.
 
 ---

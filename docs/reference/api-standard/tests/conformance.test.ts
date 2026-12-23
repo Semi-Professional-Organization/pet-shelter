@@ -98,6 +98,8 @@ describe("C5, ad-hoc error bodies", () => {
     ["follows another key", 'return Response.json({ success: false, error: "x" }, { status: 400 });'],
     ["is a variable", "const error = String(request.url); return Response.json({ ok: false, error });"],
     ["is quoted", "return Response.json({ 'error': String(request.url) });"],
+    ["has a checked type", 'return Response.json({ error: "x" } satisfies Body);'],
+    ["has a cast", 'return Response.json(({ error: "x" }) as Body);'],
   ])("reports a body whose error %s", (_label, body) => {
     expect(rulesFor(put(body))).toEqual(["C5"]);
   });
@@ -151,6 +153,12 @@ describe("C6, query parameters with no schema", () => {
         `export async function OPTIONS(request: Request) { Schema.safeParse(Object.fromEntries(${url})); }\n`,
     ],
     [
+      "a handler that validates one field of its body",
+      put(`const id = ${url}.get("id"); const body = await request.json(); return Response.json([id, Schema.safeParse({ id: body.id })]);`),
+    ],
+    ["a loop", put(`for (const pair of ${url}) console.log(pair);`)],
+    ["JSON.parse", put(`return Response.json(JSON.parse(String(${url}.get("filter"))));`)],
+    [
       "a helper",
       `const read = (request: Request) => ${url}.get("a");\n` + put("return Response.json(read(request));"),
     ],
@@ -168,6 +176,35 @@ describe("C6, query parameters with no schema", () => {
       "parsed by a helper",
       "const parse = (query: URLSearchParams) => Schema.safeParse(Object.fromEntries(query));\n" +
         put(`return Response.json(parse(${url}));`),
+    ],
+    ["parsed by parse", put(`return Response.json(Schema.parse(Object.fromEntries(${url})));`)],
+    [
+      "parsed by safeParseAsync",
+      put(`return Response.json(await Schema.safeParseAsync(Object.fromEntries(${url})));`),
+    ],
+    [
+      "parsed under another name",
+      put("const { searchParams: q } = new URL(request.url); return Response.json(Schema.safeParse(Object.fromEntries(q)));"),
+    ],
+    [
+      "copied in a loop, then parsed",
+      put(`const input: Record<string, string> = {}; for (const [k, v] of ${url}) input[k] = v; return Response.json(Schema.safeParse(input));`),
+    ],
+    [
+      "parsed together with the body",
+      put(`const id = ${url}.get("id"); const body = await request.json(); return Response.json(Schema.safeParse({ ...body, id }));`),
+    ],
+    [
+      "replaced by the body when empty, then parsed",
+      put(`let input: unknown = Object.fromEntries(${url}); if (!input) input = await request.json(); return Response.json(Schema.safeParse(input));`),
+    ],
+    [
+      "built for another site",
+      put('const searchParams = new URLSearchParams(); searchParams.set("a", "b"); return fetch("https://x/?" + searchParams.toString());'),
+    ],
+    [
+      "read by a helper that only shares a method's name",
+      `const list = (request: Request) => ${url}.get("a");\n` + put("return Response.json(repo.list());"),
     ],
     ["only written", put(`const to = new URL(request.url); to.searchParams.set("a", "b"); return Response.redirect(to);`)],
   ])("says nothing about a query %s", (_label, source) => {

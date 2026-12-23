@@ -21,10 +21,11 @@
  * Which handlers a route exports, its error bodies (C5) and its query reads (C6) come from the
  * syntax tree. The other rules match paths and source text.
  *
- * ceiling: a pass is not proof of conformance. Each file is read alone, so a query read or an
- * error body in an imported helper is not seen, nor is a body built before the `.json(` call.
- * C6 follows values by name, without scopes, and one validated read clears its handler. The
- * upgrade path is a type-checked program over the whole route tree.
+ * ceiling: a pass is not proof of conformance. Each file is read alone, so nothing in an imported
+ * helper is seen, nor a handler exported by `export * from`, nor a body built before the `.json(`
+ * call. C6 follows names without their scopes, and says nothing when it cannot tell: any schema
+ * parse clears its handler unless what it parses came from the body, and a query passed whole to a
+ * function is not followed. The upgrade path is a type-checked program over the route tree.
  */
 
 import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
@@ -110,7 +111,7 @@ function topLevelDeclarations(file: ts.SourceFile): Map<string, ts.Node> {
   return found;
 }
 
-/** Each exported name, with its definition when that is in this file. */
+/** Each name the file exports by name, with its definition when that is in this file. */
 function exportedHandlers(
   file: ts.SourceFile,
   declared: Map<string, ts.Node>
@@ -138,14 +139,20 @@ function exportedHandlers(
   return found;
 }
 
+/** The expression inside parentheses, `as` and `satisfies`. */
+function unwrap(node: ts.Expression): ts.Expression {
+  return ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node)
+    ? unwrap(node.expression)
+    : node;
+}
+
 /** `.json({ ..., error })`, whatever the value and wherever the key stands. */
 function sendsAdHocError(file: ts.SourceFile): boolean {
   return some(file, (node) => {
     if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) return false;
-    const [body] = node.arguments;
+    if (node.expression.name.text !== "json" || node.arguments.length === 0) return false;
+    const body = unwrap(node.arguments[0]);
     return (
-      node.expression.name.text === "json" &&
-      body !== undefined &&
       ts.isObjectLiteralExpression(body) &&
       body.properties.some(
         ({ name }) =>
@@ -157,80 +164,106 @@ function sendsAdHocError(file: ts.SourceFile): boolean {
   });
 }
 
-/** Methods that build a query for an outgoing URL rather than read the request's. */
-const QUERY_WRITERS = new Set(["set", "append", "delete", "sort", "toString"]);
-
-/** A use of `searchParams` that takes something out of it. */
-function readsQuery(node: ts.Node): boolean {
-  if (!ts.isIdentifier(node) || node.text !== "searchParams") return false;
-  // `const { searchParams } = url` only names it. `const { searchParams: q } = url` takes it.
-  if (ts.isBindingElement(node.parent)) return node.parent.propertyName === node;
-  const whole =
-    ts.isPropertyAccessExpression(node.parent) && node.parent.name === node ? node.parent : node;
-  const use = whole.parent;
-  return !(
-    ts.isPropertyAccessExpression(use) &&
-    use.expression === whole &&
-    QUERY_WRITERS.has(use.name.text)
-  );
+/** An identifier used as a value, not as the name of a property or a key. */
+function isReference(node: ts.Node): node is ts.Identifier {
+  if (!ts.isIdentifier(node)) return false;
+  const { parent } = node;
+  if (ts.isPropertyAccessExpression(parent) || ts.isPropertyAssignment(parent)) {
+    return parent.name !== node;
+  }
+  return !(ts.isBindingElement(parent) && parent.propertyName === node);
 }
+
+const QUERY_READERS = new Set(["get", "getAll", "has", "keys", "values", "entries", "forEach", "size"]);
+const QUERY_COPIERS = new Set(["Object.fromEntries", "Array.from"]);
+const BODY_READERS = new Set(["json", "formData", "text"]);
+const SCHEMA_PARSERS = new Set(["parse", "parseAsync", "safeParse", "safeParseAsync"]);
+/** Their `parse` checks no schema. */
+const NOT_SCHEMAS = new Set(["JSON", "Date"]);
 
 /** Whether `handler`, with the helpers it uses from this file, reads the query unvalidated. */
 function readsQueryUnvalidated(handler: ts.Node, declared: Map<string, ts.Node>): boolean {
-  const names = (node: ts.Node, set: ReadonlySet<string>): boolean =>
-    some(node, (n) => ts.isIdentifier(n) && set.has(n.text));
-
   // A Set's iterator also visits what is added while it runs.
   const reached = new Set([handler]);
-  for (const node of reached) {
-    some(node, (n) => {
-      const target = ts.isIdentifier(n) ? declared.get(n.text) : undefined;
-      if (target) reached.add(target);
-      return false;
-    });
-  }
-  const nodes = [...reached];
-  if (!nodes.some((node) => some(node, readsQuery))) return false;
+  const each = (visit: (node: ts.Node) => void): void => {
+    for (const root of reached) some(root, (node) => (visit(node), false));
+  };
+  each((node) => {
+    const target = isReference(node) ? declared.get(node.text) : undefined;
+    if (target) reached.add(target);
+  });
 
-  // What holds the query, and what validates its argument, each grown until nothing is added.
-  const holders = new Set<string>();
-  const validators = new Set(["safeParse"]);
-  const holds = (node: ts.Node) => some(node, readsQuery) || names(node, holders);
-  const grow = (node: ts.Node): void => {
+  // The names the query goes by.
+  const queries = new Set(["searchParams"]);
+  const isQuery = (wrapped: ts.Expression): boolean => {
+    const node = unwrap(wrapped);
+    if (ts.isIdentifier(node)) return queries.has(node.text);
+    return ts.isPropertyAccessExpression(node) && node.name.text === "searchParams";
+  };
+  each((node) => {
+    if (ts.isBindingElement(node) && node.propertyName && ts.isIdentifier(node.name)) {
+      if (ts.isIdentifier(node.propertyName) && queries.has(node.propertyName.text)) {
+        queries.add(node.name.text);
+      }
+    } else if (ts.isVariableDeclaration(node) && node.initializer && ts.isIdentifier(node.name)) {
+      if (isQuery(node.initializer)) queries.add(node.name.text);
+    }
+  });
+  const readsQuery = (node: ts.Node): boolean => {
+    if (ts.isPropertyAccessExpression(node)) {
+      return QUERY_READERS.has(node.name.text) && isQuery(node.expression);
+    }
+    if (ts.isSpreadElement(node) || ts.isForOfStatement(node)) return isQuery(node.expression);
+    return (
+      ts.isCallExpression(node) &&
+      QUERY_COPIERS.has(node.expression.getText()) &&
+      node.arguments.some(isQuery)
+    );
+  };
+
+  // Each name given a value, and whether everything it was given came from the body.
+  const bodies = new Map<string, boolean>();
+  const readsBody = (node: ts.Node): boolean =>
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    BODY_READERS.has(node.expression.name.text) &&
+    node.arguments.length === 0;
+  const named = (node: ts.Node, isBody: boolean): boolean =>
+    isReference(node) && bodies.get(node.text) === isBody;
+  const onlyBody = (value: ts.Node): boolean =>
+    some(value, (node) => readsBody(node) || named(node, true)) &&
+    !some(value, (node) => readsQuery(node) || named(node, false));
+  const give = (names: string[], value: ts.Node): void => {
+    const isBody = onlyBody(value);
+    for (const name of names) bodies.set(name, isBody && bodies.get(name) !== false);
+  };
+  each((node) => {
     if (ts.isVariableDeclaration(node) && node.initializer) {
-      const { initializer } = node;
-      const isFunction = ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer);
-      if (isFunction && names(initializer, validators)) {
-        boundNames(node.name).forEach((name) => validators.add(name));
-      } else if (holds(initializer)) boundNames(node.name).forEach((name) => holders.add(name));
-    } else if (ts.isFunctionDeclaration(node) && node.name && node !== handler) {
-      if (names(node, validators)) validators.add(node.name.text);
-      else if (holds(node)) holders.add(node.name.text);
+      give(boundNames(node.name), node.initializer);
     } else if (
       ts.isBinaryExpression(node) &&
       node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-      ts.isIdentifier(node.left) &&
-      holds(node.right)
+      ts.isIdentifier(node.left)
     ) {
-      holders.add(node.left.text);
+      give([node.left.text], node.right);
     }
-    ts.forEachChild(node, grow);
-  };
-  for (let size = -1; size !== holders.size + validators.size; ) {
-    size = holders.size + validators.size;
-    nodes.forEach(grow);
-  }
+  });
 
-  return !nodes.some((node) =>
-    some(node, (n) => {
-      if (!ts.isCallExpression(n)) return false;
-      const callee = ts.isPropertyAccessExpression(n.expression) ? n.expression.name : n.expression;
-      if (!ts.isIdentifier(callee)) return false;
-      // The kit's own helper takes the URL and checks every parameter in it.
-      if (callee.text === "parseCollectionQuery") return true;
-      return validators.has(callee.text) && n.arguments.some(holds);
-    })
-  );
+  const validates = (node: ts.Node): boolean => {
+    if (!ts.isCallExpression(node)) return false;
+    const callee = node.expression;
+    // The kit's own helper takes the URL and checks every parameter in it.
+    if (ts.isIdentifier(callee)) return callee.text === "parseCollectionQuery";
+    return (
+      ts.isPropertyAccessExpression(callee) &&
+      SCHEMA_PARSERS.has(callee.name.text) &&
+      !NOT_SCHEMAS.has(callee.expression.getText()) &&
+      !node.arguments.some(onlyBody)
+    );
+  };
+
+  const nodes = [...reached];
+  return nodes.some((n) => some(n, readsQuery)) && !nodes.some((n) => some(n, validates));
 }
 
 /** Checks every directory level for more than one dynamic child. */
