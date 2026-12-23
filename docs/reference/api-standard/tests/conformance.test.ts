@@ -144,19 +144,17 @@ describe("C6, query parameters with no schema", () => {
     ["fromEntries", put(`return Response.json(Object.fromEntries(${url}));`)],
     ["another name", put(`const { searchParams: q } = new URL(request.url); return Response.json(q.get("a"));`)],
     [
-      "a handler that validates only its body",
-      put(`const body = Schema.safeParse(await request.json()); return Response.json([body, ${url}.get("a")]);`),
-    ],
-    [
       "a handler beside one that validates",
       put(`return Response.json(${url}.get("a"));`) +
         `export async function OPTIONS(request: Request) { Schema.safeParse(Object.fromEntries(${url})); }\n`,
     ],
-    [
-      "a handler that validates one field of its body",
-      put(`const id = ${url}.get("id"); const body = await request.json(); return Response.json([id, Schema.safeParse({ id: body.id })]);`),
-    ],
     ["a loop", put(`for (const pair of ${url}) console.log(pair);`)],
+    ["URL.parse", put('return Response.json(URL.parse(request.url)?.searchParams.get("a"));')],
+    [
+      "a class",
+      `class Query { static read(request: Request) { return ${url}.get("a"); } }\n` +
+        put("return Response.json(Query.read(request));"),
+    ],
     ["JSON.parse", put(`return Response.json(JSON.parse(String(${url}.get("filter"))));`)],
     [
       "a helper",
@@ -199,12 +197,25 @@ describe("C6, query parameters with no schema", () => {
       put(`let input: unknown = Object.fromEntries(${url}); if (!input) input = await request.json(); return Response.json(Schema.safeParse(input));`),
     ],
     [
+      "stored on the body, then parsed",
+      put(`const body = await request.json(); body.id = ${url}.get("id"); return Response.json(Schema.safeParse(body));`),
+    ],
+    [
+      "parsed value by value with the body",
+      put(`const body = await request.json(); return Response.json(${url}.getAll("id").map((id) => Item.parse({ ...body, id })));`),
+    ],
+    ["parsed by a schema's method passed on", put(`return Response.json(${url}.getAll("id").map(Id.parse));`)],
+    ["parsed by a bare safeParse", put(`return Response.json(safeParse(Schema, ${url}.get("a")));`)],
+    ["passed whole to a function", put(`return Response.json(validate(${url}));`)],
+    ["copied whole into a function", put(`return Response.json(validate(Schema, Object.fromEntries(${url})));`)],
+    [
       "built for another site",
       put('const searchParams = new URLSearchParams(); searchParams.set("a", "b"); return fetch("https://x/?" + searchParams.toString());'),
     ],
     [
-      "read by a helper that only shares a method's name",
-      `const list = (request: Request) => ${url}.get("a");\n` + put("return Response.json(repo.list());"),
+      "read by a helper that only shares the name of a method and a type's key",
+      `const list = (request: Request) => ${url}.get("a");\n` +
+        put("const body: { list: string } = await request.json(); return Response.json(repo.list(body));"),
     ],
     ["only written", put(`const to = new URL(request.url); to.searchParams.set("a", "b"); return Response.redirect(to);`)],
   ])("says nothing about a query %s", (_label, source) => {

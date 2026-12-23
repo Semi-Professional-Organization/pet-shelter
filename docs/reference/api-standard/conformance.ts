@@ -22,10 +22,12 @@
  * syntax tree. The other rules match paths and source text.
  *
  * ceiling: a pass is not proof of conformance. Each file is read alone, so nothing in an imported
- * helper is seen, nor a handler exported by `export * from`, nor a body built before the `.json(`
- * call. C6 follows names without their scopes, and says nothing when it cannot tell: any schema
- * parse clears its handler unless what it parses came from the body, and a query passed whole to a
- * function is not followed. The upgrade path is a type-checked program over the route tree.
+ * helper is seen, a handler exported by `export * from` is not found, and a re-exported one is
+ * judged by the text of the file that exports it. C5 sees only an object literal written as the
+ * argument of `.json(`. C6 follows names without their scopes and takes the `searchParams` of any
+ * URL for the request's. Any schema parse in a handler clears it, a parse of the body included, and
+ * a query passed whole to a function is not followed. The upgrade path is a type-checked program
+ * over the route tree.
  */
 
 import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
@@ -96,11 +98,11 @@ function boundNames(name: ts.BindingName): string[] {
   return name.elements.flatMap((e) => (ts.isOmittedExpression(e) ? [] : boundNames(e.name)));
 }
 
-/** Every top-level function and variable by name, with the node that defines it. */
+/** Every top-level function, class and variable by name, with the node that defines it. */
 function topLevelDeclarations(file: ts.SourceFile): Map<string, ts.Node> {
   const found = new Map<string, ts.Node>();
   for (const statement of file.statements) {
-    if (ts.isFunctionDeclaration(statement) && statement.name) {
+    if ((ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name) {
       found.set(statement.name.text, statement);
     } else if (ts.isVariableStatement(statement)) {
       for (const declaration of statement.declarationList.declarations) {
@@ -164,11 +166,15 @@ function sendsAdHocError(file: ts.SourceFile): boolean {
   });
 }
 
-/** An identifier used as a value, not as the name of a property or a key. */
+/** An identifier that can stand for a variable: not the name of a property or a key. */
 function isReference(node: ts.Node): node is ts.Identifier {
   if (!ts.isIdentifier(node)) return false;
   const { parent } = node;
-  if (ts.isPropertyAccessExpression(parent) || ts.isPropertyAssignment(parent)) {
+  if (
+    ts.isPropertyAccessExpression(parent) ||
+    ts.isPropertyAssignment(parent) ||
+    ts.isPropertySignature(parent)
+  ) {
     return parent.name !== node;
   }
   return !(ts.isBindingElement(parent) && parent.propertyName === node);
@@ -176,10 +182,19 @@ function isReference(node: ts.Node): node is ts.Identifier {
 
 const QUERY_READERS = new Set(["get", "getAll", "has", "keys", "values", "entries", "forEach", "size"]);
 const QUERY_COPIERS = new Set(["Object.fromEntries", "Array.from"]);
-const BODY_READERS = new Set(["json", "formData", "text"]);
 const SCHEMA_PARSERS = new Set(["parse", "parseAsync", "safeParse", "safeParseAsync"]);
 /** Their `parse` checks no schema. */
-const NOT_SCHEMAS = new Set(["JSON", "Date"]);
+const NOT_SCHEMAS = new Set(["JSON", "Date", "URL"]);
+
+/** A use of a schema's parser, called or passed on: `Schema.parse`, `safeParse(Schema, ...)`. */
+function parsesWithSchema(node: ts.Node): boolean {
+  if (ts.isPropertyAccessExpression(node)) {
+    return SCHEMA_PARSERS.has(node.name.text) && !NOT_SCHEMAS.has(node.expression.getText());
+  }
+  if (!ts.isCallExpression(node) || !ts.isIdentifier(node.expression)) return false;
+  // The kit's own helper takes the URL and checks every parameter in it.
+  return ["safeParse", "safeParseAsync", "parseCollectionQuery"].includes(node.expression.text);
+}
 
 /** Whether `handler`, with the helpers it uses from this file, reads the query unvalidated. */
 function readsQueryUnvalidated(handler: ts.Node, declared: Map<string, ts.Node>): boolean {
@@ -214,56 +229,15 @@ function readsQueryUnvalidated(handler: ts.Node, declared: Map<string, ts.Node>)
       return QUERY_READERS.has(node.name.text) && isQuery(node.expression);
     }
     if (ts.isSpreadElement(node) || ts.isForOfStatement(node)) return isQuery(node.expression);
-    return (
-      ts.isCallExpression(node) &&
-      QUERY_COPIERS.has(node.expression.getText()) &&
-      node.arguments.some(isQuery)
-    );
-  };
-
-  // Each name given a value, and whether everything it was given came from the body.
-  const bodies = new Map<string, boolean>();
-  const readsBody = (node: ts.Node): boolean =>
-    ts.isCallExpression(node) &&
-    ts.isPropertyAccessExpression(node.expression) &&
-    BODY_READERS.has(node.expression.name.text) &&
-    node.arguments.length === 0;
-  const named = (node: ts.Node, isBody: boolean): boolean =>
-    isReference(node) && bodies.get(node.text) === isBody;
-  const onlyBody = (value: ts.Node): boolean =>
-    some(value, (node) => readsBody(node) || named(node, true)) &&
-    !some(value, (node) => readsQuery(node) || named(node, false));
-  const give = (names: string[], value: ts.Node): void => {
-    const isBody = onlyBody(value);
-    for (const name of names) bodies.set(name, isBody && bodies.get(name) !== false);
-  };
-  each((node) => {
-    if (ts.isVariableDeclaration(node) && node.initializer) {
-      give(boundNames(node.name), node.initializer);
-    } else if (
-      ts.isBinaryExpression(node) &&
-      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-      ts.isIdentifier(node.left)
-    ) {
-      give([node.left.text], node.right);
-    }
-  });
-
-  const validates = (node: ts.Node): boolean => {
-    if (!ts.isCallExpression(node)) return false;
-    const callee = node.expression;
-    // The kit's own helper takes the URL and checks every parameter in it.
-    if (ts.isIdentifier(callee)) return callee.text === "parseCollectionQuery";
-    return (
-      ts.isPropertyAccessExpression(callee) &&
-      SCHEMA_PARSERS.has(callee.name.text) &&
-      !NOT_SCHEMAS.has(callee.expression.getText()) &&
-      !node.arguments.some(onlyBody)
-    );
+    if (!ts.isCallExpression(node) || !QUERY_COPIERS.has(node.expression.getText())) return false;
+    // A copy handed straight to a function is the query passed whole.
+    const { parent } = node;
+    const passedOn = ts.isCallExpression(parent) && ts.isIdentifier(parent.expression);
+    return !passedOn && node.arguments.some(isQuery);
   };
 
   const nodes = [...reached];
-  return nodes.some((n) => some(n, readsQuery)) && !nodes.some((n) => some(n, validates));
+  return nodes.some((n) => some(n, readsQuery)) && !nodes.some((n) => some(n, parsesWithSchema));
 }
 
 /** Checks every directory level for more than one dynamic child. */

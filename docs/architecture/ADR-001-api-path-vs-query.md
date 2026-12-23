@@ -320,8 +320,8 @@ deprecated v3 form.
 Eleven rules are statically detectable from a route tree's shape plus a handful of markers,
 so they are enforced in CI rather than by reviewers remembering them. The linter reads the
 exported handlers, C5 and C6 from each file's syntax tree, and the other rules from paths and
-source text. It reads each file alone, without type-checking, so that it stays quick, and it says
-nothing where that leaves it unsure. The header of `conformance.ts` lists what it cannot see.
+source text. It reads each file alone, without type-checking, so that it stays quick. The header of
+`conformance.ts` lists what that leaves it unable to see.
 
 ```bash
 npm run api:check
@@ -337,7 +337,7 @@ tests (`npm run api:test`).
 | C3 | N1 | Sibling dynamic segments at one level — the Approach A collision | error |
 | C4 | N6 | Collection GET not returning the `{ data, pagination }` envelope | warn |
 | C5 | E1 | A JSON body with an `error` key instead of problem+json | error |
-| C6 | N4 | A handler that reads `searchParams` with no schema parse | error |
+| C6 | N4 | A handler that reads `searchParams` and parses nothing with a schema | error |
 | C7 | C1 | GET with no explicit `Cache-Control` | warn |
 | C8 | W1 | PUT/PATCH/DELETE on a resource with no `If-Match` check | error |
 | C9 | W2 | POST with no `Idempotency-Key` handling | error |
