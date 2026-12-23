@@ -30,7 +30,7 @@ import { sendApplicationStatusUpdateEmail, sendInterviewInvitationEmail } from "
 const DECISION_UNCONFIRMED =
   "We could not confirm that this change was saved. Before trying again, open the application in another tab and check its status and review notes. If the change is there, nothing that follows a save was done: the audit log has no entry for it, and no email went to the applicant or to any applicant an approval closed. Saving the same decision again adds the decision to the audit log, though not an animal it marked adopted or the applications it closed. An unchanged decision is normally not emailed, so write a message to the applicant to send them one.";
 const MEETING_UNCONFIRMED =
-  "We could not confirm that this meet and greet was saved. Before trying again, open the application in another tab and check its review notes. If the meeting is there, nothing that follows a save was done: no invitation was sent, the audit log has no entry for it, and the applicant's tracking page may still show an earlier meeting for this application. Scheduling it again does those steps and adds a second note for the same meeting.";
+  "We could not confirm that this meet and greet was saved. Before trying again, open the application in another tab and check its review notes. If the meeting is there, nothing that follows a save was done: no invitation was sent, and the audit log has no entry for it. Scheduling it again does those steps and adds a second note for the same meeting.";
 
 const PET_ID = "itest-pet-unconfirmed";
 const ROW = makeDbApplication({ id: "itest-app-unconfirmed", status: "UNDER_REVIEW", petId: PET_ID });
@@ -162,11 +162,13 @@ describe("a meet and greet whose answer was lost", () => {
     expect(result).toEqual({ success: false, error: MEETING_UNCONFIRMED });
     expect(double.adoptionApplication.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ adminReviewNotes: expect.stringContaining("[Meet & Greet Scheduled:") }),
+        // One write, so a note that was saved has its date on the tracking page too.
+        data: expect.objectContaining({
+          adminReviewNotes: expect.stringContaining("[Meet & Greet Scheduled:"),
+          interviewLocation: "Shelter",
+        }),
       })
     );
-    // The interview columns the tracking page prefers, the invitation and the audit entry.
-    expect(double.adoptionApplication.update).not.toHaveBeenCalled();
     expect(sendInterviewInvitationEmail).not.toHaveBeenCalled();
     expect(double.auditLog.create).not.toHaveBeenCalled();
   });
@@ -175,9 +177,6 @@ describe("a meet and greet whose answer was lost", () => {
     const result = await afterTheResponse(schedule);
 
     expect(result).toEqual({ success: true, status: "UNDER_REVIEW" });
-    expect(double.adoptionApplication.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ interviewLocation: "Shelter" }) })
-    );
     expect(sendInterviewInvitationEmail).toHaveBeenCalled();
     expect(double.auditLog.create).toHaveBeenCalled();
   });

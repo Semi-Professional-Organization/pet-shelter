@@ -96,8 +96,8 @@ function givenPersistedApplication() {
     async (args?: { where?: { id?: string } }) =>
       args?.where?.id === SUBMITTED_APPLICATION.id ? SUBMITTED_APPLICATION : null
   );
-  // The status change's conditional write, `where: { id, status: <as read> }`,
-  // finds the one row still in the status it was read in.
+  // The status change's conditional write, on the status and notes as read, finds the one row
+  // still holding both.
   prismaDouble.adoptionApplication.updateMany.mockResolvedValue({ count: 1 });
 }
 
@@ -170,10 +170,10 @@ describe("RBAC on the Server Action surface", () => {
       // Success, not merely "no authorization error". That weaker assertion
       // passed while this action failed on `findUnique is not a function`.
       expect(result).toEqual({ success: true });
-      // The write went through the transaction, conditional on the status read.
+      // The write went through the transaction, conditional on the status and notes read.
       expect(prismaDouble.adoptionApplication.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: input.id, status: "SUBMITTED" },
+          where: { id: input.id, status: "SUBMITTED", adminReviewNotes: null },
           data: expect.objectContaining({ status: "UNDER_REVIEW" }),
         })
       );
