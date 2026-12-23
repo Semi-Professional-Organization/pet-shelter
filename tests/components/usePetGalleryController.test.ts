@@ -240,6 +240,30 @@ describe("usePetGalleryController", () => {
       expect(result.current.state.searchQuery).toBe("");
     });
 
+    it("keeps the box when Next puts an older write back, and still follows a navigation there later", () => {
+      const { result } = renderController();
+      act(() => result.current.handlers.setSearchQuery("m"));
+      act(() => {
+        result.current.handlers.setSearchQuery("mi");
+        vi.advanceTimersByTime(250);
+        // On a slow phone the render for "m" finishes only now, and Next writes its address again.
+        setMockLocation(PATHNAME, "search=m");
+      });
+      expect(result.current.state.searchQuery).toBe("mi");
+
+      // The next key is added to what the box shows, not to the older address.
+      act(() => result.current.handlers.setSelectedGender("Male"));
+      letWritesLand();
+      expect(addressBar()).toBe("/pets?search=mi&gender=Male");
+      expect(result.current.state).toMatchObject({ searchQuery: "mi", selectedGender: "Male" });
+
+      act(() => setMockLocation(PATHNAME, "search=m"));
+      expect(result.current.state).toMatchObject({ searchQuery: "m", selectedGender: "all" });
+      act(() => result.current.handlers.setSelectedSpecies("cat"));
+      letWritesLand();
+      expect(addressBar()).toBe("/pets?search=m&species=cat");
+    });
+
     it("follows a navigation made before the hook has seen the last write", () => {
       const { result } = renderController();
 
@@ -271,6 +295,8 @@ describe("usePetGalleryController", () => {
         result.current.handlers.setSelectedSpecies("cat");
         result.current.handlers.setSearchQuery("Lu");
         setMockLocation(PATHNAME);
+        // As the back button does. Without it this address is one the gallery wrote over itself.
+        window.dispatchEvent(new PopStateEvent("popstate"));
       });
       letWritesLand();
 
@@ -297,6 +323,25 @@ describe("usePetGalleryController", () => {
       link.remove();
 
       expect(seen).toEqual(["/pets?species=cat&gender=Male"]);
+    });
+
+    it("clears the box when a link leads back to the address the typing started from", () => {
+      const { result } = renderController();
+      const link = document.body.appendChild(document.createElement("a"));
+      link.href = PATHNAME;
+      link.addEventListener("click", (event) => {
+        event.preventDefault();
+        setMockLocation(PATHNAME);
+      });
+      act(() => {
+        result.current.handlers.setSearchQuery("m");
+        link.click();
+      });
+      link.remove();
+      letWritesLand();
+
+      expect(addressBar()).toBe("/pets");
+      expect(result.current.state).toMatchObject(NEUTRAL_FILTER_STATE);
     });
 
     it("writes nothing after the gallery is gone", () => {

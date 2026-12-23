@@ -119,37 +119,40 @@ const WRITE_INTERVAL_MS = 250;
 
 /**
  * Writes a query to the address bar at once, then at most once per interval, and always lands the
- * last one, unless a navigation changes the address first. WebKit refuses more than 100 history calls
- * in ten seconds, which replaces the page with an error, and Next makes a second call for each.
+ * last one, unless the visitor navigates first. WebKit refuses more than 100 history calls in ten
+ * seconds, which replaces the page with an error, and Next makes a second call for each.
+ * ceiling: before mid-2023 WebKit allowed 100 in thirty seconds, which steady typing can still pass.
+ *
+ * On a slow phone, Next can finish rendering an older query after a newer one is written, and put the
+ * older address back for a moment. `ours` tells that from a navigation.
  */
 function createQueryWriter() {
-  let waiting: { query: string; over: string } | null = null;
+  let asked: string | null = null;
+  let ours = new Set<string>();
   let timer: number | undefined;
   const address = () => window.location.pathname + window.location.search;
-  const pending = () => (waiting?.over === address() ? waiting.query : null);
+  const isUnderWay = () => ours.has(address());
 
   function flush() {
-    const query = pending();
-    waiting = null;
     window.clearTimeout(timer);
     timer = undefined;
-    if (query === null) return;
-    window.history.replaceState(null, "", window.location.pathname + (query && `?${query}`));
+    if (!isUnderWay() || asked === addressBarQuery()) return;
+    window.history.replaceState(null, "", window.location.pathname + (asked && `?${asked}`));
+    ours.add(address());
     timer = window.setTimeout(flush, WRITE_INTERVAL_MS);
   }
 
   return {
-    current: () => pending() ?? addressBarQuery(),
-    hasLanded: (query: string) => pending() === null && query === addressBarQuery(),
+    current: () => (isUnderWay() ? asked : null) ?? addressBarQuery(),
+    hasLanded: (query: string) => query === addressBarQuery() && (!isUnderWay() || query === asked),
     write(query: string) {
-      waiting = { query, over: address() };
+      if (!isUnderWay()) ours = new Set([address()]);
+      asked = query;
       if (timer === undefined) flush();
     },
     flush,
-    stop() {
-      waiting = null;
-      flush();
-    },
+    /** Whatever the address becomes next is a navigation. */
+    letGo: () => ours.clear(),
   };
 }
 
@@ -177,20 +180,27 @@ export function useUrlPetFilters(): PetFilterState {
   useEffect(() => {
     // Not compared with `written`: while typing, the hook also passes through queries that have
     // already been replaced, and those must not end the wait.
+    if (written === null || !writer.hasLanded(urlQuery)) return;
+    writer.letGo();
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (written !== null && writer.hasLanded(urlQuery)) setWritten(null);
+    setWritten(null);
   }, [written, urlQuery, writer]);
 
   useEffect(() => {
     // Before the link's own handler, because a write after it would cancel the navigation.
     // ceiling: only links. A `router.push` started within the interval of a change would be lost.
     const flushBeforeLink = (event: MouseEvent) => {
-      if (event.target instanceof Element && event.target.closest("a[href]")) writer.flush();
+      if (!(event.target instanceof Element && event.target.closest("a[href]"))) return;
+      writer.flush();
+      writer.letGo();
     };
     window.addEventListener("click", flushBeforeLink, true);
+    window.addEventListener("popstate", writer.letGo);
     return () => {
       window.removeEventListener("click", flushBeforeLink, true);
-      writer.stop();
+      window.removeEventListener("popstate", writer.letGo);
+      writer.letGo();
+      writer.flush();
     };
   }, [writer]);
 
