@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/security/dal";
+import { describeFailureWithoutValues } from "@/lib/failureForLog";
 import { PERMISSIONS, isAuthorizationError } from "@/lib/security/rbac";
 import { checkRateLimit } from "@/lib/security/rateLimit";
 import { recordAuditLog } from "@/lib/domain/auditLog";
@@ -92,8 +93,8 @@ function revalidateLedger(): void {
  * Converts a thrown error into a message safe to show an editor.
  *
  * Authorisation and validation messages are already written for humans. A raw
- * database error is not, and can disclose schema details, so it is logged and
- * replaced.
+ * database error is not, and can disclose schema details, so it is logged by its
+ * codes and replaced.
  */
 function toMessage(err: unknown, fallback: string): string {
   if (
@@ -123,7 +124,7 @@ function toMessage(err: unknown, fallback: string): string {
     if (first) return first;
   }
 
-  console.error("[transparency]", fallback, err);
+  console.error("[transparency]", fallback, describeFailureWithoutValues(err));
   return fallback;
 }
 

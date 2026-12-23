@@ -93,6 +93,8 @@ Row mappers (`DbPetRecord` → `Pet`, `DbApplicationRecord` → `AdoptionApplica
 - The whole app, admin portal, and test suite run with **no `DATABASE_URL` at all**.
 - **DB errors are swallowed** (a development-only `console.warn`). If a write reports success but does not persist, suspect the fallback path before suspecting the caller.
 
+**Some reads refuse instead.** A caller passes `onOutage: "refuse"` where demo records would be taken for the shelter's own (the pets and applications boards) or saved by Next.js past the outage (`/pets/[id]`). With a `DATABASE_URL`, the reader then throws (`tasks/decisions/2026-12-23-a-failed-read-is-not-shown-as-records.md`).
+
 **Staff sign-in does not fall back.** With a `DATABASE_URL`, sessions exist only in the database. During an outage `getVerifiedSession` throws `SessionCheckUnavailableError`: nobody can sign in, every admin action is refused, and nobody is signed out (`tasks/decisions/2026-12-23-a-database-outage-closes-the-admin-area.md`). With no `DATABASE_URL`, and never in production, `auth.ts` uses an in-memory store holding the five demo accounts.
 
 `changeInDatabase` in `applicationRepository.ts`, behind `atomicUpdateApplicationStatus` and `scheduleApplicationMeeting`, is the template for a multi-row mutation: read inside the transaction, lock the shared row first, and write only where the row is still as read.
@@ -162,7 +164,7 @@ Zod 4. The rule (Blueprint Tenet 3): **every value crossing into a Server Action
 |---|---|
 | **Files** | `src/lib/security/{session,crypto,rbac,rateLimit,sharedRateLimit,idempotency,secrets,adminSession}.ts` |
 | **Owns** | Authentication, authorization, abuse control |
-| **May import** | L-B4, and L-B2 for `session.ts` (`auth.ts`), `dal.ts` (member lookups) and `sharedRateLimit.ts` (`rateLimitBuckets.ts`, plus `scheduleAfterResponse` for its sweep) |
+| **May import** | L-B4, and L-B2 for `session.ts` (`auth.ts`), `dal.ts` (member lookups) and `sharedRateLimit.ts` (`rateLimitBuckets.ts`, plus `scheduleAfterResponse` for its sweep). `dal.ts` and `sharedRateLimit.ts` also use `failureForLog`, which imports nothing |
 
 - **Sessions** — not JWT. A staff session is a row in `auth_sessions`, kept by Better Auth (`src/lib/server/auth.ts`), and ends 24 h after sign-in. `session.ts` writes the HTTP-only `hope_staff_session` cookie, which holds the row's token signed with `BETTER_AUTH_SECRET`. Delete the row and that browser is signed out. The session says who is signed in; `dal.ts` re-reads their role and status on every guarded request. The library's HTTP route is not mounted. Sponsor sessions are separate: the cookie is the whole session, signed with `SESSION_SECRET` (`sponsorSession.ts`).
 - **Passwords** — `crypto.scrypt`, 16-byte random salt, 64-byte derived key, compared with `timingSafeEqual`. *(The README says bcrypt. The code is scrypt — verified.)*

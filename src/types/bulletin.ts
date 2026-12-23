@@ -14,11 +14,9 @@ export type BulletinMediaType = "image" | "video" | "none";
  *
  * The public projection, mirroring `FaqItem` against `FaqRecord` next door.
  *
- * It deliberately carries **no Malay fields**. The columns exist and the editor
- * writes them, but nothing renders them yet, so there is no resolution step
- * here and none is implied. Adding `titleMs` to this interface without also
- * adding the `titleMs ?? title` fallback in `bulletinRepository.toBulletin`
- * would ship a blank Malay title for every untranslated row.
+ * `titleMs` and `contentMs` are always filled: `bulletinRepository.toBulletin`
+ * puts the English where staff wrote no Malay, one field at a time. A card
+ * picks a language and never checks for a missing translation.
  *
  * `publishedAt` is an ISO date string (`YYYY-MM-DD`) rather than a `Date`,
  * because it is a notice date that a card prints verbatim — not an instant. It
@@ -29,7 +27,9 @@ export type BulletinMediaType = "image" | "video" | "none";
 export interface Bulletin {
   id: string;
   title: string;
+  titleMs: string;
   content: string;
+  contentMs: string;
   category: BulletinCategory;
   targetPage: BulletinTargetPage;
   mediaType: BulletinMediaType;

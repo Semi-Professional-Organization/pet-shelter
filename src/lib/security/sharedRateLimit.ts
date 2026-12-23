@@ -3,6 +3,7 @@ import {
   spendRateLimitBucket,
   sweepExpiredRateLimitBuckets,
 } from "@/lib/server/rateLimitBuckets";
+import { describeFailureWithoutValues } from "@/lib/failureForLog";
 import { scheduleAfterResponse } from "@/lib/scheduleAfterResponse";
 import { signPayload } from "./crypto";
 import { checkRateLimit, type RateLimitResult } from "./rateLimit";
@@ -90,14 +91,14 @@ export async function checkSharedRateLimit(
 
     // After the response, so no caller waits on it. A failed sweep costs only
     // table size; the next one retries it.
-    if (Math.random() < SWEEP_PROBABILITY) scheduleAfterResponse(sweepExpiredRateLimitBuckets);
+    if (Math.random() < SWEEP_PROBABILITY) scheduleAfterResponse(sweepExpiredRateLimitBuckets, "rate-limit sweep");
 
     return { success: true, remaining: limit - count, retryAfterSeconds: 0 };
   } catch (err) {
     // The key is left out: it is built from an email or an address.
     console.error(
       "[security/rateLimit] Shared rate limit unavailable; refusing the request:",
-      err instanceof Error ? err.message : err
+      describeFailureWithoutValues(err)
     );
     return { success: false, unavailable: true };
   }

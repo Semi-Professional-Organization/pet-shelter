@@ -48,10 +48,10 @@ import {
 } from "@/lib/domain/applicationWorkflow";
 import {
   PetStoreUnavailableError,
-  findPetForWriteAsync,
   findServerPetById,
 } from "@/lib/server/petRepository";
-import { getPetStatusPresentation } from "@/lib/presentation/petStatusPresentation";
+import { findVisiblePetById } from "@/lib/server/visiblePet";
+import { getPetStatusPresentation, getPlacementOptions } from "@/lib/presentation/petStatusPresentation";
 import {
   sendApplicationConfirmationEmail,
   sendStaffApplicationAlert,
@@ -67,7 +67,7 @@ export async function getApplications(): Promise<AdoptionApplicationRecord[]> {
   const session = await getVerifiedSession();
   assertHasPermission(session, PERMISSIONS.VIEW_APPLICATIONS);
 
-  return getServerApplicationsAsync();
+  return getServerApplicationsAsync({ onOutage: "refuse" });
 }
 
 const MAX_REFERENCE_CODE_ATTEMPTS = 5;
@@ -193,64 +193,54 @@ export async function submitApplication(
 
     // 2. The target animal: it must exist, not be archived, and be adoptable.
     //
-    // The first two lines are the same checks as `getPetById`'s guard in `src/actions/pets.ts`,
-    // whose comment explains them, but over a different reader: that page uses the display reader,
-    // which may answer from the mirror during an outage, and this uses `findPetForWriteAsync`,
-    // which may not. Sponsorship checkout is the third site carrying the exact-id and archive checks
-    // (not the status check: whether an adopted animal may still be sponsored is the status-guards
-    // work's call), so the extraction into the repository is now due —
-    // `tasks/open/three-copies-of-the-pet-visibility-guard.md`.
+    // The first two are `findVisiblePetById`, which the profile page and sponsorship checkout share.
+    // The third is this form's own.
     //
     // Placed after the rate limits on purpose. This is a database query on an unauthenticated
     // POST; the mirror read it replaces was free, so leaving it above the budgets would hand
     // an anonymous caller one `findUnique` per request with nothing bounding it.
     //
-    // Read with `findPetForWriteAsync`, not the display reader: when the database is configured
-    // and cannot answer, it throws rather than handing back the `src/data/pets.json` mirror, so an
-    // outage refuses the application instead of accepting one against a demo animal
+    // `forWrite`: when the database is configured and cannot answer, this throws rather than handing
+    // back the `src/data/pets.json` mirror, so an outage refuses the application instead of accepting
+    // one against a demo animal
     // (`tasks/decisions/2026-10-27-fixture-animals-are-display-only-during-an-outage.md`).
-    //
-    // The exact-id comparison is **not** redundant. Where the database answers, a case-variant is
-    // simply not found. With no database configured the mirror is the store, and its lookup
-    // lowercases while Postgres does not, so `PET-001` resolves to fixture `pet-001`. That is the
-    // one route left to this comparison, and `tests/integration/adoptionSubmissionGuards.test.ts`
-    // covers it there for exactly that reason.
-    const requestedPetId = validated.petId.trim();
-    let pet;
+    let target;
     try {
-      pet = await findPetForWriteAsync(requestedPetId);
+      target = await findVisiblePetById(validated.petId, { forWrite: true });
     } catch (err) {
       if (!(err instanceof PetStoreUnavailableError)) throw err;
       return { success: false, error: APPLICATION_STORE_UNAVAILABLE_MESSAGE };
     }
-    if (!pet || pet.id !== requestedPetId) {
-      // The comment above the old check said "verify target pet exists"; the code read
-      // `pet && pet.isArchived`, which skipped the check entirely when nothing matched, so any
-      // id the mirror did not hold — including one that exists nowhere — was accepted.
+    if (!target.pet) {
       return {
         success: false,
-        error: "We could not find that animal. Please choose one from the adoption gallery and try again.",
+        error:
+          target.hidden === "archived"
+            ? "This animal is currently archived and is no longer accepting new adoption applications."
+            : "We could not find that animal. Please choose one from the adoption gallery and try again.",
       };
     }
-    if (pet.isArchived) {
+    const { pet } = target;
+    const placement = getPlacementOptions(pet);
+    if (placement.foster) {
+      // Its own words: the status label below would read "Available" (#425).
       return {
         success: false,
-        error: "This animal is currently archived and is no longer accepting new adoption applications.",
+        error: `${pet.name} needs a foster home first, so we are not taking adoption applications for them right now. Please message us on WhatsApp to ask about fostering.`,
       };
     }
-    const presentation = getPetStatusPresentation(pet.status);
-    if (!presentation.isAdoptable) {
-      // `isAdoptable` rather than a status comparison here, so this agrees with the gallery's
-      // preselect and the detail page's button by construction. It is true for `Available`
-      // alone: `Pending` is a stage of the adoption track whose button already renders
-      // disabled, and that is the product call recorded in
+    if (!placement.adopt) {
+      // `getPlacementOptions` rather than a status comparison here, so this agrees with the card,
+      // the profile and the form by construction. Only an `Available` animal is open: `Pending`
+      // is a stage of the adoption track whose button already renders disabled, and that is the
+      // product call recorded in
       // `tasks/decisions/2026-09-10-pending-is-a-stage-of-adoption-not-a-track.md`.
       //
       // A stored status the mapper did not recognise reaches here unchanged, not as Available,
       // and is refused with the label "Status unknown".
       return {
         success: false,
-        error: `${pet.name} is not currently accepting adoption applications (${presentation.labelFallback}).`,
+        error: `${pet.name} is not currently accepting adoption applications (${getPetStatusPresentation(pet.status).labelFallback}).`,
       };
     }
 
@@ -324,8 +314,8 @@ export async function submitApplication(
 
       // Not awaited: the application is saved, so a mail outage must not fail it. Scheduled apart,
       // so neither email waits for the other or is lost to its failure.
-      scheduleAfterResponse(() => sendApplicationConfirmationEmail(newApp));
-      scheduleAfterResponse(() => sendStaffApplicationAlert(newApp));
+      scheduleAfterResponse(() => sendApplicationConfirmationEmail(newApp), "application receipt email");
+      scheduleAfterResponse(() => sendStaffApplicationAlert(newApp), "staff application alert");
 
       return { success: true, data: newApp };
     });
@@ -433,7 +423,8 @@ export async function updateApplicationStatus(
     const recipient = result.application;
     if (emailDue) {
       scheduleAfterResponse(() =>
-        sendApplicationStatusUpdateEmail(recipient, validated.status, applicantMessage)
+        sendApplicationStatusUpdateEmail(recipient, validated.status, applicantMessage),
+        "application status email"
       );
     }
 
@@ -441,7 +432,7 @@ export async function updateApplicationStatus(
     // never the message above, which was written to somebody else (#387).
     const turnedDown = result.turnedDown ?? [];
     if (notifyApplicant && turnedDown.length > 0) {
-      scheduleAfterResponse(() => emailClosedApplicants(turnedDown));
+      scheduleAfterResponse(() => emailClosedApplicants(turnedDown), "closed-application emails");
     }
 
     try {
@@ -563,7 +554,8 @@ export async function scheduleApplicationInterview(
           meetingType: validated.meetingType,
           coordinatorNotes: validated.coordinatorNotes,
           coordinatorName: session.email.split("@")[0],
-        })
+        }),
+        "interview invitation email"
       );
     }
 

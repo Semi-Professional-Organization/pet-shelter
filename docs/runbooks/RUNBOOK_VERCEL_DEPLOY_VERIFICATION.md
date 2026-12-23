@@ -119,7 +119,7 @@ A green build proves only that `SESSION_SECRET` was set. Do this every time.
 Neon Console → SQL Editor → select the **production** branch → run:
 
 ```sql
-SELECT count(*) AS pets, min(id) AS sample_id FROM pets;
+SELECT count(*) AS pets, min(id) AS sample_id FROM pets WHERE "isArchived" = false;
 ```
 
 The table is `pets`, lowercase — the Prisma model is `Pet` with `@@map("pets")`
@@ -138,13 +138,13 @@ In the build log, find the `/pets/[id]` block:
 
 ### Step 3 — compare the two numbers
 
-`generateStaticParams` (`src/app/pets/[id]/page.tsx:11`) calls `getPets()`, which excludes only
-archived pets. **The prerendered path count must equal the non-archived row count.**
+`generateStaticParams` (`src/app/pets/[id]/page.tsx`) lists every pet that is not archived. **The prerendered path count must equal the non-archived row count.**
 
 | Observation | Meaning |
 |---|---|
 | Counts match | The build read the database. Good. |
-| Path count equals the number of entries in `src/data/pets.json` | The build fell back to fixtures. Go to §4. |
+| No `/pets/...` paths under the route, with pets in the table | The build could not read the database. The site still works, but `/` was built from fixtures. Go to §4. |
+| Path count equals the number of entries in `src/data/pets.json` | The build had no `DATABASE_URL`, or the database was seeded from that file. Go to §4. |
 
 **Do not use the ids to decide this.** `prisma/seed.ts:5` seeds from that same JSON, so a correctly
 seeded database also contains `pet-001`-style ids. The ids look identical either way; only the
@@ -152,21 +152,11 @@ count separates them.
 
 ### Why the failure is invisible
 
-`getServerPetsAsync` in `src/lib/server/petRepository.ts`:
-
-```ts
-if (dbPets && dbPets.length > 0) {
-  return dbPets.map(mapDbPetToPet);
-}
-} catch (err) {
-  handlePersistenceError("Prisma pet query", err, "read");
-}
-return serverPets;   // fixtures
-```
-
-A thrown query and a query returning zero rows produce the identical result. And
-`handlePersistenceError` with kind `"read"` warns in development only — in a production build it
-logs nothing at all.
+The home page reads the pets with `getServerPetsAsync` (`src/lib/server/petRepository.ts`), which
+answers a failed query with the fixtures, and in a production build logs nothing. The profile list
+asks the same reader to refuse instead, so a failed query leaves a
+`[Database Store] Prisma pet query failed` line in the build log and no profile paths. An empty table
+also gives no paths, without that line.
 
 ---
 
@@ -179,8 +169,8 @@ Work down the list; each item is cheap and rules out the one below it.
    and the **pooled** host (contains `-pooler`).
 2. **Is it pointing at the right *database within* that branch?** A Neon branch can hold more than
    one; the console defaults to `neondb`. A correct host with the wrong database name gives a
-   successful connection, a missing `pets` table, a thrown query, and fixtures — indistinguishable
-   from every other cause here. Check the path segment after the host, not just the host.
+   successful connection, a missing `pets` table, a failed query, fixtures on `/` and no profile paths,
+   the same as an unreachable database. Check the path segment after the host, not just the host.
 3. **Did the deployment reuse a cached build?** `generateStaticParams` does not re-run if the route
    output came from `.next/cache`. Redeploy with **Use existing Build Cache** unticked. A deployment
    created before the variable was added also never sees it — env vars are applied at build start.

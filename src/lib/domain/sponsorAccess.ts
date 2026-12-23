@@ -2,6 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 import exclusiveMediaCatalogue from "@/data/exclusiveMedia.json";
+import { describeFailureWithoutValues } from "@/lib/failureForLog";
 import { getCurrentSponsorSession, SponsorSession } from "@/lib/security/sponsorSession";
 import { findSponsorById, listWallOptInSponsors } from "@/lib/server/sponsorRepository";
 import {
@@ -115,7 +116,7 @@ export async function sponsorSessionNamesASponsor(): Promise<boolean> {
   } catch (error) {
     // Answered "no" so the page still renders, but logged: otherwise an outage here
     // looks exactly like a signed-out visitor.
-    console.error("[Sponsor Sign-In] Could not check the session's sponsor:", error);
+    console.error("[Sponsor Sign-In] Could not check the session's sponsor:", describeFailureWithoutValues(error));
     return false;
   }
 }

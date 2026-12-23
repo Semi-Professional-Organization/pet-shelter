@@ -20,6 +20,7 @@ import {
   updateServerPet,
   archiveServerPet,
 } from "@/lib/server/petRepository";
+import { findVisiblePetById } from "@/lib/server/visiblePet";
 import { scheduleAfterResponse } from "@/lib/scheduleAfterResponse";
 import {
   diffNewGalleryImages,
@@ -41,13 +42,6 @@ export async function getPublicPets(): Promise<Pet[]> {
 }
 
 /**
- * Backward-compatible alias for getPublicPets
- */
-export async function getPets(): Promise<Pet[]> {
-  return getPublicPets();
-}
-
-/**
  * Admin catalog query: includes all pets (archived and active) with linked application counts.
  *
  * Guarded because /admin/pets is a Server Component that calls this directly.
@@ -57,13 +51,16 @@ export async function getPets(): Promise<Pet[]> {
  * check an anonymous request to /admin/pets received the whole inventory,
  * archived animals and application counts included. Authorization belongs as
  * close to the data as possible; the route-level 403 is a separate concern.
+ *
+ * Throws when either list cannot be read: demo animals, or no applications for a real one, would
+ * be taken for the shelter's own records.
  */
 export async function getAdminPets(): Promise<(Pet & { applicationCount: number })[]> {
   const session = await getVerifiedSession();
   assertHasPermission(session, PERMISSIONS.MANAGE_PETS);
 
-  const allPets = await getServerPetsAsync();
-  const apps = await getServerApplicationsAsync();
+  const allPets = await getServerPetsAsync({ onOutage: "refuse" });
+  const apps = await getServerApplicationsAsync({ onOutage: "refuse" });
 
   return allPets.map((pet) => {
     const petApps = apps.filter(
@@ -88,40 +85,11 @@ export async function getAdminPets(): Promise<(Pet & { applicationCount: number 
  * mutations read with, and they must see the row they are about to write.
  */
 export async function getPetById(id: string): Promise<Pet | null> {
-  // `findServerPetByIdAsync`, not `findServerPetById`. The synchronous reader only searches the
-  // in-memory mirror, which a cold process initialises from `src/data/pets.json` — so an archive
-  // performed in another instance was invisible here, and the guard below read `isArchived` off
-  // a fixture. The same read also 404'd any animal that exists only in the database. The
-  // catalogue beside it has always gone through the async path (`getServerPetsAsync`); this is
-  // the single-animal read catching up with it.
-  //
-  // And an exact id match, not just a found one. The database lookup is case-sensitive; the
-  // in-memory fallback it drops to when that lookup finds nothing is not. So `/pets/PET-001`
-  // missed Postgres, fell through to the mirror, matched fixture `pet-001` — unarchived there —
-  // and served an animal the database had archived. Refusing any result whose id is not exactly
-  // the one requested makes both readers agree without assuming anything about id casing.
-  //
-  // The exact-id guard still earns its place, but it is no longer the only thing standing
-  // between this page and the fixture. A database that answers "no such row" for an id that
-  // *is* in `pets.json` used to fall through and publish the demo animal; the repository now
-  // returns null for that, and reaches the mirror only from its `catch` or with no database
-  // configured (`tasks/decisions/2026-09-22-a-pet-the-database-lacks-is-a-missing-pet.md`).
-  // Two routes to the mirror remain — no database configured, and a non-strict outage, whose
-  // `catch` also returns `findServerPetById(id)` — and on both the mirror's lookup lowercases.
-  // The guard below is what refuses `/pets/PET-001` there. Be precise about what that buys:
-  // it refuses a *case-variant* of a fixture id, and nothing more. `/pets/pet-001`, spelled
-  // exactly as `pets.json` spells it, satisfies `pet.id === requested` and is served from the
-  // fixture on either route. That residual is deliberate for a page, and only for a page: the
-  // public adoption and sponsorship writes read with `findPetForWriteAsync` instead
-  // (`tasks/decisions/2026-10-27-fixture-animals-are-display-only-during-an-outage.md`); the
-  // admin edits and the archive further down read with `readPetForEdit`, which refuses an
-  // unreadable database, and their writes refuse a failure the database reports (#204). So: do not
-  // delete this guard on the grounds that the repository "returns null now" — it does not, on
-  // those two paths — and do not read it as closing them.
-  const requested = id.trim();
-  const pet = await findServerPetByIdAsync(requested);
-  if (!pet || pet.id !== requested || pet.isArchived) return null;
-  return pet;
+  // An unreadable database throws rather than answers. Next.js saves this page, so the demo
+  // animal, or "not found" for a real one the mirror does not hold, was still served after the
+  // database recovered (#203). A render that throws is not saved, and a page saved earlier stays up
+  // (`tasks/decisions/2026-12-23-a-failed-read-is-not-shown-as-records.md`).
+  return (await findVisiblePetById(id)).pet;
 }
 
 /**
@@ -312,8 +280,8 @@ export async function updatePet(
     if (wantsNotification && newPhotos.length > 0) {
       // Deferred with `after()` so the admin save returns immediately while the
       // fan-out runs on an invocation the platform keeps alive.
-      scheduleAfterResponse(() =>
-        dispatchPetPhotoUpdate({
+      scheduleAfterResponse(
+        () => dispatchPetPhotoUpdate({
           petId: id,
           petName: updated.name,
           newImageUrls: newPhotos,
@@ -321,7 +289,8 @@ export async function updatePet(
           notifySponsors: true,
           petIsArchived: updated.isArchived,
           actorEmail: actor.email,
-        })
+        }),
+        "photo update"
       );
     }
 

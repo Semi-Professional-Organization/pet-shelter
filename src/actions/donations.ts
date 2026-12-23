@@ -6,8 +6,8 @@ import {
   giftRefSchema,
   DonationPledgeDTO,
   DonationPledgeInput,
-  DonationReceiptDTO,
 } from "@/lib/validations/donation";
+import type { ExportedDonationReceipt } from "@/types/sponsorship";
 import {
   REJECTION_REASON_MAX,
   rejectionReasonSchema,
@@ -30,6 +30,7 @@ import {
   rejectPendingDonationPledge,
   settleDonationPledge,
 } from "@/lib/server/donationPledgeLedger";
+import { sponsorshipReceiptNumbers } from "@/lib/server/sponsorshipLedger";
 import { getVerifiedSession, requirePermission } from "@/lib/security/dal";
 import {
   assertAuthorized,
@@ -120,9 +121,7 @@ export async function submitDonationPledgeAction(
     // 2. Resolve the tier name, snapshotting it onto the pledge so a later rename
     //    of the sponsorship catalog cannot alter what the donor was shown — and so
     //    the receipt drawn from this row at reconciliation says the same thing.
-    const matchedTier = findSponsorshipTier(validated.tierId);
-    const tierName =
-      optionalText(validated.tierName) ?? matchedTier?.name ?? "Custom Rescue Donation";
+    const tierName = findSponsorshipTier(validated.tierId)?.name ?? "Custom Rescue Donation";
 
     // 3. Record the claim. `senFromRinggit` rejects sub-sen precision outright
     //    rather than rounding an amount that will appear on an acknowledgement later.
@@ -186,7 +185,7 @@ export async function submitDonationPledgeAction(
 
     // 5. Email dispatch stays non-blocking: the pledge is already durable, so a
     //    Resend outage must not fail a gift that was genuinely recorded.
-    scheduleAfterResponse(() => sendDonationPledgeEmail(pledge));
+    scheduleAfterResponse(() => sendDonationPledgeEmail(pledge), "donation pledge email");
 
     return { success: true, data: pledge };
   } catch (err: unknown) {
@@ -408,7 +407,7 @@ export async function reconcileDonationPledgeAction(
     },
   });
 
-  scheduleAfterResponse(() => sendDonationReceiptEmail(toDonationReceiptDTO(donation), "general_gift"));
+  scheduleAfterResponse(() => sendDonationReceiptEmail(toDonationReceiptDTO(donation), "general_gift"), "donation receipt email");
 
   return {
     success: true,
@@ -546,15 +545,20 @@ const RECEIPT_EXPORT_LIMIT = 1000;
  * and moving the cap without reporting it would only change the number at which
  * the same silence begins.
  *
- * Returns `DonationReceiptDTO`, mapped by the same `toDonationReceiptDTO` the receipt email
+ * Each receipt is mapped by the same `toDonationReceiptDTO` the receipt email
  * uses, so the two cannot disagree about what a receipt says. The exact integer sen
  * becomes ringgit at that one boundary.
+ *
+ * ## A gift and a sponsorship are told apart by a second read
+ *
+ * `lane` comes from `sponsorshipReceiptNumbers`. If that read fails the export fails too,
+ * rather than print a sponsored animal as a donor's unchecked note.
  */
 export async function fetchDonationReceiptsAction(
   limit = RECEIPT_EXPORT_LIMIT
 ): Promise<{
   success: boolean;
-  data?: DonationReceiptDTO[];
+  data?: ExportedDonationReceipt[];
   truncated?: boolean;
   error?: string;
 }> {
@@ -569,10 +573,15 @@ export async function fetchDonationReceiptsAction(
       ? Math.min(Math.max(1, Math.floor(limit)), RECEIPT_EXPORT_LIMIT)
       : RECEIPT_EXPORT_LIMIT;
     const records = await listDonationsOrThrow(bounded + 1);
+    const exported = records.slice(0, bounded);
+    const sponsorships = await sponsorshipReceiptNumbers(exported.map((r) => r.receiptNumber));
 
     return {
       success: true,
-      data: records.slice(0, bounded).map(toDonationReceiptDTO),
+      data: exported.map((record) => ({
+        ...toDonationReceiptDTO(record),
+        lane: sponsorships.has(record.receiptNumber) ? "sponsorship" : "general_gift",
+      })),
       truncated: records.length > bounded,
     };
   } catch (err: unknown) {

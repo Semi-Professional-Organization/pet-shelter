@@ -20,6 +20,11 @@
     "reason": "The link travels by email. A strict parse would fail an unsubscribe whose URL a mail tool added parameters to; `list` already maps to a closed set and the token is verified."
   },
   {
+    "route": "src/app/api/notifications/unsubscribe/route.ts",
+    "rule": "C5",
+    "reason": "Mail providers call the POST and act on its status alone (RFC 8058). Nothing reads the body, so there is no client for a problem+json code."
+  },
+  {
     "route": "src/app/api/upload/route.ts",
     "rule": "C9",
     "reason": "Replay safety needs a durable key store, which serverless instances do not share in memory. Tracked in tasks/open/upload-posts-are-not-replay-safe.md."
