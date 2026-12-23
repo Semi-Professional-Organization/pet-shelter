@@ -11,7 +11,7 @@ two budgets.
 
 - **IPv6 is its /64, in one spelling.** This covers every address budget: staff access requests,
   staff and sponsor sign-in, sponsor sign-up, invitation redemption, adoption applications and
-  tracking.
+  tracking, and volunteer applications (merged while this was in review).
 - **IPv4 is unchanged.** So is IPv4 carried inside IPv6, either as a mapped address
   (`::ffff:203.0.113.9`) or behind a NAT64 translator (`64:ff9b::/96`). Everyone behind such a
   translator would otherwise share one /64.

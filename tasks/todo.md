@@ -157,14 +157,26 @@ this section and the plan above disagree, this section wins.
 - **Changed on the way:** one statement with a CTE became a read and then the old upsert; the
   transaction got explicit limits; a zone id is stripped, not refused; NAT64 is keyed as IPv4.
   The plan said the Postgres suite has eight tests on this table; it had seven.
-- **Not done, on purpose:** no second budget on a shorter IPv6 prefix; no guard or timeout on the
-  sweep; no move of the other address budgets to the shared table; nothing in staff sign-in's
-  per-email budget; nothing in PR #442's files. Each is a `tasks/open/` entry. With no trusted
-  address header, access requests now have only the cap of 25; the decision entry says so.
+- **Not done, on purpose:** no guard or timeout on the sweep; no move of the other address budgets
+  to the shared table; nothing in staff sign-in's per-email budget. Each is a `tasks/open/` entry.
+  No second budget on a shorter IPv6 prefix either: that one is in the /64 decision entry and a
+  `ceiling:` comment, not in `tasks/open/`. With no trusted address header, access requests
+  now have only the cap of 25; the decision entry says so.
+- **The volunteer form merged during review.** Its test file needed a stand-in that tells the
+  read from the upsert, which this branch then changed; its production code needed nothing, and
+  its email budget is left alone because each stored application sends an email.
 - **A rule broken:** the worker checked its tests by breaking ten controls in this tree, one at a
   time, where `.claude/templates/triage-rules.md` section 5 asks for a scratch copy. All were
   restored; the full suites ran green afterwards.
-- **Review:** (filled in after the independent pass)
+- **Review, pass 1** (Opus 5.6, xhigh, fresh context, `code-review high`, read `d7b8a562`): no
+  Critical or High. One Medium: the volunteer form's tests, merged meanwhile, failed 2 of 39
+  against the read-first check. Fixed. Two Low, both fixed with it: the Postgres test for a
+  leaked timeout could not fail after the rest of its file, and `LAYERS.md` said the limiter
+  fails closed whenever the database cannot answer.
+- **Review, pass 2** (same method, read `ed9368f1`): no Critical, High or Medium, so the review
+  stopped. Three Low, all sentences in this branch's own ledger files, corrected. CI at that
+  head: the Postgres suite passed, 12 of 12 on this table, and the blocked spend gave up after
+  3,091 ms with Postgres's own "statement timeout".
 # The adopt, tracking and transparency pages move to the shared design (2026-12-23)
 
 **Branch:** `feat/public-journey-ui` · part of #418, #419 and #420, from the UI overhaul (#422)
