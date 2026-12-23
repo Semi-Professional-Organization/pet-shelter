@@ -7,22 +7,27 @@ import axe from "axe-core";
  * `designSystemGuards` measures pairs of tokens that somebody listed. Only a browser knows which
  * ground a text landed on: until 2026-12-23 that suite was green over a fee label at 3.6:1.
  *
- * ceiling: each page is measured as it loads. Text that appears after a click, on hover or in the
- * admin area is not seen, and axe cannot judge text over a photo.
+ * ceiling: each page is measured as it loads. Text that appears after a click, on hover, behind a
+ * sign-in or an emailed link, or in the admin area is not seen. axe gives no ratio for text that is
+ * partly covered or lies over a photo or a gradient, and such text is skipped here.
  */
 const PAGES = [
   "/",
   "/pets",
   "/pets/pet-001",
   "/adopt",
+  "/adoption",
   "/applications/track",
   "/bulletins",
   "/donate",
   "/faq",
   "/get-involved",
   "/needs",
-  "/transparency",
+  "/privacy",
+  "/sponsor/login",
   "/sponsors",
+  "/terms",
+  "/transparency",
 ];
 
 async function open(page: Page, path: string, theme: "light" | "dark", language: "en" | "ms") {
@@ -34,13 +39,15 @@ async function open(page: Page, path: string, theme: "light" | "dark", language:
     },
     [theme, language]
   );
-  await page.goto(path);
+  const response = await page.goto(path);
+  // The default 404 page has a heading and enough readable text to pass everything below.
+  expect(response?.status()).toBe(200);
   await expect(page.locator("html")).toHaveAttribute("lang", language);
   await expect(page.locator("html")).toHaveClass(theme === "dark" ? /\bdark\b/ : /^(?!.*\bdark\b)/);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 }
 
-/** Every text axe can put a number on: how many pass, and which fall short. */
+/** Every text axe can put a number on: how many pass in the page's own content, and which fall short. */
 async function measureContrast(page: Page) {
   await page.evaluate(axe.source);
   return page.evaluate(async () => {
@@ -58,18 +65,22 @@ async function measureContrast(page: Page) {
         return [`${contrastRatio}:1 ${fgColor} on ${bgColor} ${node.html}`];
       })
     );
-    return { measured: passes.flatMap(({ nodes }) => nodes).length, failures };
+    const inMain = passes
+      .flatMap(({ nodes }) => nodes)
+      .filter(({ target }) => document.querySelector(String(target[0]))?.closest("main"));
+    return { measured: inMain.length, failures };
   });
 }
 
 test.describe("text contrast", () => {
   for (const path of PAGES) {
     for (const theme of ["light", "dark"] as const) {
-      test(`${path} reads at 4.5:1 or better (${theme})`, async ({ page }) => {
+      test(`${path} has AA text contrast (${theme})`, async ({ page }) => {
         await open(page, path, theme, "en");
         const { measured, failures } = await measureContrast(page);
-        // Guards the guard: an empty or crashed page has nothing to fail on.
-        expect(measured).toBeGreaterThan(25);
+        // Guards the guard: an empty page has nothing to fail on. The navbar and footer do not count,
+        // and the shortest page, `/applications/track`, has seven.
+        expect(measured).toBeGreaterThan(5);
         expect(failures).toEqual([]);
       });
     }
@@ -79,7 +90,8 @@ test.describe("text contrast", () => {
 test.describe("phone width", () => {
   test.use({ viewport: { width: 320, height: 640 } });
 
-  for (const path of ["/donate", "/get-involved", "/pets", "/transparency"]) {
+  // The second `/pets` has a filter on, which adds a reset button beside the species buttons.
+  for (const path of ["/donate", "/get-involved", "/pets", "/pets?type=foster", "/transparency"]) {
     for (const language of ["en", "ms"] as const) {
       test(`${path} does not scroll sideways at 320px (${language})`, async ({ page }) => {
         await open(page, path, "light", language);

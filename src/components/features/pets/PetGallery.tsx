@@ -275,7 +275,7 @@ function GalleryView({
             </div>
 
             {/* Species Toggle */}
-            <div className="lg:col-span-4 flex items-center justify-between sm:justify-end gap-2.5">
+            <div className="lg:col-span-4 flex flex-wrap items-center justify-between sm:justify-end gap-2.5">
               <div className="flex border border-border bg-muted/50 p-1 w-full sm:w-auto rounded-xl" role="group" aria-label="Filter by species">
                 <button
                   type="button"
@@ -297,7 +297,7 @@ function GalleryView({
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  <Dog className="size-4 max-[360px]:hidden" aria-hidden="true" />
+                  <Dog className="size-4 max-[375px]:hidden" aria-hidden="true" />
                   {t("common.dogs", "Dogs")}
                 </button>
                 <button
@@ -309,7 +309,7 @@ function GalleryView({
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  <Cat className="size-4 max-[360px]:hidden" aria-hidden="true" />
+                  <Cat className="size-4 max-[375px]:hidden" aria-hidden="true" />
                   {t("common.cats", "Cats")}
                 </button>
               </div>

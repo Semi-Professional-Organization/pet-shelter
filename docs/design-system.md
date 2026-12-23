@@ -54,7 +54,7 @@ color that is:
 | `surface-strong` | emphasised panel |
 | `border` | border on a tinted panel |
 | `text` | readable on `surface` |
-| `accent` | icon or rule on the page background, never text (3.15:1 at its lightest) |
+| `accent` | icon or rule on the page background, never text (about 3:1 at its lightest) |
 | `solid` | filled badge |
 | `on-solid` | text on that fill |
 
@@ -304,7 +304,8 @@ shell reads (§5).
   See `tasks/decisions/2026-10-28-light-blue-is-a-fill-and-blue-text-is-the-ink.md`.
 - A pair of tokens says nothing about which ground a text lands on, so
   `e2e/specs/07_contrast_and_phone_width.spec.ts` also measures the rendered public pages in both
-  themes with axe-core. It sees a page as it loads: check a dialog, a hover state or an admin screen by hand.
+  themes with axe-core. It sees a page as it loads: check a dialog, a hover state, an admin screen or a
+  page behind a sign-in or an emailed link by hand.
 - **Non-text contrast is asserted for field borders only** (§5). WCAG's 3:1 rule covers boundaries required to
   understand content; a tinted `border` on its own tinted `surface` is decorative, and the panel is
   distinguished by its fill. Asserting those would fail sixteen legitimate design choices. If you add

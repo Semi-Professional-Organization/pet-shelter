@@ -664,7 +664,7 @@
     --tone-on-solid: var(--tone-neutral-on-solid);
   }
 
-  /* Icon, number or rule that carries the tone on the page background. */
+  /* Icon or rule that carries the tone on the page background. Never text: see the accent slot. */
   .tone-ink {
     color: var(--tone-accent);
   }

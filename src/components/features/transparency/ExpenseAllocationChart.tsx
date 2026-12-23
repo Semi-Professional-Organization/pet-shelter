@@ -20,7 +20,7 @@ import { categoryVar } from "./palette";
  * mode. Three light-mode slots fall below 3:1 against the cream surface, so the
  * relief rule applies: every share is written on its card below, and a full
  * table view is one click away. Colour is never the only channel. The bar itself
- * holds no numbers: no one ink reads at 4.5:1 on all five colours.
+ * holds no numbers: white, brown and near-black each fall below 4.5:1 on some of the five colours.
  *
  * The bar itself is presentational. It carries no focusable controls — five
  * buttons that only change a hover tint would make keyboard users tab through

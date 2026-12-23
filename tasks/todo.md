@@ -259,7 +259,14 @@ goes to `tasks/open/`.
   unit files and one integration file timed out on a machine at 100% CPU. All passed when rerun, three of
   them only with a longer limit for the setup hook.
 - **Closed with it:** the entry about the `/pets` filter buttons at 320px, which #490 had left open.
-- **Not done yet:** Vitruvius, Diogenes, the code-review pass, and PR 2 (the neutrals, #236).
+- **Vitruvius:** pass, with one note (at 360px "Kucing" had 3px to spare; the icons now go below 375px).
+- **Diogenes, round 1:** revise. Fixed: with a filter on, `/pets` was 361px wide in English and 414px in
+  Malay on a 320px phone, because the reset button could not wrap; a missing page passed the contrast
+  test; the receipt guard missed inline colours and the certificate; the accent guard missed `tone-ink`
+  and word-holding components; four public pages were not measured; two statements were untrue.
+- **Recorded, not fixed:** `tasks/open/small-access-points-on-the-donate-and-pets-pages.md`, and the dark
+  hover on "Sponsor Care" in the entry about text behind a click. All are older than this branch.
+- **Not done yet:** the code-review pass, and PR 2 (the neutrals, #236).
 
 **Review ceiling:** two rounds. If in-scope findings are not falling after the second, stop and ask.
 
