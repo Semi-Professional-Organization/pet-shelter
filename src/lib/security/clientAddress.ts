@@ -119,7 +119,7 @@ type AddressLimit = { limited: false } | { limited: true; retryAfterSeconds: num
  * Whether this caller's address has exhausted `limit` attempts of `name`.
  *
  * Deliberately not `RateLimitResult | null`. A nullable return puts the
- * "no trusted address" case in the caller's hands at five sites, where reading
+ * "no trusted address" case in every caller's hands, where reading
  * null as *denied* locks everyone out and reading it as *allowed* is a silent
  * no-op that looks identical to a working limiter. Collapsing it to `limited`
  * makes the untrusted case indistinguishable from an under-budget one at the
@@ -133,11 +133,11 @@ type AddressLimit = { limited: false } | { limited: true; retryAfterSeconds: num
  *
  * `shared: true` spends the budget in Postgres (`checkSharedRateLimit`), so every
  * server instance counts it together, and refuses with `unavailable` when that
- * budget cannot be read. Registration uses it.
+ * budget cannot be read.
  *
  * ceiling: without `shared`, `checkRateLimit` is a per-process Map, so on a
  * serverless host each warm instance counts separately and a distributed caller
- * is not bounded. Only registration has moved so far (#213).
+ * is not bounded.
  */
 export async function checkAddressRateLimit(
   name: string,

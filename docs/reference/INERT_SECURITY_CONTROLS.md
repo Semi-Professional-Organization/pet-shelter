@@ -221,7 +221,7 @@ permitted to write it, on each deployment shape the repo actually ships.
 **Make the dangerous misreading impossible.** `checkAddressRateLimit` returns
 `{limited: false} | {limited: true, retryAfterSeconds}` rather than `RateLimitResult | null`
 (with `{ shared: true }` it may also answer `{limited: true, unavailable: true}`, an outage). With
-seven call sites, a nullable return makes each one decide what `null` means, where reading it as
+this many call sites, a nullable return makes each one decide what `null` means, where reading it as
 *denied* locks everyone out and reading it as *allowed* is a silent no-op indistinguishable from a
 working limiter. Two mistakes, one character apart. Collapsing to `limited` makes the untrusted case
 read exactly as what it is: not limited, this time.
@@ -240,10 +240,11 @@ instead of the code, on the only gate in front of applicant PII. And the first f
   `tasks/decisions/2026-09-16-neon-verifies-under-strict-tls.md`. Local connections only — what the
   Vercel deployment connects to is still unobserved.
 - **`checkRateLimit` is a per-process `Map`.** On a serverless host each warm instance counts
-  separately, so those budgets do not bound a distributed caller. Two budgets use shared state
-  instead (`checkSharedRateLimit`, #213): staff access requests per network address, and the alert
-  those requests send to Super Admins. They fail closed when `DATABASE_URL` is set; with none they
-  fall back to the per-process `Map`. The other budgets have not moved.
+  separately, so those budgets do not bound a distributed caller. These use shared state instead
+  (`checkSharedRateLimit`, #213): staff access requests per network address, the alert those
+  requests send to Super Admins, and the two budgets for volunteer applications (#263). They fail
+  closed when `DATABASE_URL` is set; with none they fall back to the per-process `Map`. The other
+  budgets have not moved.
 - **Address budgets require configuration.** With neither `TRUSTED_PROXY_HEADER` nor Vercel's edge,
   none of them run, and an endpoint's per-email budget is all that remains. Staff access requests
   have none, so there only the cap of 25 waiting requests is left. Deliberate, pinned by tests, and a

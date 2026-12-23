@@ -17,6 +17,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { adminFieldSelectClass } from "@/components/admin/AdminPrimitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -43,9 +44,6 @@ const EMPTY: FaqFormInput = {
   displayOrder: 0,
   isPublished: true,
 };
-
-const selectClass =
-  "w-full bg-background border border-input px-3.5 py-2.5 text-sm text-foreground focus:ring-2 focus:ring-foreground";
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null;
@@ -118,7 +116,7 @@ export function FaqFormDialog({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="sm:col-span-2">
               <Label htmlFor="faq-category">Category</Label>
-              <select id="faq-category" {...register("category")} className={selectClass}>
+              <select id="faq-category" {...register("category")} className={adminFieldSelectClass}>
                 {FAQ_CATEGORIES.map((value) => (
                   <option key={value} value={value}>
                     {FAQ_CATEGORY_LABELS[value].labelEn}
@@ -190,9 +188,9 @@ export function FaqFormDialog({
           {error && (
             <div
               role="alert"
-              className="flex items-start gap-2.5 border border-destructive/40 bg-destructive/10 px-4 py-3 rounded-xl text-sm text-destructive"
+              className="flex items-start gap-2.5 rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
             >
-              <AlertCircle className="size-4 mt-0.5 shrink-0" />
+              <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
               <span>{error}</span>
             </div>
           )}

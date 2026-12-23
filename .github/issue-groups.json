@@ -83,7 +83,7 @@
       "title": "Adoption application review",
       "summary": "What happens to an application after it is sent: the review board and dialog, review notes, meetings and home visits, the applicant's emails and tracking page, and the audit entries.",
       "parent": 371,
-      "issues": [58, 301, 355, 357, 358, 359, 360, 361, 362, 363, 364, 367, 368, 369, 388, 389, 398, 399]
+      "issues": [58, 301, 355, 357, 358, 359, 360, 361, 362, 363, 364, 367, 368, 369, 388, 389, 398, 399, 443]
     },
     {
       "key": "security-privacy-and-rate-limits",
@@ -111,7 +111,7 @@
       "title": "Notification emails",
       "summary": "Emails to applicants, sponsors and staff that are lost, sent from stale data or never time out, and failed sends that nobody is shown.",
       "parent": 405,
-      "issues": [379, 380, 381, 384, 396, 397, 401]
+      "issues": [379, 380, 381, 384, 396, 397, 401, 440, 445, 446]
     },
     {
       "key": "agent-briefs",

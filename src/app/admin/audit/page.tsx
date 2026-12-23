@@ -1,4 +1,5 @@
 import { AuditLogViewer } from "@/components/admin/AuditLogViewer";
+import { AdminPageHeader } from "@/components/admin/AdminPrimitives";
 import { requireAdminSection } from "@/lib/security/adminSectionGate";
 
 export default async function AdminAuditPage() {
@@ -8,14 +9,10 @@ export default async function AdminAuditPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-          Audit & Security Activity Log
-        </h1>
-        <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
-          Inspect immutable records of administrative actions, authentication attempts, and adoption status transitions.
-        </p>
-      </div>
+      <AdminPageHeader
+        title="Audit & Security Activity Log"
+        description="Inspect immutable records of administrative actions, authentication attempts, and adoption status transitions."
+      />
 
       <AuditLogViewer />
     </div>
