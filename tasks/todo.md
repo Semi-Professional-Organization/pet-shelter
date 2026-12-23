@@ -35,6 +35,38 @@ seed pets keep the special-needs caution.
 - **A line the lead got wrong.** The plan said the litter box icon was no longer a cat. It is still a
   cat outline; the thread is kept in `tasks/open/the-litter-box-icon-is-a-cat-outline.md`.
 
+# #244 and #64: the quick view's photo and the profile's price (2026-12-23)
+
+**Branch:** `fix/quick-view-photo-and-price` · part of #186
+
+Problem: every pet in the gallery's quick view showed the same stock photo, and the profile's
+structured data turned "RM 150.00" into a price of 15000.
+Claim: each pet shows its own photo, and the price is one amount from the fee text, or no offer.
+
+- [x] Tests first, red on both (the parser table run against the old expression)
+- [x] The dialog derives its photo from the pet and remembers only the source that failed
+- [x] `parseAdoptionFee`, used by the profile's JSON-LD
+- [x] Decision file, two ledger entries deleted, one opened
+- [x] Gates
+
+## Review
+
+The owner chose the price rule on 2026-12-23
+(`tasks/decisions/2026-12-23-json-ld-price-takes-the-first-amount.md`).
+
+Not done, on purpose: the "Free (RM 0)" wording in the dialog, the profile and the adoption wizard;
+whether Product is the right schema type; a structured fee field; the admin form. `PetCard` copies
+its photo into state the same way the dialog did and was not touched
+(`tasks/open/pet-card-keeps-the-photo-it-mounted-with.md`). After the fix the lead opened three pets in the quick view of a served production build, in Chrome: each showed its own photo.
+
+Why each was left: the "Free (RM 0)" wording and the schema type are copy and SEO choices outside
+#244 and #64; a structured fee field and the admin form belong to the pet form's issue family (#185).
+
+Reviews, 2026-12-23. One code-review pass in a fresh context at `cf6faf40`: no Critical or High, and
+one Medium that predates this branch, recorded in
+`tasks/open/the-quick-view-offers-adoption-for-a-foster-only-pet.md`. The Low findings are in
+`tasks/open/the-fee-parser-and-quick-view-have-known-limits.md`. No code was changed after review.
+
 # Better Auth, step 2: the tables (2026-12-23)
 
 **Branch:** `feat/better-auth-schema` · plan `docs/tasks/TARGET_BETTER_AUTH_MIGRATION.md`, claim and
