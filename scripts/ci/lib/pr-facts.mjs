@@ -318,10 +318,13 @@ export function isBinaryData(text) {
 	return other > Math.max(8, text.length / 100);
 }
 
+/** A carriage return that ends a line by itself, which git reads as a character inside a line. */
+const BARE_CR = /\r(?!\n)/;
+
 /** Why the count of git does not hold for a code file, else null. */
 function uncountable(file, text) {
 	if (file.added === null) return "git reads it as binary";
-	if (/\r(?!\n)/.test(text)) return "a carriage return ends a line";
+	if (BARE_CR.test(text)) return "a carriage return ends a line";
 	if (splitLines(text).some((line) => line.length > LONG_LINE))
 		return `a line is over ${LONG_LINE} characters`;
 	return null;
@@ -332,7 +335,8 @@ function uncountable(file, text) {
  * changes shown. A file that a rename moves into product from any other kind, or into test,
  * tooling or harness from a kind that `codeLinesAdded` does not count, counts as new: all of its
  * lines are added, not only the lines that changed in the move. For a code file that git cannot count by its LF line ends, the check counts the
- * added lines itself (countLines); `counted` says why.
+ * added lines itself (countLines); `counted` says why. It counts lost lines itself too when the whole file is
+ * gone or a bare carriage return ended them.
  */
 export function numstat(repository, base, head) {
 	// The attributes come from the base, so a pull request cannot add `*.ts -diff` to its own
@@ -418,13 +422,15 @@ export function numstat(repository, base, head) {
 	// The old text only for those files; a file that counts in full counts as new.
 	const old = (file) =>
 		inFull.includes(file) ? null : objects.get(file.path).old;
-	const missingDeletes = files.filter(file =>
-		(file.deleted === null || !objects.get(file.path)?.object || removed.includes(file)) && counts(file.fromKind ?? file.kind) && old(file));
+	const lostFrom = files.filter((file) => counts(file.fromKind ?? file.kind) && old(file));
 	const oldContents = readObjects(repository, [
-		...new Set([...counted.map(({ file }) => file), ...missingDeletes].map(old).filter(Boolean)),
+		...new Set([...counted.map(({ file }) => file), ...lostFrom].map(old).filter(Boolean)),
 	]);
-	for (const file of missingDeletes) {
+	for (const file of lostFrom) {
 		const before = decodeText(oldContents.get(old(file)));
+		const gone = file.deleted === null || !objects.get(file.path)?.object || removed.includes(file);
+		// Git counts the lines that a surviving file lost, unless a bare carriage return ended them.
+		if (!gone && !BARE_CR.test(before)) continue;
 		const after = read.find(entry => entry.file === file)?.text ?? "";
 		if (!isBinaryData(before)) file.deleted = Math.max(file.deleted ?? 0, countLines(before, after));
 	}
