@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { inspect } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mockRequestHeaders } from "../setup/nextMocks";
@@ -20,8 +21,10 @@ vi.mock("@/lib/scheduleAfterResponse", () => ({
 }));
 
 import { submitVolunteerApplicationAction } from "@/actions/volunteers";
+import { GET as deleteExpired } from "@/app/api/cron/expired-volunteer-applications/route";
 import { getAuditLogs } from "@/lib/domain/auditLog";
 import type { VolunteerApplicationInput } from "@/lib/validations/volunteer";
+import { crons } from "../../vercel.json";
 
 /**
  * The volunteer form's server half (#263): stored and emailed, or an error the applicant sees.
@@ -145,32 +148,44 @@ describe("what runs after the answer", () => {
     expect(body).not.toMatch(/aisyah|012-345|mornings/i);
   });
 
-  it("deletes applications that arrived more than 31 days ago", async () => {
-    vi.useFakeTimers({ now: new Date("2027-03-31T04:00:00.000Z"), toFake: ["Date"] });
-    await submit();
-    expect(db.volunteerApplication.deleteMany).not.toHaveBeenCalled();
+  it("records an email that failed, without the applicant's details", async () => {
+    sent.mockRejectedValue(new Error("Network connection reset"));
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
 
+    expect(await submit()).toStrictEqual({ success: true });
     for (const work of scheduled) await work();
 
+    expect(sent).toHaveBeenCalledOnce();
+    const entry = getAuditLogs(10).find((row) => row.action === "EMAIL_FAILED");
+    expect(entry).toMatchObject({ entity: "VolunteerApplication", entityId: "vol-1" });
+    expect(JSON.stringify(entry)).not.toMatch(/aisyah|012-345/i);
+  });
+});
+
+describe("the daily deletion", () => {
+  it("deletes what arrived more than 31 days ago, and only that", async () => {
+    vi.useFakeTimers({ now: new Date("2027-03-31T04:00:00.000Z"), toFake: ["Date"] });
+
+    const response = await deleteExpired();
+
+    expect(response.status).toBe(204);
     expect(db.volunteerApplication.deleteMany.mock.calls).toEqual([
       [{ where: { createdAt: { lt: new Date("2027-02-28T04:00:00.000Z") } } }],
     ]);
   });
 
-  it("still sends the email when the old ones cannot be deleted, and the other way round", async () => {
+  it("does not report success when the database fails", async () => {
     db.volunteerApplication.deleteMany.mockRejectedValue(new Error("connection refused"));
-    sent.mockRejectedValue(new Error("Network connection reset"));
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await expect(deleteExpired()).rejects.toThrow("connection refused");
+  });
 
-    expect(await submit()).toStrictEqual({ success: true });
-    await Promise.allSettled(scheduled.map((work) => work()));
-
-    expect(scheduled).toHaveLength(2);
-    expect(sent).toHaveBeenCalledOnce();
-    expect(db.volunteerApplication.deleteMany).toHaveBeenCalledOnce();
-    const entry = getAuditLogs(10).find((row) => row.action === "EMAIL_FAILED");
-    expect(entry).toMatchObject({ entity: "VolunteerApplication", entityId: "vol-1" });
-    expect(JSON.stringify(entry)).not.toMatch(/aisyah|012-345/i);
+  // A wrong path would answer 404 every night, and the free plan refuses to deploy anything more
+  // frequent than once a day.
+  it("is scheduled once a day, at a route that exists", () => {
+    expect(crons).toHaveLength(1);
+    expect(crons[0].schedule).toMatch(/^\d+ \d+ \* \* \*$/);
+    expect(crons[0].path).toContain("expired-volunteer-applications");
+    expect(existsSync(`src/app${crons[0].path}/route.ts`)).toBe(true);
   });
 });
 

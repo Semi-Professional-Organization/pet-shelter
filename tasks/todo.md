@@ -23,29 +23,36 @@ Before the change:
 - [x] The pull request (#442) and its numbered code-review pass
 - [x] Second version, after the owner's answers and four critics: deletion after a month, an email with
       no personal details, project days in place of CSR, no fostering, and the pass's three Low points
-- [ ] The pass over the second version
+- [x] The pass over the second version: one Medium and one Low, both settled
+- [x] Third version: the deletion runs once a day, not after the next application
+- [ ] The pass over the third version
 - [ ] Owner: apply `migration.sql` to production, then merge
 
 ## Review
 
-- **Verified** on the merged tree: typecheck, lint (0 errors, the 11 warnings main has), docs, api, arch
-  and skill checks; unit 3118, integration 283, components 527. `next build` with throwaway secrets ran before that merge.
+- **Verified** on the third version: typecheck, lint (0 errors, the 11 warnings main has), docs, api,
+  arch and skill checks; unit 3118, integration 285, components 527; `next build` with throwaway secrets.
 - **On PostgreSQL 17.12, local and throwaway:** the 101 database tests; `db:check-drift` reports none
   after the migration; the migration runs twice, runs for two people at once, and gives up after 5 s
   behind a held lock; the rollback refuses while a row exists and drops an empty table.
-- **Mutations:** 30 changes to the second version, each caught by the intake suite.
+- **The built app, on that local database:** the daily route deleted applications 32 and 31.01 days old,
+  kept those 30.99 and 1 day old, did nothing on a second call, and answered 500 with the table gone.
+- **Mutations:** 32 changes to the third version, each caught by the intake suite.
 - **Review found** no fault in what the code does. It found one false comment (one address can spend the
   mail provider's daily limit, not only many together) and five gaps in the tests. All fixed. The one
   that mattered: the "database is down" tests also passed against a fallback to memory.
 - **A sixth, fresh reviewer read the finished branch** and found four Low points, all in comments and
-  documents. Fixed. Only comments and documents changed after that review.
+  documents. Fixed.
+- **Pass 2 found one Medium:** the deletion waited for the next application, so with nobody applying it
+  never ran, while the notice says about a month. Now it runs daily. Its Low, a phone number typed in
+  full-width digits, is still refused, and the code says so.
 - **Not done, on purpose:** a daily budget per address, because the adoption form allows as much on the
   same mail account; a retry for a failed email; a check for repeats; the form and the coordinator's
-  list (#264); any table of shifts, because no source says what the shifts are; a scheduled job for the
-  deletion. Kept against a critic's advice: `consentedAt`, because #263 asks for the consent to be
-  recorded, and the per-email budget, because it is the only one where no address can be trusted.
-- **Not verified:** anything on Vercel, Preview or production; a real email; whether production sets
-  `SHELTER_NOTIFICATION_EMAIL` and can send to it. Playwright was not run: no page calls the action.
+  list (#264); any table of shifts, because no source says what the shifts are. Kept against a critic's
+  advice: `consentedAt`, because #263 asks for the consent to be recorded, and the per-email budget,
+  because it is the only one where no address can be trusted.
+- **Not verified:** anything on Vercel, Preview or production, so not that Vercel calls the route; a
+  real email; whether production sets `SHELTER_NOTIFICATION_EMAIL` and can send to it. Playwright was not run: no page calls the action.
 
 # A decision email goes to the row the save wrote (2026-12-23)
 

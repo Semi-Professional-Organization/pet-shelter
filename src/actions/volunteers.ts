@@ -5,10 +5,7 @@ import { describeFailureWithoutValues } from "@/lib/failureForLog";
 import { scheduleAfterResponse } from "@/lib/scheduleAfterResponse";
 import { checkAddressRateLimit } from "@/lib/security/clientAddress";
 import { checkSharedRateLimit } from "@/lib/security/sharedRateLimit";
-import {
-  createVolunteerApplication,
-  deleteExpiredVolunteerApplications,
-} from "@/lib/server/volunteerApplicationRepository";
+import { createVolunteerApplication } from "@/lib/server/volunteerApplicationRepository";
 import { volunteerApplicationSchema, type VolunteerApplicationInput } from "@/lib/validations/volunteer";
 
 type VolunteerApplicationResult = { success: true } | { success: false; error: string };
@@ -31,7 +28,7 @@ function rateLimitRefusal(
  * Stores a volunteer application from the public form and tells the shelter's staff inbox (#263).
  *
  * `success: true` means Postgres confirmed the row. The email goes out after the answer, so a mail
- * outage neither stops an application nor undoes one. Applications older than a month go then too.
+ * outage neither stops an application nor undoes one.
  *
  * ceiling: every stored application sends one email, and no budget covers a day. One address that
  * keeps changing its email can send 120 an hour, which can fill the inbox and spend the mail
@@ -84,8 +81,6 @@ export async function submitVolunteerApplicationAction(
     };
   }
 
-  // Two jobs, so neither failing stops the other.
   scheduleAfterResponse(() => sendVolunteerApplicationAlertEmail(id));
-  scheduleAfterResponse(deleteExpiredVolunteerApplications);
   return { success: true };
 }

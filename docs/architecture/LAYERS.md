@@ -198,11 +198,11 @@ A textbook port/adapter: the `StorageProvider` interface with `LocalStorageProvi
 
 |  |  |
 |---|---|
-| **Files** | `src/actions/{pets,applications,auth,donations,settings,audit}.ts` (`"use server"`) · `src/app/api/upload/route.ts` |
+| **Files** | `src/actions/{pets,applications,auth,donations,settings,audit}.ts` (`"use server"`) · `src/app/api/**/route.ts` |
 | **Owns** | The app's entire public write/query API |
 | **May import** | L-B2 through L-B7 |
 
-**Server Actions are the API.** There is exactly one REST route, and only because it must accept `multipart/form-data`: `/api/upload` authenticates via `verifyAdminSession()`, enforces a 5 MB cap, an allow-list of four image MIME types, and **magic-number signature validation** to defeat MIME spoofing.
+**Server Actions are the API.** A route handler exists only for what an action cannot do: a mail provider's unsubscribe call, a sponsor's media beside a prerendered page, the daily deletion Vercel calls, and an upload. `/api/upload` accepts `multipart/form-data`, authenticates via `verifyAdminSession()`, enforces a 5 MB cap, an allow-list of four image MIME types, and **magic-number signature validation** to defeat MIME spoofing.
 
 The canonical shape of an action — each step is a different layer:
 

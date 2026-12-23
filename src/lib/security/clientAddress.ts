@@ -81,7 +81,7 @@ type AddressLimit = { limited: false } | { limited: true; retryAfterSeconds: num
  * Whether this caller's address has exhausted `limit` attempts of `name`.
  *
  * Deliberately not `RateLimitResult | null`. A nullable return puts the
- * "no trusted address" case in the caller's hands at five sites, where reading
+ * "no trusted address" case in every caller's hands, where reading
  * null as *denied* locks everyone out and reading it as *allowed* is a silent
  * no-op that looks identical to a working limiter. Collapsing it to `limited`
  * makes the untrusted case indistinguishable from an under-budget one at the

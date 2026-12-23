@@ -49,6 +49,8 @@ export const volunteerApplicationSchema = z
       .max(254, "Please enter a valid email address")
       .email("Please enter a valid email address"),
     // Only the digits are judged. People write the rest in many ways, and a person dials it.
+    // ceiling: a digit is 0 to 9, so a number typed in full-width digits is refused, and so are two
+    // numbers in one box. The message shows the form to use.
     phone: z
       .string(PHONE_MESSAGE)
       .transform(oneLine)

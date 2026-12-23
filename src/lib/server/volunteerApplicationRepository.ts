@@ -16,12 +16,7 @@ export async function createVolunteerApplication(
   return prisma.volunteerApplication.create({ data: application, select: { id: true } });
 }
 
-/**
- * Deletes every application that arrived more than a month ago, contacted or not.
- *
- * ceiling: nothing runs this on a timer, so while nobody applies an old application waits for the next
- * one. Add a daily scheduled job if that ever has to be exact.
- */
+/** Deletes every application that arrived more than a month ago, contacted or not. */
 export async function deleteExpiredVolunteerApplications(): Promise<void> {
   await prisma.volunteerApplication.deleteMany({
     where: { createdAt: { lt: new Date(Date.now() - RETENTION_MS) } },

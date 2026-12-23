@@ -92,13 +92,13 @@ describe("volunteer applications in PostgreSQL", () => {
     expect(left.map((application) => application.notes)).toEqual(["30 days"]);
   });
 
-  it("stores ten of fifteen sent at once from one email, and does the later work for those ten", async () => {
+  it("stores ten of fifteen sent at once from one email, and emails about those ten", async () => {
     const results = await Promise.all(
       Array.from({ length: 15 }, () => submitVolunteerApplicationAction(APPLICATION))
     );
 
     expect(results.filter((result) => result.success)).toHaveLength(10);
     expect(await prisma.volunteerApplication.count({ where: { email: PROBE_EMAIL } })).toBe(10);
-    expect(scheduled).toHaveLength(20);
+    expect(scheduled).toHaveLength(10);
   });
 });
