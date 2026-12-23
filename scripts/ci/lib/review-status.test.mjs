@@ -105,6 +105,9 @@ test("same-head approval expires when the base rewinds", t => {
 	assert.throws(() => waive(7, { reason: "offline", open: 1 }, options), /blockers/);
 	assert.throws(() => waive(7, { reason: "offline" }, options), /blockers/);
 	const report = { read: head, pass: 1, open: 0, fork };
+	// Advancing main can remove policy.js from the diff without adding unread code.
+	post(7, { ...report, fork: initial }, options);
+	assert.equal(check(7, options).exitCode, 0);
 	post(7, report, options);
 	assert.equal(check(7, options).exitCode, 0);
 	pull.base = docs;

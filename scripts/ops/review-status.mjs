@@ -5,9 +5,9 @@
  *
  *   node scripts/ops/review-status.mjs post <pr> --read <the commit that the pass read> --pass <N> --open <K> --fork <reviewed merge-base SHA>
  *     Posts the status of counted pass N on the head of the pull request, which it takes from the
- *     API. When the commit that the pass read is not the head, post compares the two first: it
+ *     API. When the head or merge base changes, post compares coverage first: it
  *     applies the change that the pass read to the base that the head stands on, and refuses when
- *     a file that counts as code differs from the head ("a push after the pass on <read> changed
+ *     a file that counts as code differs from the head ("a head or merge base change after the pass on <read> affected
  *     <files>: run the pass at the head"). A push of documents, a clean merge of the base branch, a
  *     clean rebase and an amend that keeps the code leave no difference, so the pass covers the new
  *     head and post writes its status there. Point 5 of .github/the-code-review-pass.md gives the coverage rule.
@@ -292,10 +292,9 @@ export function post(
 		throw new Error("Supply --fork with the full reviewed merge base SHA and check the PR base.");
 	ensureCommits(repository, [commit, head, base, fork], fetchFrom);
 	const [current, other] = mergeBases(repository, base, head);
-	if (!current || other || (commit === head && current !== fork &&
-		changedPaths(repository, fork, current).some(countsAsCode)))
-		throw new Error("Missing, ambiguous or changed merge base. Run a fresh pass.");
-	if (commit !== head) {
+	if (!current || other)
+		throw new Error("Missing or ambiguous merge base. Run a fresh pass.");
+	if (commit !== head || current !== fork) {
 		const { changed, conflicted } = codeChangedSince(
 			repository,
 			base,
@@ -305,7 +304,7 @@ export function post(
 		);
 		if (changed.length > 0)
 			throw new Error(
-				`a push after the pass on ${shortHash(commit)} changed ${nameFiles(changed)}: run the pass at the head ${shortHash(head)}.${conflicted.length > 0 ? ` A merge with the base branch has a conflict in ${nameFiles(conflicted)}, and nobody reviewed its resolution.` : ""}`,
+				`a head or merge base change after the pass on ${shortHash(commit)} affected ${nameFiles(changed)}: run the pass at the head ${shortHash(head)}.${conflicted.length > 0 ? ` A merge with the base branch has a conflict in ${nameFiles(conflicted)}, and nobody reviewed its resolution.` : ""}`,
 			);
 	}
 	const state = open === 0 ? "success" : "failure";
