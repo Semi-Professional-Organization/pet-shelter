@@ -12,7 +12,7 @@
 Malay in place and in the dictionary. The first group needs a look at each, the second a person's choice.
 Both are listed in `tasks/open/home-page-copy-is-duplicated-outside-the-dictionary.md`, so #122 stays open.
 
-**Review:** one counted pass, six Low findings. Five were ledger wording and are fixed; the sixth is in
+**Review:** two counted passes, the second after a merge of main. The first had six Low findings. Five were ledger wording and are fixed; the sixth, and the second pass's only one, are in
 `tasks/open/loose-ends-from-the-translation-and-pet-age-reviews.md`. All gates pass. One unrelated unit
 file timed out in the full run and passed alone.
 
