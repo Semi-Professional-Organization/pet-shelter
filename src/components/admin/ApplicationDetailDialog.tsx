@@ -69,14 +69,15 @@ interface ApplicationDetailDialogProps {
   onOpenChange: (open: boolean) => void;
   /**
    * Resolves with the server's answer, which the dialog waits for before it reports. `notes`
-   * are the reviewers' own and never reach the applicant; `applicantMessage` is what the
+   * are the reviewers' own and never reach the applicant, and are left out when unchanged, which
+   * keeps the stored ones; `applicantMessage` is what the
    * decision email says to them, kept only in the audit log. A `warning` comes with a decision
    * that was saved but not emailed, `nothingToEmail` with one that had nothing to tell them.
    */
   onUpdateStatus: (
     id: string,
     status: ApplicationStatus,
-    notes: string,
+    notes: string | undefined,
     notifyApplicant?: boolean,
     applicantMessage?: string
   ) => Promise<{ success: boolean; error?: string; warning?: string; nothingToEmail?: true }>;
@@ -85,6 +86,8 @@ interface ApplicationDetailDialogProps {
    * offered: all three actions refuse a member who may only read applications.
    */
   canReview: boolean;
+  /** Where the focus goes as the dialog closes. */
+  finalFocus?: React.ComponentProps<typeof DialogContent>["finalFocus"];
 }
 
 export function ApplicationDetailDialog({
@@ -95,6 +98,7 @@ export function ApplicationDetailDialog({
   onOpenChange,
   onUpdateStatus,
   canReview,
+  finalFocus,
 }: ApplicationDetailDialogProps) {
   const [activeTab, setActiveTab] = useState<"review" | "interview" | "homeVisit">("review");
   // What the reviewer has entered, or null until they do. An untouched field shows, and saves,
@@ -213,7 +217,8 @@ export function ApplicationDetailDialog({
       const result = await onUpdateStatus(
         application.id,
         status,
-        notes,
+        // Only what the reviewer changed: the box may show notes older than the stored ones.
+        hasUnsavedNotes ? notes : undefined,
         notifyApplicant,
         notifyApplicant ? applicantMessage : undefined
       );
@@ -324,7 +329,7 @@ export function ApplicationDetailDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-2xl max-h-[92vh] overflow-y-auto p-6 sm:p-8">
+      <DialogContent finalFocus={finalFocus} className="sm:max-w-2xl max-h-[92vh] overflow-y-auto p-6 sm:p-8">
         <DialogHeader className="mb-4 border-b border-border pb-3">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <div>
@@ -421,7 +426,7 @@ export function ApplicationDetailDialog({
                 <Home className="size-3.5" aria-hidden="true" /> Residence
               </h3>
               <p><strong className="text-foreground">Housing:</strong> {application.housingType.replace(/_/g, " ")}</p>
-              <p><strong className="text-foreground">Fenced Gate/Yard:</strong> {application.hasFencedYard}</p>
+              <p><strong className="text-foreground">Fenced Gate/Yard:</strong> {application.hasFencedYard.replace(/_/g, " ")}</p>
             </div>
 
             <div className="space-y-2 rounded-sm bg-background p-4 text-xs ring-1 ring-border">

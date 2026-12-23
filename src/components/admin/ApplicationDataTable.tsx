@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useRef } from "react";
 import { flexRender, useTable } from "@tanstack/react-table";
 import { adminTableFeatures, type AdminColumnDef } from "./adminTableFeatures";
-import { AdoptionApplicationRecord, ApplicationStatus } from "@/types/application";
+import type { AdoptionApplicationRecord } from "@/types/application";
 import { ApplicationDetailDialog } from "@/components/admin/ApplicationDetailDialog";
 import {
   AdminPaginationBar,
@@ -12,6 +12,7 @@ import {
 } from "@/components/admin/AdminPrimitives";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import {
   Search,
@@ -33,11 +34,24 @@ import {
 
 import { useApplicationTableController } from "@/hooks/useApplicationTableController";
 import {
-  APPLICATION_STATUS_SEQUENCE,
   buildApplicationStatusFilterOptions,
   getApplicationStatusPresentation,
 } from "@/lib/presentation/applicationStatusPresentation";
 import { ApplicationStatusIcon } from "@/components/admin/ApplicationStatusIcon";
+
+/**
+ * Where each cell sits once the admin area is too narrow for six columns and a row becomes a card:
+ * applicant and status share the first line, the actions take the last. The table's roles are
+ * written out below because `display: grid` takes the native ones away.
+ */
+const CARD_CELL: Record<string, string> = {
+  applicantName: "@max-4xl/admin:col-start-1 @max-4xl/admin:row-start-1",
+  status: "@max-4xl/admin:col-start-2 @max-4xl/admin:row-start-1 @max-4xl/admin:justify-self-end",
+  petName: "@max-4xl/admin:col-span-2",
+  housingType: "@max-4xl/admin:col-start-1",
+  createdAt: "@max-4xl/admin:justify-self-end",
+  actions: "@max-4xl/admin:col-span-2",
+};
 
 export function ApplicationDataTable({
   initialApplications,
@@ -70,17 +84,23 @@ export function ApplicationDataTable({
     setGlobalFilter,
     setStatusFilter,
     setSorting,
-    setActiveAppForDetail,
+    openApplication,
     setIsDetailOpen,
     setDeleteCandidate,
     setStatusError,
     setEmailWarning,
     dismissClosedNotice,
-    handleQuickStatus,
     handleUpdateStatusWithNotes,
     confirmDelete,
     handleExportCsv,
   } = handlers;
+
+  // The button that opened a dialog takes the focus back. When its row has gone (deleted, filtered
+  // out, or on a page the board has left), the list's heading takes it, not another applicant's
+  // button. Not the list itself: Base UI would pass the focus on to its first button.
+  const openerRef = useRef<HTMLElement | null>(null);
+  const listHeadingRef = useRef<HTMLHeadingElement>(null);
+  const returnFocus = () => (openerRef.current?.isConnected ? openerRef.current : listHeadingRef.current);
 
   const columns = useMemo<AdminColumnDef<AdoptionApplicationRecord>[]>(
     () => [
@@ -90,7 +110,7 @@ export function ApplicationDataTable({
         cell: ({ row }) => {
           const app = row.original;
           return (
-            <div>
+            <div className="wrap-anywhere @4xl/admin:min-w-42">
               <p className="font-heading text-base font-bold text-foreground">{app.applicantName}</p>
               <p className="text-xs text-muted-foreground">{app.email}</p>
               <p className="text-xs font-mono text-muted-foreground">{app.phone}</p>
@@ -100,7 +120,7 @@ export function ApplicationDataTable({
       },
       {
         accessorKey: "petName",
-        header: "Animal Requested",
+        header: "Animal",
         cell: ({ row }) => (
           <div>
             <span className="font-heading text-sm font-bold text-foreground">
@@ -114,22 +134,23 @@ export function ApplicationDataTable({
       },
       {
         accessorKey: "housingType",
-        header: "Housing & Yard",
+        header: "Housing",
         cell: ({ row }) => {
           const app = row.original;
           return (
             <div className="text-xs text-foreground capitalize">
-              <p className="font-semibold">{app.housingType.replace("_", " ")}</p>
-              <p className="text-muted-foreground">Fenced: {app.hasFencedYard}</p>
+              <p className="font-semibold">{app.housingType.replace(/_/g, " ")}</p>
+              <p className="text-muted-foreground">Fenced: {app.hasFencedYard.replace(/_/g, " ")}</p>
             </div>
           );
         },
       },
       {
         accessorKey: "createdAt",
-        header: "Applied Date",
+        header: "Applied",
         cell: ({ row }) => (
-          <span className="font-mono text-xs text-muted-foreground font-medium">
+          <span className="font-mono text-xs font-medium whitespace-nowrap text-muted-foreground">
+            <span className="font-sans @4xl/admin:hidden">Applied </span>
             {row.original.createdAt}
           </span>
         ),
@@ -141,7 +162,7 @@ export function ApplicationDataTable({
           const status = getApplicationStatusPresentation(row.original.status);
 
           return (
-            <span className={status.chipClass}>
+            <span className={cn(status.chipClass, "whitespace-nowrap")}>
               <ApplicationStatusIcon tone={status.tone} className="size-3" />
               {status.label}
             </span>
@@ -150,48 +171,38 @@ export function ApplicationDataTable({
       },
       {
         id: "actions",
-        header: "Review Actions",
+        header: "Actions",
         cell: ({ row }) => {
           const app = row.original;
           return (
             <div className="flex items-center gap-1.5 justify-end">
-              {canReview && (
-                <select
-                  value={app.status}
-                  onChange={(e) => handleQuickStatus(app.id, e.target.value as ApplicationStatus)}
-                  className="rounded-md border border-input bg-work-ground px-2 py-1 text-xs font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
-                  aria-label={`Change status for application from ${app.applicantName}`}
-                >
-                  {APPLICATION_STATUS_SEQUENCE.map((status) => (
-                    <option key={status} value={status}>
-                      {getApplicationStatusPresentation(status).label}
-                    </option>
-                  ))}
-                </select>
-              )}
-
+              {/* A decision is made in the dialog, which says what approving does before it is saved. */}
               <Button
                 variant="outline"
-                size="xs"
-                onClick={() => {
-                  setActiveAppForDetail(app);
-                  setIsDetailOpen(true);
+                size="sm"
+                onClick={(event) => {
+                  openerRef.current = event.currentTarget;
+                  openApplication(app);
                 }}
-                className="text-xs font-medium gap-1"
-                title="View full questionnaire"
+                aria-label={`${canReview ? "Review" : "View"} application from ${app.applicantName} for ${app.petName}`}
+                className="@max-4xl/admin:min-h-11 @max-lg/admin:flex-1"
               >
-                <Eye className="size-3" /> View
+                <Eye aria-hidden="true" /> {canReview ? "Review" : "View"}
               </Button>
 
               {canDelete && (
                 <Button
                   variant="ghost"
-                  size="xs"
-                  onClick={() => setDeleteCandidate(app)}
-                  className="text-xs text-destructive hover:text-destructive"
+                  size="icon-sm"
+                  onClick={(event) => {
+                    openerRef.current = event.currentTarget;
+                    setDeleteCandidate(app);
+                  }}
+                  className="text-destructive hover:text-destructive @max-4xl/admin:size-11"
                   title="Archive / Delete application"
+                  aria-label={`Delete application from ${app.applicantName} for ${app.petName}`}
                 >
-                  <Trash2 className="size-3" />
+                  <Trash2 aria-hidden="true" />
                 </Button>
               )}
             </div>
@@ -199,13 +210,15 @@ export function ApplicationDataTable({
         },
       },
     ],
-    [canReview, canDelete, handleQuickStatus, setActiveAppForDetail, setIsDetailOpen, setDeleteCandidate]
+    [canReview, canDelete, openApplication, setDeleteCandidate]
   );
 
   const table = useTable({
     features: adminTableFeatures,
     data: filteredData,
     columns,
+    // By application, not position: a row that moves up must not inherit the last one's buttons.
+    getRowId: (app) => app.id,
     state: { sorting },
     onSortingChange: setSorting,
     initialState: {
@@ -248,8 +261,10 @@ export function ApplicationDataTable({
           </div>
         ))}
 
-      {/* Always mounted: a screen reader announces text put into a live region it already knows. */}
-      <div role="status" className={closedNotices.length > 0 ? "space-y-3" : "sr-only"}>
+      {/* Always mounted: a screen reader announces text put into a live region it already knows.
+          `aria-live` is written out because the text arrives while the review dialog is open, and
+          Base UI hides everything outside a dialog but the elements that carry the attribute. */}
+      <div role="status" aria-live="polite" className={closedNotices.length > 0 ? "space-y-3" : "sr-only"}>
         {closedNotices.map((notice) => (
           <div
             key={notice.id}
@@ -334,14 +349,23 @@ export function ApplicationDataTable({
       </AdminToolbar>
 
       {/* TanStack Table Container */}
-      <Card size="none">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm border-collapse">
-            <thead className="border-b border-border bg-muted/40 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+      <Card
+        size="none"
+        className="has-[h2:focus]:outline-2 has-[h2:focus]:outline-offset-2 has-[h2:focus]:outline-ring"
+      >
+        <h2 ref={listHeadingRef} tabIndex={-1} className="sr-only">
+          Applications list
+        </h2>
+        <div className="relative overflow-x-auto">
+          <table role="table" className="w-full border-collapse text-left text-sm @max-4xl/admin:block">
+            <thead
+              role="rowgroup"
+              className="@max-4xl/admin:sr-only border-b border-border bg-muted/40 text-xs font-bold uppercase tracking-wider text-muted-foreground"
+            >
               {table.getHeaderGroups().map((headerGroup) => (
-                <tr key={headerGroup.id}>
+                <tr role="row" key={headerGroup.id}>
                   {headerGroup.headers.map((header) => (
-                    <th key={header.id} className="p-3.5 sm:p-4">
+                    <th role="columnheader" scope="col" key={header.id} className="p-3.5 sm:p-4">
                       {header.isPlaceholder
                         ? null
                         : flexRender(header.column.columnDef.header, header.getContext())}
@@ -350,20 +374,32 @@ export function ApplicationDataTable({
                 </tr>
               ))}
             </thead>
-            <tbody className="divide-y divide-border/60">
+            <tbody role="rowgroup" className="divide-y divide-border/60 @max-4xl/admin:block">
               {table.getRowModel().rows.length > 0 ? (
                 table.getRowModel().rows.map((row) => (
-                  <tr key={row.id} className="hover:bg-muted/30 transition-colors">
+                  <tr
+                    role="row"
+                    key={row.id}
+                    className="transition-colors hover:bg-muted/30 @max-4xl/admin:grid @max-4xl/admin:grid-cols-[minmax(0,1fr)_auto] @max-4xl/admin:gap-3 @max-4xl/admin:p-4"
+                  >
                     {row.getAllCells().map((cell) => (
-                      <td key={cell.id} className="p-3.5 sm:p-4 align-middle">
+                      <td
+                        role="cell"
+                        key={cell.id}
+                        className={cn("p-3.5 align-middle sm:p-4 @max-4xl/admin:p-0", CARD_CELL[cell.column.id])}
+                      >
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </td>
                     ))}
                   </tr>
                 ))
               ) : (
-                <tr>
-                  <td colSpan={columns.length} className="p-8 text-center text-muted-foreground">
+                <tr role="row" className="@max-4xl/admin:block">
+                  <td
+                    role="cell"
+                    colSpan={columns.length}
+                    className="p-8 text-center text-muted-foreground @max-4xl/admin:block"
+                  >
                     <SlidersHorizontal className="size-6 mx-auto mb-2 text-muted-foreground/60" aria-hidden="true" />
                     <p className="text-sm font-medium">No adoption applications found.</p>
                   </td>
@@ -395,11 +431,12 @@ export function ApplicationDataTable({
         onOpenChange={setIsDetailOpen}
         onUpdateStatus={handleUpdateStatusWithNotes}
         canReview={canReview}
+        finalFocus={returnFocus}
       />
 
       {/* Delete / Archive Confirmation */}
       <Dialog open={!!deleteCandidate} onOpenChange={(o) => !o && setDeleteCandidate(null)}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md" finalFocus={returnFocus}>
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-destructive">
               Delete Adoption Application
@@ -412,7 +449,11 @@ export function ApplicationDataTable({
             <Button variant="outline" size="sm" onClick={() => setDeleteCandidate(null)} className="text-xs">
               Cancel
             </Button>
-            <Button variant="destructive" size="sm" onClick={confirmDelete} className="text-xs font-semibold">
+            <Button variant="destructive" size="sm" onClick={() => {
+                // The row goes with this click, and its button with it.
+                openerRef.current = null;
+                confirmDelete();
+              }} className="text-xs font-semibold">
               Yes, Remove Record
             </Button>
           </DialogFooter>

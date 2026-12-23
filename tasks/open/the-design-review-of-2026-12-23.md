@@ -5,12 +5,12 @@
 Two independent reviewers, one judging screenshots and code, one counting patterns. Scores use
 Nielsen's ten heuristics: public site 24/36, admin portal 23/40. Not started unless marked.
 
-1. **A status picked in the applications table is saved at once** and emails the applicant by
-   default (`src/components/admin/ApplicationDataTable.tsx`). Only the dialog explains that an
-   approval closes the pet's other applications.
+1. Done: a status is now changed only in the review dialog, whose save button and email box the row's
+   menu did not have.
 2. **Text fields do not look like fields.** The bottom rule in `src/components/ui/input.tsx` is
    about 1.26:1 on white. `docs/design-system.md` asks for underlines, so the guide changes too.
-3. **Admin tables on a phone** hide the status and the actions off the right edge.
+3. **Admin tables on a phone** hide the status and the actions off the right edge. Applications now
+   turns each row into a card; the other admin tables do not yet.
 4. **The home headline says "TNRM"** without explaining it. The words are the owner's to approve.
 5. **The pet filters** push the first animal below the first phone screen.
 6. **The pet page** has three competing buttons, and sponsoring outranks adopting.
@@ -23,13 +23,6 @@ Nielsen's ten heuristics: public site 24/36, admin portal 23/40. Not started unl
 
 Items 5, 6, 9 and 10 touch files that pull request #354 is changing.
 
-The code-review pass on pull request #450 left four Low points to fix with the items above:
-
-- The 403 page, the no-sections page, the access-request email and the staff lockdown runbook still
-  say "Staff & Permissions". The sidebar entry is "Staff".
-- Inner boxes on `/applications/track` and in `AdoptionWizard.tsx` use `rounded-md`, which is rounder
-  than the card around them. `docs/page-style-guide.md` section 5 asks for `rounded-sm` or smaller.
-- The sections of `/transparency` use `space-y-8`. The style guide asks for `space-y-10`.
-- A failed export in the audit log is shown in a green panel with a tick (`AuditLogViewer.tsx`).
+The Low points left by the code-review pass on pull request #450 are fixed.
 
 **Settles when:** each item is fixed, or the owner declines it here.

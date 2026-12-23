@@ -21,8 +21,9 @@ Two cases, for an application left in the same status:
 This is not new with PR #334. Before it, scheduling replaced the notes with the meeting line, so
 the first case lost N2 on `main` too, and the second lost both N and the first meeting line. The
 append loses no more than the replacement did. The review tab adds a slower window of the same
-kind: it is pre-filled from the notes when the dialog opens and sends the whole box back on save,
-so a save replaces anything written since the dialog opened.
+kind: it is pre-filled from the board's copy of the notes, and a reviewer who changes them sends the
+whole box back, which replaces anything written since that copy was loaded. Since 2026-12-23 notes
+the reviewer left alone are not sent, so a change of status alone keeps the stored ones.
 
 The status has the same shape (review round 11 of PR #334, read in the code; `main` does the same).
 A save guards on the status its transaction reads, not on the one the reviewer saw, and both
