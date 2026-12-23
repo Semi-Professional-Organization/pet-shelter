@@ -109,7 +109,7 @@ export function MedicalTimeline({ pet, compact = false }: MedicalTimelineProps) 
               {/* Event Card */}
               <div className="bg-background border border-border rounded-xl p-3.5 sm:p-4 shadow-xs space-y-1.5 transition-colors hover:border-foreground/30">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-2xs font-bold text-muted-foreground uppercase tracking-wider">
+                  <span className="font-mono text-xs font-semibold text-muted-foreground">
                     {formatDate(event.date)}
                   </span>
                   {event.badge && (
