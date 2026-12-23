@@ -50,7 +50,7 @@ export function ExclusiveGalleryGrid({
               className="object-cover transition-transform duration-300 group-hover:scale-102"
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
             />
-            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-background/90 px-2 py-0.5 text-2xs font-bold uppercase tracking-wide text-foreground">
+            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-background/90 px-2 py-0.5 text-xs font-semibold text-foreground">
               <Camera className="size-3" aria-hidden />
               {isMs ? "Resolusi penuh" : "Full resolution"}
             </span>

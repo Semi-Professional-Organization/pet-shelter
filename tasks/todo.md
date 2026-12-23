@@ -163,6 +163,44 @@ Files: `ApplicationDataTable.tsx`; `AuditLogViewer.tsx`, `useAuditLogController.
   open entries.
 - **Not done:** anything on the live site, and a Diogenes completion review, which was not authorized.
 
+# Fields look like fields, and labels are readable (2026-12-23)
+
+**Branch:** `feat/readable-fields-and-labels` · part of #419, from the UI overhaul (#422)
+
+- [x] One field style for inputs, text areas and selects, with a 3:1 border in both themes
+- [x] Labels, buttons and small headings in sentence case, labels and buttons at 14px
+- [x] Both rules changed in `docs/design-system.md`, each with a guard
+- [x] The code-review passes: two, three Medium findings fixed, nothing above Low at the last
+- [ ] The owner's merge (#490)
+
+## Review
+
+- **Not done, on purpose:** the capitals in the files #354 is changing. Its pages do get the new fields,
+  labels and buttons through the shared parts.
+- **Verified:** Chromium at 320, 390 and 1280px, light and dark, English and Malay, without a database.
+  Four faults it showed are fixed: the settings footer and the pager did not fit at 320px, the close
+  button covered "WhatsApp" in the application dialog, and the date picker's icon was dark on dark.
+- **Left open:** `tasks/open/the-pets-filter-buttons-overflow-a-small-phone.md`, in a file #354 holds, and
+  `tasks/open/small-points-left-by-the-fields-and-labels-review.md`.
+
+# One home for the home page's standards, and no unread keys: #122 (2026-12-23)
+
+**Branch:** `fix/unused-copy-keys-122` · third of three pull requests for #187
+
+- [x] `tests/unit/translationKeysHaveReaders.test.ts`, seen failing with 92 unread keys.
+- [x] `HomeStandardsSection` reads its eight keys. The dictionary took the page's Malay, so the section's
+      HTML is identical before and after in both languages (compared with a throwaway test).
+- [x] The other 84 keys deleted from the type and both languages: 370 keys become 286.
+- [x] Two tests that read deleted keys now read live ones or name the label.
+
+**Not done, on purpose:** thirteen places repeat a live key word for word, and three phrases have different
+Malay in place and in the dictionary. The first group needs a look at each, the second a person's choice.
+Both are listed in `tasks/open/home-page-copy-is-duplicated-outside-the-dictionary.md`, so #122 stays open.
+
+**Review:** two counted passes, the second after a merge of main. The first had six Low findings. Five were ledger wording and are fixed; the sixth, and the second pass's only one, are in
+`tasks/open/loose-ends-from-the-translation-and-pet-age-reviews.md`. All gates pass. One unrelated unit
+file timed out in the full run and passed alone.
+
 # Malay pet ages, and where the language choice lives: #49, #123 (2026-12-23)
 
 **Branch:** `fix/malay-pet-ages-49` · second of three pull requests for #187; the plan is in the
@@ -306,7 +344,7 @@ TypeScript one, so such a file reading the raw session would have passed the gua
 - [x] Closing the dialog gives the focus back to the button that opened it
 - [x] The Low points left by the review of #450
 - [x] The code-review passes: three, two Medium findings fixed, nothing above Low at the last
-- [ ] The owner's merge
+- [x] Merged as `4f08a018` (#463)
 
 ## Review
 

@@ -17,7 +17,7 @@ export default function Forbidden() {
       </div>
 
       <div className="space-y-1.5 max-w-md">
-        <p className="text-xs font-bold uppercase tracking-widest text-destructive">
+        <p className="text-sm font-semibold text-destructive">
           {FORBIDDEN_COPY.label}
         </p>
         <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
@@ -29,13 +29,13 @@ export default function Forbidden() {
       <div className="flex items-center gap-2.5 pt-1">
         <Link
           href={FORBIDDEN_COPY.backHref}
-          className="inline-flex items-center text-xs font-semibold uppercase tracking-wider border border-border bg-background px-3 py-2 hover:bg-muted"
+          className="inline-flex items-center text-sm font-semibold border border-border bg-background px-3 py-2 hover:bg-muted"
         >
           {FORBIDDEN_COPY.backLabel}
         </Link>
         <Link
           href="/"
-          className="inline-flex items-center text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground px-3 py-2"
+          className="inline-flex items-center text-sm font-semibold text-muted-foreground hover:text-foreground px-3 py-2"
         >
           Public Site
         </Link>

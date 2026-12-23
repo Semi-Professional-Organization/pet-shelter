@@ -148,7 +148,7 @@ export function AccessRequestsPanel({
                   onClick={() => onApprove(request)}
                   aria-label={`Approve ${request.name}'s request`}
                   data-approve-request={request.id}
-                  className="text-xs gap-1 text-success-text"
+                  className="gap-1 text-success-text"
                 >
                   <UserCheck className="size-3" />
                   Approve
@@ -159,7 +159,7 @@ export function AccessRequestsPanel({
                   disabled={isBusy}
                   onClick={() => onReject(request)}
                   aria-label={`Reject ${request.name}'s request`}
-                  className="text-xs gap-1 text-destructive hover:text-destructive"
+                  className="gap-1 text-destructive hover:text-destructive"
                 >
                   <UserX className="size-3" />
                   Reject
@@ -208,7 +208,7 @@ export function ApproveAccessRequestDialog({
         </DialogHeader>
 
         <fieldset className="space-y-2">
-          <legend className="mb-2 text-xs font-bold uppercase tracking-wider text-foreground">
+          <legend className="mb-2 text-sm font-semibold text-foreground">
             Access level
           </legend>
           {CANONICAL_ROLES.map((option) => (

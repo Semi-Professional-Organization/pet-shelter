@@ -34,7 +34,7 @@ export function SponsorCertificate({ data }: { data: CertificateData }) {
             ? "Cetak halaman ini, kemudian pilih “Simpan sebagai PDF” untuk memuat turun sijil anda."
             : "Print this page, then choose “Save as PDF” to download your certificate."}
         </p>
-        <Button onClick={() => window.print()} className="gap-2 font-bold">
+        <Button onClick={() => window.print()} className="gap-2">
           <Printer className="size-4" aria-hidden />
           {isMs ? "Cetak / Simpan sebagai PDF" : "Print / Save as PDF"}
         </Button>

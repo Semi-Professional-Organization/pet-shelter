@@ -68,6 +68,11 @@ post a pass.
    - **Medium** — a limited fault with a workaround.
    - **Low** — a minor issue.
 
+   Before accepting Medium or Low for personal data, authentication, money,
+   irreversible changes or failed notifications, record the worst credible failure,
+   who is affected and the available workaround or its absence. Apply the rubric
+   above. Flag uncertain impact for investigation and preserve the original rating.
+
    Keep evidence separate from severity. Give each finding one result when established.
    An unresolved evidence question stays visible and cannot count as a dismissal.
 
@@ -89,7 +94,11 @@ post a pass.
    code that the pass never read, and `review-status.mjs post` cannot see that change.
 6. Stop at the first counted pass covering the head with no open Critical or High and every
    Medium fixed or deferred by the owner. Apply points 7 and 8 first. Record the evidence and
-   remaining Low items. Readiness still requires all other applicable checks and merging
+   remaining Low items. End the loop immediately, including when only Low findings
+   remain. Before another pass identify the independent code change, new blocker
+   or coverage change required by point 5. A Low-only push violates point 7 even
+   though point 5 still requires review of the resulting code. When blockers were
+   open, identify which fixes required another pass. Readiness still requires all other applicable checks and merging
    requires owner authorization.
 7. At the first Critical, High or Medium finding, inspect the
    whole affected area for related faults before fixing. Walk relevant inputs, callers and
@@ -112,7 +121,25 @@ post a pass.
    not repeats or newly discovered older faults. A round with no new Critical or High breaks
    the streak. Two defects in one batch count as one round. A new Critical in one round
    followed by a new High in the next triggers the stop. Reassess after owner rerating.
-9. After each counted pass, run
+9. At acceptance of each counted pass, run `node scripts/ops/review-record.mjs`
+   from the repository root with one JSON object on stdin. Set `report` to
+   the original point 1 object, `pass` to N and `open` to K (defined below).
+   Set `introduced` to the fix round, revisions and new defect IDs and ratings,
+   "none" when verified or "not measured" when unknown. For N above one supply
+   `previousOpen` (K before the change), `reason` ("blocker fix", "independent change",
+   "new blocker" or "coverage change") and `detail` naming the change or finding.
+   Use coverage change only when point 5 requires it. Check the reason and fix
+   attribution against the revisions. The command cannot establish causation,
+   owner decisions or the point 8 stop. Apply point 8 before acting on its output.
+
+   Preserve the generated JSON in the PR pass list once per counted pass.
+   Its UTC recordedAt marks acceptance when run immediately. If delayed, give
+   the actual acceptance time and source separately or write "not measured".
+   Never regenerate a row on a repost. Append changed K and the reason.
+   The size is for the read revision. At merge use the same repository measurement
+   for the final change if it differs. Do not publish raw reports or private data.
+
+   After each counted pass, run
    `node scripts/ops/review-status.mjs post <pr> --read <the commit that the pass read> --pass <N> --open <K> --fork <mergeBase>`.
    Always use
    the full merge-base SHA from the original report. The status records the current merge base. A changed merge base invalidates that status.
@@ -155,11 +182,15 @@ post a pass.
        Change: <type, size S/M/L and added code lines using the PR work-tier rules>
        Counted passes: <total>
        Pass <N> | read <SHA> | mergeBase <SHA> | runtime / launch | Critical <n>, High <n>, Medium <n>, Low <n> | open <K>
+       Impact: <worst credible failure, affected party, workaround when point 4 applies>
        Findings: <ID, original severity, location, failure example, evidence (a)-(d), disposition>
        Owner changes: <ID, old -> new, reason and decision reference or none>
        Fix round <ID>: <before -> after, defects introduced with IDs and severities or none>
        Review stopped because: <reason, including any required owner decision>
        Post-merge Critical / High: <pending until merged, then IDs, severity, links and observation date>
 
+   For both trial cohorts check at 7 and 30 days after each merge. Record actual
+   check and discovery dates, attribution, original IDs if known and evidence.
+   Compare equal windows only. Mark overdue checks and missing observations.
    Update the same PR record on discovery of a post-merge Critical or High. Distinguish
    "none observed as of <date>" from an unexamined PR.
