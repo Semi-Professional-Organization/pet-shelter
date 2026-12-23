@@ -310,7 +310,7 @@ export function isBinaryData(text) {
 	return other > Math.max(8, text.length / 100);
 }
 
-/** Why the count of git does not hold for a product file, else null. */
+/** Why the count of git does not hold for a code file, else null. */
 function uncountable(file, text) {
 	if (file.added === null) return "git reads it as binary";
 	if (/\r(?!\n)/.test(text)) return "a carriage return ends a line";
@@ -323,7 +323,7 @@ function uncountable(file, text) {
  * The numstat of a diff, as CI reads it: renames detected, the attributes of the base, submodule
  * changes shown. A file that a rename moves into product from any other kind, or into test,
  * tooling or harness from a kind that `codeLinesAdded` does not count, counts as new: all of its
- * lines are added, not only the lines that changed in the move. For a product file that git cannot count by its LF line ends, the check counts the
+ * lines are added, not only the lines that changed in the move. For a code file that git cannot count by its LF line ends, the check counts the
  * added lines itself (countLines); `counted` says why.
  */
 export function numstat(repository, base, head) {
@@ -387,7 +387,7 @@ export function numstat(repository, base, head) {
 		const entry = objects.get(file.path);
 		// Not a deleted file, a submodule or a symbolic link.
 		return (
-			(kindOfFile(file) === "product" || (counts(file.kind) && file.added === null)) &&
+			counts(file.kind) &&
 			entry?.object &&
 			entry.mode.startsWith("100")
 		);

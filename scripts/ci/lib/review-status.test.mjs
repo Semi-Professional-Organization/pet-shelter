@@ -102,6 +102,8 @@ test("same-head approval expires when the base rewinds", t => {
 	const options = { repository: cwd, api };
 	assert.equal(check(7, { ...options, base: head }).exitCode, 1);
 	assert.equal(check(7, { ...options, head: fork }).exitCode, 1);
+	assert.throws(() => waive(7, { reason: "offline", open: 1 }, options), /blockers/);
+	assert.throws(() => waive(7, { reason: "offline" }, options), /blockers/);
 	const report = { read: head, pass: 1, open: 0, fork };
 	post(7, report, options);
 	assert.equal(check(7, options).exitCode, 0);
@@ -109,7 +111,7 @@ test("same-head approval expires when the base rewinds", t => {
 	post(7, report, options);
 	assert.equal(check(7, options).exitCode, 0);
 	post(7, { ...report, open: 1 }, options);
-	assert.throws(() => waive(7, { reason: "offline" }, options), /blockers/);
+	assert.throws(() => waive(7, { reason: "offline", open: 0 }, options), /blockers/);
 	post(7, report, options);
 	pull.base = initial;
 	assert.equal(check(7, options).exitCode, 1);
@@ -140,16 +142,16 @@ test("waivers expire with the merge base and cannot hide a higher pass", t => {
 	const statuses = [];
 	const api = { pull: () => pull, statuses: () => statuses, post: (_, status) => statuses.unshift(status) };
 	const options = { repository: cwd, api };
-	waive(7, { reason: "offline" }, options);
+	waive(7, { reason: "offline", open: 0 }, options);
 	assert.equal(check(7, options).exitCode, 0);
 	pull.base = initial;
 	assert.equal(check(7, options).exitCode, 1);
 	pull.base = fork;
 	post(7, { read: head, pass: 3, open: 0, fork }, options);
-	waive(7, { reason: "offline" }, options);
+	waive(7, { reason: "offline", open: 0 }, options);
 	assert.match(statuses[0].description, /pass 3/);
 	pull.base = initial;
-	waive(7, { reason: "offline" }, options);
+	waive(7, { reason: "offline", open: 0 }, options);
 	pull.base = fork;
 	assert.equal(check(7, options).exitCode, 0);
 	assert.throws(() => post(7, { read: head, pass: 2, open: 1, fork }, options), /older pass/);
@@ -196,4 +198,13 @@ test("later main attributes cannot erase a conflict at the rebase point", t => {
 	git("switch", "-q", "-c", "rebased", rebasePoint);
 	const head = commit({ "file.js": "topic\nmain\n" });
 	assert.deepEqual(codeChangedSince(cwd, base, reviewed, head, fork).conflicted, ["file.js"]);
+});
+
+test("CR-only lines count in every code category", t => {
+	const { cwd, commit } = repository(t);
+	const base = commit({ "README.md": "initial" });
+	const text = "run()\r".repeat(401);
+	const head = commit({ "src/a.js": text, "scripts/a.js": text, "tests/a.js": text, ".agents/a.md": text });
+	const { addedByKind } = measure(numstat(cwd, base, head).files);
+	for (const kind of ["product", "tooling", "test", "harness"]) assert.equal(addedByKind[kind], 401);
 });

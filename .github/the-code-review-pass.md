@@ -35,7 +35,10 @@ post a pass.
    In either case, write "no independent pass ran" in the PR's "Code review passes" list.
    When review passes are required,
    only the owner can supply the missing review status by running
-   `node scripts/ops/review-status.mjs waive <pr> --reason <text>`. A later push needs a new waiver.
+   `node scripts/ops/review-status.mjs waive <pr> --reason <text> --open <K>`.
+   Reconcile K across all heads using point 9 before requesting a waiver. The owner must
+   confirm zero open blockers. The CLI cannot infer earlier findings from the current head.
+   A later push needs a new waiver.
    A missing-pass waiver cannot clear known blockers or waive Diogenes review or CI. A run that starts and
    fails is governed by point 3, not this exception.
 3. A run stays pending while it is active. An expired wait alone leaves it pending. Before launch,

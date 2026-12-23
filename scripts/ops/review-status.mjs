@@ -20,7 +20,7 @@
  *     or a finding disposition. If a pass still covers the head and its status is missing or stale,
  *     post with the same --read, the same N and the current K.
  *     `--sha` is the old name of `--read`.
- *   node scripts/ops/review-status.mjs waive <pr> --reason <text>
+ *   node scripts/ops/review-status.mjs waive <pr> --reason <text> --open <K>
  *     Posts `success` ("PR #<pr>, waived by owner: fork <sha>, <reason>") on the current head. Only the owner runs it:
  *     for "no independent pass ran" (point 2), never to clear known blockers. A later push
  *     needs a new waive or a post.
@@ -326,7 +326,8 @@ export function post(
 	};
 }
 
-export function waive(number, { reason }, { api, repository = process.cwd() }) {
+export function waive(number, { reason, open }, { api, repository = process.cwd() }) {
+	if (open !== 0) throw new Error("Reconcile all blockers across PR heads and supply --open 0 only when none remain.");
 	const { head, base } = api.pull(number);
 	if (!head || !base) throw new Error("Missing PR head or base.");
 	ensureCommits(repository, [head, base], "origin");
@@ -356,14 +357,14 @@ const USAGE = [
 	"      See point 9 of .github/the-code-review-pass.md for counting K and reconciling the status after a push or finding disposition.",
 	"      --sha is the old name of --read.",
 	"      Before posting, it refuses if it sees a higher pass status for this pull request on the head.",
-	"  review-status.mjs waive <pr> --reason <text>   (only the owner runs it; a later push needs a new waive or a post)",
+	"  review-status.mjs waive <pr> --reason <text> --open <K>   (only the owner runs it; a later push needs a new waive or a post)",
 	"  review-status.mjs check <pr> [--head <sha>] [--base <sha>] [--fetch-from <remote>]",
 	"      Reads the status of the head for this pull request only (\"PR #<pr>, ...\").",
 ].join("\n");
 
 const COMMANDS = {
 	post: ["--fork", "--read", "--sha", "--pass", "--open", "--fetch-from"],
-	waive: ["--reason"],
+	waive: ["--reason", "--open"],
 	check: ["--head", "--base", "--fetch-from"],
 };
 
@@ -398,6 +399,7 @@ export function parseArguments(argv) {
 			);
 		options[name] = count;
 	};
+	if (command === "waive") integer("open", 0);
 	if (command === "post") {
 		if (!/^[0-9a-f]{7,40}$/i.test(options.read ?? ""))
 			throw new Error("--read needs a commit hash of 7 to 40 hexadecimal digits");
@@ -420,7 +422,7 @@ export function run(argv, { api, repository = process.cwd() } = {}) {
 	if (command === "post")
 		return post(number, options, { api, repository, fetchFrom: options.fetchFrom });
 	if (command === "waive")
-		return waive(number, { reason: options.reason.trim() }, { api, repository });
+		return waive(number, { reason: options.reason.trim(), open: options.open }, { api, repository });
 	return check(number, {
 		api,
 		repository,
