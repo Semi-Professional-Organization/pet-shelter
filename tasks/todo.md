@@ -542,7 +542,7 @@ Two independent reviews on 2026-12-23, by agents that had not seen the reasoning
 
 - [x] PR 1: #344, #460 and #453, each new test seen failing against its fault
 - [x] PR 2: #142 and #462, with the one-line fix for #459 and two Low points from the review of PR 1
-- [ ] PR 3: #148 and #152
+- [x] PR 3: #148 and #152 (pull request #532)
 - [x] #145: our own two lines instead of #247, on the owner's word of 2026-12-24 (pull request #507).
   Correcting the title of #247 would not have been enough: its commit subject fails the required
   "Commit messages" check too. Close #247 with thanks once #507 has merged.
@@ -697,6 +697,21 @@ planned pull requests do not touch the four locale calls.
 - **From the review of #507:** the sign-out browser test has flaked once already, and a comment in
   `ci.yml` is out of date. Both are in
   `tasks/open/the-sign-out-browser-test-failed-once-and-passed-on-its-retry.md`.
+- **Review, pass 1** (a fresh general-purpose agent, the code-review skill at high, read `2756dc38`): ten Low,
+  nothing higher, so the review stopped. The two in Markdown are corrected. The eight in code are in
+  `tasks/open/small-points-left-by-the-docker-database-command.md`, because a fix for Low points alone is
+  not pushed.
+
+## Review: PR 3 (2026-12-24)
+
+- **#148:** `en-MY` at the four calls. The guard test fails on them as they were and passes with the fix.
+- **#152 is closed as a one-off.** Five `npm test` runs, each beside an `npm run build`: 156 files and
+  3,269 tests passed every time, and every build succeeded.
+- **Not done, on purpose:** no time zone change, no shared formatter, and no check of `Intl` formatters
+  without a locale, of which `src/` has none.
+- **Review, pass 1** (same method, read `271c4804`): four Low, nothing higher. One wording is corrected, and
+  the guard's two blind spots are in an open entry of that pull request.
+- **Not verified:** the integration tier was left to CI there.
 
 ---
 

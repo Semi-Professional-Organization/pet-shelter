@@ -12,12 +12,13 @@ Why the page stayed is not known. Two causes fit, and neither was tried. The cli
 React attached the button's handler, so it did nothing. Or the sign-out ran and the first compile of the
 sign-in page under `next dev` took longer than ten seconds.
 
-With `failOnFlakyTests` on, a pull request that meets this gets a red "Playwright golden paths" check
-that names this test. Running the job again clears it, but the new report replaces the old one, so
+Once #507 has merged and `failOnFlakyTests` is on, a pull request that meets this gets a red
+"Playwright golden paths" check that names this test. Running the job again clears it, but the new report replaces the old one, so
 download `playwright-report` first: its trace answers the question above.
 
-Two sentences in `.github/workflows/ci.yml`, above "Upload the report", are out of date for the same
-reason: they say a flaky spec leaves the job green. Correct them with the next change to that file.
+Two sentences in `.github/workflows/ci.yml`, above "Upload the report", go out of date at that
+moment: they say a flaky spec leaves the job green. Correct them after that merge, with the next change
+to that file.
 
 **Settles when:** a trace or a reproduction shows which cause it is and the spec or the page is fixed,
 and the comment in the workflow says what happens now.

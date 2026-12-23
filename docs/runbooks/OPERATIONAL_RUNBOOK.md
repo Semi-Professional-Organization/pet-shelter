@@ -181,11 +181,12 @@ npm run test:db:docker -- tests/integration/db/pets.postgres.test.ts
 ```
 Needs Docker to be running and nothing else. It starts PostgreSQL 17, the version CI uses, on a free
 port of this machine, applies the schema and the seed, runs `tests/integration/db/` and removes the
-container, also when a test fails or you press Ctrl+C. It never reads `DATABASE_URL` from your shell or
-from `.env.local`, and does not touch the development database of section 3.
+container, also when a test fails or you press Ctrl+C (once: a second one can stop the clean-up). It
+never reads `DATABASE_URL` from your shell or from `.env.local`, and does not touch the development database of section 3.
 
 If the run is killed outright, its container stays. `docker ps` shows it as
-`pet-shelter-test-db-<number>-postgres-1`; remove it with `docker rm -f <that name>`.
+`pet-shelter-test-db-<number>-postgres-1`. Remove it, and its network, with
+`docker compose -p pet-shelter-test-db-<number> -f docker-compose.test.yml down --volumes`.
 
 ### Run Test Coverage
 ```bash
