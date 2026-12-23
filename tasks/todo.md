@@ -5,7 +5,8 @@
 - [x] One field style for inputs, text areas and selects, with a 3:1 border in both themes
 - [x] Labels, buttons and small headings in sentence case, labels and buttons at 14px
 - [x] Both rules changed in `docs/design-system.md`, each with a guard
-- [ ] The code-review pass, then the owner's merge
+- [x] The code-review passes: two, three Medium findings fixed, nothing above Low at the last
+- [ ] The owner's merge (#490)
 
 ## Review
 
@@ -14,7 +15,8 @@
 - **Verified:** Chromium at 320, 390 and 1280px, light and dark, English and Malay, without a database.
   Four faults it showed are fixed: the settings footer and the pager did not fit at 320px, the close
   button covered "WhatsApp" in the application dialog, and the date picker's icon was dark on dark.
-- **Left open:** `tasks/open/the-pets-filter-buttons-overflow-a-small-phone.md`, in a file #354 holds.
+- **Left open:** `tasks/open/the-pets-filter-buttons-overflow-a-small-phone.md`, in a file #354 holds, and
+  `tasks/open/small-points-left-by-the-fields-and-labels-review.md`.
 
 # One home for the home page's standards, and no unread keys: #122 (2026-12-23)
 

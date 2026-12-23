@@ -10,5 +10,6 @@
 The design review of 2026-12-23 raised both. The implementing session chose the border colours, the
 0.69rem corner, and the focus outline of buttons in place of the changed bottom rule.
 
-**Kept in capitals:** the sponsor certificate, a printed document. The files that pull request #354 is
+**Kept in capitals:** the sponsor certificate, a printed document, and the status line in emails
+(`src/lib/email.ts`), which this change left alone. The files that pull request #354 is
 changing keep theirs until it merges; `tests/unit/designSystemGuards.test.ts` lists them.
