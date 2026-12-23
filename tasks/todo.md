@@ -1,6 +1,6 @@
 # Public pet pages, second round: #423, #424, #426, #427, #428, #430 (2026-12-23)
 
-**Branch:** `fix/public-pet-pages-186` · family #186 · **Status: approved by the owner on 2026-12-23. PR 1 is #476; PR 2 follows on `fix/gallery-address-bar-430`.**
+**Branch:** `fix/public-pet-pages-186` · family #186 · **Status: approved by the owner on 2026-12-23. PR 1 is #476; PR 2 is #484, on `fix/gallery-address-bar-430`.**
 
 Checked at `d4d42e6e` with throwaway tests (deleted), a production build with no database, Chrome and
 Playwright's WebKit 27.2.
@@ -43,11 +43,11 @@ Playwright's WebKit 27.2.
 - Ceiling: about 50 product lines. Out: fee policy, admin form, quiz scoring, sponsor view.
 
 **PR 2, the gallery's address bar and HTML: #430.** ROUTINE, T3.
-- [ ] `usePetGalleryFilters.ts`: the box and grid change at once; the address bar is written at most
+- [x] `usePetGalleryFilters.ts`: the box and grid change at once; the address bar is written at most
       every 250 ms, last value always landing, and a navigation cancels a waiting write.
-- [ ] `/pets` and `/pets/[id]`: remove the Suspense wrappers. Belief until built: the profile needs none.
-- [ ] Remove `HomeGalleryLoading`, its key and test; correct the `petSearch.ts` comment.
-- [ ] Tests first: controller tests (write rate, last value, navigation while waiting), an e2e case with
+- [x] `/pets` and `/pets/[id]`: remove the Suspense wrappers. Built: the profile still prerenders.
+- [x] Remove `HomeGalleryLoading`, its key and test; correct the `petSearch.ts` comment.
+- [x] Tests first: controller tests (write rate, last value, navigation while waiting), an e2e case with
       JavaScript off, the e2e count. Then the WebKit probe again by hand.
 - Ceiling: about 60 product lines. Out: polling, paging, server filtering.
 
@@ -73,6 +73,8 @@ Accepted items go to one `tasks/decisions/` entry and `ceiling:` comments. All s
   went in with it.
 - The third pass found six Low points and nothing above. They are in
   `tasks/open/how-pet-pages-show-tags-has-small-gaps.md`, not fixed, so that no code changed after it.
+- Main then changed the age line in `PetCard.tsx`, so the merge needed a fourth pass. It found two Low
+  points: one more for that entry, and a wrong count of failing tests in the description, corrected.
 - Deliberately not done: a CHECK constraint on `pets.tags` (a production migration, for the owner).
 - Running the unit and integration suites side by side on a busy machine gave 21 timeouts in files
   this change does not touch. One after the other they pass (3,236 and 291), as in CI.
