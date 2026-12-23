@@ -13,12 +13,11 @@ import {
 } from "@/lib/domain/contributionFailure";
 
 /**
- * Tier 3a — during a database outage, `src/data/pets.json` may be shown but never written
- * against or billed (#90, #97, #91).
+ * Tier 3a — during a database outage, `src/data/pets.json` is never written against or billed
+ * (#90, #97, #91). Where it may be shown is `anOutageIsNotShownAsRecords.test.ts`.
  *
- * `findServerPetByIdAsync` answers from the mirror when its query throws outside strict mode,
- * which is every deployed environment. For a profile that is a stale page for the length of an
- * outage. For the adoption form and sponsorship checkout it was an application acknowledged with
+ * `findServerPetByIdAsync` answers from the mirror by default when its query throws outside strict
+ * mode, which is every deployed environment. For the adoption form and sponsorship checkout it was an application acknowledged with
  * a reference code that no database held, and a pledge recorded against a demo animal. Those two
  * now read with `findPetForWriteAsync`, which throws instead, and the application insert no
  * longer reports success when the database refused it.
@@ -167,18 +166,6 @@ describe("the write-path reader does not answer from the mirror", () => {
 
     expect(await findPetForWriteAsync(FIXTURE_ID)).toMatchObject({ id: FIXTURE_ID, name: FIXTURE_NAME });
     expect(double.pet.findUnique).not.toHaveBeenCalled();
-  });
-});
-
-describe("a profile may show the fixture during an outage (#90, display half)", () => {
-  it("still serves the demo animal on the public profile", async () => {
-    // The decision this file pins has two halves, and this is the permissive one: a page can
-    // be stale for the length of an outage. If this ever changes, change it deliberately.
-    inProductionMode();
-    givenDatabaseDown();
-    const { getPetById } = await import("@/actions/pets");
-
-    expect(await getPetById(FIXTURE_ID)).toMatchObject({ id: FIXTURE_ID, name: FIXTURE_NAME });
   });
 });
 
