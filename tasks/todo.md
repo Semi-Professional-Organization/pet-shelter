@@ -43,7 +43,8 @@ guards each walked the source tree with a walker of their own, in three spelling
   too; it now takes the default. Same 294 files today. Recorded in the decision entry.
 - **Verified** on the finished tree: typecheck, lint (0 errors, 11 warnings, none new), docs and
   arch checks, unit 150 files and 3,136 passed with 7 skipped, components 54 and 537, integration
-  24 and 252, and `next build` with three throwaway secrets.
+  25 and 291 after merging main at `b3ead162`, and `next build` with three throwaway secrets
+  (37 of 37 pages; built before that merge, which brought no file of this change).
 - **Not verified:** the Postgres tier, which runs only in CI and which this change does not touch.
   Nothing was looked at in a browser; nothing a browser shows changed.
 - **Not done, on purpose:**
