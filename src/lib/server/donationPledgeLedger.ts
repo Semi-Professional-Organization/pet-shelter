@@ -172,7 +172,18 @@ export async function recordDonationPledge(
   if (!isLedgerPersistent()) {
     memorySerial += 1;
     const record: DonationPledgeRecord = {
-      ...draft,
+      donorName: draft.donorName,
+      donorEmail: draft.donorEmail,
+      donorPhone: draft.donorPhone,
+      tierId: draft.tierId,
+      tierName: draft.tierName,
+      amountSen: draft.amountSen,
+      currency: draft.currency,
+      frequency: draft.frequency,
+      paymentMethod: draft.paymentMethod,
+      targetPetName: draft.targetPetName,
+      notes: draft.notes,
+      pledgeRef: draft.pledgeRef,
       id: `mem-gift-${String(memorySerial).padStart(6, "0")}`,
       status: "PENDING_PAYMENT",
       receiptNumber: null,
