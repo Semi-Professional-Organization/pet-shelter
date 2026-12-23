@@ -145,6 +145,10 @@ test("waivers expire with the merge base and cannot hide a higher pass", t => {
 	pull.base = fork;
 	post(7, { read: head, pass: 3, open: 0, fork }, options);
 	waive(7, { reason: "offline" }, options);
+	pull.base = initial;
+	waive(7, { reason: "offline" }, options);
+	pull.base = fork;
+	assert.equal(check(7, options).exitCode, 0);
 	assert.throws(() => post(7, { read: head, pass: 2, open: 1, fork }, options), /older pass/);
 });
 
@@ -156,4 +160,15 @@ test("moving source into docs counts removed code without inflating additions", 
 	const result = measure(numstat(cwd, base, head).files);
 	assert.equal(result.deletedByKind.product, 1);
 	assert.equal(result.addedByKind.product ?? 0, 0);
+});
+
+test("Git binary numstat still counts UTF-16 deletions across code kinds", t => {
+	const { cwd, git, commit } = repository(t);
+	const text = Buffer.from("\ufeffecho one\necho two\n", "utf16le");
+	const base = commit({ "old.ps1": text, "scripts/keep.ps1": text });
+	git("rm", "-q", "old.ps1");
+	const head = commit({ "scripts/keep.ps1": Buffer.from("\ufeffecho one\n", "utf16le") });
+	const result = measure(numstat(cwd, base, head).files);
+	assert.equal(result.deletedByKind.product, 2);
+	assert.equal(result.deletedByKind.tooling, 1);
 });

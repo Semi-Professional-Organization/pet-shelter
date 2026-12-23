@@ -169,13 +169,14 @@ const shortHash = (sha) => sha.slice(0, 9);
 const prefix = (number) => `PR #${number}, `;
 
 /** The API returns newest first. A late lower pass must not undo a newer decision. */
-export function selectStatus(statuses, number) {
+export function selectStatus(statuses, number, fork) {
 	let selected = null;
 	let waiver = null;
 	for (const status of statuses) {
 		const description = String(status.description ?? "");
 		if (!description.startsWith(prefix(number))) continue;
 		if (description.startsWith(prefix(number) + WAIVER_PREFIX)) {
+			if (fork && !description.startsWith(prefix(number) + WAIVER_PREFIX + `fork ${fork}, `)) continue;
 			if (!selected) waiver ??= status;
 			continue;
 		}
@@ -241,16 +242,13 @@ export function check(
 
 	// b. The status of the head for this pull request, and of no other commit.
 	const command = `node scripts/ops/review-status.mjs post ${number} --read <the commit that your last counted pass read> --pass <N> --open <K> --fork <reviewed merge-base SHA>`;
-	const status = ownStatus(api, head, number);
+	const status = selectStatus(api.statuses(head), number, fork);
 	if (!status)
 		return {
 			exitCode: 1,
 			message: `The head ${shortHash(head)} has no \`${CONTEXT}\` status for PR #${number}. Post the status on the head: ${command}. After a docs push, a merge of the base branch or a rebase, run post again; it refuses when code changed.`,
 		};
-	const current = passOf(status) === null
-		? status.description.startsWith(prefix(number) + WAIVER_PREFIX + `fork ${fork}, `)
-		: status.description.includes(`, fork ${fork},`);
-	if (!current)
+	if (passOf(status) !== null && !status.description.includes(`, fork ${fork},`))
 		return { exitCode: 1, message: "Review status lacks the current merge base. Repost a covering pass with its original --fork or run a fresh pass." };
 	if (status.state !== "success")
 		return {

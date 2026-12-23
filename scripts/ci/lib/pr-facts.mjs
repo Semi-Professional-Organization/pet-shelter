@@ -375,7 +375,7 @@ export function numstat(repository, base, head) {
 		const entry = objects.get(file.path);
 		// Not a deleted file, a submodule or a symbolic link.
 		return (
-			kindOfFile(file) === "product" &&
+			(kindOfFile(file) === "product" || (counts(file.kind) && file.added === null)) &&
 			entry?.object &&
 			entry.mode.startsWith("100")
 		);
@@ -398,9 +398,16 @@ export function numstat(repository, base, head) {
 	// The old text only for those files; a file that counts in full counts as new.
 	const old = (file) =>
 		inFull.includes(file) ? null : objects.get(file.path).old;
+	const missingDeletes = files.filter(file =>
+		file.deleted === null && counts(file.fromKind ?? file.kind) && old(file));
 	const oldContents = readObjects(repository, [
-		...new Set(counted.map(({ file }) => old(file)).filter(Boolean)),
+		...new Set([...counted.map(({ file }) => file), ...missingDeletes].map(old).filter(Boolean)),
 	]);
+	for (const file of missingDeletes) {
+		const before = decodeText(oldContents.get(old(file)));
+		const after = read.find(entry => entry.file === file)?.text ?? "";
+		if (!isBinaryData(before)) file.deleted = countLines(before, after);
+	}
 	for (const { file, text, why } of counted) {
 		// Never fewer than git counts: the check only adds what git cannot see.
 		const added = countLines(
