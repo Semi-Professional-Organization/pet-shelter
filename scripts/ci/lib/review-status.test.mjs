@@ -1,3 +1,4 @@
+import { reviewRecord } from "../../ops/review-record.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -256,4 +257,28 @@ test("resolving a file-directory conflict only excuses displaced descendants", t
 	assert.deepEqual(checkMerge(merge(first + "^{tree}"), cwd).unexpected, []);
 	const unrelated = commit({ "settings/other": "unrelated" });
 	assert.deepEqual(checkMerge(merge(unrelated + "^{tree}"), cwd).unexpected, ["settings/other"]);
+});
+
+test("review records count the original ratings and test lines, and require a continuation reason", t => {
+	const { cwd, commit } = repository(t);
+	const mergeBase = commit({ "docs/guide.md": "base\n" });
+	const head = commit({ "tests/unit/check.test.ts": "x\n".repeat(101) });
+	const report = { commit: head, mergeBase, findings: [{ severity: "Low" }] };
+	const record = (extra = {}) => reviewRecord(cwd, { report, pass: 1, open: 0, ...extra });
+	const first = record();
+	assert.equal(first.size, "M");
+	assert.equal(first.added, 101);
+	assert.equal(first.action, "stop");
+	assert.deepEqual(first.counts, { Critical: 0, High: 0, Medium: 0, Low: 1 });
+	assert.equal(first.introduced, "not measured");
+	assert.ok(Date.parse(first.recordedAt));
+	assert.throws(() => record({ pass: 2 }), /reason/);
+	assert.throws(() => record({ pass: 2, reason: "Low fixes" }), /reason/);
+	assert.throws(() => record({ pass: 2, reason: "blocker fix", previousOpen: 0, detail: "L1" }), /blocker/);
+	const next = record({ pass: 2, previousOpen: 0, reason: "independent change", detail: "new feature", introduced: "L1 Low" });
+	assert.equal(next.introduced, "L1 Low");
+	assert.equal(next.read, head);
+	assert.equal(next.mergeBase, mergeBase);
+	assert.throws(() => record({ report: { ...report, findings: [{ severity: "unknown" }] } }), /severity/);
+	assert.throws(() => record({ open: -1 }), /open/);
 });
