@@ -154,7 +154,7 @@ report that it could not run. Never write `Verified:` for a command you did not 
 audit over history: `npm run commit:audit -- --verbose`.
 
 **The git hook** — `.claude/hooks/commit-msg`, installed with `npm run commit:hook`. It is opt-in
-and **not installed by default**, for the same reason `.claude/hooks/pre-commit` is not: git keeps
+and **not installed by default**, because git keeps
 hooks in the *common* git directory, so installing one from anywhere — including from a linked
 worktree — arms it for the main checkout, every other worktree, and the concurrent session on this
 branch at once. That is the human's call, not an agent's. Verified: `git rev-parse --git-path
