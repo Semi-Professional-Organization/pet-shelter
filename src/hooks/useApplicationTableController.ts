@@ -63,12 +63,13 @@ function describeClosed(
     sentences.push(
       emailed
         ? "Each applicant is being emailed that they were not successful. The audit log lists each email once it is sent."
-        : "They were not emailed. To email one, open their application and save it with the email box ticked."
+        : "They were not emailed with this approval. To email one, open their application and save it with the email box ticked."
     );
   }
   if (ownDuplicates) {
-    const which = total === 1 ? "It was" : ownDuplicates === 1 ? "One of them was" : `${ownDuplicates} of them were`;
-    sentences.push(`${which} ${approved.applicantName}'s own, closed without an email.`);
+    const which = total === 1 ? "It" : ownDuplicates === 1 ? "One of them" : `${ownDuplicates} of them`;
+    const closed = ownDuplicates === 1 ? "it was closed" : "they were closed";
+    sentences.push(`${which} came from ${approved.applicantName}'s own email address, so ${closed} without an email.`);
   }
   return sentences.join(" ");
 }

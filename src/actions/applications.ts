@@ -364,24 +364,28 @@ const DECISION_NOT_EMAILED_WARNING =
  * Between the starts of two emails to closed applicants: four a second, well under the ten a
  * second Resend allows a team by default, past which it refuses the email.
  *
- * ceiling: about 200 applicants inside a 60-second function limit; any past it are cut off. Use
+ * ceiling: about 200 applicants inside the 60 seconds `src/app/admin/applications/page.tsx` allows;
+ * any past it are cut off. Use
  * Resend's batch endpoint if an animal ever draws that many.
  */
 const CLOSED_EMAIL_INTERVAL_MS = 250;
 
 /**
  * Emails the applicants an approval turned down. Each send starts on its own time and none waits
- * for the one before, so one that fails or never answers holds up nobody else's. One letter for each
- * address, however many times that person applied.
+ * for the one before, so one that fails or never answers holds up nobody else's.
+ *
+ * One letter for each person, however many times they applied. ceiling: a person is an address and a
+ * name as typed, so two spellings of one name get two letters, and people sharing an address get
+ * one each. Pinned by the tests, not measured on real applications.
  */
 async function emailClosedApplicants(closed: ClosedApplication[]): Promise<void> {
-  const byAddress = new Map<string, ClosedApplication>();
+  const byPerson = new Map<string, ClosedApplication>();
   for (const app of closed) {
-    const address = normalizeEmail(app.email);
-    if (!byAddress.has(address)) byAddress.set(address, app);
+    const person = JSON.stringify([normalizeEmail(app.email), app.applicantName.trim().toLowerCase()]);
+    if (!byPerson.has(person)) byPerson.set(person, app);
   }
   await Promise.all(
-    [...byAddress.values()].map(async (app, index) => {
+    [...byPerson.values()].map(async (app, index) => {
       await new Promise((resolve) => setTimeout(resolve, (index + 1) * CLOSED_EMAIL_INTERVAL_MS));
       try {
         await sendApplicationStatusUpdateEmail(app, "REJECTED");

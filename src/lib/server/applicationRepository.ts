@@ -427,9 +427,10 @@ function toClosedApplication({ id, petName, applicantName, email, phone }: Close
  * the transition was checked against: the caller's own earlier read may be older.
  *
  * `turnedDown` are the other applications this approval closed, from the rows the transaction
- * changed, so the caller can tell their applicants (#387). Absent when there are none. A second
- * application by the approved applicant, whom a rejection would only contradict, is counted in
- * `ownDuplicates` instead.
+ * changed, so the caller can tell their applicants (#387). Absent when there are none. Another
+ * application from the approved applicant's address, where a rejection would only contradict the
+ * approval, is counted in `ownDuplicates` instead.
+ * ceiling: the address alone decides, so it also takes in a housemate who shares it.
  */
 export async function atomicUpdateApplicationStatus(
   applicationId: string,

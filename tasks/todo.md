@@ -13,7 +13,7 @@ them on the board.
 
 Not done, on purpose: showing a failed send on the board
 (`tasks/open/a-failed-decision-email-is-only-in-the-audit-log.md`), a time limit on sends, a confirm
-step on the table's status menu, and a rejection text of its own for this case.
+step on the table's status menu (`tasks/open/the-status-menu-approves-without-a-confirm-step.md`), and a rejection text of its own for this case.
 
 # A pull request declares the issues it names (2026-12-23)
 

@@ -160,6 +160,15 @@ describe("an approval that closes other applications", () => {
     expect(rejections().map(([app]) => app.id)).toEqual([FIRST.id, SECOND.id]);
   });
 
+  it("writes to each of two people who share an address", async () => {
+    const housemate = row("itest-housemate", { email: FIRST.email });
+    double.adoptionApplication.updateManyAndReturn.mockResolvedValue([FIRST, housemate]);
+
+    await approve();
+    await runScheduled();
+    expect(rejections().map(([app]) => app.applicantName)).toEqual([FIRST.applicantName, housemate.applicantName]);
+  });
+
   it("knows the approved applicant though the in-memory list moves while the transaction runs", async () => {
     const { insertServerApplication, getServerApplications } = await import("@/lib/server/applicationRepository");
     type Stored = Parameters<typeof insertServerApplication>[0];

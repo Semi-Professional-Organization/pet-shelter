@@ -105,7 +105,7 @@ export type UpdateApplicationStatusInput = z.input<typeof updateApplicationStatu
 export interface ApplicantsClosedByApproval {
   applicants: Array<{ id: string; applicantName: string }>;
   emailed: boolean;
-  /** Further applications by the approved applicant, closed and never emailed. */
+  /** Further applications from the approved applicant's address, closed and never emailed. */
   ownDuplicates?: number;
 }
 

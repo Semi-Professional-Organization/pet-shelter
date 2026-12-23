@@ -403,7 +403,7 @@ describe("the applicants an approval closes", () => {
     await change(setupUser(), "Sarah Tan", "APPROVED");
 
     const notice = await screen.findByText(/Approving Sarah Tan closed 1 other application for Barnaby\./);
-    expect(notice).toHaveTextContent(/It was Sarah Tan's own, closed without an email\.$/);
+    expect(notice).toHaveTextContent(/It came from Sarah Tan's own email address, so it was closed without an email\.$/);
   });
 
   it("names somebody who had applied twice once", async () => {

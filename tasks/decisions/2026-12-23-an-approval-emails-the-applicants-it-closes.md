@@ -11,10 +11,10 @@ implementing session's and can be reversed.
   the one applicant it named.
 - **They get no message.** The box below it was written to the approved applicant. The repository hands
   the action only an id, names, an address and a phone number, so no review note can reach the email.
-- **The approved applicant's own second application is closed without an email.** Nothing stops a
-  person applying twice for one animal, and a rejection beside an approval would contradict it.
-  Matched by email address, ignoring case. The board says it was closed. Anyone else who applied twice
-  gets one email, not two.
+- **Another application from the approved applicant's address is closed without an email.** Nothing
+  stops a person applying twice for one animal, and a rejection beside an approval would contradict
+  it. The board says it was closed. Anyone else who applied twice gets one email, not two; two people
+  who share an address get one each.
 - **The board names who was closed**, and whether they are being emailed, until dismissed. Anyone not
   emailed is marked `emailOwed`, so saving their application with the box ticked sends the rejection.
 - **The emails start after the response, a quarter of a second apart, and none waits for another.**
@@ -25,6 +25,9 @@ ceiling: the reviewer is not told on screen when a send fails; it is in the audi
 (`tasks/open/a-failed-decision-email-is-only-in-the-audit-log.md`). The board's notice and `emailOwed`
 live in the open page, so a reload loses them, as
 `2026-12-23-a-decision-email-needs-something-to-tell-the-applicant.md` already accepts.
+
+This changes one statement in that entry: an application an approval closed no longer needs a message
+before a later save emails its applicant, as long as the page has not been reloaded.
 
 Pinned by `tests/integration/anApprovalEmailsTheApplicantsItCloses.test.ts` and "the applicants an
 approval closes" in `tests/components/ApplicationReviewControls.test.tsx`.
