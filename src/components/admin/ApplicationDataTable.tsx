@@ -234,7 +234,7 @@ export function ApplicationDataTable({
             <XCircle className="size-4 shrink-0" aria-hidden="true" />
             <span>{statusError}</span>
           </div>
-          <Button variant="ghost" size="xs" onClick={() => setStatusError(null)} className="text-xs">
+          <Button variant="ghost" size="xs" onClick={() => setStatusError(null)}>
             Dismiss
           </Button>
         </div>
@@ -254,7 +254,6 @@ export function ApplicationDataTable({
               size="xs"
               aria-label={`Dismiss the warning for ${app.applicantName}`}
               onClick={() => setEmailWarning(app.id)}
-              className="text-xs"
             >
               Dismiss
             </Button>
@@ -276,7 +275,6 @@ export function ApplicationDataTable({
               size="xs"
               aria-label={`Dismiss the notice about closed applications for ${notice.petName}`}
               onClick={() => dismissClosedNotice(notice.id)}
-              className="text-xs"
             >
               Dismiss
             </Button>
@@ -294,12 +292,12 @@ export function ApplicationDataTable({
               placeholder="Search applicant or pet..."
               value={globalFilter}
               onChange={(e) => setGlobalFilter(e.target.value)}
-              className="pl-9 text-xs sm:text-sm py-2"
+              className="pl-9"
             />
           </div>
 
           <div className="flex items-center gap-2">
-            <label htmlFor="filter-app-status" className="text-xs font-semibold text-muted-foreground whitespace-nowrap">
+            <label htmlFor="filter-app-status" className="text-sm font-semibold text-muted-foreground whitespace-nowrap">
               Status:
             </label>
             <select
@@ -325,7 +323,7 @@ export function ApplicationDataTable({
                 setGlobalFilter("");
                 setStatusFilter("all");
               }}
-              className="text-xs text-muted-foreground hover:text-foreground"
+              className="text-muted-foreground hover:text-foreground"
             >
               <RotateCcw className="size-3 mr-1" aria-hidden="true" /> Reset
             </Button>
@@ -338,7 +336,7 @@ export function ApplicationDataTable({
             size="xs"
             onClick={handleExportCsv}
             title="Export filtered records to RFC-4180 CSV"
-            className="text-xs font-semibold gap-1 text-foreground"
+            className="gap-1 text-foreground"
           >
             <Download className="size-3" aria-hidden="true" /> Export CSV ({filteredData.length})
           </Button>
@@ -360,7 +358,7 @@ export function ApplicationDataTable({
           <table role="table" className="w-full border-collapse text-left text-sm @max-4xl/admin:block">
             <thead
               role="rowgroup"
-              className="@max-4xl/admin:sr-only border-b border-border bg-muted/40 text-xs font-bold uppercase tracking-wider text-muted-foreground"
+              className="@max-4xl/admin:sr-only border-b border-border bg-muted/40 text-sm font-semibold text-muted-foreground"
             >
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr role="row" key={headerGroup.id}>
@@ -445,15 +443,15 @@ export function ApplicationDataTable({
               Are you sure you want to remove the application for <strong>{deleteCandidate?.petName}</strong> submitted by <strong>{deleteCandidate?.applicantName}</strong>?
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="mt-4 flex justify-end gap-2">
-            <Button variant="outline" size="sm" onClick={() => setDeleteCandidate(null)} className="text-xs">
+          <DialogFooter className="mt-4 flex flex-wrap justify-end gap-2">
+            <Button variant="outline" size="sm" onClick={() => setDeleteCandidate(null)}>
               Cancel
             </Button>
             <Button variant="destructive" size="sm" onClick={() => {
                 // The row goes with this click, and its button with it.
                 openerRef.current = null;
                 confirmDelete();
-              }} className="text-xs font-semibold">
+              }}>
               Yes, Remove Record
             </Button>
           </DialogFooter>
