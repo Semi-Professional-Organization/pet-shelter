@@ -6,8 +6,12 @@ import { hasPermission, PERMISSIONS } from "@/lib/security/rbac";
 /**
  * Saving a pet can schedule a supporter photo-update fan-out via `after()`,
  * which runs inside this route's budget. At the dispatcher's concurrency a full
- * recipient list is ~50 sequential provider round-trips, which does not fit in a
- * short platform default — and a killed invocation drops the tail silently.
+ * recipient list is ~50 sequential provider round-trips. The dispatcher stops
+ * starting sends before this limit (`PHOTO_UPDATE_SEND_WINDOW_MS`), so change the
+ * two together.
+ *
+ * Vercel's documented default is longer than this, though nobody has read this
+ * project's setting: tasks/decisions/2026-12-24-each-email-send-has-a-limit-and-a-route-has-none.md.
  */
 export const maxDuration = 60;
 

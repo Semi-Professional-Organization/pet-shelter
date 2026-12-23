@@ -1,5 +1,5 @@
 import { AdoptionApplicationRecord } from "@/types/application";
-import { DonationReceipt } from "@/types/sponsorship";
+import { ExportedDonationReceipt } from "@/types/sponsorship";
 import { AuditEntry } from "@/lib/domain/auditLog";
 import { Pet } from "@/types/pet";
 import {
@@ -191,7 +191,7 @@ export function exportPetsToCsv(pets: Pet[], filenamePrefix = "hope-for-strays-p
  * so the export no longer has those columns; the stored values go with #251.
  */
 export function generateReceiptsCsvString(
-  items: (DonationReceipt | AuditEntry)[]
+  items: (ExportedDonationReceipt | AuditEntry)[]
 ): string {
   const headers = [
     "Record No",
@@ -203,24 +203,24 @@ export function generateReceiptsCsvString(
     "Sponsorship Tier",
     "Payment Method",
     "Frequency",
-    // `targetPetName` has two sources: on a general gift it is the donor's own
+    // `targetPetName` fills one of these two. On a general gift it is the donor's own
     // dedication, checked against no animal
-    // (tasks/decisions/2026-11-11-a-donation-earmark-is-the-donors-note.md); on a
-    // sponsorship receipt it is the sponsored pet's name, verified by id at checkout
+    // (tasks/decisions/2026-12-23-the-donations-export-splits-dedication-and-pet.md); on a
+    // sponsorship it is the sponsored pet's name, verified by id at checkout
     // (`receiptDraftFor` in src/lib/server/sponsorshipLedger.ts). Not "Donor's Note",
     // which would collide with the separate `notes` field.
-    // ceiling: one column, two sources, and nothing on the row says which. Split it
-    // into a dedication and a sponsored-pet column when staff need to tell them apart
-    // (tasks/open/donation-receipt-dedication-column-mixes-two-sources.md).
-    "Dedication / Sponsored Pet",
+    "Donor's Dedication (unchecked)",
+    "Sponsored Pet",
   ];
+  const petCells = (isSponsorship: boolean, name: string): [dedication: string, pet: string] =>
+    isSponsorship ? ["", name] : [name, ""];
 
   const rows: (string | number | boolean | null | undefined)[][] = [];
 
   for (const item of items) {
     if ("receiptNumber" in item && "donorName" in item) {
-      // Standard DonationReceipt object
-      const r = item as DonationReceipt;
+      // A receipt from the ledger
+      const r = item as ExportedDonationReceipt;
       // A ledger receipt's amount is a number the ledger computed, so any finite
       // one is printed — including a zero or a negative, which is what an
       // offsetting correction would look like and must be visible on the filed
@@ -245,8 +245,8 @@ export function generateReceiptsCsvString(
         formattedAmount,
         r.tierName || r.tierId,
         r.paymentMethod,
-        r.frequency || "one_time",
-        r.targetPetName || "",
+        r.frequency,
+        ...petCells(r.lane === "sponsorship", r.targetPetName || ""),
       ]);
     } else if ("action" in item) {
       // AuditEntry representing a donation
@@ -285,7 +285,7 @@ export function generateReceiptsCsvString(
           (d.tierName as string) || (d.tierId as string) || "Rescue Donation",
           (d.paymentMethod as string) || "DuitNow QR",
           (d.frequency as string) || "one_time",
-          (d.targetPetName as string) || "",
+          ...petCells(entry.entity === "PetSponsorship", (d.targetPetName as string) || ""),
         ]);
       }
     }
@@ -301,7 +301,7 @@ export function generateReceiptsCsvString(
  * Exports reconciled donation records to CSV and triggers download.
  */
 export function exportReceiptsToCsv(
-  items: (DonationReceipt | AuditEntry)[],
+  items: (ExportedDonationReceipt | AuditEntry)[],
   filenamePrefix = "hope-for-strays-donations"
 ): void {
   const csvContent = generateReceiptsCsvString(items);

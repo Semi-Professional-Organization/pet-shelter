@@ -209,7 +209,7 @@ describe("the public callers do not serve or bill demo data", () => {
     expect(await getPetById(FIXTURE_ID)).toBeNull();
   });
 
-  it("still refuses a case-variant of a fixture id on both mirror routes", async () => {
+  it("still refuses a case-variant of a fixture id where the mirror answers", async () => {
     // Coverage this branch would otherwise have destroyed. `getPetById`'s exact-id guard was
     // pinned by `softDeleteFiltering.test.ts` ("does not serve an archived animal through a
     // case-variant of its id"), which arranges `findUnique` to resolve null for `PET-001`.
@@ -218,23 +218,18 @@ describe("the public callers do not serve or bill demo data", () => {
     // that refuses the request. Deleting `pet.id !== requested` left the entire integration
     // project green, which is how a guard gets removed by a later cleanup with CI agreeing.
     //
-    // These two arrangements take the routes where the mirror really does answer, and where its
-    // lookup lowercases `PET-001` into fixture `pet-001`.
+    // With no database configured the mirror really does answer, and its lookup lowercases
+    // `PET-001` into fixture `pet-001`. An outage was a second such route until the profile stopped
+    // accepting the mirror there (`anOutageIsNotShownAsRecords.test.ts`).
     const { getPetById } = await import("@/actions/pets");
 
-    // Route 1: no database configured at all.
     vi.stubEnv("STRICT_PERSISTENCE", "false");
     vi.stubEnv("DATABASE_URL", "");
     expect(await getPetById("PET-001")).toBeNull();
     expect(double.pet.findUnique).not.toHaveBeenCalled();
 
-    // Route 2: a non-strict outage, where the `catch` hands back the mirror.
-    vi.stubEnv("DATABASE_URL", "postgresql://itest/unreachable");
-    double.pet.findUnique.mockRejectedValue(new Error("connection refused"));
-    expect(await getPetById("Pet-001")).toBeNull();
-
-    // The discriminator. Without it, a reader that refused *everything* on these routes would
-    // pass the two assertions above, and deleting the guard would still fail nothing. The
+    // The discriminator. Without it, a reader that refused *everything* on this route would
+    // pass the assertion above, and deleting the guard would still fail nothing. The
     // canonical spelling resolving here proves the route works and that the guard alone is
     // what refuses the variants.
     expect(await getPetById("pet-001")).toMatchObject({ id: FIXTURE_ID, name: FIXTURE_NAME });

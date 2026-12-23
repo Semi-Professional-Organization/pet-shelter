@@ -10,16 +10,14 @@ import type { TrainingKind } from "@/lib/domain/petTraining";
  */
 
 /**
- * Litter box trained: the top of Lucide's `cat` outline, cut at the tray rim (y=14), over a
- * litter tray. The eyes move up from y=14 to y=9.5 and the nose is dropped, so a later
- * Lucide `cat` update cannot be copied in as it stands.
+ * Litter box trained: a scoop standing in a litter tray. No animal is drawn, because this training
+ * counts for dogs and cats alike.
  */
 export const LitterBox = createLucideIcon("litter-box", [
-  ["path", { d: "M3 14v-.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7 1.39-.58 4.72.23 6.5 2.23A9.04 9.04 0 0 1 12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44V14", key: "cat" }],
+  ["path", { d: "m10 14 6-9.5", key: "scoop-shaft" }],
+  ["path", { d: "m13.8 3.1 4.4 2.8", key: "scoop-grip" }],
   ["path", { d: "M2 14h20", key: "rim" }],
   ["path", { d: "M3 14l1 6q.2 2 2 2h12q1.8 0 2-2l1-6", key: "tray" }],
-  ["path", { d: "M8 9.5v.5", key: "eye-l" }],
-  ["path", { d: "M16 9.5v.5", key: "eye-r" }],
   ["path", { d: "M8 18h.01", key: "litter-l" }],
   ["path", { d: "M12 18h.01", key: "litter-c" }],
   ["path", { d: "M16 18h.01", key: "litter-r" }],

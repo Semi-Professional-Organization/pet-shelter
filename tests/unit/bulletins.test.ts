@@ -18,6 +18,7 @@ import {
   bulletinFormSchema,
   type BulletinFormInput,
 } from "@/lib/validations/bulletin";
+import { BULLETIN_TEAM_BYLINES } from "@/lib/domain/bulletinBylines";
 import type { SessionUser } from "@/lib/security/session";
 import fixtureJson from "@/data/bulletins.json";
 import {
@@ -551,14 +552,86 @@ describe("bulletin actions - authorisation", () => {
 /* -------------------------------------------------------------------------- */
 
 describe("bulletin byline", () => {
-  it("takes authorName from the session, never from the form", async () => {
+  it.each(Object.entries(BULLETIN_TEAM_BYLINES))(
+    "signs a notice posted as %s with that team's name",
+    async (byline, name) => {
+      sessionMock.getCurrentSession.mockResolvedValue(CONTENT_EDITOR);
+      const { createBulletinAction } = await import("@/actions/bulletins");
+
+      const res = await createBulletinAction(formInput({ byline } as Partial<BulletinFormInput>));
+
+      expect(res.success).toBe(true);
+      expect(lastWriteData(prismaMock.bulletin.create).authorName).toBe(name);
+    }
+  );
+
+  it("signs as the shelter when no byline was chosen", async () => {
+    // A tab opened before this field existed sends none. It must not publish the
+    // editor's own name, which nobody asked for.
+    sessionMock.getCurrentSession.mockResolvedValue(CONTENT_EDITOR);
+    const { createBulletinAction } = await import("@/actions/bulletins");
+
+    await createBulletinAction(formInput());
+
+    expect(lastWriteData(prismaMock.bulletin.create).authorName).toBe("Shelter Team");
+  });
+
+  it.each(["Someone Else", "Veterinary Team", "constructor"])(
+    "refuses %j as a byline, because only the listed choices exist",
+    async (byline) => {
+      sessionMock.getCurrentSession.mockResolvedValue(CONTENT_EDITOR);
+      const { createBulletinAction, updateBulletinAction } = await import("@/actions/bulletins");
+      const input = { ...formInput(), byline } as unknown as BulletinFormInput;
+
+      expect((await createBulletinAction(input)).success).toBe(false);
+      expect((await updateBulletinAction("bulletin-db-1", input)).success).toBe(false);
+      expect(prismaMock.bulletin.create).not.toHaveBeenCalled();
+      expect(prismaMock.bulletin.update).not.toHaveBeenCalled();
+    }
+  );
+
+  it("lets an edit replace a personal name with a team", async () => {
+    sessionMock.getCurrentSession.mockResolvedValue(ADMIN);
+    prismaMock.bulletin.findUnique.mockResolvedValue(dbRow({ authorName: "A Former Colleague" }));
+    const { updateBulletinAction } = await import("@/actions/bulletins");
+
+    const res = await updateBulletinAction("bulletin-db-1", formInput({ byline: "veterinary" }));
+
+    expect(res.success).toBe(true);
+    expect(lastWriteData(prismaMock.bulletin.update).authorName).toBe("Veterinary Team");
+  });
+
+  it("does not put the editor's own name on a notice they edit", async () => {
+    // The form never offers "my name" on an edit; this is a hand-made request.
+    sessionMock.getCurrentSession.mockResolvedValue(ADMIN);
+    const { updateBulletinAction } = await import("@/actions/bulletins");
+
+    await updateBulletinAction("bulletin-db-1", formInput({ byline: "self" }));
+
+    expect(Object.keys(lastWriteData(prismaMock.bulletin.update))).not.toContain("authorName");
+  });
+
+  it("records the byline beside the person who posted it", async () => {
+    sessionMock.getCurrentSession.mockResolvedValue(CONTENT_EDITOR);
+    const { createBulletinAction } = await import("@/actions/bulletins");
+
+    await createBulletinAction(formInput({ byline: "foster" }));
+
+    await vi.waitFor(() => expect(prismaMock.auditLog.create).toHaveBeenCalled());
+    const entry = JSON.stringify(prismaMock.auditLog.create.mock.calls.at(-1));
+    expect(entry).toContain("BULLETIN_CREATED");
+    expect(entry).toContain(CONTENT_EDITOR.id);
+    expect(entry).toContain("Foster Coordinator");
+  });
+
+  it("takes a personal byline from the session, never from the form", async () => {
     sessionMock.getCurrentSession.mockResolvedValue(CONTENT_EDITOR);
     const { createBulletinAction } = await import("@/actions/bulletins");
 
     const res = await createBulletinAction(
       // A hostile client posts whatever it likes; the action is the only thing
       // between that and a notice published under a colleague's name.
-      { ...formInput(), authorName: "Someone Else" } as BulletinFormInput
+      { ...formInput({ byline: "self" }), authorName: "Someone Else" } as BulletinFormInput
     );
 
     expect(res.success).toBe(true);
@@ -705,6 +778,44 @@ describe("getPublicBulletins", () => {
 
     expect(bulletin.mediaUrl).toBe(ALLOWED_IMAGE);
     expect(bulletin.videoEmbedUrl).toBe(ALLOWED_EMBED);
+  });
+
+  it("carries the Malay title and body to the feed", async () => {
+    prismaMock.bulletin.findMany.mockResolvedValue([
+      dbRow({ titleMs: "Notis dari pangkalan data", contentMs: "Isi notis dalam Bahasa Malaysia." }),
+    ]);
+    const { getPublicBulletins } = await import("@/lib/server/bulletinRepository");
+
+    const [bulletin] = await getPublicBulletins("all");
+
+    expect(bulletin.titleMs).toBe("Notis dari pangkalan data");
+    expect(bulletin.contentMs).toBe("Isi notis dalam Bahasa Malaysia.");
+    // The English is still there for the English site.
+    expect(bulletin.title).toBe(dbRow().title);
+    expect(bulletin.content).toBe(dbRow().content);
+  });
+
+  it.each([
+    ["null", null],
+    ["blank", "   "],
+  ])("serves the English where the stored Malay is %s", async (_label, stored) => {
+    prismaMock.bulletin.findMany.mockResolvedValue([dbRow({ titleMs: stored, contentMs: stored })]);
+    const { getPublicBulletins } = await import("@/lib/server/bulletinRepository");
+
+    const [bulletin] = await getPublicBulletins("all");
+
+    expect(bulletin.titleMs).toBe(dbRow().title);
+    expect(bulletin.contentMs).toBe(dbRow().content);
+  });
+
+  it("falls back one field at a time", async () => {
+    prismaMock.bulletin.findMany.mockResolvedValue([dbRow({ titleMs: "Tajuk sahaja" })]);
+    const { getPublicBulletins } = await import("@/lib/server/bulletinRepository");
+
+    const [bulletin] = await getPublicBulletins("all");
+
+    expect(bulletin.titleMs).toBe("Tajuk sahaja");
+    expect(bulletin.contentMs).toBe(dbRow().content);
   });
 
   it("returns nothing when the query succeeds with no rows", async () => {
@@ -1551,12 +1662,15 @@ describe("corrections from the fifth review", () => {
     });
   });
 
-  it("never publishes an editor's email address as the byline", async () => {
-    // The byline is rendered on three public, cached, crawlable pages.
-    sessionMock.getCurrentSession.mockResolvedValue({ ...CONTENT_EDITOR, name: "   " });
+  it.each([
+    ["has no name", "   "],
+    ["typed their address as their name", CONTENT_EDITOR.email],
+  ])("never publishes an email address for an editor who %s", async (_label, name) => {
+    // The byline is rendered on public, cached, crawlable pages.
+    sessionMock.getCurrentSession.mockResolvedValue({ ...CONTENT_EDITOR, name });
     const { createBulletinAction } = await import("@/actions/bulletins");
 
-    await createBulletinAction(formInput());
+    await createBulletinAction(formInput({ byline: "self" }));
     const data = lastWriteData(prismaMock.bulletin.create);
     expect(data.authorName).toBe("Shelter Team");
     expect(JSON.stringify(data)).not.toContain(CONTENT_EDITOR.email);

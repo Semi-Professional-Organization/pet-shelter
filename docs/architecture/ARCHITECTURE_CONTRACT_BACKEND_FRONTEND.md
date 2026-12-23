@@ -67,7 +67,7 @@ export interface Pet {
 ## ⚡ 2. Server Action Contracts
 
 ### A. `getPublicPets`
-- **Caller**: Frontend (the pages that mount `PetGallery.tsx`, `/adopt`, `/pets/[id]` through the `getPets` alias, and `DonationWidget.tsx`)
+- **Caller**: Frontend (the pages that mount `PetGallery.tsx`, `/adopt` and `DonationWidget.tsx`)
 - **Input**: none. It returns every non-archived animal, and the gallery filters in the browser
   (`src/hooks/usePetGalleryFilters.ts`).
 - **Output**: `Promise<Pet[]>`
@@ -82,12 +82,10 @@ export interface Pet {
     donorName: string;
     donorEmail: string;
     donorPhone?: string;
-    tierId: string;
-    tierName: string;
+    tierId: string; // the server names the tier from this
     amountMYR: number;
     frequency: 'one_time' | 'monthly';
-    targetPetId?: string;
-    targetPetName?: string;
+    targetPetName?: string; // the donor's own note, checked against no animal
     notes?: string;
     paymentMethod: 'duitnow_qr' | 'online_banking' | 'card';
   }
@@ -96,7 +94,7 @@ export interface Pet {
   ```typescript
   type ServerActionResult = {
     success: true;
-    data: DonationReceipt;
+    data: DonationPledgeDTO; // a claim reference; the receipt number follows reconciliation
   } | {
     success: false;
     error: string;
