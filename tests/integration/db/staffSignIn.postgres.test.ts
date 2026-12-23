@@ -70,8 +70,9 @@ function browserCookie(): string | undefined {
   return mockCookieStore.get(STAFF_SESSION_COOKIE_NAME)?.value;
 }
 
-/** Signs in through `loginAction` and returns the cookie the browser now holds. */
+/** Signs in through `loginAction`, in a browser of its own, and returns the cookie it then holds. */
 async function signIn(member: { email: string }, password = PASSWORD): Promise<string> {
+  mockCookieStore.delete(STAFF_SESSION_COOKIE_NAME);
   const result = await loginAction({ email: member.email, password });
   const cookie = browserCookie();
   if (!result.success || !cookie) throw new Error(`Sign-in did not work: ${result.error ?? "no cookie"}`);
@@ -196,6 +197,18 @@ describe("a session ends, on Postgres", () => {
     expect(await whoIsSignedIn()).toEqual(NOBODY);
     browserWith(elsewhere);
     expect(await whoIsSignedIn()).toEqual({ session: member.id, verified: member.id });
+  });
+
+  it("when the same browser signs in again", async () => {
+    const member = await createMember();
+    const earlier = await signIn(member);
+
+    expect((await loginAction({ email: member.email, password: PASSWORD })).success).toBe(true);
+
+    expect(await sessionsOf(member.id)).toHaveLength(1);
+    expect(await whoIsSignedIn()).toEqual({ session: member.id, verified: member.id });
+    browserWith(earlier);
+    expect(await whoIsSignedIn()).toEqual(NOBODY);
   });
 
   it("when it expires", async () => {
