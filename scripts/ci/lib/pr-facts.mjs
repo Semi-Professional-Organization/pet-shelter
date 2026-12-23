@@ -109,6 +109,7 @@ export function kindOf(file) {
 	const name = segments.at(-1);
 	const folders = segments.slice(0, -1);
 	if (!countsAsCode(file)) return "docs";
+	if (ASSET_NAME.test(name)) return "asset";
 	if (HARNESS_PATHS.some((pattern) => pattern.test(file))) return "harness";
 	if (/^(AGENTS|CLAUDE)\.md$/.test(name)) return "harness";
 	if (GENERATED_PATHS.some((pattern) => pattern.test(file))) return "generated";
@@ -127,7 +128,6 @@ export function kindOf(file) {
 		CONFIG_NAME.test(name)
 	)
 		return "config";
-	if (ASSET_NAME.test(name)) return "asset";
 	return "product";
 }
 
@@ -154,7 +154,8 @@ export function parseDiff(text) {
 			const step = raw[4] === "R" || raw[4] === "C" ? 2 : 1;
 			objects.set(parts[index + step], {
 				mode: raw[1],
-				old: none(raw[2]),
+				// A gitlink points into a separate repository, never a blob here.
+				old: record.startsWith(":160000 ") ? null : none(raw[2]),
 				object: none(raw[3]),
 			});
 			index += step;

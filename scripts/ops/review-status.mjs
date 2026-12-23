@@ -3,7 +3,7 @@
  * The code-review status of a pull request: one commit status, context `Code review`, on the head
  * of the pull request (AGENTS.md, "The code-review pass").
  *
- *   node scripts/ops/review-status.mjs post <pr> --read <the commit that the pass read> --pass <N> --open <K> [--fork <reviewed merge-base SHA>]
+ *   node scripts/ops/review-status.mjs post <pr> --read <the commit that the pass read> --pass <N> --open <K> --fork <reviewed merge-base SHA>
  *     Posts the status of counted pass N on the head of the pull request, which it takes from the
  *     API. When the commit that the pass read is not the head, post compares the two first: it
  *     applies the change that the pass read to the base that the head stands on, and refuses when
@@ -11,8 +11,8 @@
  *     <files>: run the pass at the head"). A push of documents, a clean merge of the base branch, a
  *     clean rebase and an amend that keeps the code leave no difference, so the pass covers the new
  *     head and post writes its status there. Point 5 of .github/the-code-review-pass.md gives the coverage rule.
- *     `success` ("PR #<pr>, pass N, read <commit>, no open blockers") when K is 0, else `failure`
- *     ("PR #<pr>, pass N, read <commit>, K open"). Every counted pass gets a status, so the status
+ *     `success` ("PR #<pr>, pass N, read <commit>, fork <sha>, no open blockers") when K is 0, else `failure`
+ *     ("PR #<pr>, pass N, read <commit>, fork <sha>, K open"). Every counted pass gets a status, so the status
  *     of the newest pass records progress without a pass cap. post refuses when the status of the head for this pull request names a higher pass
  *     than N: an older pass cannot replace a newer result for this pull request on this head. The
  *     same N is allowed, as a re-post. A waive status names no pass, so it neither blocks a post
@@ -223,7 +223,8 @@ export function check(
 	if (!head || !base)
 		throw new Error(`the API gave no head or base commit for pull request ${number}`);
 	ensureCommits(repository, [head, base], fetchFrom);
-	const [fork] = mergeBases(repository, base, head);
+	const [fork, other] = mergeBases(repository, base, head);
+	if (other) throw new Error("Ambiguous merge base. Resolve the history before checking review.");
 	if (!fork)
 		throw new Error(
 			`the head ${shortHash(head)} shares no history with the base ${shortHash(base)}`,
@@ -237,13 +238,15 @@ export function check(
 		};
 
 	// b. The status of the head for this pull request, and of no other commit.
-	const command = `node scripts/ops/review-status.mjs post ${number} --read <the commit that your last counted pass read> --pass <N> --open <K> [--fork <reviewed merge-base SHA>]`;
+	const command = `node scripts/ops/review-status.mjs post ${number} --read <the commit that your last counted pass read> --pass <N> --open <K> --fork <reviewed merge-base SHA>`;
 	const status = ownStatus(api, head, number);
 	if (!status)
 		return {
 			exitCode: 1,
 			message: `The head ${shortHash(head)} has no \`${CONTEXT}\` status for PR #${number}. Post the status on the head: ${command}. After a docs push, a merge of the base branch or a rebase, run post again; it refuses when code changed.`,
 		};
+	if (passOf(status) !== null && !status.description.includes(`, fork ${fork},`))
+		return { exitCode: 1, message: "Review status lacks the current merge base. Run a fresh pass." };
 	if (status.state !== "success")
 		return {
 			exitCode: 1,
@@ -277,14 +280,14 @@ export function post(
 		throw new Error(
 			`${read} is not in this clone: give the whole hash of the commit that the pass read`,
 		);
-	ensureCommits(repository, [commit, head], fetchFrom);
+	const base = pull.base;
+	if (!base || !/^[0-9a-f]{40}$/.test(fork ?? ""))
+		throw new Error("Supply --fork with the full reviewed merge base SHA and check the PR base.");
+	ensureCommits(repository, [commit, head, base, fork], fetchFrom);
+	const [current, other] = mergeBases(repository, base, head);
+	if (!current || other || (commit === head && current !== fork))
+		throw new Error("Missing, ambiguous or changed merge base. Run a fresh pass.");
 	if (commit !== head) {
-		if (!/^[0-9a-f]{40}$/.test(fork ?? ""))
-			throw new Error("For an older pass supply --fork with its full mergeBase SHA or review the head.");
-		const base = pull.base;
-		if (!base)
-			throw new Error(`the API gave no base commit for pull request ${number}`);
-		ensureCommits(repository, [base, fork], fetchFrom);
 		const { changed, conflicted } = codeChangedSince(
 			repository,
 			base,
@@ -299,7 +302,7 @@ export function post(
 	}
 	const state = open === 0 ? "success" : "failure";
 	const description = fits(
-		`${prefix(number)}pass ${pass}, read ${shortHash(commit)}, ${open === 0 ? "no open blockers" : `${open} open`}`,
+		`${prefix(number)}pass ${pass}, read ${shortHash(commit)}, fork ${current}, ${open === 0 ? "no open blockers" : `${open} open`}`,
 	);
 	// A waive names no pass, so it neither blocks this post nor is blocked by it.
 	const newer = passOf(ownStatus(api, head, number));
@@ -334,7 +337,7 @@ export function waive(number, { reason }, { api }) {
 
 const USAGE = [
 	"Usage:",
-	"  review-status.mjs post <pr> --read <the commit that the pass read> --pass <N> --open <K> [--fork <reviewed merge-base SHA>] [--fetch-from <remote>]",
+	"  review-status.mjs post <pr> --read <the commit that the pass read> --pass <N> --open <K> --fork <reviewed merge-base SHA> [--fetch-from <remote>]",
 	"      Posts on the head. It refuses when a file that counts as code differs between --read and the head.",
 	"      K counts open Critical and High findings plus Mediums neither fixed nor owner-deferred. Include carryovers once. Exclude Low and evidence results (c) and (d).",
 	"      See point 9 of .github/the-code-review-pass.md for counting K and reconciling the status after a push or finding disposition.",

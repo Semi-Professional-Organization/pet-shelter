@@ -3,13 +3,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { codeChangedSince } from "./pr-facts.mjs";
+import { codeChangedSince, kindOf, numstat } from "./pr-facts.mjs";
 
 import { readFileSync } from "node:fs";
 import { parseRoster, parseAgentIds } from "../../ops/agents-list.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { selectStatus } from "../../ops/review-status.mjs";
+import { check, post, selectStatus } from "../../ops/review-status.mjs";
 
 test("a late older pass cannot hide a higher pass on the same PR", () => {
 	const older = { description: "PR #7, pass 2, read abc, no open blockers", state: "success" };
@@ -87,4 +87,36 @@ test("a base rewind cannot grant review to previously upstream code", t => {
 	const head = commit({ "README.md": "updated\n" });
 	assert.deepEqual(codeChangedSince(cwd, rewound, reviewed, head, reviewedFork).changed, ["policy.js"]);
 	assert.deepEqual(codeChangedSince(cwd, reviewedFork, reviewed, head, reviewedFork).changed, []);
+});
+
+test("same-head approval expires when the base rewinds", t => {
+	const { cwd, commit } = repository(t);
+	const initial = commit({ "README.md": "start" });
+	const fork = commit({ "policy.js": "1" });
+	const head = commit({ "check.js": "2" });
+	// Test double for GitHub commit statuses.
+	const pull = { head, base: fork };
+	const statuses = [];
+	const api = { pull: () => pull, statuses: () => statuses, post: (_, status) => statuses.unshift(status) };
+	const options = { repository: cwd, api };
+	const report = { read: head, pass: 1, open: 0, fork };
+	post(7, report, options);
+	assert.equal(check(7, options).exitCode, 0);
+	pull.base = initial;
+	assert.equal(check(7, options).exitCode, 1);
+	assert.throws(() => post(7, report, options), /merge base/);
+});
+
+test("assets do not count toward code size", () => {
+	for (const dir of ["scripts", "tests", ".agents"])
+		assert.equal(kindOf(dir + "/logo.svg"), "asset");
+});
+
+test("a long text replacement never reads the old gitlink as a blob", t => {
+	const { cwd, git, commit } = repository(t);
+	git("update-index", "--add", "--cacheinfo", "160000," + "1".repeat(40) + ",vendor");
+	const base = commit({});
+	git("update-index", "--force-remove", "vendor");
+	const head = commit({ vendor: "a".repeat(1100) });
+	assert.ok(numstat(cwd, base, head).files[0].added > 1);
 });

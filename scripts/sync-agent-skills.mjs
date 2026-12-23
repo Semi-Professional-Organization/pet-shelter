@@ -121,7 +121,7 @@ function digestTree(root, rels) {
 function reportCr(root, cr) {
 	console.error(
 		`${cr.length} text file(s) under ${root} contain CR. ` +
-			`.gitattributes pins '* text=auto eol=lf'; this gate cannot be trusted until they are fixed.`,
+			`.gitattributes pins LF for skill trees; this gate cannot be trusted until they are fixed.`,
 	);
 	for (const rel of cr) console.error(`    ${root}/${rel}`);
 }
@@ -193,7 +193,7 @@ function perRuntimeIntegrity() {
 			if (!hasBody(body)) problems.push(`${root}/${rel} has no skill body.`);
 			if (body.includes("\r")) {
 				problems.push(
-					`${root}/${rel} contains CR. .gitattributes pins '* text=auto eol=lf'; a runtime ` +
+					`${root}/${rel} contains CR. .gitattributes pins LF for skill trees; a runtime ` +
 						`parsing YAML frontmatter can see the difference.`,
 				);
 			}

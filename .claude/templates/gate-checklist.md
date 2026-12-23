@@ -89,7 +89,7 @@ Do not proceed through an irreversible step without the evidence or authority it
 - Required behavior delivered:
 - Relevant checks, observed results, and what remains unverified:
 - Reviewed state (commit/base or saved diff) and independent completion review:
-- Code-review pass (`AGENTS.md`) covering the pushed head, when a file that counts as code changed, its status posted on the current head (`review-status.mjs post --read <commit read>`), and `node scripts/ops/review-status.mjs check <pr>` passing:
+- Code-review pass (`AGENTS.md`) covering the pushed head, when a file that counts as code changed, its status posted on the current head (`review-status.mjs post --read <commit read> --fork <mergeBase>`), and `node scripts/ops/review-status.mjs check <pr>` passing:
 - Rendered UI or other specialist evidence, where relevant:
 - Material findings and dispositions: fixed / rebutted with evidence / deferred with reason:
 - Changes after review and the affected verification/re-review, if needed:

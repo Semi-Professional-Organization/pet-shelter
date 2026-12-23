@@ -104,9 +104,9 @@ post a pass.
    not repeats or newly discovered older faults. A round with no new Critical or High breaks
    the streak. Count rounds, not runs or individual defects. Reassess after owner rerating.
 9. After each counted pass, run
-   `node scripts/ops/review-status.mjs post <pr> --read <the commit that the pass read> --pass <N> --open <K>`.
-   When the reviewed commit differs from the head, also pass `--fork <mergeBase>` using
-   the full merge-base SHA from the original report. Without it, review the current head.
+   `node scripts/ops/review-status.mjs post <pr> --read <the commit that the pass read> --pass <N> --open <K> --fork <mergeBase>`.
+   Always use
+   the full merge-base SHA from the original report. The status records the current merge base. A changed merge base invalidates that status.
    K counts each distinct open Critical or High plus each Medium neither fixed nor deferred
    by the owner, including unresolved findings carried from older heads. Exclude Low, (c)
    and (d). The caller computes K. The CLI validates the number, not the underlying findings.
