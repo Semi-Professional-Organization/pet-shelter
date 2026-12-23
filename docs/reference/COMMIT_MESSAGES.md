@@ -99,6 +99,13 @@ Machine-readable metadata, in a block at the end, after a blank line. Recognized
 | `Refs:` | The `docs/tasks/` target or handoff this advances. |
 | `Co-Authored-By:` | Emitted by the calling session. **Never invent or hardcode it** — this history already carries two variants, and a third arrives with the next model. Copy it from the caller or from `git log -1 --format=%b`. |
 
+**A closing keyword in a message closes the issue.** The squash carries commit messages into the
+default branch, and GitHub acts on `closes`, `fixes` or `resolves` (in any tense) directly before
+`#N` wherever it stands, in a sentence as well as on a line of its own. Say which issue a pull
+request closes in its description. Where a message has such a keyword before an open issue that the
+description does not close, `scripts/check-pr-issues.mjs` fails the pull request: "the sync closed
+#91" is read that way while #91 is open. Write "the sync closed issue 91", or put the number first.
+
 ## 5. What rule 6 exempts
 
 A line is exempt from the 72-column wrap only when no wrapping could fix it:

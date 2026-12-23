@@ -13,12 +13,15 @@ import { problems, readPullRequest } from "./lib/prIssues.mjs";
 const NAME = "check-pr-issues";
 
 // ceiling: the first 100 issues a merge closes. More would read as undeclared; page them then.
-const CLOSING = `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){
-  closingIssuesReferences(first:100){nodes{number repository{nameWithOwner}}}}}}`;
+// ceiling: the first 100 commits. A closing keyword in a later one is not seen; page them then.
+const FACTS = `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){
+  closingIssuesReferences(first:100){nodes{number repository{nameWithOwner}}}
+  commits(first:100){nodes{commit{message}}}}}}`;
 
 /**
  * `github` reads: `pull(number)` with its rendered `body_html`, `closing(number)` for the issue
- * numbers a merge will close, and `issue(number)`, null when there is nothing there.
+ * numbers a merge will close, `commits(number)` for its commit messages, and `issue(number)`, null
+ * when there is nothing there.
  */
 export function check(number, repo, github) {
   const pull = github.pull(number);
@@ -27,9 +30,9 @@ export function check(number, repo, github) {
   if (pull.user?.login === "dependabot[bot]") return [];
   const base = pull.base?.ref;
   const isDefault = base === pull.base?.repo?.default_branch;
-  const read = readPullRequest({ title: pull.title, html: pull.body_html, closing: github.closing(number), isDefault }, repo);
+  const read = readPullRequest({ title: pull.title, html: pull.body_html, closing: github.closing(number), commits: github.commits(number), isDefault }, repo);
   const open = new Set(
-    read.uncovered.filter((n) => {
+    [...new Set([...read.uncovered, ...read.commitCloses, ...read.mixed])].filter((n) => {
       const issue = github.issue(n);
       return issue !== null && !issue.pull_request && issue.state === "open";
     }),
@@ -41,14 +44,22 @@ function reader(repo) {
   const { run, graphql } = ghClient(NAME);
   const [owner, name] = repo.split("/");
   const read = (path, ...headers) => JSON.parse(run("gh", ["api", path, ...headers]));
+  // One read for both lists, so they describe the same moment.
+  let asked;
+  const facts = (number) => {
+    if (asked) return asked;
+    const answer = graphql(FACTS, { owner, name, number });
+    const pull = answer.data?.repository?.pullRequest;
+    if (!pull?.closingIssuesReferences?.nodes || !pull.commits?.nodes) throw new Error(`could not read what #${number} closes: ${JSON.stringify(answer.errors ?? answer)}`);
+    return (asked = pull);
+  };
   return {
     pull: (number) => read(`repos/${repo}/pulls/${number}`, "-H", "Accept: application/vnd.github.full+json"),
-    closing: (number) => {
-      const answer = graphql(CLOSING, { owner, name, number });
-      const nodes = answer.data?.repository?.pullRequest?.closingIssuesReferences?.nodes;
-      if (!nodes) throw new Error(`could not read what #${number} closes: ${JSON.stringify(answer.errors ?? answer)}`);
-      return nodes.filter((node) => node.repository.nameWithOwner.toLowerCase() === repo.toLowerCase()).map((node) => node.number);
-    },
+    closing: (number) =>
+      facts(number)
+        .closingIssuesReferences.nodes.filter((node) => node.repository.nameWithOwner.toLowerCase() === repo.toLowerCase())
+        .map((node) => node.number),
+    commits: (number) => facts(number).commits.nodes.map((node) => node.commit.message),
     issue: (number) => {
       try {
         return read(`repos/${repo}/issues/${number}`);
