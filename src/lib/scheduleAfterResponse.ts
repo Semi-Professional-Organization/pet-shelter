@@ -3,10 +3,9 @@ import { after } from "next/server";
 /**
  * Runs work after the HTTP response has been sent.
  *
- * The pattern already used elsewhere in this codebase — `sendEmail(...).catch(...)`
- * as a floating promise — is not actually safe on a serverless platform: the
- * function instance can be frozen the moment the response is returned, dropping
- * anything still in flight. Next's `after()` (stable since 15.1) hands the
+ * A floating promise, `sendEmail(...).catch(...)`, is not safe on a serverless
+ * platform: the function instance can be frozen the moment the response is
+ * returned, dropping anything still in flight. Next's `after()` (stable since 15.1) hands the
  * promise to the platform's `waitUntil`, which keeps the invocation alive until
  * it settles.
  *

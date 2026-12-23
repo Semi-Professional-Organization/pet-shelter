@@ -19,6 +19,7 @@ import {
 import { uniqueViolationOn } from "@/lib/server/uniqueViolation";
 import { sendAccessRequestAlertEmail } from "@/lib/email";
 import { scheduleAfterResponse } from "@/lib/scheduleAfterResponse";
+import { settleWithConcurrency } from "@/lib/concurrency";
 import {
   ACCESS_REQUEST_ALERT_WINDOW_MS,
   ACCESS_REQUEST_NAME_MAX_LENGTH,
@@ -222,10 +223,14 @@ async function alertSuperAdmins(now: Date): Promise<void> {
     listActiveSuperAdminEmails(),
     countLiveAccessRequests(now),
   ]);
-  // One email each, so no Super Admin's address is shown to the others.
-  for (const to of recipients) {
-    await sendAccessRequestAlertEmail({ to, liveRequestCount });
-  }
+  // One email each, so no Super Admin's address is shown to the others. Five at a time, so that a
+  // provider that never answers costs five of them one time limit together and not one each.
+  // ceiling: every further five add another EMAIL_SEND_TIMEOUT_MS.
+  const outcomes = await settleWithConcurrency(recipients, 5, (to) =>
+    sendAccessRequestAlertEmail({ to, liveRequestCount })
+  );
+  const thrown = outcomes.find((outcome) => outcome.status === "rejected");
+  if (thrown) throw thrown.reason;
 }
 
 /**
