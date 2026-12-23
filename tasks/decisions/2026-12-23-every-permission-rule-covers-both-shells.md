@@ -1,12 +1,16 @@
 # Every permission rule covers both shells, except `rm -rf`
 
-**Decided:** 2026-12-23, by the owner · settles issue 160, opened 2026-10-20
+**Decided:** 2026-12-23, by the owner · settles issue 160, opened 2026-10-20 · corrects what
+[the fence decision](2026-09-05-first-party-permissions-replace-the-hand-rolled-fence.md) and
+[the secrets decision](2026-10-20-agents-are-denied-the-secrets-scripts-by-their-common-handles.md) say about a
+command behind a leading statement
 
 ## What was observed
 
 Fresh headless sessions ran harmless commands in a scratch repository whose settings held stand-in rules.
-The conditions for the first run were committed before it, in `8c949ed7`; the later runs widened it to more
-shapes. Results were read from the transcripts.
+Written down before the first run: a Bash rule does not bind PowerShell if PowerShell runs the command it
+denies, and a leading statement escapes a PowerShell rule if the denied command runs after
+`Set-Location .;`. Later runs widened it to more shapes. Results were read from the transcripts.
 
 **A `Bash(...)` rule does not bind the PowerShell tool.** `whoami` was denied in Bash and ran in PowerShell.
 So 16 rules that existed only for Bash now have a `PowerShell(...)` twin with the same answer, deny or ask:
@@ -27,5 +31,7 @@ The new rules themselves were tried with `git stash list`, which asked in PowerS
 ## What is left out
 
 - `rm -rf` has no twin. PowerShell deletes with `Remove-Item -Recurse -Force`, whose parameters can be
-  shortened and reordered, so a rule written as a prefix would miss most of them.
+  shortened and reordered, so a rule copied from the Bash one would miss most of them.
+  `PowerShell(Remove-Item *)` would catch them all, and would also ask before deleting one file. That is a
+  new rule and not a twin, so it is left to the open entry below.
 - The shapes that ran. They are in `tasks/open/permission-rules-miss-respelled-commands.md`.

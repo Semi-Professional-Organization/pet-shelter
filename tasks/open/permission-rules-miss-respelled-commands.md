@@ -12,7 +12,24 @@ shapes ran past a stand-in rule
 - another spelling of a script's path in PowerShell: `node .\scripts\secrets.mjs …`,
   `node ./scripts/secrets.mjs …`, `node scripts\secrets.mjs …`.
 
-`Remove-Item -Recurse -Force` has no rule at all, while `rm -rf` in Bash asks first.
+`Remove-Item -Recurse -Force` has no rule at all, while `rm -rf` in Bash asks first. `PowerShell(Remove-Item *)`
+would cover it, and would also ask before a single file is deleted.
+
+Read from the rules, and not tried, because the commands are real ones:
+
+- **An argument after an exact rule**, in both shells: `npm run db:push -- --accept-data-loss` and
+  `npm run db:seed -- …` match no rule. In the main checkout they reach production. This is the one most worth
+  closing.
+- **A flag that does not come first**, in both shells: `git push origin <branch> --force`,
+  `git push origin <branch> -f` and `git clean -df`.
+
+Three smaller points from the review of the PowerShell rules:
+
+- PowerShell rules ignore case, so `PowerShell(git branch -D*)` also asks before the safe `git branch -d`.
+- In `tests/unit/agentGuard.test.ts`, the comment on respelled paths says each shape ran. Only the `node`
+  ones did; the `npx tsx` ones were not tried.
+- The same file checks that `npm run db:push*` is not a Bash rule, which would block the local variant. It
+  does not check that for PowerShell.
 
 The rules stop a command an agent reaches for by habit, not one it sets out to disguise. The backslash paths
 are the shape most likely to come up by accident here, since they are how Windows writes a path.
