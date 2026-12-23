@@ -98,7 +98,11 @@ describe("an approval's cascade follows the transaction", () => {
     double.pet.updateMany.mockResolvedValue({ count: 1 });
     double.adoptionApplication.updateManyAndReturn.mockResolvedValue([SIBLING]);
 
-    expect(await approve(APPROVED.id)).toEqual({ success: true, turnedDown: [expect.objectContaining({ id: SIBLING.id })] });
+    expect(await approve(APPROVED.id)).toEqual({
+      success: true,
+      application: expect.objectContaining({ id: APPROVED.id }),
+      turnedDown: [expect.objectContaining({ id: SIBLING.id })],
+    });
 
     // The transaction asked Postgres for this animal's open applications, by id only.
     expect(double.adoptionApplication.updateManyAndReturn).toHaveBeenCalledWith(
@@ -120,7 +124,7 @@ describe("an approval's cascade follows the transaction", () => {
   it("closes nothing anywhere when a legacy application with no petId is approved", async () => {
     await givenMirrorHolds(LEGACY_MILO, LEGACY_MILO, LEGACY_OTHER, SIBLING);
 
-    expect(await approve(LEGACY_MILO.id)).toEqual({ success: true });
+    expect(await approve(LEGACY_MILO.id)).toEqual({ success: true, application: expect.any(Object) });
 
     expect(double.adoptionApplication.updateManyAndReturn).not.toHaveBeenCalled();
     expect(await statusOf(LEGACY_OTHER.id)).toBe("UNDER_REVIEW");
@@ -144,7 +148,7 @@ describe("an approval's cascade follows the transaction", () => {
     await givenMirrorHolds(APPROVED, APPROVED, SIBLING);
     double.adoptionApplication.updateManyAndReturn.mockResolvedValue([]);
 
-    expect(await approve(APPROVED.id)).toEqual({ success: true });
+    expect(await approve(APPROVED.id)).toEqual({ success: true, application: expect.any(Object) });
 
     expect(await statusOf(SIBLING.id)).toBe("UNDER_REVIEW");
     expect(await autoRejectedIds()).toEqual([]);

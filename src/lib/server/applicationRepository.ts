@@ -451,6 +451,10 @@ export function applicantKey({ email, applicantName }: Pick<ClosedApplication, "
  * changed, so the caller can tell their applicants (#387). Absent when there are none. Another
  * application by the approved applicant, whom a rejection would only contradict, has its id in
  * `ownDuplicates` instead.
+ *
+ * `application` is who to write to about the decision, from the row the transaction read, or the
+ * mirror's when there is no database and the mirror is the store. The caller's own earlier read may have failed (#380). It
+ * carries what an email needs and none of the review notes.
  */
 export async function atomicUpdateApplicationStatus(
   applicationId: string,
@@ -462,6 +466,7 @@ export async function atomicUpdateApplicationStatus(
   success: boolean;
   error?: string;
   statusUnchanged?: true;
+  application?: Pick<AdoptionApplicationRecord, "id" | "petName" | "applicantName" | "email" | "phone">;
   turnedDown?: ClosedApplication[];
   ownDuplicates?: string[];
 }> {
@@ -715,9 +720,16 @@ export async function atomicUpdateApplicationStatus(
   const closed = closedSiblings.map(toClosedApplication);
   const turnedDown = closed.filter((app) => applicantKey(app) !== approvedKey);
   const ownDuplicates = closed.filter((app) => applicantKey(app) === approvedKey).map((app) => app.id);
+  // Who to write to, from the transaction's own row when there is a database. `currentApp` is
+  // the mirror's copy, which this instance may have held since before the row was corrected.
+  const readInTransaction = currentDbApp as DbApplicationRecord | null;
+  const { id, petName, applicantName, email, phone } = readInTransaction
+    ? mapDbApplicationToRecord(readInTransaction)
+    : currentApp;
   return {
     success: true,
     statusUnchanged: statusUnchanged || undefined,
+    application: { id, petName, applicantName, email, phone },
     turnedDown: turnedDown.length > 0 ? turnedDown : undefined,
     ownDuplicates: ownDuplicates.length > 0 ? ownDuplicates : undefined,
   };

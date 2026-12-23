@@ -18,7 +18,7 @@ Before the change:
 - [x] Model, validator, repository, action, email
 - [x] `migration.sql`, `rollback.sql` and a rehearsal; both also run on a real PostgreSQL 17
 - [x] Decision, two open entries, the layer guide
-- [x] Gates, on the tree merged with main at `22a92e40`
+- [x] Gates, on the tree merged with main at `69e649e1`
 - [x] Independent review: five reviewers and a check of each finding
 - [x] The pull request (#442) and its numbered code-review pass
 - [x] Second version, after the owner's answers and four critics: deletion after a month, an email with
@@ -29,8 +29,8 @@ Before the change:
 ## Review
 
 - **Verified** on the merged tree: typecheck, lint (0 errors, the 11 warnings main has), docs, api, arch
-  and skill checks; unit 3118, integration 275, components 527; `next build` with throwaway secrets.
-- **On PostgreSQL 17.12, local and throwaway:** the 100 database tests; `db:check-drift` reports none
+  and skill checks; unit 3118, integration 283, components 527. `next build` with throwaway secrets ran before that merge.
+- **On PostgreSQL 17.12, local and throwaway:** the 101 database tests; `db:check-drift` reports none
   after the migration; the migration runs twice, runs for two people at once, and gives up after 5 s
   behind a held lock; the rollback refuses while a row exists and drops an empty table.
 - **Mutations:** 30 changes to the second version, each caught by the intake suite.
@@ -46,6 +46,35 @@ Before the change:
   recorded, and the per-email budget, because it is the only one where no address can be trusted.
 - **Not verified:** anything on Vercel, Preview or production; a real email; whether production sets
   `SHELTER_NOTIFICATION_EMAIL` and can send to it. Playwright was not run: no page calls the action.
+
+# A decision email goes to the row the save wrote (2026-12-23)
+
+**Branch:** `fix/decision-email-from-written-row` · closes #380, from the notification emails family (#405)
+
+Problem: when the action could not read an application but the save went through, the applicant got
+no email and the reviewer was told to save again.
+
+- [x] The three tests that pinned the warning now expect the email, and were seen failing
+- [x] The save returns who to write to; the action emails from that
+- [x] Gates, the code-review pass, then the PR, for the owner to merge
+
+## Review
+
+- **Verified** on the finished tree: typecheck, lint, docs and arch checks, unit, components,
+  integration and `next build` with throwaway secrets. Totals are in the PR description.
+- **Changed on the way:** six tests compared the save's exact answer and now name `application`.
+- **Not done, on purpose:** the board's warning banner and its `warning` field stay, though this
+  action no longer fills them; the applications board is being moved to new primitives (#420) and
+  removing them there would collide. #396 waits for the same work. #401 is next.
+- **Not verified:** the Postgres-backed suite runs only in CI. Nothing was checked in a browser.
+- **Review, pass 1:** one Medium, and it was a fault in this change. With a database the email was
+  addressed from this instance's in-memory copy of the application, not the row the transaction
+  read, so a corrected address in the database was ignored. Fixed, with a test where the two
+  disagree. Four Low: two became true with the fix, and two are recorded in
+  `tasks/open/a-status-save-reads-this-instances-copy-for-its-audit-entry.md`.
+- **Review, pass 2:** the fix holds on every path; nothing Medium or above. Three Low, recorded in
+  the same entry or corrected in the PR description. The gates were run again on the fixed tree:
+  integration is 246, the rest unchanged.
 
 # Email sends: a time limit and a plain-text letter (2026-12-23)
 

@@ -204,7 +204,6 @@ describe("an approval that closes other applications", () => {
 
     expect(await approve()).toEqual({
       success: true,
-      warning: expect.stringMatching(/applicant was not emailed/),
       closed: { applicants: names(FIRST, SECOND), emailed: true },
     });
     await runScheduled();

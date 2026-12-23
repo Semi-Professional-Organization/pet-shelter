@@ -23,8 +23,8 @@ import { sendApplicationStatusUpdateEmail } from "@/lib/email";
  *
  * The email went out on every save with the box ticked, which it is by default, so an internal
  * note added to an application approved last month sent "Application Approved!" a second time.
- * The exception is a decision whose email was skipped (#376): its status is already stored, so
- * the retry changes nothing and must still send.
+ * A decision the action could not read beforehand is emailed from the row the save wrote (#380),
+ * so there is no skipped email to retry.
  */
 const ROW = makeDbApplication({ id: "itest-app-unchanged", status: "APPROVED", petId: null });
 
@@ -42,7 +42,7 @@ beforeEach(async () => {
   await signInAs("COORDINATOR");
 });
 
-/** The action's own read fails and serves the mirror, which lacks the row; the transaction reads it. */
+/** The read before the transaction fails, and the mirror lacks the row; the transaction reads it. */
 function firstReadFails() {
   vi.stubEnv("STRICT_PERSISTENCE", "false");
   vi.stubEnv("DATABASE_URL", "postgresql://double.invalid/never-dialled");
@@ -83,7 +83,7 @@ describe("a save that changes neither the status nor the message", () => {
     expect(await save()).toEqual({ success: true, nothingToEmail: true });
   });
 
-  it("compares with the status the transaction read, not the action's earlier read", async () => {
+  it("compares with the status the transaction read, not the read before it", async () => {
     // Another reviewer approved it, and emailed the applicant, between the two reads.
     double.adoptionApplication.findUnique.mockResolvedValueOnce({ ...ROW, status: "UNDER_REVIEW" });
 
@@ -112,32 +112,54 @@ describe("a save with something to tell the applicant", () => {
   });
 });
 
-describe("the retry of a decision whose email was skipped (#376)", () => {
+describe("a decision whose application the action could not read first (#380)", () => {
   it.each([
     ["with no message", undefined],
     ["with a message", "Welcome!"],
-  ])("sends the email %s, though the status is already stored", async (_label, applicantMessage) => {
+  ])("is emailed %s from the row the save wrote, with no warning", async (_label, applicantMessage) => {
     double.adoptionApplication.findUnique.mockResolvedValue({ ...ROW, status: "UNDER_REVIEW" });
     firstReadFails();
-    expect(await save({ applicantMessage })).toEqual({
-      success: true,
-      warning: expect.stringMatching(/applicant was not emailed/),
-    });
 
-    double.adoptionApplication.findUnique.mockResolvedValue(ROW);
-    expect(await save({ applicantMessage, emailOwed: true })).toEqual({ success: true });
+    expect(await save({ applicantMessage })).toEqual({ success: true });
     expect(sendApplicationStatusUpdateEmail).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ id: ROW.id }),
+      expect.objectContaining({
+        id: ROW.id,
+        email: ROW.email,
+        applicantName: ROW.applicantName,
+        petName: ROW.petName,
+      }),
       "APPROVED",
       applicantMessage
     );
   });
 
-  it("warns again when the retry cannot read the application either", async () => {
-    firstReadFails();
-    expect(await save({ emailOwed: true })).toEqual({
-      success: true,
-      warning: expect.stringMatching(/applicant was not emailed/),
+  it("writes to the address the database holds, not this instance's older copy", async () => {
+    // `app-001` is a fixture, so this instance's mirror holds it with the fixture's address. The
+    // database's row was corrected since. The first version of #380 emailed the mirror's copy.
+    const corrected = makeDbApplication({
+      id: "app-001",
+      status: "UNDER_REVIEW",
+      petId: null,
+      email: "corrected@db.test",
+      applicantName: "Corrected Name",
     });
+    double.adoptionApplication.findUnique.mockResolvedValue(corrected);
+
+    expect(await save({ id: "app-001", status: "REJECTED" })).toEqual({ success: true });
+    expect(sendApplicationStatusUpdateEmail).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: "app-001", email: "corrected@db.test", applicantName: "Corrected Name" }),
+      "REJECTED",
+      undefined
+    );
+  });
+
+  it("hands the email no review notes", async () => {
+    double.adoptionApplication.findUnique.mockResolvedValue({ ...ROW, status: "UNDER_REVIEW" });
+    firstReadFails();
+
+    await save();
+
+    const [application] = vi.mocked(sendApplicationStatusUpdateEmail).mock.calls[0];
+    expect(Object.keys(application).sort()).toEqual(["applicantName", "email", "id", "petName", "phone"]);
   });
 });

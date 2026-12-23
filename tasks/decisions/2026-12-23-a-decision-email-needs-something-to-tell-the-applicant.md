@@ -9,7 +9,9 @@ sent "Application Approved!" again.
 
 - **The status compared is the one the transaction read**, not the action's earlier read, which can
   come from a stale in-memory copy. `atomicUpdateApplicationStatus` answers `statusUnchanged`.
-- **A skipped email is still owed.** When the application could not be read, the decision is saved,
+- **A skipped email is still owed.** (Replaced the same day by
+  `2026-12-23-a-decision-email-goes-to-the-row-the-save-wrote.md`: the save is now emailed from the
+  row it wrote, and no warning is returned.) When the application could not be read, the decision is saved,
   nobody is emailed and the reviewer is told to save again (#376). That second save changes nothing,
   so the board remembers the skip and sends `emailOwed` with it. Dismissing the warning hides it and
   does not forget the skip; only a save that emails the applicant does.
