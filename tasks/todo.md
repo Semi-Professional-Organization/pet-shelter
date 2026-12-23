@@ -128,7 +128,8 @@ planned pull requests do not touch the four locale calls.
   the list and when one is added with no file.
 - **`sourceTree.test.ts`** now proves the `node_modules` rule on a committed fixture that has one of its
   own, added past `.gitignore` on purpose. One case still lists the whole repository, to keep the
-  `"."` root covered; it only looks for one file, so ignored folders cost time and not correctness.
+  `"."` root covered, and can fail when a build removes a folder during the walk:
+  `tasks/open/the-source-listing-test-walks-the-whole-repository.md`.
 - **No product code changed.**
 - **Verified:** typecheck, lint, docs and arch checks; the unit, integration and component tiers in one
   run at 100% CPU, 4,060 passed, 4 failed, all timeouts in files this branch does not touch. One passed when
@@ -136,6 +137,10 @@ planned pull requests do not touch the four locale calls.
   first sign-in of a file loads `better-auth` inside a ten-second hook. It is written into the entry of
   #459 with a one-line fix that was tried and taken back, because #459 is not in this batch.
 - **Not verified:** the Postgres tier, which this does not touch. No `next build`: nothing it reads changed.
+- **Review, pass 1** (a fresh general-purpose agent, the code-review skill at high, read `04669dc7`): two
+  Low, nothing higher, so the review stopped. This stream said that listing the root costs time and not
+  correctness, which is wrong while a build runs; corrected, and recorded. The newly grouped issues have no
+  row in `.github/issue-fields.json`; that file counts as code, so it goes in PR 2 with the listing.
 
 ---
 # Malay pet ages, and where the language choice lives: #49, #123 (2026-12-23)
