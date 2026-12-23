@@ -34,13 +34,8 @@ Use tasks/README.md for local records. Do not write external memory without expl
 
 ## VAULT mode specifics
 
-For the Nexometry Layer-N/Obsidian vault, the root is supplied by the operator or the
-`NEXO_LAYER_VAULT` environment variable — never a hardcoded path. Layer-N notes are under
-`03 - Areas/System Layers/` with `00 - Layer Map.md` alongside the layer folders. An earlier
-`Documents/GGApp/` root and the old MCP-exposed vault path are stale.
-
-If a supplied path does not resolve, search once for `00 - Layer Map.md` under the supplied vault
-root; if that fails, stop rather than auditing a guessed folder.
+Use the Obsidian project folder in AGENTS.md unless the owner specifies a different scope.
+If it cannot be verified, report the missing path before auditing any notes.
 
 Read **every** in-scope note, including un-numbered legacy notes. Map exact domains to notes.
 For every checkable code claim (file/class/config key/attribute/count/limit/behavior), verify
@@ -68,7 +63,7 @@ HERMES for contract-documentation drift;
 ARGUS PANOPTES for runbook/telemetry mismatch;
 HEPHAESTUS for build/bootstrap/release instruction drift;
 HERACLITUS for stale migration/rollback docs;
-Nexometry STE for writing/source-governance normalization beyond factual correction.
+the parent for writing and source-governance decisions beyond factual correction.
 
 NEW EVENT-TRIGGER HANDOFFS:
 - THEMIS when data inventories, privacy/retention/deletion/residency records, or processor records

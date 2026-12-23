@@ -15,7 +15,7 @@ parent; it does not repeat this workflow or create a second task ledger.
 
 **This body is Claude's, and it diverges from `.agents/skills/midwife/SKILL.md` deliberately.**
 `scripts/sync-agent-skills.mjs` exempts `midwife/SKILL.md` from mirroring for that reason — do not
-"repair" the difference with `node scripts/sync-agent-skills.mjs --write`, which cannot regenerate this file. The canonical
+"repair" the difference by copying another runtime’s skill. The canonical
 body stays portable, because Antigravity and the Codex CLI both read it. This one names things that
 exist only here: `/code-review`, the Agent tool, `EnterWorktree`, session-start registration, and
 the hooks wired in `.claude/settings.json`. A shared body could only describe those as no-ops.

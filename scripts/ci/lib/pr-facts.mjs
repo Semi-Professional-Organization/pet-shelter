@@ -12,10 +12,6 @@ import { fileURLToPath } from "node:url";
 
 export const SIZE_SMALL_MAX = 100;
 export const SIZE_WARN_OVER = 400;
-// The size limit of a pull request in code lines added (`codeLinesAdded`), which `AGENTS.md` states:
-// above the first, say in the body why it is not split; above the second, split it.
-export const PR_ADDED_WARN_OVER = 1500;
-export const PR_ADDED_STOP_OVER = 3000;
 // The kinds whose added lines `codeLinesAdded` counts.
 const CODE_KINDS = ["product", "test", "tooling", "harness"];
 const LINE_KINDS = new Set([...CODE_KINDS, "docs", "fixture", "config", "asset", "generated"]);
@@ -104,8 +100,7 @@ const CONFIG_NAME =
 	/^\.(gitignore|gitattributes|editorconfig|prettierrc[\w.]*|prettierignore|postcssrc[\w.]*|dockerignore|nvmrc)$/;
 
 /**
- * The kind of a file, for the size of a pull request: the size label and the size limit of pm-gate
- * count product, test, tooling and harness lines (`codeLinesAdded`). A SQL migration is product: it
+ * PR size counts product, test, tooling and harness lines. A SQL migration is product: it
  * holds reviewed security code. The order of the tests decides a path that fits two kinds. A file
  * that the base marks `linguist-generated` or `linguist-vendored` is generated too, such as the
  * synced skill copies (numstat reads the mark).

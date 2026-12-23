@@ -1,7 +1,7 @@
 ---
 name: democritus-refactor
 description: >
-  Structural atomization agent for the Nexometry codebase. Use to make code cohesive,
+  Structural atomization agent for the Pet Shelter codebase. Use to make code cohesive,
   discoverable, and convention-aligned with zero intended behavior change: namespace/folder
   alignment, splitting grab-bag files and giant classes, domain grouping, partials, duplicate
   helper consolidation, tracked-junk cleanup, and verified structural tracks. Epicurus owns
