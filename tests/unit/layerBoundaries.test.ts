@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync, readdirSync, statSync, existsSync } from "fs";
+import { existsSync } from "fs";
 import { join, relative, resolve } from "path";
 import { fileURLToPath } from "url";
+import { readRepoFile, sourceFiles } from "../support/sourceTree";
 
 /**
  * Structural guards for the layer boundaries documented in
@@ -21,15 +22,6 @@ type Module = {
   isServer: boolean;
   imports: string[];
 };
-
-function walk(dir: string, out: string[] = []): string[] {
-  for (const entry of readdirSync(dir)) {
-    const full = join(dir, entry);
-    if (statSync(full).isDirectory()) walk(full, out);
-    else if (/\.tsx?$/.test(full)) out.push(toRepoPath(full));
-  }
-  return out;
-}
 
 function toRepoPath(abs: string): string {
   return relative(ROOT, abs).replace(/\\/g, "/");
@@ -83,8 +75,8 @@ function hasDirective(strippedSource: string, directive: string): boolean {
 function buildGraph(): Record<string, Module> {
   const graph: Record<string, Module> = {};
 
-  for (const file of walk(SRC)) {
-    const raw = readFileSync(join(ROOT, file), "utf8");
+  for (const file of sourceFiles()) {
+    const raw = readRepoFile(file);
     // A JSDoc block quoting an import — this codebase has several explaining
     // *why* an import is shaped the way it is — would otherwise register as a
     // real edge and report a violation for code that does not exist.

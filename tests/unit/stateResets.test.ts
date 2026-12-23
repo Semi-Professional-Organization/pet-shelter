@@ -1,8 +1,6 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { registeredStateResets, registerStateReset } from "@/lib/stateResets";
+import { readRepoFile, sourceFiles } from "../support/sourceTree";
 
 /**
  * The global `beforeEach` in `tests/setup/nextMocks.ts` resets whatever has
@@ -56,10 +54,7 @@ const EXPECTED = [
 ];
 
 /** Every source file under src/, read once for the guards below. */
-const SRC = fileURLToPath(new URL("../../src", import.meta.url));
-const SOURCES = readdirSync(SRC, { recursive: true, encoding: "utf8" })
-  .filter((file) => /\.tsx?$/.test(file))
-  .map((file) => ({ path: `src/${file.replace(/\\/g, "/")}`, text: readFileSync(join(SRC, file), "utf8") }));
+const SOURCES = sourceFiles().map((path) => ({ path, text: readRepoFile(path) }));
 
 /** The registrations in a file: a `registerStateReset("name", resetFn);` line, not one commented out. */
 function registrations(text: string): Array<{ name: string; reset: string }> {
