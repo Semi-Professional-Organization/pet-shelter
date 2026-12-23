@@ -145,6 +145,20 @@ export function formatAgeString(
 }
 
 /**
+ * A pet's age in the reader's language. English returns the `age` the server sent, so that the
+ * browser's first render matches the served HTML. A saved Malay choice applies after that render.
+ *
+ * ceiling: on the day a pet turns a month older the two languages can differ for some hours, because
+ * the server counts in UTC and serves cached pages. Send both texts from the server if that matters.
+ */
+export function petAgeLabel(
+  pet: { age: string; birthDate?: string; intakeDate: string },
+  isMs: boolean
+): string {
+  return isMs ? formatAgeString(deriveBirthDate(pet).birthDate).ms : pet.age;
+}
+
+/**
  * Resolves the birth date to reckon from: the stored one, else one approximated from a legacy
  * age string, else the intake date. The last two are always estimates, whatever flag is stored
  * beside them, because nobody entered that birthday.
@@ -179,7 +193,7 @@ export function deriveBirthDate(pet: {
  * digit follow read "2m3f 8 weeks" as two months.
  *
  * ceiling: a closed list of spellings. `6-month-old`, `8wo` and `3 mnt` are not read, and a
- * decimal or range is misread. Widen it only if an age reaches here from somewhere that lasts;
+ * decimal or range is misread. Only a browser's saved copy from before the birthday field can reach it;
  * `tasks/decisions/2026-12-23-the-age-parser-stays-a-closed-list-of-spellings.md`.
  */
 const YEAR_UNITS = "years?|yrs?|yo|tahun|thn|y";
@@ -203,8 +217,8 @@ const AGE_WEEKS_PATTERN = agePattern(WEEK_UNITS);
  * `Date.UTC` reads a year argument of 0–99 as 1900–1999, so `2000 years` before 2026 lands in
  * 1926. That is left alone deliberately. Replacing it with `setUTCFullYear` was tried and
  * withdrawn: it fixed only junk ages, and it turned a hand-typed two-digit intake (`26-06-12`)
- * from 1926 into 26 AD, which the pet form refuses as more than 60 years ago. `isIsoDate` in
- * `transparency.ts` reads years 0–99 literally, so the two differ on purpose.
+ * from 1926 into 26 AD, which is no nearer the truth. `isIsoDate` in `transparency.ts` reads
+ * years 0–99 literally, because it checks a full date that somebody typed.
  */
 function isoDate(year: number, month: number, day: number): string | null {
   const d = new Date(Date.UTC(year, month, day));

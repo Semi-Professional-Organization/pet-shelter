@@ -5,11 +5,16 @@
 `approximateBirthDate` (`src/lib/domain/petAge.ts`) turns old age text such as "2 years" into a
 birthday. Issue 126 listed spellings it does not read or misreads. They stay as they are.
 
-**Why.** The reading does not last. The function runs only for a record with no `birthDate`. No
+**Why.** Almost nothing reaches it. The function runs only for a record with no `birthDate`. No
 database read has one without, so what is left is a browser's `localStorage` copy saved before
-2026-10-14. `usePetStore` derives a birthday for the first render, then its mount effect replaces
-the list with the saved one, deriving nothing. A probe on 2026-12-23 saw `2024-06-12` on the first
-render and `undefined` on the second. A wider parser would improve a value nobody keeps.
+2026-10-14, which only an edit in the admin area writes. `usePetStore` derives a birthday for the
+first render, then its mount effect replaces the list with the saved one, deriving nothing. A probe
+on 2026-12-23 saw `2024-06-12` on the first render and `undefined` on the second.
+
+**A correction after the owner decided.** The owner was told the reading lasts one render. Pull
+request 477, merged the same evening, made `petAgeLabel` read the age text again for the Malay site,
+so in such a browser a misread age does last there. The English site shows the saved text as typed.
+The set of browsers is as small as before, and nothing misread is stored.
 
 **What a wider parser would do.** A candidate that also read a hyphen, `wo`, `w`, `mnt`, `thun`,
 `mgu` and a trailing day count was measured on a copy. It read every spelling below and left
@@ -31,7 +36,7 @@ ranges and decimals alone, but `8 weeks, mum is 2-year-old` went from eight week
 empty `birthDate` stored with `birthDateIsEstimate: false`. `deriveBirthDate` now returns the date
 and the flag together, and all three use it.
 
-**What would reopen this.** Age text reaching the function from somewhere that lasts: the mount
-effect starting to derive ages, or an import. Then an "age unknown" result is the better first
+**What would reopen this.** Such a browser turning up in use, the mount effect starting to derive
+ages, or an import of age text. Then an "age unknown" result is the better first
 step, since it also settles decimals, ranges and junk. After any change to the function, run
 `npx tsx prisma/migrations/manual/20260922_pets_birth_date_contract/rehearse.mjs`.

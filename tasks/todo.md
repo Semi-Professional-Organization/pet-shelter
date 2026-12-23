@@ -42,9 +42,13 @@ the component suite beside it, and four of the other five passed on a rerun. The
 ## Review
 
 Pass 1, fresh context, level `high`, at `dd792e79`: 0 Critical, 0 High, 0 Medium, 2 Low. One Low was
-a wrong claim in a ledger entry of this branch, corrected there. The other is a code comment, filed as
-`tasks/open/the-century-reading-comment-gives-no-real-reason.md`. No Diogenes review ran: the change
-is size S and the brief authorized the code-review pass.
+a wrong claim in a ledger entry of this branch, corrected there. The other was a weak reason in a code
+comment, corrected with the next change. No Diogenes review ran: the change is size S and the brief
+authorized the code-review pass.
+
+Then main gained `petAgeLabel` (pull request 477), which used `deriveBirthDate` as a string. Git
+merged it without a conflict and typecheck failed. Fixed in the merge commit, so pass 2 is needed.
+The PR body holds its result.
 
 ## Left out on purpose
 
@@ -54,6 +58,26 @@ is size S and the brief authorized the code-review pass.
 - The hook timeout above: outside these four issues.
 
 ---
+
+---
+
+# Malay pet ages, and where the language choice lives: #49, #123 (2026-12-23)
+
+**Branch:** `fix/malay-pet-ages-49` · second of three pull requests for #187; the plan is in the
+stream "Language and site copy, #187".
+
+- [x] `petAgeLabel` beside `formatAgeString`; the card, quick view, pet page and donation picker use it.
+- [x] `tests/components/petAgeMalay.test.tsx`: eight Malay cases failed first, four English ones passed.
+- [x] #123 is settled by a decision entry, in the owner's words, with the cost of each option.
+
+**Changed from the plan: the match quiz is left out.** The plan listed it as a fifth surface. It never
+reads the language, so every word of it is English, and one Malay age there would read worse.
+Recorded in `tasks/open/the-match-quiz-is-in-english-on-the-malay-site.md`.
+
+**Not done:** admin tables and the CSV export keep English ages. The estimate flag is still not shown.
+No Malay speaker has read "tahun" and "bulan" in place; they are on the list in
+`tasks/open/malay-training-labels-are-unchecked.md`.
+
 
 # Language and site copy, #187: plan (2026-12-23)
 
