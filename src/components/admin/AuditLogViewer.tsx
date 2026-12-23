@@ -106,15 +106,15 @@ export function AuditLogViewer() {
       </AdminToolbar>
 
       {/* Export Status Notification */}
-      {exportNotice && (
-        <div
-          role="status"
-          className="tone-soft tone-success flex items-center gap-2 rounded-md border p-3 text-xs animate-in fade-in-50"
-        >
-          <CheckCircle2 className="size-4 shrink-0 text-success-accent" />
-          <span>{exportNotice}</span>
-        </div>
-      )}
+      {/* Always mounted: a screen reader announces text put into a live region it already knows. */}
+      <div role="status" className={exportNotice ? undefined : "sr-only"}>
+        {exportNotice && (
+          <div className="tone-soft tone-success flex items-center gap-2 rounded-md border p-3 text-xs animate-in fade-in-50">
+            <CheckCircle2 className="size-4 shrink-0 text-success-accent" aria-hidden="true" />
+            <span>{exportNotice}</span>
+          </div>
+        )}
+      </div>
 
       {/* Filter Tabs & Search Bar */}
       <div className="space-y-3">

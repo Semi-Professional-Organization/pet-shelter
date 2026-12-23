@@ -561,8 +561,10 @@ export function ApplicationDetailDialog({
                   className="size-4 rounded border-input text-primary-ink focus:ring-primary"
                 />
                 <Label htmlFor="notify-applicant" className="text-xs font-medium cursor-pointer flex items-center gap-1.5">
-                  <Mail className="size-3.5 text-muted-foreground" />
-                  Dispatch automated status update email with live tracking link to <strong className="wrap-anywhere">{application.email}</strong>
+                  <Mail className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <span className="min-w-0 wrap-anywhere">
+                    Dispatch automated status update email with live tracking link to <strong>{application.email}</strong>
+                  </span>
                 </Label>
               </div>
               <p id="notify-applicant-hint" className="text-xs text-muted-foreground">
@@ -690,8 +692,10 @@ export function ApplicationDetailDialog({
                   className="size-4 rounded border-input text-primary-ink focus:ring-primary"
                 />
                 <Label htmlFor="notify-interview" className="text-xs font-medium cursor-pointer flex items-center gap-1.5">
-                  <Send className="size-3.5 text-muted-foreground" />
-                  Dispatch calendar invitation email with location details to <strong className="wrap-anywhere">{application.email}</strong>
+                  <Send className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <span className="min-w-0 wrap-anywhere">
+                    Dispatch calendar invitation email with location details to <strong>{application.email}</strong>
+                  </span>
                 </Label>
               </div>
 
