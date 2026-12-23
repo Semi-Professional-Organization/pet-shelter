@@ -1,5 +1,7 @@
 # A Ctrl+C probe on Windows needs a control process that must see the signal
 
+**Learned:** 2026-12-24
+
 A probe sent Ctrl+C to `npm run test:db:docker` and the run carried on to its end, container and all. That
 read as "the clean-up does not work". The script was right and the probe was wrong: a process started
 from a background shell job (`( ... ) &` in Git Bash) inherits "ignore Ctrl+C", and hands it to every
