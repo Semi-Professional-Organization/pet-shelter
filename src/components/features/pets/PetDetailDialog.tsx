@@ -43,8 +43,10 @@ export function PetDetailDialog({
   onStartAdoption,
 }: PetDetailDialogProps) {
   const { t, isMs } = useLanguage();
-  const [imgSrc, setImgSrc] = useState(pet?.image || FALLBACK_PET_IMAGE);
+  // Only the failure is state: the gallery mounts this with no pet, so a copied source would stick.
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   if (!pet) return null;
+  const imgSrc = pet.image && pet.image !== failedSrc ? pet.image : FALLBACK_PET_IMAGE;
   const chipTags = tagsWithoutTraining(pet.tags);
 
   const status = getPetStatusPresentation(pet.status);
@@ -62,10 +64,10 @@ export function PetDetailDialog({
         {/* Photo Banner */}
         <div className="relative aspect-16/9 w-full bg-muted">
           <Image
-            src={imgSrc || pet.image}
+            src={imgSrc}
             alt={`${pet.name} - ${pet.breed}`}
             fill
-            onError={() => setImgSrc(FALLBACK_PET_IMAGE)}
+            onError={() => setFailedSrc(pet.image)}
             className="object-cover"
             sizes="(max-width: 768px) 100vw, 700px"
           />
