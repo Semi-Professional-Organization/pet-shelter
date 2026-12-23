@@ -31,6 +31,13 @@ page as served.
   filter, in the `src/lib/serverStore.ts` this repo no longer has.
 - **Found and recorded, not fixed:** `tasks/open/gallery-age-filter-shows-translation-keys.md`.
 
+- **Reviews, 2026-12-23.** One code-review pass and one Diogenes completion review, both in fresh
+  contexts at `26c0aa8c`: no Critical, High or Medium; Diogenes accepted with reservations. The Low
+  findings are in `tasks/open/gallery-filters-without-a-round-trip-have-known-limits.md`. After
+  review only the caller list in the architecture contract was corrected; no code changed.
+- **What the change costs.** An open gallery tab no longer fetches the animals again when a filter
+  changes, so it can show a status that staff have since changed.
+
 # Better Auth, step 2: the tables (2026-12-23)
 
 **Branch:** `feat/better-auth-schema` · plan `docs/tasks/TARGET_BETTER_AUTH_MIGRATION.md`, claim and
