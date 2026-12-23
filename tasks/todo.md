@@ -6,19 +6,23 @@ verdicts `tasks/open/CLAIM-better-auth-migration.md`
 - [x] Kill conditions committed first, then five testers against a draft of the SQL
 - [x] `20261223_better_auth`: migration, rollback, backfill, a check query for each, rehearsal
 - [x] `AuthSession`, `AuthAccount`, `AuthVerification`, and two `User` fields
-- [x] Plan, decision, lesson, two open entries
-- [ ] Owner applies `migration.sql` to Preview and production, then merges
+- [x] Plan, decision, lesson, one open entry, one corrected
+- [x] Drift check against production, at the owner's request (2026-12-23): "No drift"
+- [ ] `migration.sql` on a trial branch, Preview and production, then the merge. The owner asked for an
+      agent to run these; they wait for access to Neon
 
 ## Review
 
-- **Verified,** all again after merging #382, #383 and #385: typecheck, lint (0 errors, 12 warnings as
-  before), docs, api and arch checks; unit, integration and components 3425 passed, 7 skipped;
-  `next build`; `npm run test:db` 76 passed on PostgreSQL 17.12 with the file applied; the rehearsal
+- **Verified,** all again after merging #391, #393 and #395: typecheck, lint (0 errors, 12 warnings as
+  before), docs, api and arch checks; unit, integration and components 3529 passed, 7 skipped;
+  `next build`; `npm run test:db` 78 passed on PostgreSQL 17.12 with the file applied; the rehearsal
   40 of 40.
 - **Not run locally:** `npm run test:e2e`. CI runs it, and builds its database from `schema.prisma`, so
   a green CI run says nothing about the SQL file. The rehearsal is what does.
-- **Not verified:** production's schema, and how the Neon editor sends a pasted file. The second no
-  longer matters: each file is one statement.
+- **Production's schema matches `main`,** read by `db:check-drift` on 2026-12-23. That also settled
+  whether #276's receipt tax columns were still there: they are gone, so its entry was deleted.
+- **Not verified:** how the Neon editor sends a pasted file. It no longer matters: each file is one
+  statement.
 - **Not done, on purpose:** the `better-auth` package and anything under `src/` (step 3); running the
   backfill (step 3); the hidden error in the member dialogs (`tasks/open/`); the schema-auditor agent's
   model count, wrong long before this.
