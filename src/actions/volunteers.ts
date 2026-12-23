@@ -81,6 +81,6 @@ export async function submitVolunteerApplicationAction(
     };
   }
 
-  scheduleAfterResponse(() => sendVolunteerApplicationAlertEmail(id));
+  scheduleAfterResponse(() => sendVolunteerApplicationAlertEmail(id), "volunteer application alert");
   return { success: true };
 }

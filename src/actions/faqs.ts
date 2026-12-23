@@ -9,6 +9,7 @@ import {
   FaqFilterInput,
   FaqFormInput,
 } from "@/lib/validations/faq";
+import { actionFailureMessage } from "@/lib/actionFailure";
 import type { SessionUser } from "@/lib/security/session";
 import { requirePermission } from "@/lib/security/dal";
 import { PERMISSIONS } from "@/lib/security/permissions";
@@ -72,8 +73,7 @@ export async function getFaqsAction(
     const faqs = await getServerFaqsAsync(validated);
     return { success: true, data: faqs };
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Failed to fetch FAQs";
-    return { success: false, error: msg };
+    return { success: false, error: actionFailureMessage(err, "Failed to fetch FAQs") };
   }
 }
 
@@ -122,8 +122,7 @@ export async function createFaqAction(
     revalidateFaqSurfaces();
     return { success: true, data: record };
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Failed to create FAQ entry";
-    return { success: false, error: msg };
+    return { success: false, error: actionFailureMessage(err, "Failed to create FAQ entry") };
   }
 }
 
@@ -139,8 +138,7 @@ export async function updateFaqAction(
     revalidateFaqSurfaces();
     return { success: true, data: record };
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Failed to update FAQ entry";
-    return { success: false, error: msg };
+    return { success: false, error: actionFailureMessage(err, "Failed to update FAQ entry") };
   }
 }
 
@@ -155,8 +153,7 @@ export async function toggleFaqPublishedAction(
     revalidateFaqSurfaces();
     return { success: true, data: record };
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Failed to change FAQ visibility";
-    return { success: false, error: msg };
+    return { success: false, error: actionFailureMessage(err, "Failed to change FAQ visibility") };
   }
 }
 
@@ -173,8 +170,7 @@ export async function reorderFaqAction(
     if (outcome === "moved") revalidateFaqSurfaces();
     return { success: true };
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Failed to reorder FAQ entry";
-    return { success: false, error: msg };
+    return { success: false, error: actionFailureMessage(err, "Failed to reorder FAQ entry") };
   }
 }
 
@@ -188,7 +184,6 @@ export async function deleteFaqAction(
     revalidateFaqSurfaces();
     return { success: true };
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Failed to delete FAQ entry";
-    return { success: false, error: msg };
+    return { success: false, error: actionFailureMessage(err, "Failed to delete FAQ entry") };
   }
 }

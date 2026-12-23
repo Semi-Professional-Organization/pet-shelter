@@ -53,7 +53,8 @@ describe("an email send's own time limit", () => {
     expect(failed?.details?.error).toMatch(/no answer/i);
   });
 
-  it("is well inside the ten seconds a route gets by default", () => {
+  // The photo update's cut-off and the access-request alert are both sized around it.
+  it("is no more than eight seconds", () => {
     expect(EMAIL_SEND_TIMEOUT_MS).toBeLessThanOrEqual(8_000);
   });
 
@@ -69,6 +70,75 @@ describe("an email send's own time limit", () => {
 
     expect(result.success).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+/** A provider that sends its status line at once, and whose body then behaves as `body` says. */
+function stubProviderAnswer(status: number, body: (signal: AbortSignal | null | undefined) => ReadableStream | string) {
+  vi.stubEnv("RESEND_API_KEY", "test_key");
+  vi.spyOn(globalThis, "fetch").mockImplementation(
+    async (_input, init) => new Response(body(init?.signal), { status })
+  );
+}
+
+/** A body that never ends, until the caller's signal aborts it, as `fetch` does. */
+const stalledBody = (signal: AbortSignal | null | undefined) =>
+  new ReadableStream({
+    start(controller) {
+      signal?.addEventListener("abort", () => controller.error(signal.reason));
+    },
+  });
+
+/** Sends one email, lets its time limit pass, and returns the answer with its audit entry. */
+async function sendPastTheLimit() {
+  vi.useFakeTimers();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const sending = sendApplicationStatusUpdateEmail(APPLICATION, "APPROVED");
+  await vi.advanceTimersByTimeAsync(EMAIL_SEND_TIMEOUT_MS);
+  const result = await sending;
+  const entries = getAuditLogs(10).filter((entry) => entry.entityId === APPLICATION.id);
+  expect(entries).toHaveLength(1);
+  return { result, entry: entries[0] };
+}
+
+describe("a provider that answered, whose answer could not be read", () => {
+  it.each([
+    ["stalls", stalledBody],
+    ["is not JSON", () => "<html>OK</html>"],
+    ["is empty", () => ""],
+    ["is null", () => "null"],
+    ["has no id", () => "{}"],
+  ])("counts the email as sent when the answer to an accepted one %s", async (_label, body) => {
+    stubProviderAnswer(200, body);
+
+    const { result, entry } = await sendPastTheLimit();
+
+    expect(result).toEqual({ success: true });
+    expect(entry.action).toBe("EMAIL_SENT");
+    expect(entry.details?.note).toMatch(/accepted.*id/i);
+    expect(entry.details).not.toHaveProperty("error");
+  });
+
+  it("adds no note when the id was read", async () => {
+    stubProviderAnswer(200, () => JSON.stringify({ id: "resend-msg-test" }));
+
+    const { result, entry } = await sendPastTheLimit();
+
+    expect(result).toEqual({ success: true, messageId: "resend-msg-test" });
+    expect(entry.details).toMatchObject({ messageId: "resend-msg-test" });
+    expect(entry.details).not.toHaveProperty("note");
+  });
+
+  it("keeps the status code of a refusal whose text stalls", async () => {
+    stubProviderAnswer(422, stalledBody);
+
+    const { result, entry } = await sendPastTheLimit();
+
+    expect(result.success).toBe(false);
+    expect(result.error).toMatch(/^HTTP 422: /);
+    expect(entry.action).toBe("EMAIL_FAILED");
+    expect(entry.details?.error).toMatch(/^HTTP 422: /);
+    expect(entry.details?.error).not.toMatch(/no answer/i);
   });
 });
 

@@ -22,6 +22,12 @@ vi.mock("@/lib/email", () => ({
   sendCaretakerQuestionEmail: vi.fn(async () => ({ success: true })),
 }));
 
+// Pass-through: the deferred work still runs, and a test can hold it back.
+vi.mock("@/lib/scheduleAfterResponse", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/scheduleAfterResponse")>();
+  return { scheduleAfterResponse: vi.fn(actual.scheduleAfterResponse) };
+});
+
 import {
   registerSponsorAction,
   sponsorLoginAction,
@@ -49,6 +55,7 @@ import {
 } from "@/lib/server/sponsorshipLedger";
 import { sendCaretakerQuestionEmail } from "@/lib/email";
 import { getAuditLogs } from "@/lib/domain/auditLog";
+import { scheduleAfterResponse } from "@/lib/scheduleAfterResponse";
 import { seedOfflineSponsorships } from "@/lib/server/sponsorDemoSeed";
 import { deriveTier } from "@/lib/domain/supporterTier";
 
@@ -502,6 +509,24 @@ describe("Caretaker Q&A (Gold privilege)", () => {
       tier: "Gold",
       message: "How is Luna's hydrotherapy progressing?",
     });
+  });
+
+  it("hands the email over to run after the response, with everything it needs", async () => {
+    await sponsorLoginAction({ email: "gold@example.com", password: "gold123" });
+    vi.mocked(scheduleAfterResponse).mockImplementationOnce(() => {});
+
+    expect(await submitCaretakerQuestionAction("Has Luna learned to swim yet?")).toEqual({ success: true });
+
+    expect(scheduleAfterResponse).toHaveBeenCalledOnce();
+    expect(sendCaretakerQuestionEmail).not.toHaveBeenCalled();
+
+    // Signed out before the work runs: the email still names the standing they asked with.
+    cookieStore.clear();
+    await vi.mocked(scheduleAfterResponse).mock.calls[0][0]();
+
+    expect(sendCaretakerQuestionEmail).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ sponsorEmail: "gold@example.com", tier: "Gold", message: "Has Luna learned to swim yet?" })
+    );
   });
 
   it("keeps the message body in the audit trail, not just its length", async () => {

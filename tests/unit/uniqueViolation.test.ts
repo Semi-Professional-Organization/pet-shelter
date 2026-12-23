@@ -5,10 +5,9 @@ import { uniqueViolationOn } from "@/lib/server/uniqueViolation";
  * The unique-violation reader, on error objects.
  *
  * `CAPTURED` is not hand-built. It is the `code` and `meta` of a real duplicate
- * insert into `donation_pledges` against PostgreSQL 18 through Prisma 7 and
- * `@prisma/adapter-pg`, recorded on 2026-10-13, and
- * `tests/integration/db/uniqueViolation.postgres.test.ts` re-observes it against a
- * live server. That matters because the predicates this module replaced were all
+ * insert into `donation_pledges` through Prisma 7 and `@prisma/adapter-pg`, and
+ * `tests/integration/db/uniqueViolation.postgres.test.ts` asserts every field of it
+ * against a live server. That matters because the predicates this module replaced were all
  * tested against fabricated errors carrying a `meta.target` this client never
  * sets, and so stayed green while being wrong.
  *
@@ -26,7 +25,7 @@ const CAPTURED = {
         originalMessage:
           'duplicate key value violates unique constraint "donation_pledges_pledgeRef_key"',
         kind: "UniqueConstraintViolation",
-        constraint: { fields: ['"pledgeRef"'] },
+        constraint: { index: "donation_pledges_pledgeRef_key" },
       },
     },
   },
@@ -40,6 +39,15 @@ describe("uniqueViolationOn", () => {
   it("reads the error this client really raises", () => {
     expect(uniqueViolationOn(CAPTURED, "pledgeRef")).toBe(true);
     expect(uniqueViolationOn(CAPTURED, "receiptNumber")).toBe(false);
+  });
+
+  it("reads the column list the same insert gave before an adapter upgrade", () => {
+    const err = p2002({
+      driverAdapterError: { cause: { constraint: { fields: ['"pledgeRef"'] } } },
+    });
+
+    expect(uniqueViolationOn(err, "pledgeRef")).toBe(true);
+    expect(uniqueViolationOn(err, "receiptNumber")).toBe(false);
   });
 
   it("is false for anything that is not a P2002", () => {

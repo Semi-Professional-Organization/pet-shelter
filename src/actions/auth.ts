@@ -18,7 +18,9 @@ import {
 } from "@/lib/server/memberStore";
 import { uniqueViolationOn } from "@/lib/server/uniqueViolation";
 import { sendAccessRequestAlertEmail } from "@/lib/email";
+import { describeFailureWithoutValues } from "@/lib/failureForLog";
 import { scheduleAfterResponse } from "@/lib/scheduleAfterResponse";
+import { settleWithConcurrency } from "@/lib/concurrency";
 import {
   ACCESS_REQUEST_ALERT_WINDOW_MS,
   ACCESS_REQUEST_NAME_MAX_LENGTH,
@@ -222,10 +224,14 @@ async function alertSuperAdmins(now: Date): Promise<void> {
     listActiveSuperAdminEmails(),
     countLiveAccessRequests(now),
   ]);
-  // One email each, so no Super Admin's address is shown to the others.
-  for (const to of recipients) {
-    await sendAccessRequestAlertEmail({ to, liveRequestCount });
-  }
+  // One email each, so no Super Admin's address is shown to the others. Five at a time, so that a
+  // provider that never answers costs five of them one time limit together and not one each.
+  // ceiling: every further five add another EMAIL_SEND_TIMEOUT_MS.
+  const outcomes = await settleWithConcurrency(recipients, 5, (to) =>
+    sendAccessRequestAlertEmail({ to, liveRequestCount })
+  );
+  const thrown = outcomes.find((outcome) => outcome.status === "rejected");
+  if (thrown) throw thrown.reason;
 }
 
 /**
@@ -338,10 +344,7 @@ export async function requestAccessAction(data: {
       }
     }
   } catch (error) {
-    console.error(
-      "[auth] Access request could not be recorded:",
-      error instanceof Error ? error.message : error
-    );
+    console.error("[auth] Access request could not be recorded:", describeFailureWithoutValues(error));
     return { success: false, error: ACCESS_REQUEST_UNAVAILABLE_MESSAGE };
   }
 
@@ -359,7 +362,7 @@ export async function requestAccessAction(data: {
     return { success: false, error: ACCESS_REQUESTS_FULL_MESSAGE };
   }
   if (outcome === "created" || outcome === "renewed") {
-    scheduleAfterResponse(() => alertSuperAdmins(now));
+    scheduleAfterResponse(() => alertSuperAdmins(now), "access-request alert");
   }
   return { success: true, message: ACCESS_REQUEST_RECEIVED_MESSAGE };
 }

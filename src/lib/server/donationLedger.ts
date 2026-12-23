@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 import { Sen, senFromInteger } from "@/lib/domain/money";
 import type { SponsorshipTierId } from "@/types/sponsorship";
+import { describeFailureWithoutValues } from "@/lib/failureForLog";
 import { registerStateReset } from "@/lib/stateResets";
 
 /**
@@ -170,7 +171,17 @@ export function issueReceiptInMemory(draft: DonationDraft, when: Date): Donation
   memorySeq += 1;
 
   const record: DonationRecord = {
-    ...draft,
+    donorName: draft.donorName,
+    donorEmail: draft.donorEmail,
+    donorPhone: draft.donorPhone,
+    tierId: draft.tierId,
+    tierName: draft.tierName,
+    amountSen: draft.amountSen,
+    currency: draft.currency,
+    frequency: draft.frequency,
+    paymentMethod: draft.paymentMethod,
+    targetPetName: draft.targetPetName,
+    notes: draft.notes,
     id: `mem-don-${String(memorySeq).padStart(6, "0")}`,
     receiptNumber: formatReceiptNumber(scope, serial),
     sequenceScope: scope,
@@ -386,7 +397,7 @@ export async function listDonations(limit = 200): Promise<DonationRecord[]> {
   } catch (err) {
     console.warn(
       "[Donation Ledger] Receipt listing failed:",
-      err instanceof Error ? err.message : err
+      describeFailureWithoutValues(err)
     );
     return [];
   }
@@ -433,7 +444,7 @@ export async function findDonationByReceiptNumber(
   } catch (err) {
     console.warn(
       "[Donation Ledger] Receipt lookup failed:",
-      err instanceof Error ? err.message : err
+      describeFailureWithoutValues(err)
     );
     return null;
   }
