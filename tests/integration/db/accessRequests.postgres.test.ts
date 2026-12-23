@@ -1,9 +1,11 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
+import type { Prisma } from "@prisma/client";
 import { prisma, disconnectPrisma } from "@/lib/server/prisma";
 import { uniqueViolationOn } from "@/lib/server/uniqueViolation";
 import {
   countLiveAccessRequests,
   createAccessRequest,
+  deleteExpiredAccessRequests,
   inviteFromAccessRequest,
   rejectAccessRequestRecord,
   renewLapsedAccessRequest,
@@ -25,10 +27,11 @@ import { requireDatabaseUrl, assertDatabaseReachable } from "./support/database"
  *
  * The decisions here run one after the other. Two UPDATEs genuinely in flight on one row (the
  * second waiting on the first's lock, then re-checking its WHERE) are not exercised: approval
- * hashes a token before it writes, so started together, reject always lands first.
+ * hashes a token before it writes, so started together, reject always lands first. The deletion is
+ * tested that way, against a renewal.
  *
- * Every row this file writes has an address under PROBE_DOMAIN, and only those rows are
- * deleted, so the file is safe beside a seeded database.
+ * Every row this file writes has an address under PROBE_DOMAIN, and clearing up deletes only those.
+ * The deletion under test takes any request that is old enough, which the seed never creates.
  */
 
 const PROBE_DOMAIN = "access-request.probe.test";
@@ -268,6 +271,80 @@ describe("access requests in PostgreSQL", () => {
 
     expect(first).toMatchObject({ status: "REJECTED", accessRequestNote: "keep me" });
     expect(second).toBeNull();
+  });
+
+  it("deletes a request 31 days after it lapsed or was declined, and not a day before", async () => {
+    const daysAgo = (days: number) => new Date(Date.now() - days * DAY);
+    const row = async (label: string, data: Partial<Prisma.UserCreateInput>) =>
+      prisma.user.create({
+        data: { email: probeEmail(label), name: label, passwordHash: "unusable", updatedAt: daysAgo(400), ...data },
+      });
+    await row("lapsed 32 days", { status: "PENDING", accessRequestExpiresAt: daysAgo(32) });
+    await row("declined 32 days", { status: "REJECTED", updatedAt: daysAgo(32) });
+    await row("lapsed 30 days", { status: "PENDING", accessRequestExpiresAt: daysAgo(30) });
+    await row("declined 30 days", { status: "REJECTED", updatedAt: daysAgo(30) });
+    await row("live", { status: "PENDING", accessRequestExpiresAt: daysAgo(-7) });
+    // Accounts of any age stay, one that still carries an old request's expiry included.
+    for (const status of ["ACTIVE", "INVITED", "SUSPENDED"] as const) {
+      await row(status, { status, accessRequestExpiresAt: daysAgo(400) });
+    }
+
+    await deleteExpiredAccessRequests();
+
+    const left = await prisma.user.findMany({
+      where: { email: { endsWith: `@${PROBE_DOMAIN}` } },
+      select: { name: true },
+    });
+    expect(left.map(({ name }) => name).sort()).toEqual(
+      ["ACTIVE", "INVITED", "SUSPENDED", "declined 30 days", "lapsed 30 days", "live"].sort()
+    );
+  });
+
+  it("counts a declined request's 31 days from the day it was declined, not the day it was made", async () => {
+    const created = await request(probeEmail("declined-late"), new Date(Date.now() - 40 * DAY));
+    await prisma.user.update({
+      where: { id: created.id },
+      data: { createdAt: new Date(Date.now() - 47 * DAY), updatedAt: new Date(Date.now() - 47 * DAY) },
+    });
+    expect(await rejectAccessRequestRecord(created.id, seen(created))).not.toBeNull();
+
+    await deleteExpiredAccessRequests();
+
+    expect((await prisma.user.findUnique({ where: { id: created.id } }))?.status).toBe("REJECTED");
+  });
+
+  it("leaves a request alone when its renewal is committed while the deletion waits for the row", async () => {
+    const created = await request(probeEmail("renewed-meanwhile"), new Date(Date.now() - 40 * DAY));
+    let deletion: Promise<void> | undefined;
+
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: created.id },
+        data: { accessRequestExpiresAt: new Date(Date.now() + 7 * DAY) },
+      });
+      deletion = deleteExpiredAccessRequests();
+      // The renewal is not committed yet, so the deletion still sees the old expiry and has to wait.
+      await vi.waitFor(async () => {
+        const [{ waiting }] = await prisma.$queryRaw<Array<{ waiting: number }>>`
+          SELECT count(*)::int AS waiting FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE 'DELETE FROM%users%'`;
+        expect(waiting).toBe(1);
+      }, 3000);
+    });
+    await deletion;
+
+    expect((await prisma.user.findUnique({ where: { id: created.id } }))?.status).toBe("PENDING");
+  });
+
+  it("lets a declined address ask again once its row is deleted", async () => {
+    const email = probeEmail("again");
+    const created = await request(email, new Date(Date.now() + DAY));
+    await rejectAccessRequestRecord(created.id, seen(created));
+    await prisma.user.update({ where: { id: created.id }, data: { updatedAt: new Date(Date.now() - 32 * DAY) } });
+
+    await deleteExpiredAccessRequests();
+
+    expect((await request(email, new Date(Date.now() + DAY))).status).toBe("PENDING");
   });
 
   it("never lets a request row redeem an invitation it was not given", async () => {

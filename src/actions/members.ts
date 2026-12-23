@@ -206,7 +206,6 @@ export async function inviteMember(
 
     const emailResult = await sendStaffInvitationEmail({
       email: member.email,
-      name: member.name,
       roleLabel: ROLE_LABELS[member.role],
       roleDescription: ROLE_DESCRIPTIONS[member.role],
       token,
@@ -285,7 +284,6 @@ export async function resendInvitation(userId: string): Promise<ActionResult<Mem
 
     const emailResult = await sendStaffInvitationEmail({
       email: member.email,
-      name: member.name,
       roleLabel: ROLE_LABELS[member.role],
       roleDescription: ROLE_DESCRIPTIONS[member.role],
       token,
@@ -571,7 +569,6 @@ export async function approveAccessRequest(
 
     const emailResult = await sendStaffInvitationEmail({
       email: member.email,
-      name: member.name,
       roleLabel: ROLE_LABELS[member.role],
       roleDescription: ROLE_DESCRIPTIONS[member.role],
       token,
@@ -616,9 +613,9 @@ export async function approveAccessRequest(
 }
 
 /**
- * Declines an access request, lapsed or not. The row is kept as a record (owner's decision,
- * #322) with its name, address and note; who declined it and when is this audit entry. The
- * address can still be let in later through Invite, which reuses the row.
+ * Declines an access request, lapsed or not. The row keeps its name, address and note for
+ * ACCESS_REQUEST_RETENTION_DAYS and is then deleted (#346); who declined it and when is this audit
+ * entry. The address can still be let in later through Invite, which reuses the row while it is there.
  *
  * `expectedExpiresAt` is the request's `accessRequestExpiresAt` exactly as the page received it,
  * so a Reject aimed at a lapsed request cannot land on the fresh one the requester has since

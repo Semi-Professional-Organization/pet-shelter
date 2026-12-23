@@ -32,7 +32,7 @@ enum UserStatus {
   /// An access request from the public sign-up form, awaiting a Super Admin. No usable
   /// password: approval turns it into INVITED and emails the invitation link.
   PENDING
-  /// A declined access request, kept as a record. Cannot sign in.
+  /// A declined access request, deleted 31 days later. Cannot sign in.
   REJECTED
 }
 
@@ -68,7 +68,8 @@ model User {
 
   // Access requests (status PENDING). The request lapses at accessRequestExpiresAt;
   // the note is the requester's optional message to the approver, and is kept on a
-  // REJECTED row. Both are cleared when a request becomes an invitation.
+  // REJECTED row. Both are cleared when a request becomes an invitation. A daily job deletes
+  // the whole row 31 days after it lapses or is declined.
   // Added by prisma/migrations/manual/20261216_staff_access_requests.
   accessRequestExpiresAt DateTime?
   accessRequestNote      String?

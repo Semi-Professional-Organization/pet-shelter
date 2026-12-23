@@ -388,7 +388,7 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
    * replaces them is the property the public form now has to keep: every accepted request gets
    * a reply worded the same, whatever the address already is, so the reply cannot be used to
    * test which addresses belong to shelter staff. The cap and the response time still can,
-   * slowly; both are recorded limits in tasks/open/the-public-access-request-form-has-known-limits.md.
+   * slowly; both are accepted limits in tasks/decisions/2026-12-24-the-access-request-form-keeps-five-known-limits.md.
    * What is pinned here for timing is that every address costs one lookup and one write.
    */
   describe("requestAccessAction", () => {
