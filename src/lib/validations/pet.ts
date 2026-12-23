@@ -35,6 +35,7 @@ import {
 } from "@/types/pet";
 import { normalizePetStatus } from "@/lib/domain/stateMachine";
 import { AGE_BANDS } from "@/lib/domain/petAge";
+import { isIsoDate } from "@/lib/domain/transparency";
 
 /**
  * Canonical pet lifecycle statuses. "Rehabilitation" is a legacy alias of
@@ -112,31 +113,13 @@ export const PET_UPDATE_CATEGORY_VALUES = [
 ] as const satisfies readonly NonNullable<PetUpdate["category"]>[];
 
 /**
- * A calendar day with no time component, stored as `YYYY-MM-DD`. The regex pins the shape; the
- * round-trip rejects impossible days such as `2026-02-30`, which the regex alone lets through.
- *
- * This used to test `!Number.isNaN(Date.parse(value))` and claimed, in this comment, to reject
- * exactly that case. It does not: `Date.parse("2026-02-30")` returns a number on V8, silently
- * rolling the day forward to 2026-03-02, so the only thing it caught was an out-of-range *month*.
- * Measured on Node 26.4.0, 2026-09-22. Reading the parsed date back and comparing all three
- * components is what actually refuses a day that does not exist — a rolled-over date differs from
- * the input in at least one of them.
- *
- * UTC throughout, because `YYYY-MM-DD` is parsed as UTC midnight; `getFullYear()` here would
- * compare against a local-time reading of that instant and disagree west of Greenwich.
+ * A calendar day with no time component, stored as `YYYY-MM-DD`. The regex is only for its own
+ * message. `isIsoDate` alone decides whether the day exists.
  */
 const isoDateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be in YYYY-MM-DD format")
-  .refine((value) => {
-    const [year, month, day] = value.split("-").map(Number);
-    const parsed = new Date(Date.UTC(year, month - 1, day));
-    return (
-      parsed.getUTCFullYear() === year &&
-      parsed.getUTCMonth() === month - 1 &&
-      parsed.getUTCDate() === day
-    );
-  }, "Date is not a real calendar day");
+  .refine(isIsoDate, "Date is not a real calendar day");
 
 /** One clinical event on a pet's medical history. */
 export const medicalTimelineEventSchema = z.object({
@@ -316,7 +299,8 @@ function refinePetForm<T extends z.output<typeof petEditBaseSchema>>(
     }
   }
 
-  // An animal cannot have been born after it arrived. Worth pinning because the derivation this
+  // An animal cannot have been born after it arrived, and one born at the shelter arrives on its
+  // birthday. Worth pinning because the derivation this
   // field replaced could not produce such a date — `intakeDate − age` is always on or before
   // intake — so a typed birthday is the first way one can enter the system, and a future date
   // renders as a plausible "1 month" rather than as an error.

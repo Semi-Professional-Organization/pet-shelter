@@ -22,13 +22,19 @@ that browser, so on that one browser a QR later replaced or cleared from another
 offered. Before #212 the store's copy carried the QR it was seeded with, which was stale the other
 way.
 
+A fourth: on mount the store replaces its list with the saved one as stored, so a pet saved before
+2026-10-14 loses the birthday, age and band derived for the first render (probed 2026-12-23). The Malay site then
+reads its age text again (`petAgeLabel`), and the English site shows that text as typed. The comment
+on `EARLIEST_DATE` in `src/lib/domain/petAge.ts` still names only the store's initializer as a way in.
+
 **Seen live on 2026-12-23, and wider than the gallery and QR.** With no saved copy the store holds the
 bundled `src/data/pets.json`, so for the eight animals whose ids match it, every visitor's profile page
 shows the bundled record instead of the database's. Each of the eight records has a fee from RM 80 to
 RM 180, and each page shows "Free (RM 0)". A staff edit to one of them does not reach its page. The
 match quiz reads the same store (`usePetMatchQuizController`), so it only ever suggests bundled animals.
 
-**Settles when:** the store's edits apply to the pets the table shows, or the table stops writing to
+**Settles when:** the mount effect derives ages as the initializer does; the store's edits apply to
+the pets the table shows, or the table stops writing to
 the store, and a `localStorage` entry is validated (or the merge tolerates a missing nested object)
 before it reaches `mergePetEdit`; and the public profile and the match quiz show the server's
 copy.
