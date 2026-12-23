@@ -22,10 +22,10 @@ in no group until a follow-up pull request.
 
 ## Review
 
-- **Verified** on the finished tree: typecheck, lint, docs check, unit (3147), components (527),
-  integration (252) and `next build` with throwaway secrets. The first unit run had four hook
-  timeouts in `src` suites this branch does not touch, while the machine was busy; the second run
-  passed whole.
+- **Verified** on the finished tree, with `main` merged in: typecheck, lint, docs check, unit
+  (3147), components (531), integration (252) and `next build` with throwaway secrets. The first
+  unit run, before the merge, had four hook timeouts in `src` suites this branch does not touch,
+  while the machine was busy; both later runs passed whole.
 - **Measured, not assumed:** GitHub's list of what a merge closes leaves out commit messages. Of
   158 merged pull requests, three had a closing keyword only in a commit, and GitHub listed none of
   the three. The old and new check were then run on 29 real pull requests, five of them open, and
@@ -42,6 +42,12 @@ in no group until a follow-up pull request.
   the test stands in for GitHub). Whether GitHub reads a closing keyword across a line break in a
   commit message: the check reads one only on the same line. Nobody has yet seen the new check
   fail a real pull request in CI.
+- **Review, pass 1** (fresh context, `code-review high`, read `31bd8e72`): no Critical, High or
+  Medium, four Low, so the review stopped. One was a false sentence in the new ledger entry about
+  letter case on Windows, corrected after running it. Three are in the issue check and are recorded,
+  not fixed, because the rule sends no Low-only code fix through the loop:
+  `tasks/open/the-pull-request-issue-check-has-three-small-gaps.md`. One of the three is new with
+  this change: a `Refs` list now runs on across a table cell.
 
 # An unconfirmed save says what was skipped (2026-12-23)
 

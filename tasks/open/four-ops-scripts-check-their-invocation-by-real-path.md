@@ -4,9 +4,9 @@
 
 A script module that tests also import decides whether to run its CLI by looking at
 `process.argv[1]`. The shared rule is `scripts/lib/invokedAs.mjs`. Since 2026-12-23 the agent
-scripts, the issue scripts, `commit-msg.mjs`, `ledger-issues.mjs` and `check-doc-invariants.mjs`
-all follow it, the middle two through a copy that `tests/unit/scriptInvocation.test.ts` runs against
-the helper.
+scripts, the issue scripts and `check-doc-invariants.mjs` import it, and `commit-msg.mjs` and
+`ledger-issues.mjs` each keep a copy that `tests/unit/scriptInvocation.test.ts` runs against the
+helper.
 
 Four newer scripts each compare the path of the running file with the module's own path instead:
 
@@ -16,9 +16,11 @@ Four newer scripts each compare the path of the running file with the module's o
 - `scripts/ops/review-candidate.mjs`: the module URL against `pathToFileURL(process.argv[1])`.
 
 These are stricter than the shared rule, not looser: none is fooled by `myscripts/<name>.mjs`. They
-differ from it, and from each other, on a symbolic link and on letter case. On Windows,
-`node Scripts/ops/agents-list.mjs` is expected to run nothing, where the shared rule would run it.
-That was read in the code and not run. No failure has been seen from any of the four.
+differ from it, and from each other, in how they treat a symbolic link: two follow one and two do
+not. That was read in the code and not run. Letter case is not a difference: on Windows, a copy of
+the `agents-list.mjs` and `review-candidate.mjs` comparisons, run under a differently cased path,
+answered true for both (run 2026-12-23), because Node gives both paths as typed. No failure has
+been seen from any of the four.
 
 Left out of the change that aligned the three older scripts, which was limited to those three.
 
