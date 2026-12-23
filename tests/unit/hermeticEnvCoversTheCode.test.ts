@@ -1,7 +1,5 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { readRepoFile, repoFiles } from "../support/sourceTree";
 import { AMBIENT_VARIABLES, PINNED_VARIABLES } from "../setup/ambientVariables";
 
 /**
@@ -12,15 +10,6 @@ import { AMBIENT_VARIABLES, PINNED_VARIABLES } from "../setup/ambientVariables";
  * every variable the code under test names and fails on any the harness neither
  * deletes nor pins.
  */
-const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) return sourceFiles(path);
-    return /\.(ts|tsx|mts|mjs)$/.test(entry.name) ? [path] : [];
-  });
-}
 
 /**
  * `process.env.NAME` anywhere, `env.NAME` where a function takes `env = process.env`,
@@ -47,12 +36,13 @@ const UNNAMED_READS_COVERED: Record<string, string> = {
   "prisma/env.ts": "env = process.env, then env.NAME, which variablesRead matches",
 };
 
-const FILES = [...sourceFiles(join(ROOT, "src")), join(ROOT, "prisma", "env.ts")];
+// Wider than the shared default on purpose: a module script added under src/ would read the
+// environment like any other file, and `prisma/env.ts` is loaded by code under test.
+const FILES = [...repoFiles("src", ["ts", "tsx", "mts", "mjs"]), "prisma/env.ts"];
 const READ = new Map<string, string>();
 const UNNAMED_READS: string[] = [];
-for (const file of FILES) {
-  const text = readFileSync(file, "utf8");
-  const path = relative(ROOT, file).replace(/\\/g, "/");
+for (const path of FILES) {
+  const text = readRepoFile(path);
   for (const name of variablesRead(text)) {
     if (!READ.has(name)) READ.set(name, path);
   }

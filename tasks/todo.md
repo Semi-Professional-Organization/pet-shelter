@@ -1,3 +1,74 @@
+# Test suite: restored tests and one source walker, #147 and #154 (2026-12-23)
+
+**Branch:** `test/local-postgres-and-shared-walker` · closes #147 and #154, part of #192
+
+Three issues were briefed (#142, #147, #154) with #148 optional. The owner approved building two
+of them in one pull request and leaving #142 and #148 for later.
+
+Problem: three behaviours had no test since their hollow ones were deleted in October, and ten
+guards each walked the source tree with a walker of their own, in three spellings of "a source file".
+
+- [x] Verdict on each issue against current main, measured by breaking the source where possible
+- [x] #147: `tests/unit/uploadRefusals.test.ts`, with a real session and the storage watched
+- [x] #147: `tests/components/petTableRollbackReachesTheStore.test.ts`
+- [x] #147: `tests/components/PetDetailViewUpdatesOrder.test.tsx`
+- [x] #147: every new test seen failing against its mutation (nine mutations), then passing
+- [x] #154: `tests/support/sourceTree.ts` and its own test; the ten guards use it
+- [x] #154: old and new file lists compared for all seven file sets, then one violation planted
+      per guard
+- [x] Gates, the PR, `check-pr-issues`, the review pass, the status post
+- [x] Ledger: the two `tasks/open/` entries deleted, three written, one decision, one lesson
+
+## Review
+
+- **Verdicts.** #147 was narrower than written and in one place worse. Measured on 223 files and
+  3,897 tests: with the upload signature check, the rollback into the browser store and the
+  newest-first sort all broken at once, every test passed. The upload's first refusal had a test
+  that named it and could not fail on it: it posted a JPEG, which the PDF-only rule further down
+  also refuses (`tasks/lessons/2026-12-23-a-refusal-test-that-reads-only-the-status-can-be-answered-by-a-later-refusal.md`).
+  Already covered since October and left alone: `replacePet` with a new id, the PDF-only 403, the
+  503 on an outage. #154 named eight walkers; there were ten (`translationKeysExist` and
+  `databasePoolTls` as well).
+- **No product code changed.** Nothing under `src/`, no workflow file, no dependency. No restored
+  test found a bug: every one passed against the source as it stands.
+- **Proof the new tests discriminate.** Each mutation was made in `src/`, the tests run, and the
+  file restored: signature check off (4 fail), POST refusal off (2), DELETE refusal off (2),
+  rollback skipping the store (1), updates unsorted (1), updates oldest first (1), `replacePet`
+  writing for an unknown id (1), `replacePet` appending (2), the view sorting the pet's own list
+  in place (1). The walker's own test fails on five mutations of the walker.
+- **Proof the guards scan what they did.** For each of the seven distinct file sets the old walker
+  and the new listing returned the same paths. One file planted under `src/`, one under `scripts/`
+  and one under `prisma/`, holding a violation for each guard: all ten guard files failed, 13 tests.
+- **One behaviour change in a guard, on purpose.** `verifiedSessionOnly` listed `.js` and `.jsx`
+  too; it now takes the default. Same 294 files today. Recorded in the decision entry.
+- **Verified** on the finished tree: typecheck, lint (0 errors, 11 warnings, none new), docs and
+  arch checks, unit 150 files and 3,136 passed with 7 skipped, components 54 and 537, integration
+  24 and 252, and `next build` with three throwaway secrets.
+- **Not verified:** the Postgres tier, which runs only in CI and which this change does not touch.
+  Nothing was looked at in a browser; nothing a browser shows changed.
+- **Not done, on purpose:**
+  - **#142.** Docker Desktop is installed here but its engine was not running, and agents may not
+    run `prisma db push`. Nothing was installed or started. A sketch of the script and its guard
+    is in the pull request description. The stale sentence it would have fixed is in
+    `tasks/open/the-test-harness-skill-says-the-database-tier-reads-env-local.md`.
+  - **#148.** It needs a locale passed in `src/`, which is a product choice. The four call sites
+    are still there; #438 moved two of them to `AuditLogViewer.tsx:203` and `:205`.
+  - **The survey's PR 4 beyond the listing.** No `tests/guards/` project, and the two comment
+    strippers and two import resolvers stay (`tasks/open/the-source-guards-still-keep-their-own-parsers.md`,
+    `tasks/decisions/2026-12-23-source-scanning-tests-share-one-listing-that-refuses-to-be-empty.md`).
+  - **A Diogenes completion review.** The brief authorized the code-review pass only, and the
+    change is tests.
+- **Seen once, not explained:** `suspendedMemberContentActions.test.ts` failed in one full run
+  made during a mutation probe and passed in every other
+  (`tasks/open/a-suspended-member-test-failed-once-in-a-full-run.md`).
+- **Drift log:** every path under this session is a file in the pull request, plus one scratch
+  comparison test that was deleted before the commit. The log does not show the mutations of
+  `src/` or the three planted files, which were written by scripts and by the shell; `git status`
+  showed `src/` clean after each, and none is in a commit.
+- **Review:** REVIEW_PLACEHOLDER
+
+---
+
 # An unconfirmed save says what was skipped (2026-12-23)
 
 **Branch:** `fix/unconfirmed-save-says-what-was-skipped` · closes #401, from the notification emails family (#405)
