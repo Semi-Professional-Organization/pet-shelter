@@ -260,14 +260,17 @@ None of E1 to E8 fired. All on throwaway databases. "The rehearsal" is `rehearse
 
 Again after merging #382, #383 and #385, on a database whose new tables came from `migration.sql`:
 "No drift", `verify.sql` OK, the seed ran, 76 database tests passed; 3425 other tests passed. The same
-after merging #391, #393 and #395, with 78 database tests and 3529 others.
+after merging #391, #393, #395 and #400, with 78 database tests and 3540 others.
 
 ### Left open by step 2
 
 - [x] Drift check against production, run on 2026-12-23 at the owner's request: "No drift" from `main`
       at `b3e50263`. So production has what `migration.sql` starts from, and #276's receipt tax columns
       are gone; that entry is deleted.
-- [ ] `migration.sql` on a trial branch, on Preview and on production, then the merge. The owner asked
-      for an agent to run these too; they wait for access to Neon.
+- [x] `migration.sql` on production, applied by the owner on 2026-12-23. Read back afterwards in a
+      read-only transaction: `verify.sql` says `OK`, 45 match, 0 differ, the three tables are empty,
+      and `db:check-drift` from this branch says "No drift".
+- [ ] Whether the Preview database has it too was not checked. Step 3's preview needs it, and
+      `backfill.sql` after it.
 
 **Settles when:** step 5 of the plan has merged, or a kill condition fires and the plan is dropped.

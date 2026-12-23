@@ -8,13 +8,14 @@ verdicts `tasks/open/CLAIM-better-auth-migration.md`
 - [x] `AuthSession`, `AuthAccount`, `AuthVerification`, and two `User` fields
 - [x] Plan, decision, lesson, one open entry, one corrected
 - [x] Drift check against production, at the owner's request (2026-12-23): "No drift"
-- [ ] `migration.sql` on a trial branch, Preview and production, then the merge. The owner asked for an
-      agent to run these; they wait for access to Neon
+- [x] `migration.sql` on production, by the owner (2026-12-23). Read back afterwards: `verify.sql` says
+      `OK`, 45 match, 0 differ; the new tables are empty; "No drift" from this branch
+- [ ] The merge
 
 ## Review
 
-- **Verified,** all again after merging #391, #393 and #395: typecheck, lint (0 errors, 12 warnings as
-  before), docs, api and arch checks; unit, integration and components 3529 passed, 7 skipped;
+- **Verified,** all again after merging #391, #393, #395 and #400: typecheck, lint (0 errors, 12 warnings as
+  before), docs, api and arch checks; unit, integration and components 3540 passed, 7 skipped;
   `next build`; `npm run test:db` 78 passed on PostgreSQL 17.12 with the file applied; the rehearsal
   40 of 40.
 - **Not run locally:** `npm run test:e2e`. CI runs it, and builds its database from `schema.prisma`, so
