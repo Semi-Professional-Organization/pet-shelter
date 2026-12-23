@@ -266,8 +266,8 @@ export function mapDbPetToPet(p: DbPetRecord): Pet {
     rescueStory: p.rescueStory,
     image: p.image,
     galleryImages: p.galleryImages,
-    // SQL or an import can leave a NULL element in the array, whatever the row type says. Dropped
-    // here so that no reader has to expect one.
+    // Guards a row that was not read through Prisma, which refuses a NULL element and fails the
+    // whole read before it gets here.
     tags: p.tags.filter((tag) => typeof tag === "string"),
     featured: p.featured,
     intakeDate: p.intakeDate,

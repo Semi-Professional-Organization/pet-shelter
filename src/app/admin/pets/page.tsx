@@ -7,7 +7,8 @@ import { hasPermission, PERMISSIONS } from "@/lib/security/rbac";
  * Saving a pet can schedule a supporter photo-update fan-out via `after()`,
  * which runs inside this route's budget. At the dispatcher's concurrency a full
  * recipient list is ~50 sequential provider round-trips, which does not fit in a
- * short platform default — and a killed invocation drops the tail silently.
+ * short platform default. The dispatcher stops starting sends before this limit
+ * (`PHOTO_UPDATE_SEND_WINDOW_MS`), so change the two together.
  */
 export const maxDuration = 60;
 
