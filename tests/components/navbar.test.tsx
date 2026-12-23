@@ -268,7 +268,7 @@ describe("the trimmed public navbar", () => {
     expect(screen.getByRole("link", { name: dict.nav.transparencyShort })).toHaveAttribute("href", "/transparency");
     expect(screen.getByRole("link", { name: dict.nav.faq })).toHaveAttribute("href", "/faq");
     expect(screen.getByRole("button", { name: dict.nav.matchQuiz })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: dict.nav.sponsor })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: language === "en" ? "Sponsor Care" : "Taja Rawatan" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: dict.nav.donateShort })).toHaveAttribute("href", "/donate");
 
     const adoptBtn = screen.getByRole("button", {

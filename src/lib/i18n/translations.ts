@@ -17,12 +17,7 @@ export interface TranslationDictionary {
     adoptOrFoster: string;
     volunteer: string;
     matchQuiz: string;
-    sponsor: string;
-    adopt: string;
-    sanctuaryLocation: string;
-    phone: string;
     visitingHours: string;
-    browsePets: string;
     transparency: string;
     sponsorWall: string;
     sponsorPortal: string;
@@ -47,17 +42,11 @@ export interface TranslationDictionary {
     rehabStage: string;
     rehabProgress: string;
     sponsorMe: string;
-    dog: string;
-    cat: string;
-    other: string;
     dogs: string;
     cats: string;
     all: string;
     male: string;
     female: string;
-    small: string;
-    medium: string;
-    large: string;
     puppyKitten: string;
     young: string;
     adult: string;
@@ -67,7 +56,6 @@ export interface TranslationDictionary {
     high: string;
     search: string;
     searchPlaceholder: string;
-    filter: string;
     resetFilters: string;
     darkMode: string;
     languageSelector: string;
@@ -79,30 +67,17 @@ export interface TranslationDictionary {
     details: string;
     apply: string;
     sponsor: string;
-    share: string;
     sharePet: string;
     linkCopied: string;
     back: string;
     backToAllPets: string;
     close: string;
-    submit: string;
     submitting: string;
-    loading: string;
-    verified: string;
     next: string;
     copy: string;
     copied: string;
   };
   hero: {
-    badge: string;
-    title: string;
-    subtitle: string;
-    browseBtn: string;
-    quizBtn: string;
-    sponsorBtn: string;
-    visitingHoursLabel: string;
-    visitingHoursText: string;
-    locationText: string;
     tnrmHeadline: string;
   };
   home: {
@@ -117,8 +92,6 @@ export interface TranslationDictionary {
     step2Desc: string;
     step3Title: string;
     step3Desc: string;
-    protocolsTitle: string;
-    protocolsSubtitle: string;
     protocol1Title: string;
     protocol1Desc: string;
     protocol2Title: string;
@@ -135,7 +108,6 @@ export interface TranslationDictionary {
     subtitleAdopt: string;
     titleFoster: string;
     subtitleFoster: string;
-    speciesFilter: string;
     genderFilter: string;
     ageFilter: string;
     sizeFilter: string;
@@ -146,13 +118,10 @@ export interface TranslationDictionary {
     trackAlumni: string;
     noResultsTitle: string;
     noResultsDesc: string;
-    showingResults: string;
   };
   petDetail: {
     adoptionFee: string;
     intakeDate: string;
-    weight: string;
-    breed: string;
     rescueNarrative: string;
     vetClearanceTitle: string;
     vaccinatedTitle: string;
@@ -222,40 +191,19 @@ export interface TranslationDictionary {
     addressLabel: string;
     addressPlaceholder: string;
     housingTypeLabel: string;
-    housingOwnHouse: string;
-    housingRentHouse: string;
-    housingApartment: string;
-    housingCondo: string;
-    housingOther: string;
     fencedYardLabel: string;
-    yardYes: string;
-    yardNo: string;
-    yardNA: string;
     currentPetsLabel: string;
-    petsNone: string;
-    petsDogs: string;
-    petsCats: string;
-    petsBoth: string;
-    petsOther: string;
     currentPetDetailsLabel: string;
     currentPetDetailsPlaceholder: string;
     householdExperienceLabel: string;
-    expFirstTime: string;
-    expSome: string;
-    expExperienced: string;
     notesLabel: string;
     notesPlaceholder: string;
     termsAgreement: string;
     submitButton: string;
     successTitle: string;
-    successMessage: string;
-    referenceIdLabel: string;
     nextStepsTitle: string;
     nextStep1: string;
     nextStep2: string;
-    nextStep3: string;
-    closeButton: string;
-    trackButton: string;
     referenceCodeLabel: string;
     referenceCodeHint: string;
     nextStep3Prefix: string;
@@ -271,7 +219,6 @@ export interface TranslationDictionary {
     homeVisitAgreement: string;
   };
   tracking: {
-    badge: string;
     title: string;
     subtitle: string;
     refLabel: string;
@@ -300,7 +247,6 @@ export interface TranslationDictionary {
     joinMeetingBtn: string;
     viewMapBtn: string;
     approvedTitle: string;
-    approvedDesc: string;
     checklistTitle: string;
     checklistItem1: string;
     checklistItem2: string;
@@ -316,18 +262,11 @@ export interface TranslationDictionary {
     callBtn: string;
   };
   donations: {
-    badge: string;
-    title: string;
-    subtitle: string;
-    freeAdoptionGuarantee: string;
-    widgetTitle: string;
     selectTierLabel: string;
     customAmountLabel: string;
     frequencyOneTime: string;
     frequencyMonthly: string;
     taxReliefNoticeDesc: string;
-    dedicateLabel: string;
-    dedicatePlaceholder: string;
     donorNameLabel: string;
     donorEmailLabel: string;
     donorPhoneLabel: string;
@@ -341,22 +280,9 @@ export interface TranslationDictionary {
     accountHolderLabel: string;
     copyAccountBtn: string;
     copiedBtn: string;
-    duitNowScanTitle: string;
     duitNowInstructions: string;
     pledgeBtn: string;
     pledgeProcessing: string;
-    transparencyTitle: string;
-    transparencySubtitle: string;
-    transparencyDesc: string;
-    wishlistTitle: string;
-    wishlistSubtitle: string;
-    wishlistDesc: string;
-    dropOffLocationTitle: string;
-    visitingHoursTitle: string;
-    contactTitle: string;
-    faqsTitle: string;
-    faqsSubtitle: string;
-    meetAnimalsCTA: string;
     choosePetTitle: string;
     choosePetSubtitle: string;
     generalSanctuaryFund: string;
@@ -367,16 +293,8 @@ export interface TranslationDictionary {
     perkSanctuaryVisits: string;
   };
   bulletins: {
-    badge: string;
     title: string;
     subtitle: string;
-    filterAll: string;
-    filterFoster: string;
-    filterMedical: string;
-    filterEvent: string;
-    filterGeneral: string;
-    urgentBadge: string;
-    contactCoordinator: string;
     allNoticesTitle: string;
     categoryUrgentNeed: string;
     categoryClinic: string;
@@ -394,14 +312,12 @@ export interface TranslationDictionary {
     orgDesc: string;
     quickLinksTitle: string;
     visitingHoursTitle: string;
-    visitingHoursSchedule: string;
     closedMondays: string;
     locationContactTitle: string;
     address: string;
     privacyNotice: string;
     adoptionTerms: string;
     staffPortal: string;
-    copyright: string;
   };
 }
 
@@ -415,12 +331,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       adoptOrFoster: "Adopt or Foster",
       volunteer: "Volunteer",
       matchQuiz: "Match Quiz",
-      sponsor: "Sponsor Care",
-      adopt: "Adopt",
-      sanctuaryLocation: "Petaling Jaya, Selangor",
-      phone: SHELTER_PHONE_DISPLAY,
       visitingHours: "Tue–Sun: 10:00 AM – 5:00 PM",
-      browsePets: "Browse Pets",
       transparency: "Where Your Money Goes",
       sponsorWall: "Public Sponsor Wall",
       sponsorPortal: "Sponsor Portal",
@@ -445,17 +356,11 @@ export const translations: Record<Language, TranslationDictionary> = {
       rehabStage: "Rehabilitation Stage",
       rehabProgress: "Recovery Progress",
       sponsorMe: "Sponsor Me",
-      dog: "Dog",
-      cat: "Cat",
-      other: "Other",
       dogs: "Dogs",
       cats: "Cats",
       all: "All",
       male: "Male",
       female: "Female",
-      small: "Small",
-      medium: "Medium",
-      large: "Large",
       puppyKitten: "Puppy / Kitten",
       young: "Young Adult",
       adult: "Mature Adult",
@@ -465,7 +370,6 @@ export const translations: Record<Language, TranslationDictionary> = {
       high: "High",
       search: "Search",
       searchPlaceholder: "Search by name, breed, or personality tag...",
-      filter: "Filter",
       resetFilters: "Reset Filters",
       darkMode: "Dark mode",
       languageSelector: "Language",
@@ -478,30 +382,17 @@ export const translations: Record<Language, TranslationDictionary> = {
       details: "Details",
       apply: "Apply to Adopt",
       sponsor: "Sponsor Care",
-      share: "Share",
       sharePet: "Share Pet",
       linkCopied: "Link Copied!",
       back: "Back",
       backToAllPets: "Back to All Pets",
       close: "Close",
-      submit: "Submit Application",
       submitting: "Submitting...",
-      loading: "Loading...",
-      verified: "Verified",
       next: "Next",
       copy: "Copy",
       copied: "Copied",
     },
     hero: {
-      badge: "Animal Welfare & Rescue Sanctuary",
-      title: "Adopt a dog or cat from your local shelter.",
-      subtitle: "We take in strays, owner surrenders, and transfers. Every rescue animal receives full veterinary care, core vaccinations, microchip registration, and spay/neuter surgery before finding their forever family.",
-      browseBtn: "Browse Adoptable Pets",
-      quizBtn: "Pet Compatibility Quiz",
-      sponsorBtn: "Sponsor Care",
-      visitingHoursLabel: "Sanctuary Visiting Hours:",
-      visitingHoursText: "Tuesday through Sunday, 10:00 AM – 5:00 PM. Walk-ins welcome.",
-      locationText: "Petaling Jaya, Selangor",
       tnrmHeadline: "Coexistence through TNRM & Education",
     },
     home: {
@@ -516,8 +407,6 @@ export const translations: Record<Language, TranslationDictionary> = {
       step2Desc: "Spend time interacting with the animal in our outdoor play yard or cat room. If you have resident pets, we arrange a structured, supervised introduction.",
       step3Title: "Finalize & Welcome Home",
       step3Desc: "Sign the adoption or foster agreement, with no commercial adoption fees. All animals are already vaccinated, microchipped, and spayed or neutered. If your circumstances ever change, we will always take the animal back.",
-      protocolsTitle: "Our Animal Welfare Standards",
-      protocolsSubtitle: "Built upon clinical veterinary rigor, lifetime accountability, and unconditional compassion.",
       protocol1Title: "Complete Veterinary Protocol",
       protocol1Desc: "Every rescue animal undergoes full veterinary health screening, spay/neuter surgery, core vaccinations (6-in-1 / FVRCP), internal deworming, and microchip registration before rehoming.",
       protocol2Title: "100% Free Adoption Policy",
@@ -534,7 +423,6 @@ export const translations: Record<Language, TranslationDictionary> = {
       subtitleAdopt: "Rescued dogs and cats looking for a permanent home.",
       titleFoster: "Animals to Foster",
       subtitleFoster: "Rescued dogs and cats who are still building confidence around people. A foster home gives them the quiet, consistent socialisation they need before adoption.",
-      speciesFilter: "Species",
       genderFilter: "Gender",
       ageFilter: "Age Group",
       sizeFilter: "Size",
@@ -545,13 +433,10 @@ export const translations: Record<Language, TranslationDictionary> = {
       trackAlumni: "Adopted",
       noResultsTitle: "No animals match your search filters",
       noResultsDesc: "Try adjusting your filter criteria or clear all filters to see all adoptable rescues.",
-      showingResults: "Showing adoptable pets",
     },
     petDetail: {
       adoptionFee: "Adoption Fee",
       intakeDate: "Rescue Intake Date",
-      weight: "Weight",
-      breed: "Breed",
       rescueNarrative: "Rescue Narrative & Background",
       vetClearanceTitle: "Veterinary Clearance & Medical Status",
       vaccinatedTitle: "Core Vaccinated",
@@ -622,40 +507,19 @@ export const translations: Record<Language, TranslationDictionary> = {
       addressLabel: "Residential Address (State & Postcode) *",
       addressPlaceholder: "e.g. No. 24, Jalan SS 2/10, 47300 Petaling Jaya, Selangor",
       housingTypeLabel: "Housing & Accommodation Type *",
-      housingOwnHouse: "Landed House with Yard (Owned)",
-      housingRentHouse: "Landed House with Yard (Rented)",
-      housingApartment: "Apartment / Flat (Pet-friendly rules)",
-      housingCondo: "Condominium (Pet-friendly management)",
-      housingOther: "Other Property Type",
       fencedYardLabel: "Perimeter Fencing & Gate Security *",
-      yardYes: "Fully Fenced Perimeter (Secure gate)",
-      yardNo: "Open Compound / Unfenced Yard",
-      yardNA: "Not Applicable (Indoor high-rise)",
       currentPetsLabel: "Current Resident Household Pets *",
-      petsNone: "No current pets",
-      petsDogs: "Yes, currently have dog(s)",
-      petsCats: "Yes, currently have cat(s)",
-      petsBoth: "Yes, have both dogs and cats",
-      petsOther: "Other small animals",
       currentPetDetailsLabel: "Resident Pets Details (Breeds, Ages, Neutered Status)",
       currentPetDetailsPlaceholder: "e.g. 1 spayed female local cat (3 yrs), vaccinated.",
       householdExperienceLabel: "Pet Ownership Experience *",
-      expFirstTime: "First-time pet owner",
-      expSome: "Some past experience with pets",
-      expExperienced: "Experienced pet owner & primary caregiver",
       notesLabel: "Household Daily Routine & Living Notes (Optional)",
       notesPlaceholder: "Share details about daily schedule, exercise arrangements, and who will look after the pet during work hours...",
       termsAgreement: "I agree to the Shelter Adoption Terms, confirm all household members consent, and promise never to abandon or commercially breed this animal.",
       submitButton: "Submit 100% Free Adoption Application",
       successTitle: "Adoption Application Submitted!",
-      successMessage: "Thank you for opening your heart to a shelter rescue! Your reference ID is:",
-      referenceIdLabel: "Application Reference Code",
       nextStepsTitle: "What happens next?",
       nextStep1: "Our adoption team will review your application within 24–48 hours.",
       nextStep2: "We will contact you via WhatsApp to arrange an in-person Meet & Greet at our sanctuary.",
-      nextStep3: "Track live status anytime at /applications/track using your Reference ID and Email.",
-      closeButton: "Close",
-      trackButton: "Track Live Application Status",
       referenceCodeLabel: "Your reference code",
       referenceCodeHint: "Save this code. You will need it, together with your email address, to track your application.",
       nextStep3Prefix: "Track live status anytime at",
@@ -671,7 +535,6 @@ export const translations: Record<Language, TranslationDictionary> = {
       homeVisitAgreement: "I consent to a pre-adoption home check and a follow-up visit by a shelter volunteer.",
     },
     tracking: {
-      badge: "Adopter Self-Service Portal",
       title: "Track Application Status",
       subtitle: "Enter your reference ID to see where your application stands.",
       refLabel: "Application Reference ID *",
@@ -702,7 +565,6 @@ export const translations: Record<Language, TranslationDictionary> = {
       joinMeetingBtn: "Join Video Meeting →",
       viewMapBtn: "View Location on Google Maps",
       approvedTitle: "Congratulations! Your Adoption is Approved!",
-      approvedDesc: "Our adoption coordinator has officially approved your application. You are welcome to come to the shelter to complete the 100% Free Adoption formalities and collect the animal's medical passport.",
       checklistTitle: "Checklist for Adoption Day:",
       checklistItem1: "Original IC or Passport for adoption charter signing.",
       checklistItem2: "Pet carrier (for cats) or secure collar/leash (for dogs).",
@@ -718,18 +580,11 @@ export const translations: Record<Language, TranslationDictionary> = {
       callBtn: SHELTER_PHONE_DISPLAY,
     },
     donations: {
-      badge: "Direct Rescue Giving & Sponsorship",
-      title: "Donate & Sponsor",
-      subtitle: "Every ringgit directly supports emergency surgeries, core vaccinations, and wholesome meals at our sanctuary. Because of your generosity, 100% of our rescued animals are rehomed through our Free Adoption policy.",
-      freeAdoptionGuarantee: "100% Free Adoption Guarantee",
-      widgetTitle: "Make a Gift",
       selectTierLabel: "Select Giving Tier",
       customAmountLabel: "Or Enter Custom Amount (MYR)",
       frequencyOneTime: "One-time Donation",
       frequencyMonthly: "Monthly Rescue Hero",
       taxReliefNoticeDesc: "Provide your name and email so we can confirm your pledge.",
-      dedicateLabel: "Dedicate or Sponsor a Specific Pet (Optional)",
-      dedicatePlaceholder: "e.g. For Bella's surgery recovery / Milo's care",
       donorNameLabel: "Donor Full Name",
       donorEmailLabel: "Email Address",
       donorPhoneLabel: "Phone Number (WhatsApp updates)",
@@ -743,22 +598,9 @@ export const translations: Record<Language, TranslationDictionary> = {
       accountHolderLabel: "Account Holder",
       copyAccountBtn: "Copy Bank Account",
       copiedBtn: "Copied!",
-      duitNowScanTitle: "DuitNow National QR Pay",
       duitNowInstructions: "Scan using Maybank MAE, CIMB Clicks, Touch 'n Go eWallet, Public Bank, or any Malaysian banking app.",
       pledgeBtn: "Complete Donation Pledge",
       pledgeProcessing: "Recording Pledge...",
-      transparencyTitle: "Financial Accountability",
-      transparencySubtitle: "Where Your Donation Goes",
-      transparencyDesc: "We operate with strict financial transparency. Direct public donations are allocated entirely to animal medical treatment, high-protein sustenance, and sanitary shelter housing.",
-      wishlistTitle: "In-Kind Giving",
-      wishlistSubtitle: "Shelter Supplies Wishlist",
-      wishlistDesc: "Prefer to donate items directly? We gladly accept physical drop-offs of unopened food, medical supplies, and shelter bedding at our Petaling Jaya sanctuary.",
-      dropOffLocationTitle: "Drop-off Location",
-      visitingHoursTitle: "Visiting & Drop-off Hours",
-      contactTitle: "Direct Contact",
-      faqsTitle: "Clear Answers",
-      faqsSubtitle: "Frequently Asked Questions About Donations",
-      meetAnimalsCTA: "Meet Our Adoptable Animals",
       choosePetTitle: "Dedicate Sponsorship to a Specific Animal",
       choosePetSubtitle: "Select an animal under sanctuary care or sponsor our general rescue fund",
       generalSanctuaryFund: "General Sanctuary Fund",
@@ -769,16 +611,8 @@ export const translations: Record<Language, TranslationDictionary> = {
       perkSanctuaryVisits: "Invitation to arrange occasional sanctuary visits",
     },
     bulletins: {
-      badge: "Community & Rescue Bulletins",
       title: "Shelter Bulletins",
       subtitle: "Official announcements, emergency foster appeals, and community adoption drive notices from our sanctuary.",
-      filterAll: "All Notices",
-      filterFoster: "Urgent Fosters",
-      filterMedical: "Medical Care",
-      filterEvent: "Events",
-      filterGeneral: "General",
-      urgentBadge: "Urgent Notice",
-      contactCoordinator: "WhatsApp Coordinator",
       allNoticesTitle: "All Bulletins",
       categoryUrgentNeed: "Urgent Foster / Need",
       categoryClinic: "Clinic / Vaccine",
@@ -796,14 +630,12 @@ export const translations: Record<Language, TranslationDictionary> = {
       orgDesc: "An animal rescue serving Petaling Jaya and Selangor since 2016. Dedicated to rescuing, rehabilitating, and rehoming homeless dogs and cats.",
       quickLinksTitle: "Quick Links",
       visitingHoursTitle: "Visiting Hours",
-      visitingHoursSchedule: "Tuesday – Sunday: 10:00 AM – 5:00 PM",
       closedMondays: "Closed Mondays for sanctuary deep cleaning",
       locationContactTitle: "Location & Contact",
       address: "No. 18, Jalan SS 2/72, 47300 Petaling Jaya, Selangor, Malaysia",
       privacyNotice: "Privacy Notice (PDPA)",
       adoptionTerms: "Adoption Terms",
       staffPortal: "Staff Portal",
-      copyright: "Hope for Strays. All rights reserved.",
     },
   },
   ms: {
@@ -815,12 +647,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       adoptOrFoster: "Adopsi atau Asuh",
       volunteer: "Sukarelawan",
       matchQuiz: "Kuiz Padanan",
-      sponsor: "Taja Rawatan",
-      adopt: "Adopsi",
-      sanctuaryLocation: "Petaling Jaya, Selangor",
-      phone: SHELTER_PHONE_DISPLAY,
       visitingHours: "Sel–Ahad: 10:00 PG – 5:00 PTG",
-      browsePets: "Lihat Haiwan",
       transparency: "Ke Mana Wang Anda Pergi",
       sponsorWall: "Dinding Penaja Awam",
       sponsorPortal: "Portal Penaja",
@@ -845,17 +672,11 @@ export const translations: Record<Language, TranslationDictionary> = {
       rehabStage: "Peringkat Pemulihan",
       rehabProgress: "Kemajuan Pemulihan",
       sponsorMe: "Tajai Saya",
-      dog: "Anjing",
-      cat: "Kucing",
-      other: "Lain-lain",
       dogs: "Anjing",
       cats: "Kucing",
       all: "Semua",
       male: "Jantan",
       female: "Betina",
-      small: "Kecil",
-      medium: "Sederhana",
-      large: "Besar",
       puppyKitten: "Anak Haiwan",
       young: "Dewasa Muda",
       adult: "Dewasa Matang",
@@ -865,7 +686,6 @@ export const translations: Record<Language, TranslationDictionary> = {
       high: "Tinggi",
       search: "Cari",
       searchPlaceholder: "Cari mengikut nama, baka, atau personaliti...",
-      filter: "Tapis",
       resetFilters: "Set Semula",
       darkMode: "Mod gelap",
       languageSelector: "Bahasa",
@@ -877,30 +697,17 @@ export const translations: Record<Language, TranslationDictionary> = {
       details: "Maklumat",
       apply: "Mohon Adopsi",
       sponsor: "Taja Rawatan",
-      share: "Kongsi",
       sharePet: "Kongsi Profil",
       linkCopied: "Pautan Disalin!",
       back: "Kembali",
       backToAllPets: "Kembali ke Senarai Haiwan",
       close: "Tutup",
-      submit: "Hantar Permohonan",
       submitting: "Menghantar...",
-      loading: "Memuatkan...",
-      verified: "Disahkan",
       next: "Seterusnya",
       copy: "Salin",
       copied: "Disalin",
     },
     hero: {
-      badge: "Pusat Kebajikan & Penyelamatan Haiwan",
-      title: "Angkat anjing atau kucing dari pusat perlindungan setempat anda.",
-      subtitle: "Kami menyelamatkan haiwan terbiar dan serahan. Setiap haiwan reskue menerima rawatan veterinar lengkap, vaksinasi teras, pendaftaran cip mikro, dan pemandulan sebelum mencari keluarga selamanya.",
-      browseBtn: "Lihat Haiwan Sedia Diadopsi",
-      quizBtn: "Kuiz Keserasian Haiwan",
-      sponsorBtn: "Taja Kos Penjagaan",
-      visitingHoursLabel: "Waktu Lawatan Pusat:",
-      visitingHoursText: "Selasa hingga Ahad, 10:00 Pagi – 5:00 Petang. Lawatan terus dialu-alukan.",
-      locationText: "Petaling Jaya, Selangor",
       tnrmHeadline: "Kewujudan Bersama melalui TNRM & Pendidikan",
     },
     home: {
@@ -915,16 +722,14 @@ export const translations: Record<Language, TranslationDictionary> = {
       step2Desc: "Luangkan masa berinteraksi bersama haiwan pilihan di kawasan riadah luar atau bilik kucing. Pengenalan terselia disediakan jika anda mempunyai haiwan sedia ada.",
       step3Title: "Tandatangan Perjanjian & Bawa Pulang",
       step3Desc: "Tandatangani perjanjian adopsi atau asuhan tanpa sebarang yuran adopsi komersial. Semua haiwan telah lengkap divaksin, dipasang cip mikro dan dimandulkan. Jika keadaan hidup anda berubah, kami sentiasa menerima haiwan itu kembali.",
-      protocolsTitle: "Piawaian Kebajikan Haiwan Kami",
-      protocolsSubtitle: "Berasaskan ketelitian klinikal veterinar, kebertanggungjawaban sepanjang hayat, dan belas kasihan.",
       protocol1Title: "Protokol Veterinar Lengkap",
-      protocol1Desc: "Setiap haiwan reskue melalui saringan kesihatan veterinar menyeluruh, pembedahan pemandulan, vaksinasi teras (6-dalam-1 / FVRCP), nyahcacing, dan pendaftaran cip mikro.",
-      protocol2Title: "Polisi Adopsi 100% Percuma",
-      protocol2Desc: "Kami tidak menjual haiwan atau mengenakan sebarang yuran adopsi komersial. Pemadanan dibuat berdasarkan keserasian gaya hidup dan kebajikan haiwan.",
-      protocol3Title: "Bimbingan & Jaminan Sepanjang Hayat",
-      protocol3Desc: "Pasukan kami menyediakan panduan transisi tingkah laku berterusan. Jika keadaan hidup pengadopsi berubah, pintu kami sentiasa terbuka untuk menerima haiwan kembali.",
+      protocol1Desc: "Setiap haiwan menjalani pemeriksaan kesihatan lengkap, pembedahan pemandulan, vaksinasi teras 6-dalam-1 / FVRCP, ubat cacing, dan mikrocip sebelum adopsi.",
+      protocol2Title: "Polisi Adopsi Percuma 100%",
+      protocol2Desc: "Kami tidak menjual haiwan atau mengenakan yuran adopsi komersial. Penempatan dibuat berdasarkan keserasian gaya hidup dan kebajikan haiwan.",
+      protocol3Title: "Bimbingan & Jaring Keselamatan",
+      protocol3Desc: "Kami menyediakan bimbingan tingkah laku berterusan. Jika situasi hidup pengadopsi berubah, kami mengekalkan polisi pintu terbuka tanpa syarat untuk menerima semula haiwan.",
       protocol4Title: "Semakan Kediaman & Keselamatan",
-      protocol4Desc: "Kami mengesahkan kesesuaian asas kediaman (garis panduan rumah bertanah vs bertingkat, pagar selamat, dan persetujuan seisi rumah) demi pemadanan kekal.",
+      protocol4Desc: "Kami menyemak kesesuaian asas kediaman (pagar selamat, kelulusan bangunan bertingkat) bagi memastikan persekitaran hidup yang kekal dan selamat.",
     },
     pets: {
       title: "Kenali Haiwan Kami",
@@ -933,7 +738,6 @@ export const translations: Record<Language, TranslationDictionary> = {
       subtitleAdopt: "Anjing dan kucing reskue yang mencari rumah kekal.",
       titleFoster: "Haiwan untuk Diasuh",
       subtitleFoster: "Anjing dan kucing reskue yang masih membina keyakinan dengan manusia. Rumah asuhan memberi mereka sosialisasi yang tenang dan konsisten sebelum diadopsi.",
-      speciesFilter: "Spesis",
       genderFilter: "Jantina",
       ageFilter: "Kumpulan Umur",
       sizeFilter: "Saiz",
@@ -944,13 +748,10 @@ export const translations: Record<Language, TranslationDictionary> = {
       trackAlumni: "Telah Diadopsi",
       noResultsTitle: "Tiada haiwan sepadan dengan tapisan carian anda",
       noResultsDesc: "Cuba laraskan kriteria tapisan anda atau set semula tapisan untuk melihat semua haiwan.",
-      showingResults: "Memaparkan haiwan sedia diadopsi",
     },
     petDetail: {
       adoptionFee: "Yuran Adopsi",
       intakeDate: "Tarikh Penyelamatan / Kemasukan",
-      weight: "Berat Badan",
-      breed: "Baka",
       rescueNarrative: "Kisah Penyelamatan & Latar Belakang",
       vetClearanceTitle: "Pengesahan Veterinar & Status Perubatan",
       vaccinatedTitle: "Lengkap Vaksin",
@@ -1021,40 +822,19 @@ export const translations: Record<Language, TranslationDictionary> = {
       addressLabel: "Alamat Kediaman (Negeri & Poskod) *",
       addressPlaceholder: "cth. No. 24, Jalan SS 2/10, 47300 Petaling Jaya, Selangor",
       housingTypeLabel: "Jenis Kediaman & Tempat Tinggal *",
-      housingOwnHouse: "Rumah Bertanah dengan Halaman (Milik Sendiri)",
-      housingRentHouse: "Rumah Bertanah dengan Halaman (Sewa)",
-      housingApartment: "Pangsapuri / Flat (Peraturan mesra haiwan)",
-      housingCondo: "Kondominium (Pengurusan mesra haiwan)",
-      housingOther: "Jenis Hartanah Lain",
       fencedYardLabel: "Keselamatan Pagar & Pintu Masuk *",
-      yardYes: "Kawasan Berpagar Penuh (Pintu masuk selamat)",
-      yardNo: "Halaman Terbuka / Tanpa Pagar",
-      yardNA: "Tidak Berkenaan (Kediaman bertingkat dalaman)",
       currentPetsLabel: "Haiwan Peliharaan Sedia Ada di Rumah *",
-      petsNone: "Tiada haiwan peliharaan sedia ada",
-      petsDogs: "Ya, ada memelihara anjing",
-      petsCats: "Ya, ada memelihara kucing",
-      petsBoth: "Ya, ada anjing dan kucing",
-      petsOther: "Haiwan kecil lain",
       currentPetDetailsLabel: "Maklumat Haiwan Sedia Ada (Baka, Umur, Status Mandul)",
       currentPetDetailsPlaceholder: "cth. 1 ekor kucing tempatan betina telah dimandulkan (3 tahun), divaksin.",
       householdExperienceLabel: "Pengalaman Memelihara Haiwan *",
-      expFirstTime: "Pertama kali memelihara haiwan",
-      expSome: "Mempunyai sedikit pengalaman lalu",
-      expExperienced: "Berpengalaman luas & penjaga utama",
       notesLabel: "Rutin Harian & Nota Kediaman (Pilihan)",
       notesPlaceholder: "Kongsikan jadual harian, susunan senaman, dan siapa yang menjaga haiwan semasa waktu bekerja...",
       termsAgreement: "Saya bersetuju dengan Syarat Adopsi Pusat Perlindungan, mengesahkan semua ahli keluarga bersetuju, dan berjanji tidak akan mengabaikan atau membiak haiwan ini secara komersial.",
       submitButton: "Hantar Permohonan Adopsi 100% Percuma",
       successTitle: "Permohonan Adopsi Telah Dihantar!",
-      successMessage: "Terima kasih kerana sudi membuka pintu hati untuk haiwan reskue! Nombor rujukan permohonan anda ialah:",
-      referenceIdLabel: "Nombor Rujukan Permohonan",
       nextStepsTitle: "Apakah langkah seterusnya?",
       nextStep1: "Pasukan adopsi kami akan menyemak permohonan anda dalam tempoh 24–48 jam.",
       nextStep2: "Kami akan menghubungi anda melalui WhatsApp untuk menetapkan sesi Suai Kenal di pusat perlindungan.",
-      nextStep3: "Semak status terkini pada bila-bila masa di /applications/track menggunakan ID Rujukan dan E-mel anda.",
-      closeButton: "Tutup",
-      trackButton: "Semak Status Permohonan Terkini",
       referenceCodeLabel: "Kod rujukan anda",
       referenceCodeHint: "Simpan kod ini. Anda memerlukannya, bersama alamat e-mel anda, untuk menyemak permohonan anda.",
       nextStep3Prefix: "Semak status terkini pada bila-bila masa di",
@@ -1070,7 +850,6 @@ export const translations: Record<Language, TranslationDictionary> = {
       homeVisitAgreement: "Saya bersetuju dengan pemeriksaan rumah sebelum adopsi dan lawatan susulan oleh sukarelawan pusat perlindungan.",
     },
     tracking: {
-      badge: "Portal Layan Diri Pengadopsi",
       title: "Semak Status Permohonan",
       subtitle: "Masukkan ID rujukan anda untuk melihat status permohonan.",
       refLabel: "Nombor Rujukan Permohonan *",
@@ -1099,7 +878,6 @@ export const translations: Record<Language, TranslationDictionary> = {
       joinMeetingBtn: "Sertai Panggilan Video →",
       viewMapBtn: "Lihat Lokasi di Google Maps",
       approvedTitle: "Tahniah! Permohonan Adopsi Anda Telah Diluluskan!",
-      approvedDesc: "Penyelaras adopsi kami telah meluluskan permohonan anda secara rasmi. Anda dijemput hadir ke pusat perlindungan untuk melengkapkan urusan Adopsi 100% Percuma dan mengambil pasport perubatan haiwan.",
       checklistTitle: "Senarai Semak Hari Adopsi:",
       checklistItem1: "Kad Pengenalan atau Pasport asal untuk tandatangan piagam adopsi.",
       checklistItem2: "Kotak pembawa haiwan (untuk kucing) atau kolar & tali leher (untuk anjing).",
@@ -1115,18 +893,11 @@ export const translations: Record<Language, TranslationDictionary> = {
       callBtn: SHELTER_PHONE_DISPLAY,
     },
     donations: {
-      badge: "Sumbangan & Penajaan Terus",
-      title: "Taja & Sumbang",
-      subtitle: "Setiap ringgit disalurkan terus bagi pembedahan kecemasan, vaksinasi teras, dan makanan berkhasiat di pusat perlindungan kami. Berkat kemurahan hati anda, 100% haiwan reskue kami diserahkan melalui polisi Adopsi Percuma.",
-      freeAdoptionGuarantee: "Jaminan Adopsi 100% Percuma",
-      widgetTitle: "Buat Sumbangan",
       selectTierLabel: "Pilih Pakej Sumbangan",
       customAmountLabel: "Atau Masukkan Jumlah Tersuai (MYR)",
       frequencyOneTime: "Sumbangan Sekali Sahaja",
       frequencyMonthly: "Wira Reskue Bulanan",
       taxReliefNoticeDesc: "Sila masukkan nama dan emel anda supaya kami boleh mengesahkan ikrar anda.",
-      dedicateLabel: "Dedikasikan atau Taja Haiwan Tertentu (Pilihan)",
-      dedicatePlaceholder: "cth. Untuk pemulihan pembedahan Bella / penjagaan Milo",
       donorNameLabel: "Nama Penuh Penderma",
       donorEmailLabel: "Alamat E-mel",
       donorPhoneLabel: "Nombor Telefon (makluman WhatsApp)",
@@ -1140,22 +911,9 @@ export const translations: Record<Language, TranslationDictionary> = {
       accountHolderLabel: "Pemegang Akaun",
       copyAccountBtn: "Salin No. Akaun",
       copiedBtn: "Disalin!",
-      duitNowScanTitle: "DuitNow QR Kebangsaan",
       duitNowInstructions: "Imbas menggunakan Maybank MAE, CIMB Clicks, Touch 'n Go eWallet, Public Bank, atau mana-mana aplikasi perbankan Malaysia.",
       pledgeBtn: "Sempurnakan Ikrar Sumbangan",
       pledgeProcessing: "Merekodkan Ikrar Sumbangan...",
-      transparencyTitle: "Akauntabiliti Kewangan",
-      transparencySubtitle: "Ke Mana Sumbangan Anda Disalurkan",
-      transparencyDesc: "Kami beroperasi dengan ketelusan kewangan yang ketat. Sumbangan awam diperuntukkan sepenuhnya untuk rawatan perubatan, makanan berprotein tinggi, dan penyelenggaraan pusat perlindungan di Selangor.",
-      wishlistTitle: "Sumbangan Barangan Keperluan",
-      wishlistSubtitle: "Senarai Keperluan Pusat Perlindungan",
-      wishlistDesc: "Ingin mendermakan barangan secara terus? Kami menerima sumbangan makanan haiwan yang belum dibuka, bekalan perubatan, dan kain alas di pusat perlindungan kami di Petaling Jaya.",
-      dropOffLocationTitle: "Lokasi Serahan",
-      visitingHoursTitle: "Waktu Lawatan & Serahan",
-      contactTitle: "Hubungan Terus",
-      faqsTitle: "Jawapan Telus",
-      faqsSubtitle: "Soalan Lazim Mengenai Sumbangan",
-      meetAnimalsCTA: "Kenali Haiwan Sedia Diadopsi",
       choosePetTitle: "Dedikasikan Penajaan Kepada Haiwan Tertentu",
       choosePetSubtitle: "Pilih haiwan di pusat perlindungan atau taja dana reskue am",
       generalSanctuaryFund: "Dana Am Pusat Perlindungan",
@@ -1166,16 +924,8 @@ export const translations: Record<Language, TranslationDictionary> = {
       perkSanctuaryVisits: "Jemputan untuk mengatur lawatan suai kenal berkala",
     },
     bulletins: {
-      badge: "Buletin Komuniti & Reskue",
       title: "Buletin Pusat Perlindungan",
       subtitle: "Pengumuman rasmi, rayuan rumah asuhan kecemasan, dan notis program adopsi komuniti dari pusat perlindungan kami.",
-      filterAll: "Semua Notis",
-      filterFoster: "Asuhan Kecemasan",
-      filterMedical: "Rawatan Perubatan",
-      filterEvent: "Program",
-      filterGeneral: "Umum",
-      urgentBadge: "Notis Segera",
-      contactCoordinator: "WhatsApp Penyelaras",
       allNoticesTitle: "Semua Buletin",
       categoryUrgentNeed: "Asuhan Segera / Keperluan",
       categoryClinic: "Klinik / Vaksin",
@@ -1193,14 +943,12 @@ export const translations: Record<Language, TranslationDictionary> = {
       orgDesc: "Kumpulan penyelamat haiwan yang berkhidmat di Petaling Jaya dan Selangor sejak 2016. Berdedikasi untuk menyelamatkan, merawat, dan mencarikan keluarga bagi anjing dan kucing terbiar.",
       quickLinksTitle: "Pautan Pantas",
       visitingHoursTitle: "Waktu Lawatan",
-      visitingHoursSchedule: "Selasa – Ahad: 10:00 Pagi – 5:00 Petang",
       closedMondays: "Tutup pada hari Isnin untuk sanitasi menyeluruh",
       locationContactTitle: "Lokasi & Hubungan",
       address: "No. 18, Jalan SS 2/72, 47300 Petaling Jaya, Selangor, Malaysia",
       privacyNotice: "Notis Privasi (PDPA)",
       adoptionTerms: "Syarat Adopsi",
       staffPortal: "Portal Staf",
-      copyright: "Hope for Strays. Hak cipta terpelihara.",
     },
   },
 };
