@@ -1,5 +1,4 @@
 import React from "react";
-import Image from "next/image";
 import { Pin, Calendar } from "lucide-react";
 import {
   Carousel,
@@ -14,6 +13,11 @@ import type { TranslationKey } from "@/lib/i18n/translations";
 import { presentBulletinCategory } from "@/lib/presentation/bulletinPresentation";
 import { Translated } from "@/components/providers/Translated";
 import { BulletinCarouselDots } from "@/components/features/bulletins/BulletinCarouselDots";
+import {
+  BulletinImage,
+  BulletinText,
+  BulletinVideo,
+} from "@/components/features/bulletins/BulletinInLanguage";
 
 interface BulletinFeedProps {
   /**
@@ -58,9 +62,9 @@ interface BulletinFeedProps {
  * Its fixed labels — heading, category chip, "Pinned", "Posted by", the empty
  * state — go through `Translated`, a client leaf per string, so the feed stays
  * a Server Component. The carousel layout is the same arrangement one size up:
- * `Carousel` is a client leaf that only scrolls what the server rendered. The notices themselves render in English: `titleMs` and
- * `contentMs` are stored and editable, but the public `Bulletin` does not carry
- * them yet: `tasks/open/bulletin-malay-text-is-stored-but-not-rendered.md`.
+ * `Carousel` is a client leaf that only scrolls what the server rendered. A
+ * notice's own words, and the image and video described by its title, arrive in
+ * both languages and go through the leaves in `BulletinInLanguage`.
  */
 export function BulletinFeed({
   bulletins,
@@ -118,17 +122,11 @@ export function BulletinFeed({
                   <article className="grid grid-cols-1 items-center gap-6 lg:grid-cols-2 lg:gap-10">
                     {bulletin.mediaType === "video" && bulletin.videoEmbedUrl ? (
                       <div className="relative aspect-16/9 w-full overflow-hidden rounded-card bg-black">
-                        <iframe
-                          src={bulletin.videoEmbedUrl}
-                          title={bulletin.title}
-                          className="h-full w-full border-0"
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                          allowFullScreen
-                        ></iframe>
+                        <BulletinVideo src={bulletin.videoEmbedUrl} en={bulletin.title} ms={bulletin.titleMs} />
                       </div>
                     ) : bulletin.mediaType === "image" && bulletin.mediaUrl ? (
                       <div className="relative aspect-16/9 w-full overflow-hidden rounded-card bg-primary-panel">
-                        <Image src={bulletin.mediaUrl} alt={bulletin.title} fill className="object-cover" sizes="(max-width: 1024px) 100vw, 50vw" />
+                        <BulletinImage src={bulletin.mediaUrl} en={bulletin.title} ms={bulletin.titleMs} sizes="(max-width: 1024px) 100vw, 50vw" />
                       </div>
                     ) : (
                       <div className="aspect-16/9 w-full rounded-card bg-primary-panel" />
@@ -145,10 +143,10 @@ export function BulletinFeed({
                         </span>
                       </div>
                       <h3 className="font-heading text-xl sm:text-2xl font-bold leading-snug tracking-tight text-foreground">
-                        {bulletin.title}
+                        <BulletinText en={bulletin.title} ms={bulletin.titleMs} />
                       </h3>
                       <p className="line-clamp-4 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
-                        {bulletin.content}
+                        <BulletinText en={bulletin.content} ms={bulletin.contentMs} />
                       </p>
                       <p className="text-sm text-muted-foreground">
                         <Translated k="bulletins.postedBy" />{" "}
@@ -172,17 +170,11 @@ export function BulletinFeed({
               <article className="space-y-4">
                 {lead.mediaType === "video" && lead.videoEmbedUrl ? (
                   <div className="relative aspect-16/9 w-full overflow-hidden rounded-card bg-black">
-                    <iframe
-                      src={lead.videoEmbedUrl}
-                      title={lead.title}
-                      className="h-full w-full border-0"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                    ></iframe>
+                    <BulletinVideo src={lead.videoEmbedUrl} en={lead.title} ms={lead.titleMs} />
                   </div>
                 ) : lead.mediaType === "image" && lead.mediaUrl ? (
                   <div className="relative aspect-16/9 w-full overflow-hidden rounded-card bg-primary-panel">
-                    <Image src={lead.mediaUrl} alt={lead.title} fill className="object-cover" sizes="(max-width: 1024px) 100vw, 60vw" />
+                    <BulletinImage src={lead.mediaUrl} en={lead.title} ms={lead.titleMs} sizes="(max-width: 1024px) 100vw, 60vw" />
                   </div>
                 ) : null}
 
@@ -197,9 +189,11 @@ export function BulletinFeed({
                     </span>
                   </div>
                   <h3 className="font-heading text-xl sm:text-2xl font-bold leading-snug tracking-tight text-foreground">
-                    {lead.title}
+                    <BulletinText en={lead.title} ms={lead.titleMs} />
                   </h3>
-                  <p className="line-clamp-3 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{lead.content}</p>
+                  <p className="line-clamp-3 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
+                    <BulletinText en={lead.content} ms={lead.contentMs} />
+                  </p>
                   <p className="text-sm text-muted-foreground">
                     <Translated k="bulletins.postedBy" />{" "}
                     <strong className="text-foreground">{lead.authorName}</strong>
@@ -216,7 +210,7 @@ export function BulletinFeed({
                       <article key={bulletin.id} className="flex gap-3.5 border-b border-border py-4 first:pt-0">
                         {bulletin.mediaType === "image" && bulletin.mediaUrl ? (
                           <div className="relative size-16 shrink-0 overflow-hidden rounded-sm bg-primary-panel">
-                            <Image src={bulletin.mediaUrl} alt={bulletin.title} fill className="object-cover" sizes="80px" />
+                            <BulletinImage src={bulletin.mediaUrl} en={bulletin.title} ms={bulletin.titleMs} sizes="80px" />
                           </div>
                         ) : (
                           <div className="size-16 shrink-0 rounded-sm bg-primary-panel" />
@@ -225,7 +219,9 @@ export function BulletinFeed({
                           <span className={`tone-chip px-2 py-0.5 ${cat.toneClass}`}>
                             <Translated k={cat.labelKey} />
                           </span>
-                          <h4 className="font-heading text-sm font-bold leading-snug text-foreground">{bulletin.title}</h4>
+                          <h4 className="font-heading text-sm font-bold leading-snug text-foreground">
+                            <BulletinText en={bulletin.title} ms={bulletin.titleMs} />
+                          </h4>
                           <span className="flex items-center gap-1.5 font-mono text-xs font-semibold text-muted-foreground">
                             <Calendar className="size-3" />
                             {bulletin.publishedAt}
@@ -266,21 +262,14 @@ export function BulletinFeed({
                   */}
                   {bulletin.mediaType === "video" && bulletin.videoEmbedUrl ? (
                     <div className="relative aspect-16/9 w-full bg-black">
-                      <iframe
-                        src={bulletin.videoEmbedUrl}
-                        title={bulletin.title}
-                        className="w-full h-full border-0"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                      ></iframe>
+                      <BulletinVideo src={bulletin.videoEmbedUrl} en={bulletin.title} ms={bulletin.titleMs} />
                     </div>
                   ) : bulletin.mediaType === "image" && bulletin.mediaUrl ? (
                     <div className="relative aspect-16/9 w-full overflow-hidden bg-primary-panel">
-                      <Image
+                      <BulletinImage
                         src={bulletin.mediaUrl}
-                        alt={bulletin.title}
-                        fill
-                        className="object-cover"
+                        en={bulletin.title}
+                        ms={bulletin.titleMs}
                         sizes="(max-width: 768px) 100vw, 500px"
                       />
                     </div>
@@ -307,11 +296,11 @@ export function BulletinFeed({
                     </div>
 
                     <h3 className="font-heading text-xl sm:text-2xl font-bold tracking-tight text-foreground leading-snug">
-                      {bulletin.title}
+                      <BulletinText en={bulletin.title} ms={bulletin.titleMs} />
                     </h3>
 
                     <p className="text-sm sm:text-base text-foreground/90 leading-relaxed whitespace-pre-line">
-                      {bulletin.content}
+                      <BulletinText en={bulletin.content} ms={bulletin.contentMs} />
                     </p>
                   </div>
                 </div>

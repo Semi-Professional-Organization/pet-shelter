@@ -1,5 +1,5 @@
 import { ringgitFromSen } from "@/lib/domain/money";
-import type { DonationReceiptDTO } from "@/lib/validations/donation";
+import type { DonationReceipt } from "@/types/sponsorship";
 import type { DonationRecord } from "@/lib/server/donationLedger";
 
 /**
@@ -12,7 +12,7 @@ import type { DonationRecord } from "@/lib/server/donationLedger";
  * Converts the ledger's exact integer sen back to a ringgit `number` here, at the
  * edge, so the stored value stays exact. See `src/lib/domain/money.ts`.
  */
-export function toDonationReceiptDTO(record: DonationRecord): DonationReceiptDTO {
+export function toDonationReceiptDTO(record: DonationRecord): DonationReceipt {
   return {
     receiptNumber: record.receiptNumber,
     date: new Date(record.issuedAt).toLocaleDateString("en-MY", {

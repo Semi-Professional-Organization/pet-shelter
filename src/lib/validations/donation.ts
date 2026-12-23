@@ -26,7 +26,8 @@ export const donationPledgeSchema = z.object({
     .optional()
     .or(z.literal("")),
   tierId: donationTierEnum.default("vaccine"),
-  tierName: z.string().optional(),
+  // No tier name: the server takes it from the catalogue by `tierId`, because staff read it as
+  // the shelter's own allocation. Zod strips the name `DonationWidget` still sends.
   amountMYR: z.coerce
     .number({ message: "Donation amount must be a number" })
     .min(5, "Minimum donation amount is RM 5.00")
@@ -82,7 +83,7 @@ export const giftRefSchema = z
 /**
  * What the donor sees the moment the donation form completes.
  *
- * Deliberately not a `DonationReceiptDTO`. Until 2026-09-22 this flow returned
+ * Deliberately not a `DonationReceipt`. Until 2026-09-22 this flow returned
  * one, which meant a supporter who had sent nothing walked away holding an
  * official `HFS-DON-*` tax receipt number. What they get now is a claim
  * reference to quote on their transfer, and the acknowledgement follows
@@ -103,20 +104,4 @@ export interface DonationPledgeDTO {
   status: string;
   /** What the donor is told happens next, given how they said they would pay. */
   reconciliationNotice: string;
-}
-
-/** A numbered acknowledgement, as the export and the acknowledgement email read it. */
-export interface DonationReceiptDTO {
-  receiptNumber: string;
-  date: string;
-  donorName: string;
-  donorEmail: string;
-  donorPhone?: string;
-  tierId: z.infer<typeof donationTierEnum>;
-  tierName: string;
-  amountMYR: number;
-  frequency: "one_time" | "monthly";
-  paymentMethod: "duitnow_qr" | "online_banking" | "card";
-  targetPetName?: string;
-  notes?: string;
 }

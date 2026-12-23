@@ -23,8 +23,9 @@ export interface SponsorshipTier {
   perks?: string[];
 }
 
+/** A numbered acknowledgement, as the acknowledgement email and the export read it. */
 export interface DonationReceipt {
-  receiptNumber: string; // e.g. HFS-DON-202608-482145
+  receiptNumber: string; // e.g. HFS-DON-202608-0007
   date: string;
   donorName: string;
   donorEmail: string;
@@ -32,8 +33,16 @@ export interface DonationReceipt {
   tierId: SponsorshipTierId;
   tierName: string;
   amountMYR: number;
-  frequency?: "one_time" | "monthly";
+  frequency: "one_time" | "monthly";
   paymentMethod: "duitnow_qr" | "online_banking" | "card";
   targetPetName?: string;
   notes?: string;
+}
+
+/**
+ * A receipt in the donations export. `lane` says what `targetPetName` is, which the receipt cannot:
+ * the animal verified at checkout on a sponsorship, the donor's own unchecked note on a general gift.
+ */
+export interface ExportedDonationReceipt extends DonationReceipt {
+  lane: "general_gift" | "sponsorship";
 }

@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { inspect } from "node:util";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { loginAction, requestAccessAction, logoutAction, getCurrentUserAction } from "@/actions/auth";
 import { getStaffAuth, STAFF_SESSION_COOKIE_NAME } from "@/lib/server/auth";
@@ -369,7 +370,8 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
       expect(update).not.toHaveBeenCalled();
       // The failure is logged, without the text that can quote a row.
       expect(log).toHaveBeenCalled();
-      expect(JSON.stringify(log.mock.calls)).not.toContain(ADMIN.email);
+      // `inspect`, as the console prints it: `JSON.stringify` drops an Error's message.
+      expect(inspect(log.mock.calls, { depth: 10 })).not.toContain(ADMIN.email);
 
       // Only the outage refused it.
       outage.mockRestore();
@@ -831,6 +833,53 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
         [{ to: "deputy@hopeforstrays.org", liveRequestCount: 4 }],
       ]);
       expect(JSON.stringify(vi.mocked(sendAccessRequestAlertEmail).mock.calls)).not.toMatch(/mallory|evil/i);
+    });
+
+    it("records the failed alerts of five Super Admins within one send's time limit", async () => {
+      const { sendAccessRequestAlertEmail: realSend, EMAIL_SEND_TIMEOUT_MS } =
+        await vi.importActual<typeof import("@/lib/email")>("@/lib/email");
+      vi.mocked(sendAccessRequestAlertEmail).mockImplementation(realSend);
+      const superAdmins = [1, 2, 3, 4, 5, 6].map((n) => `super${n}@hopeforstrays.org`);
+      vi.mocked(listActiveSuperAdminEmails).mockResolvedValue(superAdmins);
+      vi.stubEnv("RESEND_API_KEY", "test_key");
+      // Takes the request and never answers.
+      vi.stubGlobal("fetch", (_url: string, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        })
+      );
+      const silenced = vi.spyOn(console, "error").mockImplementation(() => {});
+      await requestAccessAction(REQUEST);
+      const [[alert]] = vi.mocked(scheduleAfterResponse).mock.calls;
+
+      vi.useRealTimers();
+      vi.useFakeTimers({ now: NOW });
+      const done = alert();
+      await vi.advanceTimersByTimeAsync(EMAIL_SEND_TIMEOUT_MS);
+
+      const failedSoFar = () =>
+        getAuditLogs(20)
+          .filter((entry) => entry.action === "EMAIL_FAILED")
+          .map((entry) => entry.details?.recipient)
+          .sort();
+      expect(failedSoFar()).toEqual(superAdmins.slice(0, 5));
+
+      await vi.advanceTimersByTimeAsync(EMAIL_SEND_TIMEOUT_MS);
+      await done;
+      expect(failedSoFar()).toEqual(superAdmins);
+      silenced.mockRestore();
+    });
+
+    it("tries every Super Admin when one alert throws, and still reports the throw", async () => {
+      vi.mocked(listActiveSuperAdminEmails).mockResolvedValue(["director@hopeforstrays.org", "deputy@hopeforstrays.org"]);
+      vi.mocked(sendAccessRequestAlertEmail).mockRejectedValueOnce(new Error("template broke"));
+
+      await requestAccessAction(REQUEST);
+      const [[alert]] = vi.mocked(scheduleAfterResponse).mock.calls;
+
+      // scheduleAfterResponse logs what its work throws; a swallowed one would leave no trace.
+      await expect(alert()).rejects.toThrow("template broke");
+      expect(vi.mocked(sendAccessRequestAlertEmail)).toHaveBeenCalledTimes(2);
     });
 
     it("sends at most one alert per 10 minutes, however many requests arrive", async () => {
