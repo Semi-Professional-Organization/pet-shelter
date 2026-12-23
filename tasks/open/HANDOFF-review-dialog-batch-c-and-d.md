@@ -17,6 +17,8 @@
 
 - **Medium, not fixed.** The Home Visit tab hides the status, and recording a visit there refreshes the list. If the reviewer then opens the Schedule tab, a colleague's rejection is held as if seen. Fix: hold what was seen on opening either other tab, not only the Schedule tab. Test it first in `tests/components/ApplicationReviewControls.test.tsx`, beside "holds the status from when the Schedule tab was opened".
 - **Medium, the owner's to accept or not.** `tasks/open/an-approval-given-again-after-a-return-is-refused.md`.
+- Diogenes rechecked `24fe877a`: accept with reservations. It found the same Home Visit fault. The test must record a visit, move the list, and only then open the Schedule tab.
+- **A weak test, Low.** In `tests/integration/aSaveIsRefusedWhenTheApplicationMoved.test.ts`, the home visit case of "is left alone after" says this instance's copy lacks the row, but `beforeEach` inserts it. Use an id the copy does not hold.
 - Mediums per pass went 3, 1, 1, so work stopped to ask the owner, as the plan requires.
 - The Lows are in `tasks/open/small-points-left-by-the-check-of-what-a-reviewer-saw.md`. Point 10's comment and validation text can go in with the Medium.
 - Batch D (#363, #367) is not started. It gets its own branch from `main` and its own pull request; its checklist is at the top of `tasks/todo.md`. The point left in `small-points-left-by-the-applications-review-flow.md` touches the same files.
