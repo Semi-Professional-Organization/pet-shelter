@@ -35,6 +35,29 @@ function maskEmail(email: string): string {
   return `${visible}${"*".repeat(Math.max(local.length - visible.length, 1))}@${domain}`;
 }
 
+/** Whitespace, and the characters a chat app or mail client may take as part of the link before it. */
+const LINK_TRAILER = /[\s)>,.;\]'"]/;
+
+/**
+ * The token without what a link picks up after it (#293). The preferences link ends in its token,
+ * so such a character lands on the signature, which `verifySignature` compares exactly.
+ *
+ * Only this page forgives it. Several strings opening one preference page is an accepted trade
+ * (`tasks/decisions/2026-12-23-a-preference-link-forgives-trailing-punctuation.md`); no token ends
+ * in one of these characters, so nothing a genuine token holds is ever removed.
+ *
+ * ceiling: the characters above, not every one a client might append. Add one here if a real link
+ * arrives with it.
+ *
+ * A loop, because `/[...]+$/` backtracks quadratically on a long run and the caller sends the text.
+ */
+function trimLinkTrailer(token: string): string {
+  if (typeof token !== "string") return token;
+  let end = token.length;
+  while (end > 0 && LINK_TRAILER.test(token[end - 1])) end -= 1;
+  return token.slice(0, end);
+}
+
 function describeTokenFailure(reason: string): string {
   switch (reason) {
     case "expired":
@@ -60,7 +83,7 @@ function describeTokenFailure(reason: string): string {
 export async function getNotificationPreferencesAction(
   token: string
 ): Promise<PreferenceLookupResult> {
-  const verification = verifyNotificationToken(token);
+  const verification = verifyNotificationToken(trimLinkTrailer(token));
   if (!verification.valid) {
     return { success: false, error: describeTokenFailure(verification.reason) };
   }
@@ -82,7 +105,7 @@ export async function updateNotificationPreferencesAction(
   token: string,
   patch: { photoUpdates?: boolean; newsletter?: boolean }
 ): Promise<PreferenceLookupResult> {
-  const verification = verifyNotificationToken(token);
+  const verification = verifyNotificationToken(trimLinkTrailer(token));
   if (!verification.valid) {
     return { success: false, error: describeTokenFailure(verification.reason) };
   }
