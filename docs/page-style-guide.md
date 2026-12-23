@@ -225,9 +225,8 @@ Recorded so a new page copies the intent, not the drift.
    shell's `text-xs`, `font-semibold`, `tracking-widest` and `px-8`. Use the plain shell (§6).
 2. **`Card` still carries a ring and a shadow.** `ui/card.tsx` is `rounded-card` + `ring-1` +
    `shadow-brand-lg`; the home panel (§5) shares the radius but has neither. `PetCard` passes
-   `ring-0`, but its `shadow-brand-lg` survives. Interior pages (`/donate`, `/applications/track`,
-   `/get-involved`, `/transparency`) still use the old `rounded-3xl border border-border shadow-xs`
-   panel; they have not been moved to §5 yet.
+   `ring-0`, but its `shadow-brand-lg` survives. `/donate` and `/sponsors` still use the old
+   `rounded-3xl border border-border shadow-xs` panel; they have not been moved to §5 yet.
 3. **`<Section className="space-y-…">` spaces nothing.** `Section` puts `className` on the outer
    `<section>`, but renders children inside its own inner `<div>`, so a `space-y-*` there applies
    to one child. Every home section now wraps its children in a `<div className="space-y-10">`,

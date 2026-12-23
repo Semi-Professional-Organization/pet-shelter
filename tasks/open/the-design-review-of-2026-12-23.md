@@ -23,4 +23,13 @@ Nielsen's ten heuristics: public site 24/36, admin portal 23/40. Not started unl
 
 Items 5, 6, 9 and 10 touch files that pull request #354 is changing.
 
+The code-review pass on pull request #450 left four Low points to fix with the items above:
+
+- The 403 page, the no-sections page, the access-request email and the staff lockdown runbook still
+  say "Staff & Permissions". The sidebar entry is "Staff".
+- Inner boxes on `/applications/track` and in `AdoptionWizard.tsx` use `rounded-md`, which is rounder
+  than the card around them. `docs/page-style-guide.md` section 5 asks for `rounded-sm` or smaller.
+- The sections of `/transparency` use `space-y-8`. The style guide asks for `space-y-10`.
+- A failed export in the audit log is shown in a green panel with a tick (`AuditLogViewer.tsx`).
+
 **Settles when:** each item is fixed, or the owner declines it here.

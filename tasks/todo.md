@@ -7,7 +7,8 @@
 - [x] The three Low findings left by #438, and sidebar labels of one to three words
 - [x] Phone and desktop widths checked in a browser, in both languages
 - [x] A graded design review, filed in `tasks/open/the-design-review-of-2026-12-23.md`
-- [ ] The code-review pass, then the owner's merge
+- [x] The code-review pass: five Low findings, listed in the design review entry
+- [ ] The owner's merge
 
 ## Review
 
@@ -15,6 +16,69 @@
   review, only the sidebar labels and the tracking page's WhatsApp button contrast are here; the
   rest needs the owner's order.
 - **Not verified:** the Malay on `/adopt` is an agent's draft that no speaker has checked.
+
+# Volunteer applications, the server half, #263 (2026-12-23)
+
+**Branch:** `feat/263-volunteer-intake` · part of #138 · GRAVE for its migration and personal data, T3
+
+Problem: the site cannot take a volunteer application. The only route is a WhatsApp link.
+Claim: one action stores a valid application in Postgres or tells the applicant it did not, and only a
+stored one is emailed.
+
+Before the change:
+
+- **Acceptance:** stored and emailed; a database failure is an error on the screen, never a success; no
+  consent, no row; both rate limits shared between instances.
+- **One-way door:** the production table. The owner applies `migration.sql`; this branch never ran
+  anything against a hosted database.
+- **Undo:** roll back the code. Older builds ignore the table. `rollback.sql` refuses while it holds rows.
+
+- [x] Tests first, seen failing
+- [x] Model, validator, repository, action, email
+- [x] `migration.sql`, `rollback.sql` and a rehearsal; both also run on a real PostgreSQL 17
+- [x] Decision, two open entries, the layer guide
+- [x] Gates, on the tree merged with main at `69e649e1`
+- [x] Independent review: five reviewers and a check of each finding
+- [x] The pull request (#442) and its numbered code-review pass
+- [x] Second version, after the owner's answers and four critics: deletion after a month, an email with
+      no personal details, project days in place of CSR, no fostering, and the pass's three Low points
+- [x] The pass over the second version: one Medium and one Low, both settled
+- [x] Third version: the deletion runs once a day, not after the next application
+- [x] The pass over the third version: nothing Medium or above
+- [x] `migration.sql` applied to production on 2026-12-23, with the owner's go
+
+## Review
+
+- **Verified** on the third version: typecheck, lint (0 errors, the 11 warnings main has), docs, api,
+  arch and skill checks; unit 3118, integration 285, components 527; `next build` with throwaway secrets.
+- **On PostgreSQL 17.12, local and throwaway:** the 101 database tests; `db:check-drift` reports none
+  after the migration; the migration runs twice, runs for two people at once, and gives up after 5 s
+  behind a held lock; the rollback refuses while a row exists and drops an empty table.
+- **The built app, on that local database:** the daily route deleted applications 32 and 31.01 days old,
+  kept those 30.99 and 1 day old, did nothing on a second call, and answered 500 with the table gone.
+- **Mutations:** 32 changes to the third version, each caught by the intake suite.
+- **Review found** no fault in what the code does. It found one false comment (one address can spend the
+  mail provider's daily limit, not only many together) and five gaps in the tests. All fixed. The one
+  that mattered: the "database is down" tests also passed against a fallback to memory.
+- **A sixth, fresh reviewer read the finished branch** and found four Low points, all in comments and
+  documents. Fixed.
+- **Pass 2 found one Medium:** the deletion waited for the next application, so with nobody applying it
+  never ran, while the notice says about a month. Now it runs daily. Its Low, a phone number typed in
+  full-width digits, is still refused, and the code says so.
+- **Pass 3 found nothing Medium or above.** Its one Low was disproved. A separate look at the daily job
+  found two mistakes in the open entry, both corrected: the free plan keeps logs for one hour, so the
+  check it described would have shown nothing, and its example date was a day early.
+- **In production (PostgreSQL 18.7):** a scripted runner first ran the migration and undid it, then
+  applied it. The table is empty and has the right columns, key and owner; no other table changed;
+  `db:check-drift` reports none. The owner agreed to go without the runbook's snapshot, because the
+  change only adds an empty table. The undone run took the place of the runbook's trial branch.
+- **Not done, on purpose:** a daily budget per address, because the adoption form allows as much on the
+  same mail account; a retry for a failed email; a check for repeats; the form and the coordinator's
+  list (#264); any table of shifts, because no source says what the shifts are. Kept against a critic's
+  advice: `consentedAt`, because #263 asks for the consent to be recorded, and the per-email budget,
+  because it is the only one where no address can be trusted.
+- **Not verified:** that Vercel calls the route, because cron jobs run only in production; a
+  real email; whether production sets `SHELTER_NOTIFICATION_EMAIL` and can send to it. Playwright was not run: no page calls the action.
 
 # An unconfirmed save says what was skipped (2026-12-23)
 
