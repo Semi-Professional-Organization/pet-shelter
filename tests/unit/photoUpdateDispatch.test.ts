@@ -342,9 +342,9 @@ describe("a photo update that cannot reach everybody in the page's time", () => 
     const { dispatched, failed, notAttempted } = closing?.details as Record<string, number>;
     expect(dispatched).toBe(0);
     expect(failed).toBe(provider.mock.calls.length);
-    expect(failed).toBeGreaterThan(0);
-    expect(notAttempted).toBeGreaterThan(0);
-    expect(failed + notAttempted).toBe(250);
+    // Six rounds of five begin in 45 seconds, eight seconds apart.
+    expect(failed).toBe(30);
+    expect(notAttempted).toBe(220);
 
     expect(await sending).toMatchObject({ dispatched, failed, notAttempted });
   }, 20_000);

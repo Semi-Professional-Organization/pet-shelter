@@ -6,7 +6,7 @@ import {
   generateApplicationsCsvString,
   generatePetsCsvString,
 } from "@/lib/presentation/exportCsv";
-import { DonationReceipt } from "@/types/sponsorship";
+import { ExportedDonationReceipt } from "@/types/sponsorship";
 import { AuditEntry } from "@/lib/domain/auditLog";
 import { isReceiptAuditRow, resolveAuditAmountMYR } from "@/lib/domain/receiptAuditRow";
 import { AdoptionApplicationRecord } from "@/types/application";
@@ -44,7 +44,7 @@ const OLD_ROS_NO = "PPM-021-10-18082021";
 
 describe("Donation records CSV generator", () => {
   it("should generate standard CSV headers and rows for DonationReceipt records", () => {
-    const mockReceipts: DonationReceipt[] = [
+    const mockReceipts: ExportedDonationReceipt[] = [
       {
         receiptNumber: "HFS-DON-202608-1234",
         date: "16 Aug 2026, 10:00 AM",
@@ -57,21 +57,91 @@ describe("Donation records CSV generator", () => {
         frequency: "one_time",
         paymentMethod: "duitnow_qr",
         targetPetName: "Milo",
+        lane: "general_gift",
       },
     ];
 
     const csv = generateReceiptsCsvString(mockReceipts);
     expect(csv).toContain("Record No");
-    // #205: the column is a donor's unchecked dedication on a general gift and a verified
-    // pet on a sponsorship receipt, so its header names both and claims neither alone.
-    const header = csv.split("\r\n")[0];
-    expect(header).toContain("Dedication / Sponsored Pet");
-    expect(header).not.toMatch(/Dedicated Pet/i);
-    expect(csv.split("\r\n")[1]).toMatch(/,"?Milo"?$/);
     expect(csv).toContain("HFS-DON-202608-1234");
     expect(csv).toContain('"Dr. Cheryl Tan"');
     expect(csv).toContain('"cheryl.tan@example.com"');
     expect(csv).toContain('"50.00"');
+  });
+
+  // `targetPetName` holds a donor's unchecked dedication on a general gift, and an animal the server
+  // verified by id on a sponsorship, so each has its own column. The columns before them keep their
+  // positions, for a spreadsheet that reads the file by column.
+  describe("keeps a donor's dedication apart from a sponsored pet", () => {
+    const HEADER = [
+      "Record No",
+      "Date & Time",
+      "Donor Name",
+      "Donor Email",
+      "Donor Phone",
+      "Amount (MYR)",
+      "Sponsorship Tier",
+      "Payment Method",
+      "Frequency",
+      "Donor's Dedication (unchecked)",
+      "Sponsored Pet",
+    ];
+    /** Every line as its cells: all are quoted, and a date holds a comma. */
+    const cellsOf = (csv: string) =>
+      csv
+        .split("\r\n")
+        .map((line) => (line.match(/"(?:[^"]|"")*"/g) ?? []).map((cell) => cell.slice(1, -1)));
+    const lastTwo = (cells: string[]) => cells.slice(-2);
+
+    const base = {
+      date: "16 Aug 2026, 10:00 AM",
+      donorName: "Dr. Cheryl Tan",
+      donorEmail: "cheryl.tan@example.com",
+      tierId: "vaccine" as const,
+      tierName: "Core Vaccination & Deworming",
+      amountMYR: 50,
+      frequency: "one_time" as const,
+      paymentMethod: "duitnow_qr" as const,
+    };
+
+    it("for receipts from the ledger", () => {
+      const [header, gift, sponsorship, plain] = cellsOf(
+        generateReceiptsCsvString([
+          { ...base, receiptNumber: "HFS-DON-202608-0001", targetPetName: "Tuah", lane: "general_gift" },
+          { ...base, receiptNumber: "HFS-DON-202608-0002", targetPetName: "Kopi", lane: "sponsorship" },
+          { ...base, receiptNumber: "HFS-DON-202608-0003", lane: "general_gift" },
+        ])
+      );
+
+      expect(header).toEqual(HEADER);
+      expect(lastTwo(gift)).toEqual(["Tuah", ""]);
+      expect(lastTwo(sponsorship)).toEqual(["", "Kopi"]);
+      expect(lastTwo(plain)).toEqual(["", ""]);
+      expect([gift, sponsorship, plain].map((row) => row.length)).toEqual([11, 11, 11]);
+    });
+
+    it("for rows read from the audit trail", () => {
+      const entry = (entity: string, action: string, receiptNumber: string, targetPetName: string) => ({
+        id: `audit-${receiptNumber}`,
+        actorId: "usr-coord-01",
+        actorEmail: "coordinator@hopeforstrays.org",
+        actorRole: "VOLUNTEER_COORDINATOR",
+        action,
+        entity,
+        entityId: receiptNumber,
+        createdAt: "2026-09-22T02:00:00.000Z",
+        details: { receiptNumber, targetPetName, amountSen: 5000 },
+      });
+      const [, gift, sponsorship] = cellsOf(
+        generateReceiptsCsvString([
+          entry("Donation", "DONATION_RECEIVED", "HFS-DON-202609-0001", "Tuah"),
+          entry("PetSponsorship", "SPONSORSHIP_RECONCILED", "HFS-DON-202609-0002", "Kopi"),
+        ])
+      );
+
+      expect(lastTwo(gift)).toEqual(["Tuah", ""]);
+      expect(lastTwo(sponsorship)).toEqual(["", "Kopi"]);
+    });
   });
 
   it("should parse donation audit log entries into valid receipt CSV rows", () => {
@@ -120,6 +190,7 @@ describe("Donation records CSV generator", () => {
         amountMYR: 50,
         frequency: "one_time",
         paymentMethod: "duitnow_qr",
+        lane: "general_gift",
       },
     ]);
 
@@ -388,9 +459,10 @@ describe("a ledger receipt's amount is printed as the ledger computed it", () =>
       amountMYR,
       frequency: "one_time",
       paymentMethod: "duitnow_qr",
+      lane: "general_gift",
       taxDeductibleRef: "",
       shelterRegistrationNo: "",
-    }) as unknown as DonationReceipt;
+    }) as unknown as ExportedDonationReceipt;
   const cell = (csv: string) => (csv.split("\r\n")[1].match(/"(?:[^"]|"")*"/g) ?? [])[5];
 
   it("keeps a zero or a negative visible on the filed document", () => {

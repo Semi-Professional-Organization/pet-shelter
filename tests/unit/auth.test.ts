@@ -835,11 +835,12 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
       expect(JSON.stringify(vi.mocked(sendAccessRequestAlertEmail).mock.calls)).not.toMatch(/mallory|evil/i);
     });
 
-    it("records every Super Admin's failed alert within one send's time limit", async () => {
+    it("records the failed alerts of five Super Admins within one send's time limit", async () => {
       const { sendAccessRequestAlertEmail: realSend, EMAIL_SEND_TIMEOUT_MS } =
         await vi.importActual<typeof import("@/lib/email")>("@/lib/email");
       vi.mocked(sendAccessRequestAlertEmail).mockImplementation(realSend);
-      vi.mocked(listActiveSuperAdminEmails).mockResolvedValue(["director@hopeforstrays.org", "deputy@hopeforstrays.org"]);
+      const superAdmins = [1, 2, 3, 4, 5, 6].map((n) => `super${n}@hopeforstrays.org`);
+      vi.mocked(listActiveSuperAdminEmails).mockResolvedValue(superAdmins);
       vi.stubEnv("RESEND_API_KEY", "test_key");
       // Takes the request and never answers.
       vi.stubGlobal("fetch", (_url: string, init?: RequestInit) =>
@@ -856,14 +857,16 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
       const done = alert();
       await vi.advanceTimersByTimeAsync(EMAIL_SEND_TIMEOUT_MS);
 
-      const failed = getAuditLogs(20).filter((entry) => entry.action === "EMAIL_FAILED");
-      expect(failed.map((entry) => entry.details?.recipient).sort()).toEqual([
-        "deputy@hopeforstrays.org",
-        "director@hopeforstrays.org",
-      ]);
+      const failedSoFar = () =>
+        getAuditLogs(20)
+          .filter((entry) => entry.action === "EMAIL_FAILED")
+          .map((entry) => entry.details?.recipient)
+          .sort();
+      expect(failedSoFar()).toEqual(superAdmins.slice(0, 5));
 
-      await vi.runAllTimersAsync();
+      await vi.advanceTimersByTimeAsync(EMAIL_SEND_TIMEOUT_MS);
       await done;
+      expect(failedSoFar()).toEqual(superAdmins);
       silenced.mockRestore();
     });
 

@@ -6,11 +6,13 @@ import {
   reconcileSponsorship,
   rejectPendingSponsorship,
   settleSponsorship,
+  sponsorshipReceiptNumbers,
   type SponsorshipDraft,
 } from "@/lib/server/sponsorshipLedger";
 import {
   formatReceiptNumber,
   isLedgerPersistent,
+  issueDonationReceipt,
   receiptScopeFor,
 } from "@/lib/server/donationLedger";
 import { senFromInteger } from "@/lib/domain/money";
@@ -171,6 +173,31 @@ describe("sponsorship ledger against real PostgreSQL", () => {
     });
     expect(row?.reconciledAt).toEqual(PROBE_INSTANT);
     expect(outcome.record.receiptNumber).toBe(outcome.donation.receiptNumber);
+  });
+
+  it("tells a sponsorship's receipt number from a general gift's", async () => {
+    const pledge = await recordSponsorshipPledge(draft(), { now: PROBE_INSTANT });
+    const settled = await settleSponsorship(pledge.pledgeRef, "coordinator@example.test", {
+      now: PROBE_INSTANT,
+    });
+    if (settled.status !== "reconciled") throw new Error(`not reconciled: ${settled.status}`);
+    const gift = await issueDonationReceipt(
+      {
+        donorName: "Probe Donor",
+        donorEmail: "probe@example.test",
+        tierId: "kibble",
+        tierName: "Kibble Fund",
+        amountSen: senFromInteger(5_000),
+        currency: "MYR",
+        frequency: "one_time",
+        paymentMethod: "online_banking",
+      },
+      { now: PROBE_INSTANT }
+    );
+
+    expect(
+      await sponsorshipReceiptNumbers([gift.receiptNumber, settled.donation.receiptNumber])
+    ).toEqual(new Set([settled.donation.receiptNumber]));
   });
 
   it("issues exactly one receipt when coordinators race to settle the same pledge", async () => {

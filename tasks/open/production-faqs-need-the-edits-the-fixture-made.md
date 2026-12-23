@@ -20,14 +20,11 @@ done by a merge, because the live site reads its content from the database and
   The baseline file no longer carries them.
 - **Configuration.** Nothing in `src/` reads `ROS_REGISTRATION_NO`. It can be deleted from Vercel and
   from `.env.production.enc`.
-- **README.** Its giving section still advertises "LHDN Tax e-Receipts" and an "LHDN & ROS CSV
-  Export Engine", which the same file's opening says the site does not have.
 
 Internal names (the `DONATION_RECEIPT` email template, the `DonationReceiptEmail` audit entity, the
 `--receipt-*` tokens, `receiptNumber`) are kept on purpose: renaming them changes how old audit rows
 read, for no visible difference.
 
 **Settles when:** `/faq` on the live site shows no tax-deductibility question and carries the
-drop-off one, `/transparency` there makes no tax-receipt or ROS claim, the variable is gone from
-Vercel and the encrypted file, and the README section matches the site. The DuitNow question is
-settled with #282, not here.
+drop-off one, `/transparency` there makes no tax-receipt or ROS claim, and the variable is gone from
+Vercel and the encrypted file. The DuitNow question is settled with #282, not here.

@@ -48,7 +48,8 @@ function getTrackingUrl(appId: string, email: string): string {
  *
  * ceiling: a limit for each send, not for a route, so sends made one after another add up. Vercel
  * documents 300 seconds for a route that sets no `maxDuration` (Fluid compute, read 2026-12-23; not
- * checked for this project), and the admin pages set 60. Why no deadline is shared by a whole route:
+ * checked for this project). The applications, donations and pets pages in the admin set 60. Why no
+ * deadline is shared by a whole route:
  * tasks/decisions/2026-12-24-each-email-send-has-a-limit-and-a-route-has-none.md.
  */
 export const EMAIL_SEND_TIMEOUT_MS = 8_000;
