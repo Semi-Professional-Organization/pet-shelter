@@ -19,8 +19,9 @@ sample-data notice says to run `npm run db:push`.
 
 - "Export Audit Trail" ignores a filter or tab that matches nothing: it exports every loaded entry
   instead (`src/hooks/useAuditLogController.ts`), and its notice does not say so.
-- The admin console has an `error.tsx` (`src/app/admin/error.tsx`); the public pages have none, and
-  there is no `global-error.tsx`, so an uncaught error there shows the framework's page.
+- The admin console has an `error.tsx` (`src/app/admin/error.tsx`) and so does an animal's own page
+  (`src/app/pets/[id]/error.tsx`); the other public pages have none, and there is no `global-error.tsx`,
+  so an uncaught error there shows the framework's page.
 - A member whose session ended (suspended, or signed out elsewhere) and who reloads an admin page lands
   on the sign-in form with no reason. The server does answer with the 401 page, "Your session has
   ended", but `src/app/admin/layout.tsx` redirects before drawing it.

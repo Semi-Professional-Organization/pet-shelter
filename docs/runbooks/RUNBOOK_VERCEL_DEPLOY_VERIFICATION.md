@@ -119,7 +119,7 @@ A green build proves only that `SESSION_SECRET` was set. Do this every time.
 Neon Console → SQL Editor → select the **production** branch → run:
 
 ```sql
-SELECT count(*) AS pets, min(id) AS sample_id FROM pets;
+SELECT count(*) AS pets, min(id) AS sample_id FROM pets WHERE "isArchived" = false;
 ```
 
 The table is `pets`, lowercase — the Prisma model is `Pet` with `@@map("pets")`
@@ -169,8 +169,8 @@ Work down the list; each item is cheap and rules out the one below it.
    and the **pooled** host (contains `-pooler`).
 2. **Is it pointing at the right *database within* that branch?** A Neon branch can hold more than
    one; the console defaults to `neondb`. A correct host with the wrong database name gives a
-   successful connection, a missing `pets` table, a thrown query, and fixtures — indistinguishable
-   from every other cause here. Check the path segment after the host, not just the host.
+   successful connection, a missing `pets` table, a failed query, fixtures on `/` and no profile paths,
+   the same as an unreachable database. Check the path segment after the host, not just the host.
 3. **Did the deployment reuse a cached build?** `generateStaticParams` does not re-run if the route
    output came from `.next/cache`. Redeploy with **Use existing Build Cache** unticked. A deployment
    created before the variable was added also never sees it — env vars are applied at build start.
