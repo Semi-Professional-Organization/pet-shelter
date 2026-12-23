@@ -703,6 +703,104 @@ planned pull requests do not touch the four locale calls.
 
 ---
 
+# Public pet pages, second round: #423, #424, #426, #427, #428, #430 (2026-12-23)
+
+**Branch:** `fix/public-pet-pages-186` · family #186 · **Status: approved by the owner on 2026-12-23. PR 1 is #476; PR 2 is #484, on `fix/gallery-address-bar-430`.**
+
+Checked at `d4d42e6e` with throwaway tests (deleted), a production build with no database, Chrome and
+Playwright's WebKit 27.2.
+
+## Verdicts
+
+| Item | Verdict | Evidence |
+| --- | --- | --- |
+| #423 | Fix | Fails in a test. Reachable: a successful application on `/pets` returned the whole pet list to the open gallery. |
+| #428, 3 points | Fix | Three spellings and a combined tag stay chips; a NULL tag throws at `PetCard.tsx:275`. |
+| #426.1 comma splits a qualified tag | Accept | Real. The owner chose part-by-part reading on 2026-12-23. #428 brings it to the card too. |
+| #426.2 search across word boundaries | Accept | Real ("is a" finds "Disabled"). Only widens a search. |
+| #426.3 NULL tag in Postgres | New entry | CI observed it: Prisma refuses the row, so one NULL fails the read of every pet. The guard is a migration. |
+| #426.4 plain separators in tests | Fix (test only) | En dash and zero-width space work today; no test holds them. |
+| #426.5 false comment in `PetCard.tsx` | Fix | #428 makes it true. |
+| #426, two unnumbered notes | New entry | "Friendly" preset on new pets; "Ongoing care" for any medical note. Admin and sponsor code. |
+| #424.1 comma rule not pinned | Fix (test only) | "RM 150,50" is the only row that tells the two rules apart (150, not 15050). |
+| #424.2 "RM 1.5k" | Accept | Reads as 1.5. Machine-readable price only. |
+| #424.3 "Percuma" | Accept; meaning waits on #124 | Gives no offer, which is safe. |
+| #424.4 no offer, no rich result | Accept | Google: a Product needs one of offers, review, aggregateRating. No ranking penalty is stated. Test tool not run. |
+| #424.5 one failed photo remembered | Accept | Fails in a test. Costs one more failed request. |
+| #427 cat outline | Owner; recommend the scoop | On a card the icon has no visible label with a mouse. |
+| #430.1 open gallery not refreshed | Owner; recommend accept | It does refresh after a successful application, not after a refused one. |
+| #430.2 Safari history limit | Fix | Observed, and worse than recorded: 2 history calls per key, so the page is replaced by an error screen after about 50 keys in 10 s. |
+| #430.3 JavaScript off | Fix | Observed on the production build: `/pets` shows its spinner; `/pets/pet-001` shows only the sponsor panel. |
+| #430.4 e2e count | Fix | The `networkidle` wait adds nothing; specs run on `next dev`, so prefetches do not arise. |
+| #430.5a navigation during a pending write | Fix (test only) | With the check weakened all 72 existing cases pass; a new case fails. |
+| #430.5b mocked `useSearchParams` | Accept | No test needs it. |
+| #430.6 stale text | Fix two, accept the tutorials | The tutorials teach an early design; their other paths are gone too. |
+| #430.7 home build guard | Accept | Note beside the existing comment in `src/app/page.tsx`. |
+
+## Pull requests
+
+**PR 1, what a card reads from a pet: #423, #428, #426, #424, #427.** ROUTINE. Tiers: #426 T3, others T2.
+- [x] `PetCard.tsx`: photo from `pet.image`, remembering only a failed source; icons by `petTagKey`;
+      combined tags by `petTagParts`, split when every part is known, else only the training taken out.
+- [x] `pet-icons.ts`: the scoop, as chosen. `ceiling:` lines in `petTags.ts`, `adoptionFee.ts`,
+      `PetDetailDialog.tsx`.
+- [x] Tests first: `PetCard.test.tsx`, `petTags.test.ts`, `adoptionFee.test.ts`, `pets.postgres.test.ts`.
+- Ceiling: about 50 product lines. Out: fee policy, admin form, quiz scoring, sponsor view.
+
+**PR 2, the gallery's address bar and HTML: #430.** ROUTINE, T3.
+- [x] `usePetGalleryFilters.ts`: the box and grid change at once; the address bar is written at most
+      every 250 ms, last value always landing, and a navigation cancels a waiting write.
+- [x] `/pets` and `/pets/[id]`: remove the Suspense wrappers. Built: the profile still prerenders.
+- [x] Remove `HomeGalleryLoading`, its key and test; correct the `petSearch.ts` comment.
+- [x] Tests first: controller tests (write rate, last value, navigation while waiting), an e2e case with
+      JavaScript off, the e2e count. Then the WebKit probe again by hand.
+- Ceiling: about 60 product lines. Out: polling, paging, server filtering.
+
+Accepted items go to one `tasks/decisions/` entry and `ceiling:` comments. All six ledger entries are then deleted.
+
+## The owner's answers (2026-12-23: "approve both PRs with your recommendations")
+
+- Both PRs as scoped. #427: icon B, the scoop in the tray.
+- #430.1: an open gallery does not refresh its animals; accepted as a limit.
+- Every item marked Accept above is accepted as a stated limit.
+- Ours go before #354, and one comment on #354 may explain the overlap. Merging still needs the owner's word.
+- The work continues in a fresh thread.
+
+## Review of PR 1
+
+- The first Postgres run turned item #426.3 round. The plan expected the mapper to drop a NULL tag; it
+  never gets the row. The test now pins the failure, two comments that said otherwise are corrected,
+  and `tasks/open/one-null-tag-in-the-database-fails-every-catalogue-read.md` holds the rest.
+- The first review pass found that splitting any combined tag with one known part turned "No cats, dogs
+  or kids" into a "no cats" icon and a chip "dogs or kids". The card now shows such a tag as typed.
+- The second pass found the same fault when the tag also names training. Only the training is now
+  taken out. Its lesser points (two spellings, two missing `ceiling:` lines, the decision's wording)
+  went in with it.
+- The third pass found six Low points and nothing above. They are in
+  `tasks/open/how-pet-pages-show-tags-has-small-gaps.md`, not fixed, so that no code changed after it.
+- Main then changed the age line in `PetCard.tsx`, so the merge needed a fourth pass. It found two Low
+  points: one more for that entry, and a wrong count of failing tests in the description, corrected.
+- Deliberately not done: a CHECK constraint on `pets.tags` (a production migration, for the owner).
+- Running the unit and integration suites side by side on a busy machine gave 21 timeouts in files
+  this change does not touch. One after the other they pass (3,236 and 291), as in CI.
+
+## Review of PR 2
+
+- The first review found that a late render on a slow phone put older text back in the box. The first
+  fix did not work when measured (4 of 7 rounds); the second did (0 of 27, against 3 of 12 before).
+- The second review and Diogenes found only Low points. They are in
+  `tasks/open/the-gallery-search-box-can-outlive-a-quick-navigation.md` and in the entry on the profile
+  that redraws the whole page; both arrive with #484. The owner agreed on 2026-12-24 to merge with them open.
+- Over its limit: 84 added product lines against about 60.
+- Not seen: a real iPhone or Safari, a phone, Malay, a Vercel preview.
+
+## Order with other work
+
+- #354 (theshueeee) already conflicts with main. Ours first: both PRs touch a few of its lines. Its
+  `visiblePetTags` compares the whole tag its own way, so with sponsorship off it would miss
+  "sponsor-needed" and a combined tag, which PR 1 would then draw as the sponsor icon.
+- `feat/264-volunteer-form` has an uncommitted comment edit in `src/app/pets/page.tsx`. No clash expected.
+
 # Fields look like fields, and labels are readable (2026-12-23)
 
 **Branch:** `feat/readable-fields-and-labels` · part of #419, from the UI overhaul (#422)
