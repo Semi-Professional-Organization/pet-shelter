@@ -21,4 +21,18 @@ test.describe("the admin sidebar", () => {
     await expect(links).toHaveCount(9);
     await expect(links.last()).toBeInViewport({ ratio: 1 });
   });
+
+  test("leaves the list's scrollbar clear of the collapse strip", async ({ adminPage: page }) => {
+    await page.setViewportSize({ width: 1366, height: 480 });
+    await page.goto("/admin/pets");
+    const list = page.locator('[data-slot="sidebar-content"]');
+    await expect(list).toBeVisible();
+
+    const atTheEdge = await list.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.right - 2, box.top + 40);
+      return { overflows: element.scrollHeight > element.clientHeight, inList: element.contains(hit) };
+    });
+    expect(atTheEdge).toEqual({ overflows: true, inList: true });
+  });
 });

@@ -218,14 +218,15 @@ function AdminShellFrame({
           </SidebarMenu>
         </SidebarFooter>
 
-        <SidebarRail />
+        {/* Kept outside the sidebar's edge: by default half of it covers the list's scrollbar. */}
+        <SidebarRail className="after:start-0 ltr:translate-x-0" />
       </Sidebar>
 
       <SidebarInset className="flex min-h-svh flex-col bg-work-ground">
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border bg-work-panel/95 px-4 backdrop-blur-sm sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
             <SidebarTrigger />
-            {/* From md up the sidebar and the page's own heading both name the section. */}
+            {/* Phones only: from md up it would repeat the page's own heading. */}
             <Separator orientation="vertical" className="h-5 md:hidden" />
             <span className="truncate md:hidden font-heading text-base font-bold tracking-tight text-foreground">
               {activeLabel}
