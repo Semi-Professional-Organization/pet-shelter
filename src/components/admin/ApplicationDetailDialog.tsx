@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { recordApplicationHomeVisit, scheduleApplicationInterview } from "@/actions/applications";
 import { splitInterviewDateTime } from "@/lib/domain/applicationWorkflow";
+import { localDayString } from "@/lib/domain/calendarDay";
 import { CANONICAL_ROLES, PERMISSIONS, ROLE_LABELS, roleHasPermission } from "@/lib/security/permissions";
 import {
   APPLICATION_STATUS_SEQUENCE,
@@ -45,12 +46,6 @@ const REVIEWER_ROLES = new Intl.ListFormat("en", { type: "disjunction" }).format
     (role) => ROLE_LABELS[role]
   )
 );
-
-/** Today's date on this device's calendar, as `YYYY-MM-DD`: not `toISOString`, which is the UTC day. */
-function localDayString(now = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
 
 const DEFAULT_MEETING_LOCATION = "Hope for Strays Shelter, No. 18 Jalan SS 2/72, Petaling Jaya";
 
@@ -154,7 +149,7 @@ export function ApplicationDetailDialog({
       // Default next interview date to tomorrow
       const tomorrow = new Date();
       tomorrow.setDate(tomorrow.getDate() + 1);
-      setInterviewDate(tomorrow.toISOString().split("T")[0]);
+      setInterviewDate(localDayString(tomorrow));
 
       // A home visit is recorded once it has happened: today, or the visit already on record.
       const recorded = application.homeVisitAt ? splitInterviewDateTime(application.homeVisitAt) : null;
