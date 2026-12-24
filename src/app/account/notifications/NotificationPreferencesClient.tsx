@@ -233,7 +233,7 @@ export function NotificationPreferencesClient() {
             </span>
           )}
           {!saving && !error && savedAt && (
-            <span className="flex items-center gap-2 text-xs text-success-accent">
+            <span className="flex items-center gap-2 text-xs text-success-text">
               <CheckCircle2 className="size-3.5" aria-hidden="true" />
               Preferences saved.
             </span>

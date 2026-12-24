@@ -196,7 +196,7 @@ export function PetDetailView(props: PetDetailViewProps) {
                 </h1>
                 {!isInRehabilitation ? (
                   <div className="text-right">
-                    <span className="text-3xs font-bold uppercase tracking-wider text-success-accent block">
+                    <span className="text-3xs font-bold uppercase tracking-wider text-success-text block">
                       {t("petDetail.adoptionFee", "Adoption Fee")}
                     </span>
                     <span className="font-heading text-2xl font-bold text-success-text ">
@@ -209,7 +209,7 @@ export function PetDetailView(props: PetDetailViewProps) {
                   </div>
                 ) : (
                   <div className="text-right">
-                    <span className="text-3xs font-bold uppercase tracking-wider text-care-accent block">
+                    <span className="text-3xs font-bold uppercase tracking-wider text-care-text block">
                       {t("petDetail.careProgram", "Care Program")}
                     </span>
                     <span className="font-heading text-lg font-bold text-care-text ">

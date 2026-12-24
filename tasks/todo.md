@@ -324,6 +324,112 @@ None of this changes that. What it does change now is the record: which emails w
   `tasks/open/other-log-lines-print-a-database-errors-own-text.md`.
 - **#384 is not closed here.** It waits for the pet edit work in #498, which was still a draft.
 
+# Design and accessibility: #234, #235, #236 (2026-12-23)
+
+**Branch:** `fix/design-accessibility-373` · family #373 · lane ROUTINE
+
+**Status: approved with revisions, being built. Nothing merges without the owner.**
+
+## What was measured
+
+`a8cd1deb` in Chromium, no database: 28 routes, light and dark, English and Malay, at 1280 and 375px;
+page widths at 320, 375 and 414px. 17,581 text readings, then dialogs and tabs.
+
+| Issue | Item | Now |
+|---|---|---|
+| #234 | White on WhatsApp green | Gone. Nothing uses the token |
+| #234 | Prices on `/needs` | Fixed |
+| #234 | "Adoption Fee" on the pet page, the fee in the quick view on phones | **Fails**, light, 3.60:1 |
+| #234 | Blue text on pale blue washes | Fixed, 5.11:1 or better |
+| #234 | `feature/frontend` pairs; "100% Free Adoption" badge | Fixed; gone |
+| #234 | Faded counters: `/pets` tabs, `/faq` tabs | **Fail**, light, 3.58 and 3.51:1 |
+| #234 | White percentages on the `/transparency` bar | **Fail**, 2.82-4.42:1 light, 3.41-3.88:1 dark |
+| #234 | Warning on the white QR panel, dark | **Fails**, 1.45:1 |
+| #235 | `/donate`, `/transparency`, `/get-involved` | Fixed: all fit at three widths, both languages; the donate button wraps and reads in full |
+| #236 | Bulletin media borders | Fixed |
+| #236 | Peach trait chips | Mostly gone: known traits are blue icons. Peach is left for a tag with no icon |
+| #236 | Pink hairlines, rosewood body copy, grey footer, solid navbar | Unchanged |
+
+New, on no list:
+
+- "DuitNow QR" in brand pink on white, `/donate`: 4.22:1 in both themes. The pink pill for a pet's
+  own QR code is 3.57:1 by calculation; it was not seen rendered.
+- "Preferences saved." uses the same green as the fee: 3.6:1 by calculation, not seen rendered.
+- `/pets` in Malay is 358px wide at 320px: the dog and cat buttons do not fit.
+- `/admin/settings` is 347px wide at 320px. The UI overhaul has already fixed it, uncommitted.
+
+White text on pet photos in the quick view passes: 60 pieces read from pixels, lowest 6.55:1.
+
+**Not measured:** the members, FAQ, bulletin and donation admin tables with rows in them, which need a
+database; the adopt dialog at 1280px light; hover states.
+
+## Plan, revised after a critique (owner, 2026-12-23: "critique and revise then proceed")
+
+What the critique changed:
+
+- The first plan's guards read class names, so they could not see which ground a text lands on, which
+  is what #234 is about. The main guard is now a browser check with axe-core, already in the
+  lockfile. It reported the same failures as the sweep, faded counters included.
+- Pale blue chips are dropped: pale blue marks what is selected, and no peach chip shows on `/pets`.
+- The email palette mirrors `--border`, so a new hairline colour changes the emails too.
+
+PR 1, contrast and phone widths:
+
+- [x] `e2e/specs/07_contrast_and_phone_width.spec.ts`: text contrast on the public pages in both
+      themes, and no sideways scroll at 320px in both languages
+- [x] Unit guard: a tone's `accent` colour goes on icons, never on text
+- [x] Unit guard: nothing on receipt paper takes a text colour that changes with the theme
+- [x] The fixes: fee labels, "Preferences saved.", counters, QR panel, chart, Malay `/pets` buttons
+- [x] Delete the unused WhatsApp tokens, and the settled entries for #234 and #235
+- [x] The browser spec again, then Vitruvius, Diogenes and the code-review pass at `high`
+- [ ] The owner's merge (#497)
+
+PR 2, neutrals, a draft for the owner to look at: `--border` to sand and `--frame-footer` to cream, with
+their dark twins, `--sidebar-border` and the email mirror. The body copy and the navbar stay.
+
+## Neighbours
+
+#354, #476, #477 and the overhaul's #490 edit some of
+the same files. `button.tsx` is not touched. In `DonationQrPanel.tsx` two of our lines sit beside two
+of the overhaul's, so whoever merges second has a small conflict: keep both changes.
+
+## Out of scope
+
+The settings page overflow (the overhaul's), the `/donate` layout (#354), and every other finding, which
+goes to `tasks/open/`.
+
+## Review (PR 1)
+
+- **Verified:** the new checks were seen failing first: 9 browser cases and 2 source rules, each on a
+  measured item. After the merge with main: typecheck, lint, docs and arch checks, unit (3,223),
+  components (564) and integration (291) pass.
+- **Found by looking, not by the test:** in Malay at 320px the page no longer scrolled, but the word
+  "Kucing" still hung out of its frame. The test now measures the frame too.
+- **Two unit files timed out** in setup in a run beside the other suites, and passed alone (28 of 28).
+- **Not done, on purpose:** hover states and the admin tables with rows
+  (`tasks/open/text-contrast-behind-a-click-is-not-checked.md`); the Postgres tier, which this does
+  not touch; the settings page overflow, which #490 fixes.
+- **After #490 merged (2026-12-24):** merged again, keeping its type classes and our ink text. The browser
+  spec (36), typecheck, lint, docs, arch and API checks, components (564), unit and integration pass. Four
+  unit files and one integration file timed out on a machine at 100% CPU. All passed when rerun, three of
+  them only with a longer limit for the setup hook.
+- **Closed with it:** the entry about the `/pets` filter buttons at 320px, which #490 had left open.
+- **Vitruvius:** pass, with one note (at 360px "Kucing" had 3px to spare; the icons now go below 375px).
+- **Diogenes, round 1:** revise. Fixed: with a filter on, `/pets` was 361px wide in English and 414px in
+  Malay on a 320px phone, because the reset button could not wrap; a missing page passed the contrast
+  test; the receipt guard missed inline colours and the certificate; the accent guard missed `tone-ink`
+  and word-holding components; four public pages were not measured; two statements were untrue.
+- **Recorded, not fixed:** `tasks/open/small-access-points-on-the-donate-and-pets-pages.md`, and the dark
+  hover on "Sponsor Care" in the entry about text behind a click. All are older than this branch.
+- **Diogenes, round 2:** accept. **Code-review pass 1** at `207ff36e`: eight Low findings, nothing that
+  blocks. Two were wording and are corrected. Six are in `tasks/open/small-gaps-left-by-the-contrast-checks.md`,
+  because the review rule does not allow a push of Low code fixes alone.
+- **Not done yet:** PR 2 (the neutrals, #236).
+
+**Review ceiling:** two rounds. If in-scope findings are not falling after the second, stop and ask.
+
+---
+
 # The API check reads the syntax tree, #323 (2026-12-23)
 
 **Branch:** `fix/api-check-reads-the-syntax-tree` · third pull request of the #191 family (#469 holds
@@ -1163,8 +1269,8 @@ Accepted items go to one `tasks/decisions/` entry and `ceiling:` comments. All s
 - **Verified:** Chromium at 320, 390 and 1280px, light and dark, English and Malay, without a database.
   Four faults it showed are fixed: the settings footer and the pager did not fit at 320px, the close
   button covered "WhatsApp" in the application dialog, and the date picker's icon was dark on dark.
-- **Left open:** `tasks/open/the-pets-filter-buttons-overflow-a-small-phone.md`, in a file #354 holds, and
-  `tasks/open/small-points-left-by-the-fields-and-labels-review.md`.
+- **Left open:** `tasks/open/small-points-left-by-the-fields-and-labels-review.md`. The `/pets` filter
+  buttons that overflowed a small phone were fixed by #497.
 
 # What the site shows when its database is down: #203, #271 (2026-12-23)
 

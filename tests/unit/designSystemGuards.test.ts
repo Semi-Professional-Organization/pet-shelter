@@ -626,6 +626,66 @@ describe("design system guards", () => {
   });
 
   // -------------------------------------------------------------------------
+  // Text colours in the wrong place
+  // -------------------------------------------------------------------------
+  //
+  // What a page shows as it loads is measured in e2e/specs/07_contrast_and_phone_width.spec.ts. These
+  // two cover text that appears later: a saved message, a dialog, a QR code nobody has uploaded.
+
+  it("puts a tone's accent colour on icons, never on text", () => {
+    // The accent slot is for icons (3:1). As text on a card in the light theme, success is 3.60:1,
+    // warning 3.15:1 and info 3.96:1. Text takes the tone's `text` slot.
+    // ceiling: goes by the element's name, so a wrapper that holds only an icon has to be listed, and
+    // so does a component that holds words. A class list built away from its element is read against
+    // whichever tag was opened before it.
+    const ICON_WRAPPERS = new Set(["src/components/providers/ThemeToggle.tsx"]);
+    const HOLDS_WORDS = /^(?:[a-z]|(?:Badge|Button|Label|Link)$)/;
+    const accent = new RegExp(`(?<![\\w-])(?:text-(?:${TONES.join("|")})-accent|tone-ink)(?![\\w-])`, "g");
+
+    let seen = 0;
+    const offenders: string[] = [];
+    for (const [file, source] of sources) {
+      for (const { index } of source.matchAll(accent)) {
+        seen++;
+        const tag = [...source.slice(0, index).matchAll(/<([A-Za-z][\w.]*)(?=\s)/g)].at(-1)?.[1];
+        if (tag && HOLDS_WORDS.test(tag) && !ICON_WRAPPERS.has(file)) {
+          offenders.push(`${file}:${lineAt(source, index)}  <${tag}>`);
+        }
+      }
+    }
+
+    expect(seen, "the pattern found almost no accent colours").toBeGreaterThan(10);
+    expect(offenders, "Use text-<tone>-text for words.").toEqual([]);
+  });
+
+  it("writes on receipt paper only in receipt inks", () => {
+    // The paper is white in both themes, so a colour that follows the theme disappears on it: the
+    // warning under a sample QR code was 1.45:1 in dark mode. An inline colour was the other way in:
+    // the payment names were in the brand's pink.
+    // ceiling: reads from where the paper opens to the end of the file, so nothing after it in the file
+    // can use a themed colour.
+    const themed = new Set(
+      [...themeBlock.matchAll(/--color-([a-z0-9-]+)\s*:/g)]
+        .map(([, name]) => name)
+        .filter((name) => !name.startsWith("receipt-"))
+    );
+    const paper = [...sources].flatMap(([file, source]) => {
+      const opens = source.search(/bg-receipt-paper|className="receipt /);
+      return opens < 0 ? [] : [{ file, source, opens }];
+    });
+
+    expect(paper.length, "the QR panel and the certificate are drawn on receipt paper").toBeGreaterThan(1);
+    expect(
+      paper.flatMap(({ file, source, opens }) =>
+        [...source.matchAll(/(?<![\w-])(?:text-([a-z][a-z0-9-]*)|color:)/g)]
+          .filter(({ index }) => index > opens)
+          .filter(([, name]) => name === undefined || name === "white" || themed.has(name))
+          .map(({ 0: utility, index }) => `${file}:${lineAt(source, index)}  ${utility}`)
+      )
+    ).toEqual([]);
+  });
+
+  // -------------------------------------------------------------------------
   // Type and shape scales
   // -------------------------------------------------------------------------
 
