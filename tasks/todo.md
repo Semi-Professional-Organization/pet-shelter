@@ -5,7 +5,7 @@
 - [x] Animals, Money, Website and Admin; a group the role cannot open does not show
 - [x] Every role lands where it did before (`tasks/decisions/2026-12-24-a-content-editor-still-lands-on-faqs.md`)
 - [x] The top bar's title shows on phones only; the donations screen got the main heading it lacked
-- [ ] The code-review pass
+- [x] The code-review passes: three, nothing above Low at the last
 - [ ] The owner's merge
 
 ## Review
@@ -14,6 +14,7 @@
   also in dark, with the sidebar collapsed, and at 320px. All nine sections fit at 657px high, unless the
   volunteer responses link shows in the footer; then the list scrolls.
 - **For #473:** its Volunteers section needs a `group` once both are merged. Typecheck fails until it has one.
+  `e2e/specs/07_admin_sidebar.spec.ts` counts nine links, and by calculation a tenth does not fit at 1366 x 657.
 
 # Adoption and pet status guards: #425, #207 (2026-12-23)
 

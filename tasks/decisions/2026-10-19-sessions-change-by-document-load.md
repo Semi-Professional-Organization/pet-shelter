@@ -25,7 +25,7 @@ Two separate things were wrong with signing in:
   sign-in page (all three paths) and the invite page call it. A new document mounts the layout with
   the new cookie.
 - `/admin` (`src/app/admin/page.tsx`) is a Server Component that reads the verified session and
-  redirects to a section that the live role opens; a role that opens none
+  redirects to the first section, in nav order, that the live role opens; a role that opens none
   (legacy VOLUNTEER) is told so. When the DAL vouches for nobody it answers as every section's
   gate does (`refuseMissingSession`): no session cookie, or an expired one, goes to the sign-in
   form; a cookie the DAL will not honour (suspended, deleted, or an account only the in-memory
