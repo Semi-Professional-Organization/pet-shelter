@@ -6,8 +6,7 @@ The usual recipe for a skip link puts `tabindex="-1"` on `<main>` so that the ju
 click on any plain text then focuses `<main>` too, because it is the nearest focusable ancestor, and
 the next Tab starts from the top of the content. Measured in Chromium on `/faq`: click the last
 paragraph, press Tab, and focus goes to the search box at the top. Without the attribute it goes to
-the phone link beside the paragraph. The jump itself worked without the attribute in Chromium,
-Firefox and WebKit.
+the phone link beside the paragraph.
 
 **Rule:** before you make a large container focusable, click text inside it and press Tab, with and
-without the attribute. Add it only if a browser you support needs it.
+without the attribute. If a script must focus it, set the attribute then and remove it on blur.

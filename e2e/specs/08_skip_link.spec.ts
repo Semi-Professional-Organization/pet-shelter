@@ -39,6 +39,7 @@ async function skipsTheNavigation(page: Page) {
   await expect(link).toBeInViewport({ ratio: 1 });
 
   await page.keyboard.press("Enter");
+  await expect(page.locator("#main-content")).toBeFocused();
   await expect(link).not.toBeInViewport();
   expect(await clearance(page)).toBeGreaterThanOrEqual(-1);
 
@@ -68,3 +69,27 @@ for (const width of [320, 1280]) {
     });
   });
 }
+
+/** A jump by the browser itself would add a history entry that Next's router ignores on Back. */
+test("Back returns to a page left after using the skip link", async ({ adminPage: page }) => {
+  for (const [path, next] of [
+    ["/faq", "/transparency"],
+    ["/admin/pets", "/admin/applications"],
+  ]) {
+    await page.goto(path);
+    const title = page.getByRole("heading", { level: 1 });
+    const link = page.getByRole("link", { name: SKIP });
+    await expect(link).toBeAttached({ timeout: 30_000 });
+    const before = await title.innerText();
+
+    await link.press("Enter");
+    await expect(page.locator("#main-content")).toBeFocused();
+    await page.getByRole("navigation").locator(`a[href="${next}"]`).click();
+    await expect(page).toHaveURL(next);
+    await expect(title).not.toHaveText(before);
+
+    await page.goBack();
+    await expect(page).toHaveURL(path);
+    await expect(title).toHaveText(before);
+  }
+});

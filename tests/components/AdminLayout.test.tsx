@@ -287,8 +287,8 @@ describe("admin skip link", () => {
     expect(link).toHaveFocus();
     const target = skipTarget(link);
     expect(target).toHaveTextContent(/^section$/);
-    expect(screen.getByRole("main")).toContainElement(target);
     expect(target).not.toHaveAttribute("tabindex");
+    expect(screen.getByRole("main")).toContainElement(target);
   });
 
   it.each(["/admin/login", "/admin/invite"])("is not drawn on %s, which has nothing to skip", (path) => {

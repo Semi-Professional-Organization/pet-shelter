@@ -92,8 +92,11 @@ kandungan utama"). Enter moves past the navigation, and the next Tab lands insid
 - **Checked with real Tab presses:** `/` and `/admin/pets` at 320, 768, 1024 and 1280px, in both languages
   and both themes, 32 states. The link fits, the content clears the sticky header by 0px, and the next
   stop is visible.
-- **No `tabindex` on the content area.** It would send a reader who clicks some text back to the top at the
-  next Tab. The jump works without it in Chromium, Firefox and WebKit.
+- **The link moves focus itself.** The browser's own jump broke Back: Next's router ignored the history
+  entry and the wrong page stayed on screen. The Vitruvius review asked the question that found it.
+- **No lasting `tabindex` on the content area.** It would send a reader who clicks some text back to the top
+  at the next Tab, so the link adds it for the jump and takes it away on blur. Tried in Chromium, Firefox
+  and WebKit.
 - **`/admin/login` and `/admin/invite` have no link:** they draw no navigation. The "Verifying" and "could
   not be checked" screens have none either, because their content area does not exist yet.
 - **Safari** skips every link on Tab until the reader turns that on in its settings, this one included.

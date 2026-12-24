@@ -21,7 +21,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen w-full flex-col border border-frame-border bg-work-ground shadow-xs">
       <SkipLink className="focus-visible:outline-primary-foreground" />
       <Navbar />
-      <main id={MAIN_CONTENT_ID} className="w-full flex-1 scroll-mt-16">
+      <main id={MAIN_CONTENT_ID} className="w-full flex-1 scroll-mt-16 outline-none">
         {children}
       </main>
       <Footer />

@@ -244,7 +244,7 @@ function AdminShellFrame({
 
         <div
           id={MAIN_CONTENT_ID}
-          className="@container/admin w-full flex-1 scroll-mt-14 p-6 sm:p-8 lg:p-10"
+          className="@container/admin w-full flex-1 scroll-mt-14 p-6 outline-none sm:p-8 lg:p-10"
         >
           {children}
         </div>

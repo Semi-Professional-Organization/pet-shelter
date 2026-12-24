@@ -40,18 +40,28 @@ describe("AppShell", () => {
     setMockLocation("/");
     renderWithLanguage(
       <AppShell>
-        <p>public content</p>
+        <button type="button">In the content</button>
       </AppShell>,
       { language }
     );
+    const user = setupUser();
 
-    await setupUser().tab();
+    await user.tab();
 
     const link = screen.getByRole("link", { name: translations[language].nav.skipToContent });
     expect(link).toHaveFocus();
     const target = skipTarget(link);
     expect(target).toBe(screen.getByRole("main"));
-    // See MAIN_CONTENT_ID: with one, clicking text loses the reader's place.
+    // A lasting one would lose the place of a reader who clicks some text: see skipToContent.
+    expect(target).not.toHaveAttribute("tabindex");
+
+    const address = window.location.href;
+    await user.keyboard("{Enter}");
+    expect(target).toHaveFocus();
+    expect(window.location.href).toBe(address);
+
+    await user.tab();
+    expect(screen.getByRole("button", { name: "In the content" })).toHaveFocus();
     expect(target).not.toHaveAttribute("tabindex");
   });
 
