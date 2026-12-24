@@ -346,6 +346,23 @@ checker.
 
 ---
 
+# Sand hairlines and a cream footer: #236 (2026-12-24)
+
+**Branch:** `feat/warm-neutrals-236` · second of two pull requests for #373, after #497
+
+- [x] `--border`, `--sidebar-border` and `--frame-footer` in both themes, and the email copy of `--border`
+- [x] Before and after screenshots, light and dark
+- [ ] The owner looks at them, then Vitruvius, Diogenes and the code-review pass
+- [ ] The owner's merge
+
+## Review
+
+- **Verified:** `/`, `/faq`, `/transparency` and a pet's page in Chromium at 1280px, before and after, in both
+  themes. No page changed height. Text in the footer is 6:1 or better in light and 10.5:1 in dark, as before.
+- **Not done, on purpose:** the body copy, the navbar and the chips. The reasons are in
+  `tasks/decisions/2026-12-24-hairlines-are-sand-and-the-footer-is-cream.md`.
+- **Not looked at:** the emails and the admin area, which take the new line colour through the same tokens.
+
 # Secrets script and four settled CI questions (2026-12-23)
 
 **Branch:** `fix/secrets-script-on-windows` · second pull request of the #191 family (the first is
