@@ -135,11 +135,11 @@ export function planFaqRenumber(
 
 /**
  * Text that marks an entry as being about pet sponsorship: English, plus the Malay stems
- * "taja" (tajaan, ditaja) and "penaja".
+ * "taja" (tajaan, ditaja), "penaja" and "menaja", the verb, which contains neither.
  * ceiling: a keyword match. An entry that describes sponsorship without these words still
  * shows; one that says "taja" about something else is hidden.
  */
-const SPONSORSHIP_TEXT = /sponsor|penaja|taja/i;
+const SPONSORSHIP_TEXT = /sponsor|penaja|menaja|taja/i;
 
 /** The public category label of `sponsorship` while sponsorship is off. */
 const DONATIONS_ONLY_LABEL = { labelEn: "Donations", labelMs: "Sumbangan" } as const;

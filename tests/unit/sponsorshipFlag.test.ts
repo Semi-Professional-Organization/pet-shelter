@@ -213,6 +213,20 @@ describe("guarded Server Actions with sponsorship off", () => {
     expect(spies.recordSponsorshipPledge).not.toHaveBeenCalled();
   });
 
+  // Anonymous, like /faq, so it must not hand out the entries /faq hides.
+  it("leaves out of the public FAQ action the entries /faq hides", async () => {
+    const { getFaqsAction } = await import("@/actions/faqs");
+    enableSponsorship();
+    const all = (await getFaqsAction()).data ?? [];
+    disableSponsorship();
+    const off = await getFaqsAction();
+
+    expect(off.success).toBe(true);
+    expect(off.data).toEqual(faqsForSponsorship(all, [], false).items);
+    // The committed FAQ has sponsorship entries, so this case can fail.
+    expect(off.data?.length).toBeLessThan(all.length);
+  });
+
   it("returns an empty summary without reading the ledger", async () => {
     const { getPetSponsorshipSummaryAction } = await import("@/actions/sponsorships");
     const { emptySponsorshipSummary } = await import("@/lib/domain/petSponsorship");
@@ -308,6 +322,13 @@ describe("faqsForSponsorship", () => {
   it("drops sponsorship entries, in either language, but keeps the donation entries filed beside them", () => {
     const { items: kept } = faqsForSponsorship(items, categories, false);
     expect(kept.map((i) => i.id)).toEqual(["s2", "v1"]);
+  });
+
+  // "menaja", the verb, contains neither "taja" nor "penaja". This answer has no other match.
+  it("drops an entry whose only sponsorship word is the Malay verb menaja", () => {
+    const verbOnly = faq("s4", "sponsorship", "Bolehkah saya menaja seekor kucing?", "Ya, setiap bulan.");
+    const { items: kept } = faqsForSponsorship([verbOnly, items[1]], categories, false);
+    expect(kept.map((i) => i.id)).toEqual(["s2"]);
   });
 
   it("never drops an entry from another category, even one that mentions sponsorship", () => {

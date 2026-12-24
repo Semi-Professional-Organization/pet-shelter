@@ -10,6 +10,8 @@ import {
   FaqFormInput,
 } from "@/lib/validations/faq";
 import { actionFailureMessage } from "@/lib/actionFailure";
+import { faqsForSponsorship } from "@/lib/domain/faq";
+import { isSponsorshipEnabled } from "@/lib/sponsorshipFlag";
 import type { SessionUser } from "@/lib/security/session";
 import { requirePermission } from "@/lib/security/dal";
 import { PERMISSIONS } from "@/lib/security/permissions";
@@ -62,7 +64,8 @@ function revalidateFaqSurfaces(): void {
 /**
  * Server Action: retrieves published FAQs with optional category/search
  * filtering. Deliberately unauthenticated — see the note on
- * `requireFaqEditor`.
+ * `requireFaqEditor`. Returns the rows `/faq` shows, so while sponsorship is
+ * off the sponsorship entries are left out here too (`faqsForSponsorship`).
  */
 export async function getFaqsAction(
   filterInput?: string | FaqFilterInput
@@ -71,7 +74,7 @@ export async function getFaqsAction(
     const rawFilter = typeof filterInput === "string" ? { category: filterInput } : filterInput;
     const validated = faqFilterSchema.parse(rawFilter);
     const faqs = await getServerFaqsAsync(validated);
-    return { success: true, data: faqs };
+    return { success: true, data: faqsForSponsorship(faqs, [], isSponsorshipEnabled()).items };
   } catch (err: unknown) {
     return { success: false, error: actionFailureMessage(err, "Failed to fetch FAQs") };
   }
