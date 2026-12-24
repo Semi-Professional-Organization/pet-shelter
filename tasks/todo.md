@@ -1300,6 +1300,74 @@ another pass.
 - The first local run was not clean (timeouts on a shared machine). A later one, at `f1d82490`, was: only
   one unit file timed out, and it passed alone. CI ran everything clean.
 
+# Dates in the admin pet form: #146, #111, #118, #126 (2026-12-23)
+
+**Branch:** `fix/pet-date-faults` · one PR, family "Admin pet form and birth dates" (#185).
+
+**Status: built, PR open. Not merged; the owner merges.**
+
+## What was observed (phase 1, probe tests run once and deleted)
+
+- **#146 is real.** With the clock at 01:00 on 23 December in Malaysia, the pet form's intake date
+  is 22 December and the meeting's "tomorrow" is 23 December.
+- **#111 is not as filed.** The pet form has no control for the intake date and never had one
+  (`git log -S` on `src`), so nobody can type a mother's intake date. A new record gets the day it
+  is entered, which is on or after any true birthday. The one birthday refused is today's, entered
+  before 08:00 in Malaysia, and that is #146.
+- **#118 is real.** 5,324 of the strings probed get different answers, all in years 0 to 99.
+- **#126 is real and does not last.** The browser store's mount effect replaces the derived list
+  with the saved one, so the reading survives one render. The estimate rule also disagrees:
+  true, true, false for an empty birthday stored with `false`.
+- Contract rehearsal before any change: 85 passed, 0 failed.
+
+## What was done (phase 2, approved by the owner on 2026-12-23)
+
+- [x] #146: one `localDayString` in `src/lib/domain/calendarDay.ts` for both defaults, and in place
+      of the copy in `TransparencyEditor`. Tested at 01:00 Malaysia time.
+- [x] #111: the rule stays (`tasks/decisions/2026-12-23-a-birthday-after-the-intake-date-stays-refused.md`).
+      The owner allowed a read of production: 8 pets, 0 stranded, 0 with an intake date a day early.
+- [x] #118: `isoDateSchema` calls `isIsoDate`.
+- [x] #126: the parser is unchanged, with its limits stated
+      (`tasks/decisions/2026-12-23-the-age-parser-stays-a-closed-list-of-spellings.md`). The estimate
+      flag now comes from `deriveBirthDate` everywhere.
+
+Five new tests failed before the change and pass after it.
+
+## Gates
+
+typecheck, lint (0 errors), docs:check, build and integration (291) pass; components 543 pass; the
+contract rehearsal is unchanged at 85 passed. Unit: 3,220 of 3,225 passed in the full run made with
+the component suite beside it, and four of the other five passed on a rerun. The last one,
+`suspendedMemberContentActions`, is a hook timeout that main has too
+(`tasks/open/a-suspended-member-test-failed-once-in-a-full-run.md`).
+
+## Review
+
+Pass 1, fresh context, level `high`, at `dd792e79`: 0 Critical, 0 High, 0 Medium, 2 Low. One Low was
+a wrong claim in a ledger entry of this branch, corrected there. The other was a weak reason in a code
+comment, corrected with the next change. No Diogenes review ran (size M, 155 added lines): the brief
+authorized the code-review pass.
+
+Then main gained `petAgeLabel` (pull request 477), which used `deriveBirthDate` as a string. Git
+merged it without a conflict and typecheck failed. Fixed in the merge commit, which needed pass 2, at
+`0e217b57`: 0 Critical, 0 High, 0 Medium, 2 Low, both older than this branch. One showed that a
+decision entry here claimed too much, corrected. Both are recorded in `tasks/open/`.
+
+## Left out on purpose
+
+- An intake date field: `tasks/open/staff-cannot-enter-or-correct-an-intake-date.md`.
+- The UTC day on an application and in the exports:
+  `tasks/open/an-application-is-dated-by-the-utc-day.md`.
+- The hook timeout above: outside these four issues.
+
+---
+
+---
+
+---
+
+---
+
 # One home for the home page's standards, and no unread keys: #122 (2026-12-23)
 
 **Branch:** `fix/unused-copy-keys-122` · third of three pull requests for #187

@@ -35,6 +35,7 @@ import {
   formatReportPeriod,
   parseRinggitToSen,
 } from "@/lib/domain/transparency";
+import { localDayString } from "@/lib/domain/calendarDay";
 import { HOME_METRIC_BASELINE } from "@/lib/domain/metrics";
 import { categoryVar } from "@/components/features/transparency/palette";
 import {
@@ -66,21 +67,6 @@ interface Banner {
 }
 
 /**
- * Today in the VIEWER's timezone, as YYYY-MM-DD.
- *
- * `toISOString()` yields the UTC date, which in Malaysia (UTC+8) is still
- * yesterday between local midnight and 08:00 — so an editor recording a morning
- * expense got yesterday's date pre-filled in a field that looked right, filing
- * it into the wrong month and moving that month's published subtotal.
- */
-function todayLocalIso(): string {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
-}
-
-/**
  * Built per call, never shared as a module constant: a constant is evaluated
  * once at import, so a tab left open overnight kept offering yesterday's date
  * (and, for the report year, last year after New Year).
@@ -91,7 +77,7 @@ function makeEmptyExpense() {
     category: EXPENSE_CATEGORIES[0].key as string,
     title: "",
     amount: "",
-    date: todayLocalIso(),
+    date: localDayString(),
     vendorOrClinic: "",
     petName: "",
     receiptRef: "",
@@ -117,7 +103,7 @@ function makeEmptyReport() {
     title: "",
     fileUrl: "",
     summary: "",
-    publishedAt: todayLocalIso(),
+    publishedAt: localDayString(),
     isPublished: true,
   };
 }
