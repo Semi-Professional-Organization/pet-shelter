@@ -4,7 +4,7 @@
 
 `designSystemGuards` measures pairs of tokens that somebody listed, so it stayed green while fee
 labels, counters, chart labels and a QR warning were below 4.5:1 (#234). Only a browser knows which
-ground a text lands on. `e2e/specs/07_contrast_and_phone_width.spec.ts` now runs axe-core on twelve
+ground a text lands on. `e2e/specs/07_contrast_and_phone_width.spec.ts` now runs axe-core on sixteen
 public pages in both themes. axe-core was already installed through the ESLint configuration; it is
 now also named in `package.json`.
 

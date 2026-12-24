@@ -227,7 +227,8 @@ PR 1, contrast and phone widths:
 - [x] Unit guard: nothing on receipt paper takes a text colour that changes with the theme
 - [x] The fixes: fee labels, "Preferences saved.", counters, QR panel, chart, Malay `/pets` buttons
 - [x] Delete the unused WhatsApp tokens, and the settled entries for #234 and #235
-- [ ] The browser sweep again, then Vitruvius, Diogenes and the code-review pass at `high`
+- [x] The browser spec again, then Vitruvius, Diogenes and the code-review pass at `high`
+- [ ] The owner's merge (#497)
 
 PR 2, neutrals, a draft for the owner to look at: `--border` to sand and `--frame-footer` to cream, with
 their dark twins, `--sidebar-border` and the email mirror. The body copy and the navbar stay.
@@ -266,7 +267,10 @@ goes to `tasks/open/`.
   and word-holding components; four public pages were not measured; two statements were untrue.
 - **Recorded, not fixed:** `tasks/open/small-access-points-on-the-donate-and-pets-pages.md`, and the dark
   hover on "Sponsor Care" in the entry about text behind a click. All are older than this branch.
-- **Not done yet:** the code-review pass, and PR 2 (the neutrals, #236).
+- **Diogenes, round 2:** accept. **Code-review pass 1** at `207ff36e`: eight Low findings, nothing that
+  blocks. Two were wording and are corrected. Six are in `tasks/open/small-gaps-left-by-the-contrast-checks.md`,
+  because the review rule does not allow a push of Low code fixes alone.
+- **Not done yet:** PR 2 (the neutrals, #236).
 
 **Review ceiling:** two rounds. If in-scope findings are not falling after the second, stop and ask.
 
