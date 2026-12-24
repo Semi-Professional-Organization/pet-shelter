@@ -44,6 +44,7 @@ interface RenderOptions {
   featuredOnly?: boolean;
   syncUrl?: boolean;
   initialPets?: Pet[];
+  sponsorshipEnabled?: boolean;
 }
 
 function renderController({
@@ -51,12 +52,18 @@ function renderController({
   initialPets = GALLERY_PETS,
   syncUrl = true,
   featuredOnly,
+  sponsorshipEnabled,
 }: RenderOptions = {}) {
   setMockLocation(PATHNAME, search);
   // The choice `PetGallery` makes between its two filter homes.
   const useFilterState = syncUrl ? useUrlPetFilters : useLocalPetFilters;
   return renderHook(() =>
-    usePetGalleryController({ initialPets, featuredOnly, filterState: useFilterState() })
+    usePetGalleryController({
+      initialPets,
+      featuredOnly,
+      sponsorshipEnabled,
+      filterState: useFilterState(),
+    })
   );
 }
 
@@ -88,6 +95,27 @@ const NEUTRAL_FILTER_STATE = {
 } as const;
 
 describe("usePetGalleryController", () => {
+  describe("search and the sponsor tag", () => {
+    const plain = { ...GALLERY_PETS[0], name: "Mochi", breed: "Mixed", description: "A calm cat." };
+    const pets: Pet[] = [
+      { ...plain, id: "sponsor-tagged", tags: ["Playful, Sponsor Needed"] },
+      { ...plain, id: "untagged", tags: ["Playful"] },
+    ];
+
+    it.each([
+      [true, ["sponsor-tagged"]],
+      [false, []],
+    ] as const)("with sponsorship %s, finds %j by \"sponsor\"", (sponsorshipEnabled, expected) => {
+      const { result } = renderController({ initialPets: pets, sponsorshipEnabled, search: "search=sponsor" });
+      expect(idsOf(result.current.state.filteredPets)).toEqual(expected);
+    });
+
+    it("still finds the animal by its other tags with sponsorship off", () => {
+      const { result } = renderController({ initialPets: pets, search: "search=playful" });
+      expect(idsOf(result.current.state.filteredPets)).toEqual(["sponsor-tagged", "untagged"]);
+    });
+  });
+
   describe("population source", () => {
     it("prefers the supplied pets over the client store", () => {
       petStore.pets = [];

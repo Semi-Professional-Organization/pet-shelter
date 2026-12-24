@@ -6,6 +6,7 @@ import {
   resetPrismaDouble,
   type PrismaDouble,
 } from "./support/prismaDouble";
+import { enableSponsorship } from "../support/sponsorshipFlag";
 
 /**
  * Tier 3a — an animal the database does not hold is a missing animal, not a cue to
@@ -98,6 +99,8 @@ beforeAll(async () => {
 beforeEach(() => {
   resetPrismaDouble(double);
   vi.unstubAllEnvs();
+  // After the unstub, which would undo it.
+  enableSponsorship();
   // The ledger mock is built once, in the module factory, and this config sets no
   // `clearMocks`. Without this, `not.toHaveBeenCalled()` below would be asserting against
   // call history accumulated by every earlier test in the file — passing only because of

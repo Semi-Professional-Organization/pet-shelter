@@ -23,6 +23,7 @@ import {
   SPONSORSHIP_RECORDING_FAILURE_MESSAGE,
   SPONSORSHIP_RECORDING_UNCONFIRMED_MESSAGE,
   SPONSORSHIP_ANIMAL_UNAVAILABLE_MESSAGE,
+  SPONSORSHIP_SWITCHED_OFF_MESSAGE,
 } from "@/lib/domain/contributionFailure";
 import {
   SponsorshipWriteError,
@@ -38,6 +39,7 @@ import { sendSponsorshipWelcomeEmail, sendDonationReceiptEmail } from "@/lib/ema
 import type { SessionUser } from "@/lib/security/session";
 import { requirePermission } from "@/lib/security/dal";
 import { PERMISSIONS, isAuthorizationError } from "@/lib/security/rbac";
+import { isSponsorshipEnabled } from "@/lib/sponsorshipFlag";
 import { getCurrentSponsorSession } from "@/lib/security/sponsorSession";
 import { findSponsorById } from "@/lib/server/sponsorRepository";
 import { PetStoreUnavailableError } from "@/lib/server/petRepository";
@@ -99,6 +101,7 @@ async function resolveCheckoutSponsorId(sponsorEmail: string): Promise<string | 
 export async function createPetSponsorshipAction(
   input: PetSponsorshipInput
 ): Promise<CreateSponsorshipResult> {
+  if (!isSponsorshipEnabled()) return { success: false, error: SPONSORSHIP_SWITCHED_OFF_MESSAGE };
   let validated;
   try {
     validated = petSponsorshipSchema.parse(input);
@@ -289,6 +292,7 @@ const NO_SUCH_PLEDGE = "No sponsorship found for that pledge reference";
  * message and the page can say who may not do this.
  */
 export async function listPendingSponsorshipsAction(): Promise<PendingSponsorshipsResult> {
+  // Left open while sponsorship is off, so pledges already recorded can still be settled.
   try {
     await requirePermission(PERMISSIONS.RECONCILE_SPONSORSHIPS);
 
@@ -351,6 +355,7 @@ export type ReconcileSponsorshipResult =
 export async function reconcilePetSponsorshipAction(
   pledgeRef: string
 ): Promise<ReconcileSponsorshipResult> {
+  // Left open while sponsorship is off, so pledges already recorded can still be settled.
   let session: SessionUser;
   try {
     session = await requirePermission(PERMISSIONS.RECONCILE_SPONSORSHIPS);
@@ -468,6 +473,7 @@ export async function rejectPetSponsorshipAction(
   pledgeRef: string,
   reason?: string | null
 ): Promise<RejectSponsorshipResult> {
+  // Left open while sponsorship is off, so pledges already recorded can still be settled.
   let session: SessionUser;
   try {
     session = await requirePermission(PERMISSIONS.RECONCILE_SPONSORSHIPS);
@@ -535,7 +541,7 @@ export async function rejectPetSponsorshipAction(
 export async function getPetSponsorshipSummaryAction(
   petId: string
 ): Promise<PetSponsorshipSummary> {
-  if (!petId) return emptySponsorshipSummary(petId);
+  if (!isSponsorshipEnabled() || !petId) return emptySponsorshipSummary(petId);
 
   try {
     return await summarizeSponsorshipsForPet(petId);

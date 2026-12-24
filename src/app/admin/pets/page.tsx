@@ -1,6 +1,7 @@
 import { PetDataTable } from "@/components/admin/PetDataTable";
 import { getAdminPets } from "@/actions/pets";
 import { requireAdminSection } from "@/lib/security/adminSectionGate";
+import { isSponsorshipEnabled } from "@/lib/sponsorshipFlag";
 import { hasPermission, PERMISSIONS } from "@/lib/security/rbac";
 
 /**
@@ -40,6 +41,7 @@ export default async function AdminPetsPage() {
       <PetDataTable
         initialPets={pets}
         canEmailSponsors={hasPermission(session, PERMISSIONS.SEND_SHELTER_EMAIL)}
+        sponsorshipEnabled={isSponsorshipEnabled()}
       />
     </div>
   );

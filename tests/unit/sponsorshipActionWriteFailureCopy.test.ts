@@ -4,6 +4,9 @@ import {
   SPONSOR_SESSION_COOKIE_NAME,
 } from "@/lib/security/sponsorSession";
 import { mockCookieStore } from "../setup/nextMocks";
+import { enableSponsorship } from "../support/sponsorshipFlag";
+
+beforeEach(enableSponsorship);
 
 const ledgerMocks = vi.hoisted(() => ({
   recordSponsorshipPledge: vi.fn(),

@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { enableSponsorship } from "../support/sponsorshipFlag";
 import { getPetStatusPresentation } from "@/lib/presentation/petStatusPresentation";
 import { getServerRehabNeeds } from "@/lib/server/rehabNeedsCatalog";
 import committedFaqs from "@/data/faqs.json";
@@ -78,6 +79,7 @@ describe("Frontend TNRM Overhaul & UI Contracts", () => {
     });
 
     it("should support category filtering for TNRM, sponsorship, and visiting via Server Action", async () => {
+      enableSponsorship();
       const countIn = (category: string) =>
         committedFaqs.filter((f) => f.category === category).length;
 

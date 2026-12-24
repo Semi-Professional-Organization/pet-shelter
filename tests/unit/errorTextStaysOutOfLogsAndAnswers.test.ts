@@ -40,6 +40,7 @@ import {
   readTransparencySnapshot,
 } from "@/lib/server/transparencyRepository";
 import { findMemberRow, signInAs, TEST_ADMIN_ACTOR } from "../setup/authSession";
+import { enableSponsorship } from "../support/sponsorshipFlag";
 
 /** Stands for a person's details in the text of a database error. */
 const QUOTED = "probe.person@example.com";
@@ -286,6 +287,9 @@ describe("an action answers a failed query with its own words", () => {
 });
 
 describe("a person's address in the email log lines", () => {
+  // The photo-update cases dispatch to sponsors, which happens only with sponsorship on.
+  beforeEach(enableSponsorship);
+
   const refuseEmail = () => {
     vi.stubEnv("RESEND_API_KEY", "re_probe");
     vi.stubGlobal("fetch", async () => new Response(`Cannot send to ${QUOTED}`, { status: 403 }));

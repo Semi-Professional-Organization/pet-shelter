@@ -2,6 +2,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { Client } from "pg";
 import { mockRequestHeaders } from "../../setup/nextMocks";
 import { addAccount, signInAs, TEST_ADMIN, type TestIdentity } from "../../setup/authSession";
+import { enableSponsorship } from "../../support/sponsorshipFlag";
+
+beforeEach(enableSponsorship);
 
 /**
  * The security fixes on this branch, pinned together.

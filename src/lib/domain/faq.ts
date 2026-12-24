@@ -132,3 +132,38 @@ export function planFaqRenumber(
     .map((entry, position) => ({ id: entry.id, displayOrder: position }))
     .filter((row, position) => ordered[position].displayOrder !== row.displayOrder);
 }
+
+/**
+ * English, plus the Malay "taja", "penaja" and "menaja", which contains neither of the others.
+ * ceiling: a keyword match, so sponsorship described in other words still shows.
+ */
+const SPONSORSHIP_TEXT = /sponsor|penaja|menaja|taja/i;
+
+const DONATIONS_ONLY_LABEL = { labelEn: "Donations", labelMs: "Sumbangan" } as const;
+
+/**
+ * Only the `sponsorship` category changes. An entry elsewhere that mentions sponsorship in passing
+ * stays, because hiding it would hide the rest of what it says.
+ */
+export function faqsForSponsorship<C extends { category: string; labelEn: string; labelMs: string }>(
+  items: readonly FaqItem[],
+  categories: readonly C[],
+  sponsorshipEnabled: boolean
+): { items: FaqItem[]; categories: C[] } {
+  if (sponsorshipEnabled) return { items: [...items], categories: [...categories] };
+
+  const kept = items.filter(
+    (item) =>
+      item.category !== "sponsorship" ||
+      ![item.question, item.answer, item.questionMs, item.answerMs].some(
+        (text) => typeof text === "string" && SPONSORSHIP_TEXT.test(text)
+      )
+  );
+  const present = new Set(kept.map((item) => item.category));
+  return {
+    items: kept,
+    categories: categories
+      .filter((c) => present.has(c.category as FaqItem["category"]))
+      .map((c) => (c.category === "sponsorship" ? { ...c, ...DONATIONS_ONLY_LABEL } : c)),
+  };
+}

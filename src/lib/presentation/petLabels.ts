@@ -1,4 +1,5 @@
 import type { TranslationKey } from "@/lib/i18n/translations";
+import { petTagKey, petTagParts } from "@/lib/domain/petTags";
 
 /**
  * The `t()` arguments for a pet's sex — spread them: `t(...genderLabelArgs(pet.gender))`.
@@ -25,4 +26,19 @@ import type { TranslationKey } from "@/lib/i18n/translations";
  */
 export function genderLabelArgs(gender: string): [key: TranslationKey, fallback: string] {
   return gender === "Male" ? ["common.male", "Male"] : ["common.female", "Female"];
+}
+
+/** ceiling: the one wording staff use today. Another wording of the same ask still shows. */
+const SPONSORSHIP_TAG_KEY = petTagKey("Sponsor Needed");
+
+/** A non-string tag passes through for the reader to skip, as it does with sponsorship on. */
+export function visiblePetTags(tags: readonly string[], sponsorshipEnabled: boolean): string[] {
+  if (sponsorshipEnabled) return [...tags];
+  return tags.flatMap((tag) => {
+    if (typeof tag !== "string") return [tag];
+    const parts = petTagParts(tag);
+    const kept = parts.filter((part) => petTagKey(part) !== SPONSORSHIP_TAG_KEY);
+    if (kept.length === parts.length) return [tag];
+    return kept.length === 0 ? [] : [kept.join(", ")];
+  });
 }

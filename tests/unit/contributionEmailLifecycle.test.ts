@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { enableSponsorship } from "../support/sponsorshipFlag";
+
+beforeEach(enableSponsorship);
 
 type DeferredWork = () => Promise<unknown>;
 

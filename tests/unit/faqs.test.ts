@@ -1,4 +1,5 @@
-import { describe, it, expect } from "vitest";
+import { beforeEach, describe, it, expect } from "vitest";
+import { enableSponsorship } from "../support/sponsorshipFlag";
 import initialFaqs from "@/data/faqs.json";
 import {
   faqItemSchema,
@@ -174,6 +175,8 @@ describe("FAQ Data Layer & Server Actions", () => {
   });
 
   describe("Server Actions (L-B8)", () => {
+    beforeEach(enableSponsorship);
+
     it("should return all FAQs successfully via getFaqsAction", async () => {
       const res = await getFaqsAction();
       expect(res.success).toBe(true);

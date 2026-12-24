@@ -44,7 +44,11 @@ interface NavLinkItem {
   isActive?: (pathname: string) => boolean;
 }
 
-export function Navbar() {
+interface NavbarProps {
+  sponsorshipEnabled?: boolean;
+}
+
+export function Navbar({ sponsorshipEnabled = false }: NavbarProps = {}) {
   const pathname = usePathname();
   const { isMs, t } = useTypedTranslation();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
@@ -68,10 +72,7 @@ export function Navbar() {
   ];
 
   const getInvolvedLinks = [
-    {
-      href: "/sponsors",
-      label: t("nav.sponsorWall"),
-    },
+    ...(sponsorshipEnabled ? [{ href: "/sponsors", label: t("nav.sponsorWall") }] : []),
     {
       href: "/get-involved#volunteer",
       label: t("nav.volunteer"),
@@ -110,12 +111,16 @@ export function Navbar() {
   const mobileLinks: NavLinkItem[] = [
     { href: "/pets", label: t("nav.animals"), icon: PawPrint },
     { href: "/adoption", label: t("nav.adoptOrFoster"), icon: Home },
-    { href: "/donate", label: t("nav.donate"), icon: Heart },
+    { href: "/donate", label: t(sponsorshipEnabled ? "nav.donate" : "nav.donateOnly"), icon: Heart },
     { href: "/needs", label: t("nav.needs"), icon: Package },
     ...directLinks,
     { href: "/get-involved", label: t("nav.getInvolved"), icon: Users },
-    { href: "/sponsors", label: t("nav.sponsorWall"), icon: Award },
-    { href: "/sponsor/dashboard", label: t("nav.sponsorPortal"), icon: Sparkles },
+    ...(sponsorshipEnabled
+      ? [
+          { href: "/sponsors", label: t("nav.sponsorWall"), icon: Award },
+          { href: "/sponsor/dashboard", label: t("nav.sponsorPortal"), icon: Sparkles },
+        ]
+      : []),
     { href: "/applications/track", label: t("nav.trackApplication"), icon: Search },
   ];
 
@@ -253,7 +258,7 @@ export function Navbar() {
                   </div>
                 </SheetHeader>
                 <div className="flex flex-col gap-3 px-6 py-4">
-                  <div className="grid grid-cols-2 gap-2 pb-2">
+                  <div className={cn("grid gap-2 pb-2", sponsorshipEnabled ? "grid-cols-2" : "grid-cols-1")}>
                     <Button
                       variant="outline"
                       size="sm"
@@ -266,18 +271,20 @@ export function Navbar() {
                       <Compass className="size-3" aria-hidden="true" />
                       {isMs ? "Kuiz" : "Quiz"}
                     </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        setIsMobileOpen(false);
-                        setIsSponsorshipOpen(true);
-                      }}
-                      className="w-full cursor-pointer gap-1"
-                    >
-                      <HeartHandshake className="size-3" aria-hidden="true" />
-                      {isMs ? "Taja" : "Sponsor"}
-                    </Button>
+                    {sponsorshipEnabled && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setIsMobileOpen(false);
+                          setIsSponsorshipOpen(true);
+                        }}
+                        className="w-full cursor-pointer gap-1"
+                      >
+                        <HeartHandshake className="size-3" aria-hidden="true" />
+                        {isMs ? "Taja" : "Sponsor"}
+                      </Button>
+                    )}
                   </div>
 
                   {/* The desktop nav is hidden below lg, so this landmark is the only one there. */}
@@ -330,7 +337,9 @@ export function Navbar() {
 
       <PetMatchQuiz open={isQuizOpen} onOpenChange={setIsQuizOpen} />
 
-      <SponsorshipModal open={isSponsorshipOpen} onOpenChange={setIsSponsorshipOpen} />
+      {sponsorshipEnabled && (
+        <SponsorshipModal open={isSponsorshipOpen} onOpenChange={setIsSponsorshipOpen} />
+      )}
     </>
   );
 }

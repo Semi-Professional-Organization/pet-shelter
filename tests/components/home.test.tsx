@@ -251,4 +251,15 @@ describe("Hero action triggers", () => {
     expect(hrefs).toContain("/donate");
     expect(hrefs).toContain("/get-involved");
   });
+
+  it.each(["en", "ms"] as const)("shows the Sponsor card only while sponsorship is on (%s)", (language) => {
+    const { unmount } = renderWithLanguage(<HomeQuickActionsSection sponsorshipEnabled />, { language });
+    expect(screen.getAllByRole("link")).toHaveLength(4);
+    expect(document.body.textContent ?? "").toMatch(/sponsor|taja/i);
+    unmount();
+
+    renderWithLanguage(<HomeQuickActionsSection />, { language });
+    expect(screen.getAllByRole("link")).toHaveLength(3);
+    expect(document.body.textContent ?? "").not.toMatch(/sponsor|taja|penaja/i);
+  });
 });

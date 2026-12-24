@@ -27,6 +27,8 @@ export const AMBIENT_VARIABLES = [
   "ALLOW_REMOTE_DB_TESTS",
   "E2E_ALLOW_REMOTE_DATABASE",
   "SESSION_SECRET",
+  // Off in every test unless a suite stubs it on.
+  "SPONSORSHIP_ENABLED",
   "BETTER_AUTH_SECRET",
   // Read by the `better-auth` library itself, not by `src/`. The first two would replace the
   // secret under test.

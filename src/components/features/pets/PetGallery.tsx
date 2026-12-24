@@ -54,6 +54,7 @@ interface PetGalleryProps {
   subtitle?: string;
   showFilters?: boolean;
   syncUrl?: boolean;
+  sponsorshipEnabled?: boolean;
 }
 
 /**
@@ -82,10 +83,16 @@ function GalleryView({
   title,
   subtitle,
   showFilters = true,
+  sponsorshipEnabled = false,
   filterState,
 }: FilteredGalleryProps & { filterState: PetFilterState }) {
   const { t, isMs } = useLanguage();
-  const { state, handlers } = usePetGalleryController({ initialPets, featuredOnly, filterState });
+  const { state, handlers } = usePetGalleryController({
+    initialPets,
+    featuredOnly,
+    filterState,
+    sponsorshipEnabled,
+  });
   const {
     pets,
     filteredPets,
@@ -178,15 +185,17 @@ function GalleryView({
             {t("nav.matchQuiz", "Compatibility Quiz")}
           </Button>
 
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => handleOpenSponsor()}
-            className="text-xs font-bold gap-1.5 cursor-pointer"
-          >
-            <HeartHandshake className="size-3.5" />
-            {t("common.sponsor", "Sponsor")}
-          </Button>
+          {sponsorshipEnabled && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => handleOpenSponsor()}
+              className="text-xs font-bold gap-1.5 cursor-pointer"
+            >
+              <HeartHandshake className="size-3.5" />
+              {t("common.sponsor", "Sponsor")}
+            </Button>
+          )}
 
         </div>
         )}
@@ -500,6 +509,7 @@ function GalleryView({
               onSelectPet={handleOpenDetail}
               onAdoptPet={handleOpenAdoption}
               onSponsorPet={handleOpenSponsor}
+              sponsorshipEnabled={sponsorshipEnabled}
             />
           ))}
         </div>
@@ -527,6 +537,7 @@ function GalleryView({
         open={isDetailOpen}
         onOpenChange={setIsDetailOpen}
         onStartAdoption={handleOpenAdoption}
+        sponsorshipEnabled={sponsorshipEnabled}
       />
 
       {/* Adoption Application Form Modal */}
@@ -546,11 +557,13 @@ function GalleryView({
       />
 
       {/* Rescue Sponsorship Modal */}
-      <SponsorshipModal
-        open={isSponsorshipOpen}
-        onOpenChange={setIsSponsorshipOpen}
-        targetPet={activePetForSponsorship}
-      />
+      {sponsorshipEnabled && (
+        <SponsorshipModal
+          open={isSponsorshipOpen}
+          onOpenChange={setIsSponsorshipOpen}
+          targetPet={activePetForSponsorship}
+        />
+      )}
     </section>
   );
 }

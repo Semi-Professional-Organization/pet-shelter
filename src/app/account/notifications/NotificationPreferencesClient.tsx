@@ -73,7 +73,11 @@ function ToggleRow({
   );
 }
 
-export function NotificationPreferencesClient() {
+export function NotificationPreferencesClient({
+  sponsorshipEnabled = false,
+}: {
+  sponsorshipEnabled?: boolean;
+} = {}) {
   const searchParams = useSearchParams();
   const token = searchParams.get("token") || "";
   // When arriving from a one-click link, the requested list is pre-highlighted
@@ -87,6 +91,8 @@ export function NotificationPreferencesClient() {
   const [maskedEmail, setMaskedEmail] = useState<string>("");
   const [canEnable, setCanEnable] = useState(true);
   const [preferences, setPreferences] = useState<Preferences | null>(null);
+  // Kept for the visit, so switching photo updates off leaves the row and its focus in place.
+  const [arrivedWithPhotoUpdates, setArrivedWithPhotoUpdates] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -109,6 +115,7 @@ export function NotificationPreferencesClient() {
         setMaskedEmail(result.maskedEmail || "");
         setCanEnable(result.canEnable !== false);
         setPreferences(result.preferences);
+        setArrivedWithPhotoUpdates(result.preferences.photoUpdates);
       }
       setLoading(false);
     }
@@ -197,16 +204,20 @@ export function NotificationPreferencesClient() {
           </p>
         )}
 
-        <ToggleRow
-          id="pref-photo-updates"
-          icon={<Camera className="size-5" />}
-          title="Photo updates for pets I sponsor"
-          description="Occasional pictures of the animals your sponsorship supports, sent by their caregivers."
-          checked={preferences.photoUpdates}
-          disabled={saving}
-          canEnable={canEnable}
-          onChange={(next) => persist({ photoUpdates: next })}
-        />
+        {/* With sponsorship off, an opted-in visitor can still switch photo mail off before it resumes.
+            ceiling: only photo emails link here, so another email linking here shows it to non-sponsors. */}
+        {(sponsorshipEnabled || arrivedWithPhotoUpdates) && (
+          <ToggleRow
+            id="pref-photo-updates"
+            icon={<Camera className="size-5" />}
+            title="Photo updates for pets I sponsor"
+            description="Occasional pictures of the animals your sponsorship supports, sent by their caregivers."
+            checked={preferences.photoUpdates}
+            disabled={saving}
+            canEnable={sponsorshipEnabled && canEnable}
+            onChange={(next) => persist({ photoUpdates: next })}
+          />
+        )}
 
         <ToggleRow
           id="pref-newsletter"

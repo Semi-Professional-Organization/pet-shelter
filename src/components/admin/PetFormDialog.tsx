@@ -67,6 +67,7 @@ interface PetFormDialogProps {
    * SEND_SHELTER_EMAIL. Without it the server emails nobody, so the form does not offer to (#274).
    */
   canEmailSponsors: boolean;
+  sponsorshipEnabled?: boolean;
 }
 
 export function PetFormDialog({
@@ -75,6 +76,7 @@ export function PetFormDialog({
   editingPet,
   onSave,
   canEmailSponsors,
+  sponsorshipEnabled = false,
 }: PetFormDialogProps) {
   const [tagInput, setTagInput] = useState("");
   const [tags, setTags] = useState<string[]>(["Vaccinated", "House-Trained"]);
@@ -339,7 +341,8 @@ export function PetFormDialog({
   const newlyAddedPhotos = galleryImages
     .map((img) => img.url)
     .filter((url) => url && !existingGallery.includes(url));
-  const hasNewsForSponsors = Boolean(editingPet) && newlyAddedPhotos.length > 0;
+  const hasNewsForSponsors =
+    sponsorshipEnabled && Boolean(editingPet) && newlyAddedPhotos.length > 0;
   // The dispatcher emails nobody about an archived animal, whoever saves.
   const isArchived = Boolean(editingPet?.isArchived);
   const canNotifySponsors = hasNewsForSponsors && canEmailSponsors && !isArchived;

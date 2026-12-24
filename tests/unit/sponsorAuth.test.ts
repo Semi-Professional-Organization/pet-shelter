@@ -1,4 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import { enableSponsorship } from "../support/sponsorshipFlag";
+
+beforeEach(enableSponsorship);
 
 const cookieStore = new Map<string, { name: string; value: string }>();
 

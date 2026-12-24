@@ -1,13 +1,18 @@
 import type { Metadata } from "next";
 import { DonatePageView } from "@/components/features/donations/DonatePageView";
 import { readAllocationSummary } from "@/lib/server/transparencyRepository";
+import { isSponsorshipEnabled } from "@/lib/sponsorshipFlag";
 
-export const metadata: Metadata = {
-  title: "Donate & Sponsor a Rescue | Hope for Strays",
-  description:
-    "Fund emergency surgeries, vaccinations and daily nutrition for rescued strays in Petaling Jaya.",
-  alternates: { canonical: "/donate" },
-};
+export function generateMetadata(): Metadata {
+  return {
+    title: isSponsorshipEnabled()
+      ? "Donate & Sponsor a Rescue | Hope for Strays"
+      : "Donate to a Rescue | Hope for Strays",
+    description:
+      "Fund emergency surgeries, vaccinations and daily nutrition for rescued strays in Petaling Jaya.",
+    alternates: { canonical: "/donate" },
+  };
+}
 
 /** Matches /transparency so both surfaces refresh the ledger on the same cadence. */
 export const revalidate = 300;
@@ -27,6 +32,7 @@ export default async function DonatePage() {
       impactStats={summary.impactStats}
       totalSen={summary.totalSen}
       source={summary.source}
+      sponsorshipEnabled={isSponsorshipEnabled()}
     />
   );
 }

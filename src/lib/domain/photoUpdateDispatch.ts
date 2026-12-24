@@ -9,6 +9,7 @@ import { partitionByConsent } from "@/lib/server/notificationPreferences";
 import { createNotificationToken } from "@/lib/notificationTokens";
 import { describeFailureWithoutValues } from "@/lib/failureForLog";
 import { withIdempotency } from "@/lib/security/idempotency";
+import { isSponsorshipEnabled } from "@/lib/sponsorshipFlag";
 import { settleWithConcurrency } from "@/lib/concurrency";
 import { appUrl, warnIfAppUrlUnconfigured } from "@/lib/appUrl";
 import {
@@ -162,6 +163,8 @@ function buildAudience(records: SponsorshipRecord[]): {
 export async function dispatchPetPhotoUpdate(
   input: PhotoUpdateDispatchInput
 ): Promise<PhotoUpdateDispatchResult> {
+  // A stale admin screen can still send `notifySponsors: true`.
+  if (!isSponsorshipEnabled()) return emptyResult("sponsorship_disabled");
   if (!input.notifySponsors) return emptyResult("notification_disabled_by_admin");
   if (input.petIsArchived) return emptyResult("pet_archived");
 

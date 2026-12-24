@@ -43,11 +43,13 @@ export function DonatePageView({
   impactStats,
   totalSen,
   source,
+  sponsorshipEnabled = false,
 }: {
   allocation: AllocationSlice[];
   impactStats: ImpactStatRecord[];
   totalSen: number;
   source: TransparencySource;
+  sponsorshipEnabled?: boolean;
 }) {
   const { t, isMs } = useLanguage();
 
@@ -103,7 +105,11 @@ export function DonatePageView({
         <div className="space-y-12">
           <div className="space-y-6">
             <h1 className="font-heading text-3xl font-bold leading-[1.15] tracking-tight text-foreground sm:text-5xl lg:text-6xl">
-              {isMs ? "Taja & Sumbang" : "Donate & Sponsor"}
+              {sponsorshipEnabled
+                ? isMs
+                  ? "Taja & Sumbang"
+                  : "Donate & Sponsor"
+                : t("nav.donateOnly")}
             </h1>
             <p className="text-base leading-relaxed text-muted-foreground sm:text-lg">
               {isMs
@@ -128,7 +134,7 @@ export function DonatePageView({
               </div>
             }
           >
-            <DonationWidget />
+            <DonationWidget sponsorshipEnabled={sponsorshipEnabled} />
           </Suspense>
         </div>
       </Section>

@@ -1,4 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import { enableSponsorship } from "../support/sponsorshipFlag";
+
+beforeEach(enableSponsorship);
 
 /**
  * End-to-end check on the response the browser actually receives.

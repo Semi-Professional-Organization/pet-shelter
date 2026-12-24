@@ -36,7 +36,7 @@ import {
   Clock,
 } from "lucide-react";
 import { getRehabStageLabel, getRehabProgressPercent, getPlacementOptions } from "@/lib/presentation/petStatusPresentation";
-import { genderLabelArgs } from "@/lib/presentation/petLabels";
+import { genderLabelArgs, visiblePetTags } from "@/lib/presentation/petLabels";
 import { PetStatusIcon } from "./PetStatusIcon";
 import { PetTraining } from "./PetTraining";
 import { tagsWithoutTraining } from "@/lib/domain/petTraining";
@@ -46,6 +46,7 @@ import { formatMYR } from "@/lib/domain/money";
 interface PetDetailViewProps {
   initialPet: Pet;
   initialTab?: PetDetailTab;
+  sponsorshipEnabled?: boolean;
 }
 
 export function PetDetailView(props: PetDetailViewProps) {
@@ -64,6 +65,7 @@ export function PetDetailView(props: PetDetailViewProps) {
   sponsorshipSummary,
   showSocialProof,
   isFullySponsored,
+  sponsorshipEnabled,
   } = state;
   const {
     setActiveTab,
@@ -75,7 +77,7 @@ export function PetDetailView(props: PetDetailViewProps) {
 
   const isInRehabilitation = statusPresentation.isInRehabilitation;
   const placement = getPlacementOptions(pet);
-  const chipTags = tagsWithoutTraining(pet.tags);
+  const chipTags = tagsWithoutTraining(visiblePetTags(pet.tags, sponsorshipEnabled));
   const rehabStage = isInRehabilitation ? getRehabStageLabel(pet, isMs) : undefined;
   const rehabProgress = isInRehabilitation ? getRehabProgressPercent(pet) : undefined;
   // Newest first, and never mutate the array the store handed us.
@@ -213,7 +215,9 @@ export function PetDetailView(props: PetDetailViewProps) {
                       {t("petDetail.careProgram", "Care Program")}
                     </span>
                     <span className="font-heading text-lg font-bold text-care-text ">
-                      {t("petDetail.sponsorSupported", "Sponsor Supported")}
+                      {sponsorshipEnabled
+                        ? t("petDetail.sponsorSupported", "Sponsor Supported")
+                        : t("petDetail.underCare", "Under Care")}
                     </span>
                   </div>
                 )}
@@ -226,7 +230,9 @@ export function PetDetailView(props: PetDetailViewProps) {
             {/* Quick Action Bar */}
             <div
             className={`grid grid-cols-1 gap-3 border-y border-border py-4 ${
-            isInRehabilitation ? "sm:grid-cols-2" : "sm:grid-cols-3"
+            isInRehabilitation
+              ? sponsorshipEnabled ? "sm:grid-cols-2" : "sm:grid-cols-1"
+              : sponsorshipEnabled ? "sm:grid-cols-3" : "sm:grid-cols-2"
               }`}
             >
               {/* An animal that needs socialising is offered for foster instead of adoption
@@ -276,7 +282,7 @@ export function PetDetailView(props: PetDetailViewProps) {
               {/* Once the care programme is funded the primary action points
                   visitors at animals who still need one. Giving is never blocked
                   outright, only de-emphasised — see "sponsor anyway" below. */}
-              {isFullySponsored ? (
+              {!sponsorshipEnabled ? null : isFullySponsored ? (
                 <Link
                   href="/pets"
                   className={buttonVariants({
@@ -487,10 +493,15 @@ export function PetDetailView(props: PetDetailViewProps) {
                           </p>
                         )}
                         <p className="text-xs text-muted-foreground leading-relaxed">
-                          {t(
-                        "petDetail.underCareNotice",
-                        "Under veterinary care — not yet available for adoption. Sponsorship funds this animal's treatment."
-                          )}
+                          {sponsorshipEnabled
+                            ? t(
+                                "petDetail.underCareNotice",
+                                "Under veterinary care — not yet available for adoption. Sponsorship funds this animal's treatment."
+                              )
+                            : t(
+                                "petDetail.underCareNoticePlain",
+                                "Under veterinary care — not yet available for adoption."
+                              )}
                         </p>
                       </div>
                     </div>
@@ -630,6 +641,7 @@ export function PetDetailView(props: PetDetailViewProps) {
             {activeTab === "support" && (
               <div id="panel-support" role="tabpanel" aria-labelledby="tab-support" className="space-y-6">
                 {/* Personalized Sponsorship Highlight (FE-06) */}
+                {sponsorshipEnabled && (
                 <div className="border-2 border-primary/40 bg-primary/5 p-6 rounded-2xl space-y-4 shadow-xs">
                   <div className="flex items-start justify-between gap-3">
                     <div className="space-y-1">
@@ -702,6 +714,7 @@ export function PetDetailView(props: PetDetailViewProps) {
                     </Button>
                   </div>
                 </div>
+                )}
 
                 {/* Foster or Adoption Pathway */}
                 {isInRehabilitation ? (
@@ -789,6 +802,7 @@ export function PetDetailView(props: PetDetailViewProps) {
       />
 
       {/* Sponsorship Modal */}
+      {sponsorshipEnabled && (
       <SponsorshipModal
         open={isSponsorshipOpen}
         onOpenChange={(open) => {
@@ -800,6 +814,7 @@ export function PetDetailView(props: PetDetailViewProps) {
         }}
         targetPet={pet}
       />
+      )}
     </div>
   );
 }

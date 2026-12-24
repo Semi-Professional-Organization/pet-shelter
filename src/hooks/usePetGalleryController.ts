@@ -17,6 +17,7 @@ import {
   matchesStatusFilter,
   matchesTrackFilter,
 } from "@/lib/presentation/petStatusPresentation";
+import { visiblePetTags } from "@/lib/presentation/petLabels";
 
 /**
  * The filters that narrow the population independently of one another.
@@ -46,12 +47,14 @@ export interface UsePetGalleryControllerProps {
   featuredOnly?: boolean;
   /** `useUrlPetFilters()` or `useLocalPetFilters()`; the caller chooses where the filters live. */
   filterState: PetFilterState;
+  sponsorshipEnabled?: boolean;
 }
 
 export function usePetGalleryController({
   initialPets,
   featuredOnly = false,
   filterState: { filters, updateFilters },
+  sponsorshipEnabled = false,
 }: UsePetGalleryControllerProps) {
   const { pets: storePets } = usePetStore();
   const pets = initialPets || storePets;
@@ -100,10 +103,13 @@ export function usePetGalleryController({
       return BASE_MATCHER_KEYS.every((key) => {
         const value = filters[key];
         if (value === FILTER_DEFAULTS[key]) return true;
-        return BASE_MATCHERS[key](pet, value);
+        // Search reads the tags the card shows, so no animal is listed for a tag it hides.
+        const subject =
+          key === "search" ? { ...pet, tags: visiblePetTags(pet.tags, sponsorshipEnabled) } : pet;
+        return BASE_MATCHERS[key](subject, value);
       });
     });
-  }, [pets, featuredOnly, filters]);
+  }, [pets, featuredOnly, filters, sponsorshipEnabled]);
 
   const trackOptions = useMemo(
     () => buildVisibleTrackOptions(baseFilteredPets, filters.track),
