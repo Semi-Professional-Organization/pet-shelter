@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { Pet } from "@/types/pet";
 import { petAgeLabel } from "@/lib/domain/petAge";
-import { getPetStatusPresentation } from "@/lib/presentation/petStatusPresentation";
+import { getPetStatusPresentation, getPlacementOptions } from "@/lib/presentation/petStatusPresentation";
 import { genderLabelArgs } from "@/lib/presentation/petLabels";
 import { PetStatusIcon } from "./PetStatusIcon";
 import { PetTraining } from "./PetTraining";
@@ -24,7 +24,9 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { fosterInquiryUrl } from "@/lib/domain/shelterIdentity";
+import { cn } from "@/lib/utils";
 import { MedicalTimeline } from "./MedicalTimeline";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 
@@ -52,7 +54,7 @@ export function PetDetailDialog({
   const chipTags = tagsWithoutTraining(pet.tags);
 
   const status = getPetStatusPresentation(pet.status);
-  const isAvailable = status.isAdoptable;
+  const placement = getPlacementOptions(pet);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -211,19 +213,34 @@ export function PetDetailDialog({
               {t("common.close", "Close")}
             </Button>
 
-            <Button
-              disabled={!isAvailable}
-              onClick={() => {
-                onOpenChange(false);
-                onStartAdoption(pet);
-              }}
-              className="text-sm font-semibold px-6 py-2.5 focus-visible:ring-2 cursor-pointer"
-            >
-              <Heart className="size-4 fill-current mr-1.5" />
-              {isAvailable
-                ? `${t("petDetail.applyToAdopt", "Apply to Adopt")} (${pet.name})`
-                : t(status.labelKey, status.labelFallback)}
-            </Button>
+            {placement.foster ? (
+              <a
+                href={fosterInquiryUrl(pet.name)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(
+                  buttonVariants(),
+                  "text-sm font-semibold px-6 py-2.5 focus-visible:ring-2 cursor-pointer"
+                )}
+              >
+                <Heart className="size-4 mr-1.5" />
+                {t("petDetail.applyToFoster", "Apply to Foster")} ({pet.name})
+              </a>
+            ) : (
+              <Button
+                disabled={!placement.adopt}
+                onClick={() => {
+                  onOpenChange(false);
+                  onStartAdoption(pet);
+                }}
+                className="text-sm font-semibold px-6 py-2.5 focus-visible:ring-2 cursor-pointer"
+              >
+                <Heart className="size-4 fill-current mr-1.5" />
+                {placement.adopt
+                  ? `${t("petDetail.applyToAdopt", "Apply to Adopt")} (${pet.name})`
+                  : t(status.labelKey, status.labelFallback)}
+              </Button>
+            )}
           </div>
         </div>
       </DialogContent>

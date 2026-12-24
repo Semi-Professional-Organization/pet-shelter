@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { inspect } from "node:util";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { NextRequest } from "next/server";
 import { loginAction, requestAccessAction, logoutAction, getCurrentUserAction } from "@/actions/auth";
 import { getStaffAuth, STAFF_SESSION_COOKIE_NAME } from "@/lib/server/auth";
 import { prisma } from "@/lib/server/prisma";
@@ -929,6 +930,23 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
 
       expect(await sessionRows()).toEqual([]);
       mockCookieStore.seed(STAFF_SESSION_COOKIE_NAME, copy);
+      expect(await getCurrentUserAction()).toEqual({ user: null });
+    });
+
+    // Next decodes a cookie before anything here reads it, so any spelling arrives as the issued one.
+    it("refuses a percent-encoded copy of a signed-out cookie, which worked until then", async () => {
+      await loginAction(STAFF);
+      const issued = String(mockCookieStore.get(STAFF_SESSION_COOKIE_NAME)?.value);
+      const encoded = Array.from(issued, (c) => "%" + c.charCodeAt(0).toString(16).padStart(2, "0")).join("");
+      const arrived = new NextRequest("http://localhost/admin", {
+        headers: { cookie: `${STAFF_SESSION_COOKIE_NAME}=${encoded}` },
+      }).cookies.get(STAFF_SESSION_COOKIE_NAME)?.value;
+      mockCookieStore.seed(STAFF_SESSION_COOKIE_NAME, String(arrived));
+      expect((await getCurrentUserAction()).user?.id).toBe(STAFF_ID);
+
+      await logoutAction();
+
+      mockCookieStore.seed(STAFF_SESSION_COOKIE_NAME, String(arrived));
       expect(await getCurrentUserAction()).toEqual({ user: null });
     });
 
