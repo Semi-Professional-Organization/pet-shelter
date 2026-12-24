@@ -5,6 +5,7 @@ import { enableSponsorship, disableSponsorship } from "../support/sponsorshipFla
 import { isSponsorshipEnabled, SPONSORSHIP_DISABLED_ERROR } from "@/lib/sponsorshipFlag";
 import { faqsForSponsorship } from "@/lib/domain/faq";
 import { visiblePetTags } from "@/lib/presentation/petLabels";
+import { SPONSORSHIP_SWITCHED_OFF_MESSAGE } from "@/lib/domain/contributionFailure";
 import type { FaqItem } from "@/types/faq";
 
 /**
@@ -202,10 +203,13 @@ describe("guarded Server Actions with sponsorship off", () => {
     expect(spies.getSponsorDashboard).not.toHaveBeenCalled();
   });
 
-  it("refuses a pet sponsorship checkout and records no pledge", async () => {
+  // A supporter with the modal open when the flag goes off may already have paid from its QR.
+  it("refuses a pet sponsorship checkout, records no pledge, and says what to do if paid", async () => {
     const { createPetSponsorshipAction } = await import("@/actions/sponsorships");
     const result = await createPetSponsorshipAction({} as never);
-    expect(result).toEqual({ success: false, error: SPONSORSHIP_DISABLED_ERROR });
+    expect(result).toEqual({ success: false, error: SPONSORSHIP_SWITCHED_OFF_MESSAGE });
+    expect(SPONSORSHIP_SWITCHED_OFF_MESSAGE).toMatch(/no pledge was recorded/);
+    expect(SPONSORSHIP_SWITCHED_OFF_MESSAGE).toMatch(/bank reference/);
     expect(spies.recordSponsorshipPledge).not.toHaveBeenCalled();
   });
 

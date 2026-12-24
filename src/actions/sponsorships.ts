@@ -23,6 +23,7 @@ import {
   SPONSORSHIP_RECORDING_FAILURE_MESSAGE,
   SPONSORSHIP_RECORDING_UNCONFIRMED_MESSAGE,
   SPONSORSHIP_ANIMAL_UNAVAILABLE_MESSAGE,
+  SPONSORSHIP_SWITCHED_OFF_MESSAGE,
 } from "@/lib/domain/contributionFailure";
 import {
   SponsorshipWriteError,
@@ -38,7 +39,7 @@ import { sendSponsorshipWelcomeEmail, sendDonationReceiptEmail } from "@/lib/ema
 import type { SessionUser } from "@/lib/security/session";
 import { requirePermission } from "@/lib/security/dal";
 import { PERMISSIONS, isAuthorizationError } from "@/lib/security/rbac";
-import { isSponsorshipEnabled, SPONSORSHIP_DISABLED_ERROR } from "@/lib/sponsorshipFlag";
+import { isSponsorshipEnabled } from "@/lib/sponsorshipFlag";
 import { getCurrentSponsorSession } from "@/lib/security/sponsorSession";
 import { findSponsorById } from "@/lib/server/sponsorRepository";
 import { PetStoreUnavailableError } from "@/lib/server/petRepository";
@@ -100,7 +101,7 @@ async function resolveCheckoutSponsorId(sponsorEmail: string): Promise<string | 
 export async function createPetSponsorshipAction(
   input: PetSponsorshipInput
 ): Promise<CreateSponsorshipResult> {
-  if (!isSponsorshipEnabled()) return { success: false, error: SPONSORSHIP_DISABLED_ERROR };
+  if (!isSponsorshipEnabled()) return { success: false, error: SPONSORSHIP_SWITCHED_OFF_MESSAGE };
   let validated;
   try {
     validated = petSponsorshipSchema.parse(input);
