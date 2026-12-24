@@ -36,10 +36,6 @@ import { PetChooserCarousel } from "./PetChooserCarousel";
 
 interface DonationWidgetProps {
   initialPets?: Pet[];
-  /**
-   * `isSponsorshipEnabled()`, from the donate page. Off ignores the `sponsorPetId` and `tier`
-   * deep-link parameters and hides the sponsor perks. Defaults to off.
-   */
   sponsorshipEnabled?: boolean;
 }
 
@@ -61,8 +57,7 @@ export function DonationWidget({ initialPets = [], sponsorshipEnabled = false }:
   // Normalised once, here, and used for both the catalogue match and the note, so
   // `?pet=Bella%20` matches Bella and what is shown is what the schema will store.
   const urlPetName = normaliseDedication(searchParams.get("pet") ?? "");
-  // Sponsor deep links (a profile's "Sponsor … Today") carry these two. While sponsorship is off
-  // they are ignored, so an old link opens the plain donation form. `?pet=` still dedicates.
+  // An old sponsor link opens the plain donation form while sponsorship is off. `?pet=` still dedicates.
   const urlSponsorPetId = sponsorshipEnabled ? searchParams.get("sponsorPetId") : null;
   const urlTier = sponsorshipEnabled ? searchParams.get("tier") : null;
   const urlFreq = searchParams.get("freq");
@@ -604,7 +599,6 @@ export function DonationWidget({ initialPets = [], sponsorshipEnabled = false }:
         </div>
 
         {/* RM30/mo Rescue Companion Tier Highlights (FE-06) */}
-        {/* Sponsor perks (certificate, care reports, visits): hidden while sponsorship is off. */}
         {sponsorshipEnabled && (frequency === "monthly" || selectedTier.id === "kibble") && (
           <div className="border border-primary/30 bg-primary/5 p-4 sm:p-5 rounded-2xl space-y-3">
             <div className="flex items-center gap-2">

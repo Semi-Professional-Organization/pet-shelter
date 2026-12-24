@@ -44,7 +44,6 @@ export function PetDataTable({
   initialPets?: (Pet & { applicationCount?: number })[];
   /** SEND_SHELTER_EMAIL: email an animal's sponsors about photos a save adds. */
   canEmailSponsors: boolean;
-  /** `isSponsorshipEnabled()`, from the admin page; handed to the pet form. */
   sponsorshipEnabled?: boolean;
 }) {
   const { t } = useLanguage();

@@ -252,7 +252,6 @@ describe("Hero action triggers", () => {
     expect(hrefs).toContain("/get-involved");
   });
 
-  // The Sponsor card follows the flag (src/lib/sponsorshipFlag.ts); its prop defaults to off.
   it.each(["en", "ms"] as const)("shows the Sponsor card only while sponsorship is on (%s)", (language) => {
     const { unmount } = renderWithLanguage(<HomeQuickActionsSection sponsorshipEnabled />, { language });
     expect(screen.getAllByRole("link")).toHaveLength(4);

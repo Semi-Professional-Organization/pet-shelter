@@ -134,28 +134,16 @@ export function planFaqRenumber(
 }
 
 /**
- * Text that marks an entry as being about pet sponsorship: English, plus the Malay stems
- * "taja" (tajaan, ditaja), "penaja" and "menaja", the verb, which contains neither.
- * ceiling: a keyword match. An entry that describes sponsorship without these words still
- * shows; one that says "taja" about something else is hidden.
+ * English, plus the Malay "taja", "penaja" and "menaja", which contains neither of the others.
+ * ceiling: a keyword match, so sponsorship described in other words still shows.
  */
 const SPONSORSHIP_TEXT = /sponsor|penaja|menaja|taja/i;
 
-/** The public category label of `sponsorship` while sponsorship is off. */
 const DONATIONS_ONLY_LABEL = { labelEn: "Donations", labelMs: "Sumbangan" } as const;
 
 /**
- * The public FAQ as it reads while sponsorship is on or off (src/lib/sponsorshipFlag.ts).
- *
- * On, everything passes through unchanged. Off, inside the `sponsorship` category only:
- * - entries whose question or answer is about sponsorship are dropped
- * - the category is relabelled "Donations" / "Sumbangan", so the donation entries staff filed
- *   under it stay visible
- * - the category tab goes if nothing is left in it
- *
- * Entries in other categories are never dropped. An entry such as the visiting-hours answer
- * mentions sponsorship in passing, and hiding it would hide the rest of what it says. Nothing is
- * written back: staff still see every row at /admin/faqs.
+ * Only the `sponsorship` category changes. An entry elsewhere that mentions sponsorship in passing
+ * stays, because hiding it would hide the rest of what it says.
  */
 export function faqsForSponsorship<C extends { category: string; labelEn: string; labelMs: string }>(
   items: readonly FaqItem[],

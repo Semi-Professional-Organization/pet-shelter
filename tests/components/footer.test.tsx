@@ -96,7 +96,6 @@ describe("Footer", () => {
   });
 
   it.each(["en", "ms"] as const)("shows no sponsor link or label with sponsorship off (%s)", (language) => {
-    // The prop's default, as when `SPONSORSHIP_ENABLED` is unset (src/lib/sponsorshipFlag.ts).
     renderWithLanguage(<Footer />, { language });
     expect(document.querySelector('a[href="/sponsors"]')).toBeNull();
     expect(document.querySelector('a[href^="/sponsor/"]')).toBeNull();

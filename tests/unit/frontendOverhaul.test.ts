@@ -79,7 +79,6 @@ describe("Frontend TNRM Overhaul & UI Contracts", () => {
     });
 
     it("should support category filtering for TNRM, sponsorship, and visiting via Server Action", async () => {
-      // Every sponsorship entry, as with the flag on; the flag-off view is in sponsorshipFlag.test.ts.
       enableSponsorship();
       const countIn = (category: string) =>
         committedFaqs.filter((f) => f.category === category).length;

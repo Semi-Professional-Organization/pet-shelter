@@ -15,9 +15,6 @@ import { getPetSponsorshipSummaryAction } from "@/actions/sponsorships";
  * Nothing here writes state before its first `await`: a synchronous setState
  * inside an effect makes React re-render before it has finished committing, and
  * the compiler lint rejects it.
- *
- * With `enabled` false (sponsorship off) nothing is fetched and `summary` stays `null`: the
- * action would refuse anyway, and no request should leave for a feature that is not there.
  */
 export function usePetSponsorshipSummary(petId: string, enabled = true) {
   const [summary, setSummary] = useState<PetSponsorshipSummary | null>(null);

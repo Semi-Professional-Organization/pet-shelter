@@ -96,8 +96,6 @@ const NEUTRAL_FILTER_STATE = {
 
 describe("usePetGalleryController", () => {
   describe("search and the sponsor tag", () => {
-    // Search reads the tags the card shows. With sponsorship off the card hides the sponsor tag, so
-    // a search must not list an animal for it with nothing on the card to say why.
     const plain = { ...GALLERY_PETS[0], name: "Mochi", breed: "Mixed", description: "A calm cat." };
     const pets: Pet[] = [
       { ...plain, id: "sponsor-tagged", tags: ["Playful, Sponsor Needed"] },

@@ -122,8 +122,7 @@ export default async function PetProfilePage({ params }: PetPageProps) {
     },
   };
 
-  // Read while the profile is prerendered, so it is fixed until the next build or revalidation
-  // (src/lib/sponsorshipFlag.ts). The media route and the actions read it on every request.
+  // Fixed while the profile is prerendered, until the next build or revalidation.
   const sponsorshipEnabled = isSponsorshipEnabled();
 
   return (

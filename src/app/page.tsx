@@ -43,7 +43,7 @@ export default async function HomePage() {
   // Staff-curated figures overlaid on the FE-02 baseline. See src/lib/domain/metrics.ts
   // for why these are not counted from the pet table.
   const metrics = selectHomeMetrics(impactStats);
-  // Baked into this ISR page when it renders; see src/lib/sponsorshipFlag.ts.
+  // Fixed into this ISR page until it revalidates.
   const sponsorshipEnabled = isSponsorshipEnabled();
 
   return (

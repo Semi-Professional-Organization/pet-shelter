@@ -175,7 +175,6 @@ describe("FAQ Data Layer & Server Actions", () => {
   });
 
   describe("Server Actions (L-B8)", () => {
-    // Every row, as with sponsorship on; the flag-off view is pinned in sponsorshipFlag.test.ts.
     beforeEach(enableSponsorship);
 
     it("should return all FAQs successfully via getFaqsAction", async () => {

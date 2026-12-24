@@ -204,7 +204,6 @@ describe("PetDetailView", () => {
     });
   });
 
-  // Sponsorship off (src/lib/sponsorshipFlag.ts, and the prop's default).
   describe("with sponsorship off", () => {
     it("shows no sponsor action, link or copy on any tab", async () => {
       const { user } = renderView();

@@ -3,7 +3,6 @@ import { DonatePageView } from "@/components/features/donations/DonatePageView";
 import { readAllocationSummary } from "@/lib/server/transparencyRepository";
 import { isSponsorshipEnabled } from "@/lib/sponsorshipFlag";
 
-/** The title follows the sponsorship flag (src/lib/sponsorshipFlag.ts); the rest does not. */
 export function generateMetadata(): Metadata {
   return {
     title: isSponsorshipEnabled()

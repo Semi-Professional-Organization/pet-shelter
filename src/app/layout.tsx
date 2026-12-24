@@ -62,7 +62,7 @@ export default async function RootLayout({
   // and the /donate page) live inside this layout — all see the same
   // server-side QR configuration.
   const donationQr = await getDonationQrConfig();
-  // A server variable, read here and handed down: the navbar and footer are client components.
+  // The navbar and footer are client components, so the server reads the flag for them.
   const sponsorshipEnabled = isSponsorshipEnabled();
 
   return (

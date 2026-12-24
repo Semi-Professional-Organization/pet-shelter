@@ -46,7 +46,6 @@ import { formatMYR } from "@/lib/domain/money";
 interface PetDetailViewProps {
   initialPet: Pet;
   initialTab?: PetDetailTab;
-  /** `isSponsorshipEnabled()`, read by the profile page. Off hides every sponsor surface. */
   sponsorshipEnabled?: boolean;
 }
 
@@ -231,7 +230,6 @@ export function PetDetailView(props: PetDetailViewProps) {
             {/* Quick Action Bar */}
             <div
             className={`grid grid-cols-1 gap-3 border-y border-border py-4 ${
-            // One column fewer while sponsorship is off: the Sponsor Care cell is gone.
             isInRehabilitation
               ? sponsorshipEnabled ? "sm:grid-cols-2" : "sm:grid-cols-1"
               : sponsorshipEnabled ? "sm:grid-cols-3" : "sm:grid-cols-2"
@@ -642,7 +640,7 @@ export function PetDetailView(props: PetDetailViewProps) {
             {/* Tab 4: Support & Inquiry */}
             {activeTab === "support" && (
               <div id="panel-support" role="tabpanel" aria-labelledby="tab-support" className="space-y-6">
-                {/* Personalized Sponsorship Highlight (FE-06). Hidden while sponsorship is off. */}
+                {/* Personalized Sponsorship Highlight (FE-06) */}
                 {sponsorshipEnabled && (
                 <div className="border-2 border-primary/40 bg-primary/5 p-6 rounded-2xl space-y-4 shadow-xs">
                   <div className="flex items-start justify-between gap-3">

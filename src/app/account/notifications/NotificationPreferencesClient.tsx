@@ -76,10 +76,6 @@ function ToggleRow({
 export function NotificationPreferencesClient({
   sponsorshipEnabled = false,
 }: {
-  /**
-   * `isSponsorshipEnabled()`, from the page. Off hides the sponsor photo-update option, except
-   * from a visitor who arrived opted in, who can switch it off but not on.
-   */
   sponsorshipEnabled?: boolean;
 } = {}) {
   const searchParams = useSearchParams();
@@ -95,8 +91,7 @@ export function NotificationPreferencesClient({
   const [maskedEmail, setMaskedEmail] = useState<string>("");
   const [canEnable, setCanEnable] = useState(true);
   const [preferences, setPreferences] = useState<Preferences | null>(null);
-  // Whether the visitor arrived opted in to photo updates. Kept for the whole visit, so switching
-  // them off leaves the row on screen rather than taking focus and the new state away with it.
+  // Kept for the visit, so switching photo updates off leaves the row and its focus in place.
   const [arrivedWithPhotoUpdates, setArrivedWithPhotoUpdates] = useState(false);
 
   useEffect(() => {
@@ -209,15 +204,8 @@ export function NotificationPreferencesClient({
           </p>
         )}
 
-        {/*
-          Sponsor photo updates. While sponsorship is off none are sent, so the option is hidden,
-          with one exception: a visitor who arrived opted in. They keep a switch that can only turn
-          it off, or the mail would resume when sponsorship is turned back on. Any of the links in a
-          photo email brings them here, not only `unsubscribe=photo` (src/lib/email.ts).
-          `photoUpdates` defaults to true for every address, but only photo emails carry a link to
-          this page (src/lib/domain/photoUpdateDispatch.ts), so an opted-in visitor is a recipient.
-          ceiling: if another email starts linking here, a non-sponsor would see the switch too.
-        */}
+        {/* With sponsorship off, an opted-in visitor can still switch photo mail off before it resumes.
+            ceiling: only photo emails link here, so another email linking here shows it to non-sponsors. */}
         {(sponsorshipEnabled || arrivedWithPhotoUpdates) && (
           <ToggleRow
             id="pref-photo-updates"

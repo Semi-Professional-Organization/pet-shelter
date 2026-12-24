@@ -19,8 +19,6 @@ describe("AppShell", () => {
     expect(screen.getByRole("contentinfo")).toBeInTheDocument();
   });
 
-  // The root layout reads the flag and AppShell is the only way it reaches the navbar and footer,
-  // which default it to off. Dropping it here would hide sponsorship with the flag on.
   it.each([
     [true, 1],
     [false, 0],

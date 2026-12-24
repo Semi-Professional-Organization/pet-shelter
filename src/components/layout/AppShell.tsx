@@ -14,7 +14,6 @@ export function AppShell({
   sponsorshipEnabled = false,
 }: {
   children: ReactNode;
-  /** `isSponsorshipEnabled()`, read by the root layout and handed to the navbar and footer. */
   sponsorshipEnabled?: boolean;
 }) {
   const pathname = usePathname();

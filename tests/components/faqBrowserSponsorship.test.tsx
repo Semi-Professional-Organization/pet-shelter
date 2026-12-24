@@ -5,11 +5,6 @@ import { faqsForSponsorship } from "@/lib/domain/faq";
 import type { FaqItem } from "@/types/faq";
 import { renderWithLanguage } from "./support/render";
 
-/**
- * Tier 4: the "All Topics" headings read the same labels as the tabs, so the relabel
- * `faqsForSponsorship` applies while sponsorship is off (src/lib/sponsorshipFlag.ts) reaches
- * the heading as well as the tab.
- */
 const faqs: FaqItem[] = [
   {
     id: "gift-1",

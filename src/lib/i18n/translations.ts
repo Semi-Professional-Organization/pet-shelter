@@ -12,7 +12,6 @@ export interface TranslationDictionary {
   nav: {
     adoptablePets: string;
     donate: string;
-    /** The donate label while sponsorship is off (src/lib/sponsorshipFlag.ts). */
     donateOnly: string;
     trackApplication: string;
     bulletins: string;
@@ -156,7 +155,6 @@ export interface TranslationDictionary {
     applyToFoster: string;
     adoptionPending: string;
     underCareNotice: string;
-    /** `underCareNotice` without its sponsorship sentence, for while sponsorship is off. */
     underCareNoticePlain: string;
     updatesTitle: string;
     noUpdates: string;
@@ -170,7 +168,6 @@ export interface TranslationDictionary {
     fundingProgressLabel: string;
     careProgram: string;
     sponsorSupported: string;
-    /** Replaces `sponsorSupported` while sponsorship is off. */
     underCare: string;
     tabAbout: string;
     tabStatus: string;
@@ -294,7 +291,6 @@ export interface TranslationDictionary {
     pledgeProcessing: string;
     choosePetTitle: string;
     choosePetSubtitle: string;
-    /** `choosePetTitle`/`choosePetSubtitle` without sponsorship, for while it is off. */
     choosePetTitleGift: string;
     choosePetSubtitleGift: string;
     generalSanctuaryFund: string;

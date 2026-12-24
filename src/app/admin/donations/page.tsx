@@ -26,8 +26,7 @@ export const maxDuration = 60;
  * different tables — a coordinator matching `HFS-GFT-…` against a statement line
  * should not have to scan past sponsorship rows to find it.
  *
- * Both render whether or not sponsorship is on (src/lib/sponsorshipFlag.ts): a pledge recorded
- * before it was switched off still has to be settled (owner's decision on #354, 2026-12-22).
+ * Both render with sponsorship off, so a pledge recorded before the switch-off can be settled.
  */
 export default async function AdminDonationsPage() {
   // Both queues already refuse a role without RECONCILE_SPONSORSHIPS; this turns

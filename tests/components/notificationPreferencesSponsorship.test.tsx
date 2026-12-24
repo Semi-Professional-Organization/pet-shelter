@@ -11,12 +11,6 @@ import { NotificationPreferencesClient } from "@/app/account/notifications/Notif
 import { setMockLocation } from "../setup/nextMocks";
 import { renderWithLanguage, setupUser } from "./support/render";
 
-/**
- * Tier 4: the sponsor photo-update option follows the flag (src/lib/sponsorshipFlag.ts), with
- * one exception. While sponsorship is off, an opted-in visitor keeps the switch, able to switch
- * off, not on, whichever link from a photo email they followed: only photo emails carry these
- * links, and a visitor who could not opt out would get photo mail again when sponsorship returns.
- */
 function loadWith(photoUpdates: boolean, canEnable = true) {
   actions.getNotificationPreferencesAction.mockResolvedValue({
     success: true,

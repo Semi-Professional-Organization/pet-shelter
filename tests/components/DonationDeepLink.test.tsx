@@ -184,10 +184,6 @@ describe("DonationWidget deep linking", () => {
   });
 });
 
-/**
- * Sponsorship off (src/lib/sponsorshipFlag.ts): a sponsor deep link opens the plain donation
- * form. `sponsorPetId` and `tier` are ignored; `?pet=` still dedicates the gift.
- */
 describe("DonationWidget deep linking with sponsorship off", () => {
   const renderOff = (query: string) => renderAt(query, [bella, tiger], false);
 
@@ -222,9 +218,7 @@ describe("DonationWidget deep linking with sponsorship off", () => {
     expect(screen.queryByText(/sponsorship certificate/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/dedicate sponsorship/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/sponsorship tier/i)).not.toBeInTheDocument();
-    // Not a whole-page match: the gift catalogue's "Spay / Neuter Surgery Sponsorship" tier
-    // means funding a surgery, and its name is what a gift records, so it stays
-    // (tasks/decisions/2026-12-22-sponsorship-is-off-behind-a-server-flag.md).
+    // Not a whole-page match, because the surgery gift keeps "Sponsorship" in its recorded name.
   });
 });
 

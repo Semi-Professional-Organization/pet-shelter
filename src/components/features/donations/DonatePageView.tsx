@@ -49,7 +49,6 @@ export function DonatePageView({
   impactStats: ImpactStatRecord[];
   totalSen: number;
   source: TransparencySource;
-  /** `isSponsorshipEnabled()`, from the page. Off drops "& Sponsor" and the sponsor deep links. */
   sponsorshipEnabled?: boolean;
 }) {
   const { t, isMs } = useLanguage();

@@ -9,7 +9,6 @@ import { LanguageToggle } from "@/components/providers/LanguageToggle";
 import { useTypedTranslation } from "@/components/providers/LanguageProvider";
 
 interface FooterProps {
-  /** `isSponsorshipEnabled()`, read by the root layout. Defaults to off. */
   sponsorshipEnabled?: boolean;
 }
 

@@ -45,10 +45,6 @@ interface NavLinkItem {
 }
 
 interface NavbarProps {
-  /**
-   * `isSponsorshipEnabled()`, read by the root layout. Defaults to off, so a caller that
-   * forgets it hides sponsorship rather than showing it.
-   */
   sponsorshipEnabled?: boolean;
 }
 
@@ -115,7 +111,6 @@ export function Navbar({ sponsorshipEnabled = false }: NavbarProps = {}) {
   const mobileLinks: NavLinkItem[] = [
     { href: "/pets", label: t("nav.animals"), icon: PawPrint },
     { href: "/adoption", label: t("nav.adoptOrFoster"), icon: Home },
-    // "Donate & Sponsor" while sponsorship is on; plain "Donate" while it is off.
     { href: "/donate", label: t(sponsorshipEnabled ? "nav.donate" : "nav.donateOnly"), icon: Heart },
     { href: "/needs", label: t("nav.needs"), icon: Package },
     ...directLinks,

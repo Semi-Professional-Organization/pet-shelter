@@ -8,15 +8,7 @@ import { visiblePetTags } from "@/lib/presentation/petLabels";
 import { SPONSORSHIP_SWITCHED_OFF_MESSAGE } from "@/lib/domain/contributionFailure";
 import type { FaqItem } from "@/types/faq";
 
-/**
- * The `SPONSORSHIP_ENABLED` switch (src/lib/sponsorshipFlag.ts), at the boundaries that must
- * hold even when a stale page or a hand-crafted request reaches them: the pages answer 404, the
- * media route answers 404, the public and sponsor Server Actions refuse, and photo-update mail
- * is skipped. The staff reconcile actions are the deliberate exception and stay callable.
- *
- * Every reader below the boundary is a spy, so "refused" means "refused before touching
- * anything", not merely "returned an error".
- */
+/** Every reader below a boundary is a spy, so a refusal here means nothing was touched. */
 
 const spies = vi.hoisted(() => ({
   requirePermission: vi.fn(async () => {
@@ -65,7 +57,7 @@ vi.mock("@/lib/domain/sponsorAccess", async (importOriginal) => ({
   getGatedPetVideoDiary: spies.getGatedPetVideoDiary,
 }));
 
-// The gate has its own suite (adminSectionPages.test.ts); here it admits, so the page renders.
+// Here the admin gate admits, so the page renders.
 vi.mock("@/lib/security/adminSectionGate", () => ({
   requireAdminSection: vi.fn(async () => {}),
 }));
@@ -123,8 +115,7 @@ describe("sponsor pages with sponsorship off", () => {
     it(`${path} renders past the guard with sponsorship on`, async () => {
       enableSponsorship();
       const page = await load();
-      // Past the guard the page reads on: it renders, or redirects a signed-out visitor.
-      // Either way it is not the 404.
+      // Past the guard the page renders or redirects, and either way it is not the 404.
       try {
         await page.default();
       } catch (err) {
@@ -203,7 +194,6 @@ describe("guarded Server Actions with sponsorship off", () => {
     expect(spies.getSponsorDashboard).not.toHaveBeenCalled();
   });
 
-  // A supporter with the modal open when the flag goes off may already have paid from its QR.
   it("refuses a pet sponsorship checkout, records no pledge, and says what to do if paid", async () => {
     const { createPetSponsorshipAction } = await import("@/actions/sponsorships");
     const result = await createPetSponsorshipAction({} as never);
@@ -213,7 +203,6 @@ describe("guarded Server Actions with sponsorship off", () => {
     expect(spies.recordSponsorshipPledge).not.toHaveBeenCalled();
   });
 
-  // Anonymous, like /faq, so it must not hand out the entries /faq hides.
   it("leaves out of the public FAQ action the entries /faq hides", async () => {
     const { getFaqsAction } = await import("@/actions/faqs");
     enableSponsorship();
@@ -238,7 +227,6 @@ describe("guarded Server Actions with sponsorship off", () => {
 });
 
 describe("staff reconcile actions with sponsorship off", () => {
-  // Pledges already in the system must still be settled, so these are not behind the flag.
   // Reaching the permission check proves the action ran past where a flag guard would sit.
   it.each([
     ["listPendingSponsorshipsAction", (m: typeof import("@/actions/sponsorships")) => m.listPendingSponsorshipsAction()],
@@ -253,7 +241,6 @@ describe("staff reconcile actions with sponsorship off", () => {
 });
 
 describe("the admin donations page", () => {
-  // Owner's decision on #354, 2026-12-22: staff keep the screen that settles pending pledges.
   it.each([
     ["off", disableSponsorship],
     ["on", enableSponsorship],
@@ -358,8 +345,6 @@ describe("visiblePetTags", () => {
     expect(visiblePetTags(tags, false)).toEqual(["Playful", "Vaccinated"]);
   });
 
-  // Read as every other tag reader reads them (`petTagKey`, `petTagParts`), so the card, which
-  // draws the sponsor icon for these spellings, never shows an ask the flag has switched off.
   it("drops every spelling petTagKey folds, such as sponsor-needed", () => {
     expect(visiblePetTags(["sponsor-needed", "SPONSOR_NEEDED", "Calm"], false)).toEqual(["Calm"]);
   });

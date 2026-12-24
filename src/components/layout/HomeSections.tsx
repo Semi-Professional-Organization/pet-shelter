@@ -208,7 +208,6 @@ export function HomeOurWorkSection() {
 export function HomeQuickActionsSection({
   sponsorshipEnabled = false,
 }: {
-  /** `isSponsorshipEnabled()`, read by the home page. Off drops the Sponsor card. */
   sponsorshipEnabled?: boolean;
 } = {}) {
   const { isMs } = useLanguage();
@@ -250,7 +249,7 @@ export function HomeQuickActionsSection({
       href: "/donate",
       icon: HandCoins,
     },
-    // The fourth card, so the grid's `filter(Boolean)` already lays out three without it.
+    // Last in the list, so the grid lays out three cards without it.
     ...(sponsorshipEnabled
       ? [
           {

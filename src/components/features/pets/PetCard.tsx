@@ -54,7 +54,6 @@ interface PetCardProps {
   onSelectPet: (pet: Pet) => void;
   onAdoptPet?: (pet: Pet) => void;
   onSponsorPet?: (pet: Pet) => void;
-  /** `isSponsorshipEnabled()`, read by the page. Off hides "Sponsor Me" and the sponsor tag. */
   sponsorshipEnabled?: boolean;
 }
 

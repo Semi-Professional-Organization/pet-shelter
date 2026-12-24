@@ -67,7 +67,6 @@ interface PetFormDialogProps {
    * SEND_SHELTER_EMAIL. Without it the server emails nobody, so the form does not offer to (#274).
    */
   canEmailSponsors: boolean;
-  /** `isSponsorshipEnabled()`, from the admin page. Off hides "Notify active sponsors". */
   sponsorshipEnabled?: boolean;
 }
 
@@ -342,7 +341,6 @@ export function PetFormDialog({
   const newlyAddedPhotos = galleryImages
     .map((img) => img.url)
     .filter((url) => url && !existingGallery.includes(url));
-  // Sponsorship off: no option, no notice and no notification payload. The dispatcher refuses as well.
   const hasNewsForSponsors =
     sponsorshipEnabled && Boolean(editingPet) && newlyAddedPhotos.length > 0;
   // The dispatcher emails nobody about an archived animal, whoever saves.

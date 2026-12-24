@@ -24,8 +24,7 @@ export async function GET(
   _request: Request,
   context: { params: Promise<{ petId: string }> }
 ) {
-  // Sponsorship off: the route does not exist. Checked before any cookie or catalogue read.
-  // A problem document per rule E1 of docs/reference/api-standard.
+  // Checked before any cookie or catalogue read.
   if (!isSponsorshipEnabled()) {
     return NextResponse.json(
       { type: "about:blank", title: "Not Found", status: 404, code: "not_found", detail: "Not found" },

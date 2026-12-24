@@ -54,7 +54,6 @@ interface PetGalleryProps {
   subtitle?: string;
   showFilters?: boolean;
   syncUrl?: boolean;
-  /** `isSponsorshipEnabled()`, read by the page. Off hides every sponsor action. Defaults to off. */
   sponsorshipEnabled?: boolean;
 }
 

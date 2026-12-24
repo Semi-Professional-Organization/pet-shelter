@@ -64,8 +64,7 @@ function revalidateFaqSurfaces(): void {
 /**
  * Server Action: retrieves published FAQs with optional category/search
  * filtering. Deliberately unauthenticated — see the note on
- * `requireFaqEditor`. Returns the rows `/faq` shows, so while sponsorship is
- * off the sponsorship entries are left out here too (`faqsForSponsorship`).
+ * `requireFaqEditor`.
  */
 export async function getFaqsAction(
   filterInput?: string | FaqFilterInput

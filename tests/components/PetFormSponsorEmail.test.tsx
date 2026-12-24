@@ -29,7 +29,7 @@ vi.mock("@/components/admin/ImageUpload", () => ({
   ),
 }));
 
-/** Sponsorship on unless a case says otherwise: these cases are about who may send the email. */
+/** Sponsorship is on unless a case turns it off. */
 function renderEdit(canEmailSponsors: boolean, pet: Partial<Pet> = {}, sponsorshipEnabled = true) {
   const onSave = vi.fn();
   renderWithLanguage(
@@ -95,8 +95,6 @@ describe("PetFormDialog and sponsor emails", () => {
     }
   );
 
-  // With sponsorship off there is nobody to tell, so the form offers no email and explains no
-  // refusal, whoever saves; the photo is still saved. The dispatcher refuses as well.
   it.each([true, false])(
     "offers no sponsor email and no note with sponsorship off (can email: %s)",
     async (canEmailSponsors) => {

@@ -228,8 +228,7 @@ export function FaqBrowser({
           {groups.map((group) => (
             <section key={group.tab.value}>
               <h2 className="font-heading text-sm font-bold uppercase tracking-wider text-muted-foreground mb-1">
-                {/* The tab's own label, so a heading always agrees with its tab: the page may
-                    relabel a category (`faqsForSponsorship` while sponsorship is off). */}
+                {/* The tab's own label, so the heading agrees with a relabelled tab. */}
                 {isMs ? group.tab.labelMs : group.tab.labelEn}
               </h2>
               <Accordion multiple hiddenUntilFound className="border-t border-border">

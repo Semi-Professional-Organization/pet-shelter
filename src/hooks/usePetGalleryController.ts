@@ -47,7 +47,6 @@ export interface UsePetGalleryControllerProps {
   featuredOnly?: boolean;
   /** `useUrlPetFilters()` or `useLocalPetFilters()`; the caller chooses where the filters live. */
   filterState: PetFilterState;
-  /** `isSponsorshipEnabled()`, from the page. Off, search ignores the sponsor tag the card hides. */
   sponsorshipEnabled?: boolean;
 }
 

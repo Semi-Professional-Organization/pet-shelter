@@ -28,20 +28,10 @@ export function genderLabelArgs(gender: string): [key: TranslationKey, fallback:
   return gender === "Male" ? ["common.male", "Male"] : ["common.female", "Female"];
 }
 
-/**
- * The staff tag that asks visitors to sponsor an animal, as `petTagKey` folds it, so it matches the
- * spellings `PetCard` draws the sponsor icon for ("Sponsor Needed", "sponsor-needed").
- * ceiling: the one wording staff use today; another wording of the same ask still shows.
- */
+/** ceiling: the one wording staff use today. Another wording of the same ask still shows. */
 const SPONSORSHIP_TAG_KEY = petTagKey("Sponsor Needed");
 
-/**
- * A pet's tags as a public surface shows them. While sponsorship is off the "sponsor needed" tag
- * is dropped, because it asks for something the site no longer offers; in a combined tag such as
- * "Playful, Sponsor Needed" only that part goes. The stored tags are not touched, so turning
- * sponsorship back on shows it again. A non-string element is passed through for the reader to
- * skip, as it does with sponsorship on.
- */
+/** A non-string tag passes through for the reader to skip, as it does with sponsorship on. */
 export function visiblePetTags(tags: readonly string[], sponsorshipEnabled: boolean): string[] {
   if (sponsorshipEnabled) return [...tags];
   return tags.flatMap((tag) => {

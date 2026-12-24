@@ -13,13 +13,6 @@ import { AdoptionPage } from "../pages/AdoptionPage";
  * chain up to that boundary — the deep link a pet profile emits, the tier
  * choice, the pledge, and an acknowledgement that is plainly not a receipt.
  */
-/**
- * Sponsorship is off unless SPONSORSHIP_ENABLED is "true" (src/lib/sponsorshipFlag.ts);
- * playwright.config.ts hands the same value to the dev server. Only the two tests that need a
- * sponsor surface skip while it is off: the profile's sponsor link and the companion card. The
- * tier, frequency and pledge tests are the plain donation flow and run in both states. See
- * tasks/decisions/2026-12-22-sponsorship-is-off-behind-a-server-flag.md.
- */
 const sponsorshipOff = process.env.SPONSORSHIP_ENABLED !== "true";
 const SPONSORSHIP_OFF_REASON = "sponsorship is off; set SPONSORSHIP_ENABLED=true to run this test";
 

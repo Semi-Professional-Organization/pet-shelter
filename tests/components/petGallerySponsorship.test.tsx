@@ -3,11 +3,6 @@ import { screen } from "@testing-library/react";
 import { PetGallery } from "@/components/features/pets/PetGallery";
 import { makePet, renderWithLanguage } from "./support/render";
 
-/**
- * Tier 4: the catalogue's sponsor surfaces follow the flag (src/lib/sponsorshipFlag.ts). The
- * header's Sponsor button, each rehabilitation card's "Sponsor Me" and the "sponsor needed" tag
- * show only while it is on; the prop defaults to off.
- */
 const milo = makePet({
   id: "pet-gallery-rehab-under-test",
   name: "Milo",

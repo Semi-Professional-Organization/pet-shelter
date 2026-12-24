@@ -73,8 +73,7 @@ beforeAll(async () => {
 beforeEach(() => {
   resetPrismaDouble(double);
   vi.unstubAllEnvs();
-  // After the unstub: these tests exercise sponsorship on, which is off unless
-  // SPONSORSHIP_ENABLED is "true". The flag-off refusals are tests/unit/sponsorshipFlag.test.ts.
+  // After the unstub, which would undo it.
   enableSponsorship();
   vi.clearAllMocks();
 });

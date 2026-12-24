@@ -21,7 +21,6 @@ interface PetChooserCarouselProps {
   pets: Pet[];
   selectedPetId?: string | null;
   onSelectPet: (pet: Pet | null) => void;
-  /** Off words the heading as a dedicated gift rather than a sponsorship. Defaults to off. */
   sponsorshipEnabled?: boolean;
 }
 

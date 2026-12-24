@@ -35,7 +35,6 @@ interface PetDetailDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onStartAdoption: (pet: Pet) => void;
-  /** `isSponsorshipEnabled()`, from the page. Off drops the sponsor tag. Defaults to off. */
   sponsorshipEnabled?: boolean;
 }
 

@@ -43,10 +43,6 @@ describe("the navbar's sponsor-wall link", () => {
   }
 });
 
-/**
- * Sponsorship off (`src/lib/sponsorshipFlag.ts`, and the prop's default): the Sponsor Wall
- * link, the mobile Sponsor button and the "& Sponsor" in the donate label all go.
- */
 describe("the navbar with sponsorship off", () => {
   for (const language of ["en", "ms"] as const) {
     it(`shows no sponsor link or label in ${language}`, async () => {

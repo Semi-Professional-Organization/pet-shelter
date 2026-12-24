@@ -196,7 +196,6 @@ describe("PetCard primary action", () => {
     expect(screen.queryByRole("link", { name: /apply to foster/i })).not.toBeInTheDocument();
   });
 
-  // Sponsorship off (src/lib/sponsorshipFlag.ts): Details is the only action, as for alumni.
   it("offers nothing but Details for an animal in rehabilitation while sponsorship is off", () => {
     renderCardWithActions(
       { name: "Bolt", status: "In Rehabilitation", tags: ["Needs Socialising"] },

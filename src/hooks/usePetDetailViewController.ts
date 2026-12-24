@@ -13,7 +13,6 @@ export type PetDetailTab = "about" | "status" | "updates" | "support";
 export interface UsePetDetailViewControllerProps {
   initialPet: Pet;
   initialTab?: PetDetailTab;
-  /** `isSponsorshipEnabled()`, from the page. Off: no summary fetch, no sponsor UI. */
   sponsorshipEnabled?: boolean;
 }
 

@@ -243,8 +243,7 @@ export async function sponsorLoginAction(
 }
 
 export async function sponsorLogoutAction(): Promise<{ success: boolean }> {
-  // Not behind SPONSORSHIP_ENABLED: signing out only removes a credential. Refusing it would
-  // leave a sponsor's session cookie live until the flag is turned back on.
+  // Left open while sponsorship is off, so no sponsor session outlives the switch-off.
   const session = await getCurrentSponsorSession();
   await clearSponsorSessionCookie();
 
