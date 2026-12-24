@@ -15,16 +15,18 @@ export const MAIN_CONTENT_ID = "main-content";
  * to it changed the address and left the wrong page on screen. `next/link` adds a good entry but
  * leaves focus on the link.
  *
- * The content can take focus only until focus leaves it. With a lasting `tabindex`, a click on any
- * text in the page would send the next Tab back to the top of the content.
+ * The content can take focus only until focus leaves it or the reader presses the pointer in it. With
+ * a lasting `tabindex`, a click on any text would send the next Tab back to the top of the content.
  */
 function skipToContent(event: MouseEvent<HTMLAnchorElement>) {
   const content = document.getElementById(MAIN_CONTENT_ID);
   if (!content) return;
   event.preventDefault();
+  const release = () => content.removeAttribute("tabindex");
   content.tabIndex = -1;
-  content.addEventListener("blur", () => content.removeAttribute("tabindex"), { once: true });
-  content.scrollIntoView();
+  content.addEventListener("blur", release, { once: true });
+  content.addEventListener("pointerdown", release, { once: true });
+  content.scrollIntoView({ behavior: "instant" });
   content.focus({ preventScroll: true });
 }
 

@@ -65,6 +65,23 @@ describe("AppShell", () => {
     expect(target).not.toHaveAttribute("tabindex");
   });
 
+  it("lets go of the content when the reader clicks text after skipping", async () => {
+    setMockLocation("/");
+    renderWithLanguage(
+      <AppShell>
+        <p>Some text</p>
+      </AppShell>
+    );
+    const user = setupUser();
+    await user.tab();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("main")).toHaveFocus();
+
+    await user.click(screen.getByText("Some text"));
+
+    expect(screen.getByRole("main")).not.toHaveAttribute("tabindex");
+  });
+
   it("adds no skip link to an admin path, whose own shell has one", () => {
     setMockLocation("/admin/login");
     renderWithLanguage(

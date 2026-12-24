@@ -95,8 +95,8 @@ kandungan utama"). Enter moves past the navigation, and the next Tab lands insid
 - **The link moves focus itself.** The browser's own jump broke Back: Next's router ignored the history
   entry and the wrong page stayed on screen. The Vitruvius review asked the question that found it.
 - **No lasting `tabindex` on the content area.** It would send a reader who clicks some text back to the top
-  at the next Tab, so the link adds it for the jump and takes it away on blur. Tried in Chromium, Firefox
-  and WebKit.
+  at the next Tab, so the link adds it for the jump and takes it away on blur or on a click. Tried in
+  Chromium, Firefox and WebKit.
 - **`/admin/login` and `/admin/invite` have no link:** they draw no navigation. The "Verifying" and "could
   not be checked" screens have none either, because their content area does not exist yet.
 - **Safari** skips every link on Tab until the reader turns that on in its settings, this one included.

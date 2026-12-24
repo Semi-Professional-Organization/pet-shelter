@@ -4,8 +4,8 @@ import { test, expect } from "../fixtures/authFixture";
 /**
  * Golden path 8 — a keyboard user passes the navigation.
  *
- * Tier 4 proves the link comes first and names a target. Only a browser moves the keyboard position
- * on a fragment jump and scrolls under a sticky header.
+ * Tier 4 proves that the link comes first and moves focus to the content. Only a browser scrolls under
+ * a sticky header, starts Tab from a click, and goes Back.
  */
 const SKIP = /^(skip to main content|langkau ke kandungan utama)$/i;
 
@@ -25,13 +25,22 @@ const clearance = (page: Page) =>
     return content.getBoundingClientRect().top - header.getBoundingClientRect().bottom;
   });
 
+/** Waits until React answers the link: before that, the browser follows it as a plain hash link. */
+async function skipLink(page: Page) {
+  const link = page.getByRole("link", { name: SKIP });
+  await expect
+    .poll(() => link.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps"))), {
+      timeout: 30_000,
+    })
+    .toBe(true);
+  return link;
+}
+
 async function skipsTheNavigation(page: Page) {
   // The overlay of `next dev` has buttons of its own, which can sit before the page's.
   await page.addStyleTag({ content: "nextjs-portal { display: none }" });
-  // Smooth scrolling would let the header check below read the page before it has moved.
-  await page.addStyleTag({ content: "html { scroll-behavior: auto !important }" });
 
-  const link = page.getByRole("link", { name: SKIP });
+  const link = await skipLink(page);
   await expect(link).not.toBeInViewport();
 
   await page.keyboard.press("Tab");
@@ -70,6 +79,20 @@ for (const width of [320, 1280]) {
   });
 }
 
+test("a click on some text after skipping keeps the reader's place", async ({ page }) => {
+  await page.goto("/faq");
+  await (await skipLink(page)).press("Enter");
+  await expect(page.locator("#main-content")).toBeFocused();
+
+  const text = page.locator("#main-content p").last();
+  await text.click();
+  await page.keyboard.press("Tab");
+
+  // The first control of the content is the search box, at the top.
+  await expect(page.locator("#faq-search")).not.toBeFocused();
+  expect(await focusIsInContent(page)).toBe(true);
+});
+
 /** A jump by the browser itself would add a history entry that Next's router ignores on Back. */
 test("Back returns to a page left after using the skip link", async ({ adminPage: page }) => {
   for (const [path, next] of [
@@ -78,8 +101,7 @@ test("Back returns to a page left after using the skip link", async ({ adminPage
   ]) {
     await page.goto(path);
     const title = page.getByRole("heading", { level: 1 });
-    const link = page.getByRole("link", { name: SKIP });
-    await expect(link).toBeAttached({ timeout: 30_000 });
+    const link = await skipLink(page);
     const before = await title.innerText();
 
     await link.press("Enter");

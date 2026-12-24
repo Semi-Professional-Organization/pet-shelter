@@ -9,4 +9,5 @@ paragraph, press Tab, and focus goes to the search box at the top. Without the a
 the phone link beside the paragraph.
 
 **Rule:** before you make a large container focusable, click text inside it and press Tab, with and
-without the attribute. If a script must focus it, set the attribute then and remove it on blur.
+without the attribute. If a script must focus it, set the attribute then, and remove it on blur and on
+pointerdown: a click inside an element that already has focus fires no blur.
