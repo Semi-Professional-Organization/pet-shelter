@@ -60,10 +60,8 @@ export const ADOPTION_STEP_COUNT = ADOPTION_STEPS.length;
  * The pet the form opens on. Shared with the dialog wrapper so the title and
  * the form's default selection cannot disagree about which animal this is.
  *
- * `isAdoptable` rather than `status === "Available"`. The two pick the same animal today —
- * `isAdoptable` is true for exactly that one status — but they are different claims, and the
- * gallery's preselect already reads the flag. A new status alias, or a decision that some other
- * status may be applied for, would have split them silently in favour of the raw comparison.
+ * `isAdoptable` rather than `status === "Available"`: an Available animal can be open to foster
+ * only, and the gallery's preselect and `submitApplication` follow the same placement rule.
  *
  * No `allPets[0]` last resort. It was taken whatever that animal's status, so a shelter with no
  * adoptable animal opened the form pre-filled for one that cannot be adopted. Returning `null`

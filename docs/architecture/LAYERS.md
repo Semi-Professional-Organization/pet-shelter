@@ -79,21 +79,25 @@ Models: `User`, `Pet`, `AdoptionApplication`, `AuditLog`, `ShelterSettings`, plu
 
 |  |  |
 |---|---|
-| **Files** | `src/lib/server/petRepository.ts` · `src/lib/server/applicationRepository.ts` · `src/lib/server/userStore.ts` · `src/lib/domain/auditLog.ts` · `src/lib/server/donationLedger.ts` |
-| **Also here** | `src/lib/server/petMappers.ts` (pure row ↔ domain projection) · `src/lib/server/rehabNeedsCatalog.ts` and `src/lib/server/faqCatalog.ts` (fixture-only, **no Prisma**) |
-| **Owns** | Every SQL call; row → domain mapping; the in-memory fallback |
-| **May import** | L-B1, L-B3, L-B4, and L-B5 for the `SessionUser` actor type |
+| **Files** | `src/lib/server/petRepository.ts` · `src/lib/server/applicationRepository.ts` · `src/lib/server/memberStore.ts` · `src/lib/server/auth.ts` · `src/lib/domain/auditLog.ts` · `src/lib/server/donationLedger.ts` |
+| **Also here** | `src/lib/server/petMappers.ts` (pure row ↔ domain projection) · `src/lib/server/rehabNeedsCatalog.ts` and `src/lib/server/faqCatalog.ts` (fixture-only, **no Prisma**) · `src/lib/server/userStore.ts` (the five demo staff accounts, **no Prisma**) |
+| **Owns** | Every SQL call; row → domain mapping; the in-memory fallback; the staff session store |
+| **May import** | L-B1, L-B3, L-B4, and L-B5 for the `SessionUser` actor type and, in `auth.ts` and `memberStore.ts`, password hashing, roles, secrets and guard errors |
 
 **Verified**: every importer of `@/lib/server/prisma` in `src/` lives inside `src/lib/server/`, with exactly one exception — `src/lib/domain/auditLog.ts`, which every repository calls and so cannot sit inside the layer it instruments without a cycle. That property is what makes persistence swappable and lets the test suite run with no database. `tests/unit/layerBoundaries.test.ts` now enforces this as a **path rule** rather than a filename list, so adding a repository needs no test edit — but adding a *second* exception outside the directory fails until this document is updated too.
 
-Row mappers (`DbPetRecord` → `Pet`, `DbApplicationRecord` → `AdoptionApplicationRecord`, `DbUserRecord` → `UserRecord`) live here and nowhere else.
+Row mappers (`DbPetRecord` → `Pet`, `DbApplicationRecord` → `AdoptionApplicationRecord`, `RawMember` → `MemberRecord`) live here and nowhere else.
 
 **The dual-layer fallback**: every Prisma call is wrapped in try/catch. On error — or when the table is empty — the store returns module-level arrays seeded from `src/data/*.json`. Writes mutate both the database and the in-memory array. Consequences to design around:
 
 - The whole app, admin portal, and test suite run with **no `DATABASE_URL` at all**.
 - **DB errors are swallowed** (a development-only `console.warn`). If a write reports success but does not persist, suspect the fallback path before suspecting the caller.
 
-`atomicUpdateApplicationStatus` is the one transactional path; treat it as the template for any future multi-row mutation.
+**Some reads refuse instead.** A caller passes `onOutage: "refuse"` where demo records would be taken for the shelter's own (the pets and applications boards) or saved by Next.js past the outage (`/pets/[id]`). With a `DATABASE_URL`, the reader then throws (`tasks/decisions/2026-12-23-a-failed-read-is-not-shown-as-records.md`).
+
+**Staff sign-in does not fall back.** With a `DATABASE_URL`, sessions exist only in the database. During an outage `getVerifiedSession` throws `SessionCheckUnavailableError`: nobody can sign in, every admin action is refused, and nobody is signed out (`tasks/decisions/2026-12-23-a-database-outage-closes-the-admin-area.md`). With no `DATABASE_URL`, and never in production, `auth.ts` uses an in-memory store holding the five demo accounts.
+
+`changeInDatabase` in `applicationRepository.ts`, behind `atomicUpdateApplicationStatus` and `scheduleApplicationMeeting`, is the template for a multi-row mutation: read inside the transaction, lock the shared row first, and write only where the row is still as read.
 
 #### The ledger exception — `donationLedger.ts`
 
@@ -116,6 +120,8 @@ Two further properties are enforced structurally rather than by convention:
 
 - **Gapless numbering.** `ReceiptSequence` is a counter row incremented inside the same transaction as the `Donation` insert, so a number is consumed if and only if the receipt exists. A Postgres `SEQUENCE` cannot do this — a rolled-back transaction burns its value permanently, and a hole in a statutory receipt series reads to an auditor as a destroyed receipt. `@@unique([sequenceScope, sequenceValue])` is the guarantee; the transaction is only the mechanism.
 - **Append-only.** No update or delete is exported, and `Donation` has no `updatedAt`. Corrections are issued as new offsetting records, as in any accounting ledger.
+
+`volunteerApplicationRepository.ts` goes one step further and has no in-memory mode at all: with no database, a volunteer application is refused (`tasks/decisions/2026-12-23-volunteer-applications-are-stored-or-refused.md`).
 
 ### L-B3 — Domain rules
 
@@ -158,14 +164,14 @@ Zod 4. The rule (Blueprint Tenet 3): **every value crossing into a Server Action
 |---|---|
 | **Files** | `src/lib/security/{session,crypto,rbac,rateLimit,sharedRateLimit,idempotency,secrets,adminSession}.ts` |
 | **Owns** | Authentication, authorization, abuse control |
-| **May import** | L-B4, and L-B2 for `dal.ts` (user lookups) and `sharedRateLimit.ts` (`rateLimitBuckets.ts`, plus `scheduleAfterResponse` for its sweep) |
+| **May import** | L-B4, and L-B2 for `session.ts` (`auth.ts`), `dal.ts` (member lookups) and `sharedRateLimit.ts` (`rateLimitBuckets.ts`, plus `scheduleAfterResponse` for its sweep). `dal.ts` and `sharedRateLimit.ts` also use `failureForLog`, which imports nothing |
 
-- **Sessions** — not JWT. `sealSession` produces `base64url(payload).hmac` (`createHmac("sha256", …)`) signed with `SESSION_SECRET`, stored in the HTTP-only `hope_shelter_session` cookie, 24 h expiry.
+- **Sessions** — not JWT. A staff session is a row in `auth_sessions`, kept by Better Auth (`src/lib/server/auth.ts`), and ends 24 h after sign-in. `session.ts` writes the HTTP-only `hope_staff_session` cookie, which holds the row's token signed with `BETTER_AUTH_SECRET`. Delete the row and that browser is signed out. The session says who is signed in; `dal.ts` re-reads their role and status on every guarded request. The library's HTTP route is not mounted. Sponsor sessions are separate: the cookie is the whole session, signed with `SESSION_SECRET` (`sponsorSession.ts`).
 - **Passwords** — `crypto.scrypt`, 16-byte random salt, 64-byte derived key, compared with `timingSafeEqual`. *(The README says bcrypt. The code is scrypt — verified.)*
-- **RBAC** — `ADMIN | COORDINATOR | STAFF | VOLUNTEER`; `assertAuthorized(user, roles)` throws `UnauthorizedError` / `ForbiddenError`. `verifyAdminSession()` additionally accepts a legacy `admin_session` cookie matching `ADMIN_SECRET_KEY`.
-- **Rate limiting / idempotency** — in-memory `Map`, sliding window (login 5/min). Per-process only: does not survive a restart and does not scale horizontally. Externalize before any multi-instance deployment. **Exception:** registration's two budgets use `checkSharedRateLimit` (`sharedRateLimit.ts`), a fixed window held in the `rate_limit_buckets` table through `src/lib/server/rateLimitBuckets.ts` (L-B2), which fails closed when the table cannot be read (#213).
+- **RBAC** — five roles and a permission matrix (`permissions.ts`), with the older role names kept as aliases. `assertHasPermission(user, permission)` is the guard to use; it throws `UnauthorizedError` / `ForbiddenError`, as does the older `assertAuthorized(user, roles)`. `verifyAdminSession()` returns the signed-in member when they hold the permission asked for, `null` when they do not, and throws when the session cannot be checked; a staff session is the only way in.
+- **Rate limiting / idempotency** — in-memory `Map`, sliding window (login 5/min). Per-process only: does not survive a restart and does not scale horizontally. Externalize before any multi-instance deployment. **Exception:** staff access requests (one budget per network address), the alert they send to Super Admins, and volunteer applications (#263; one budget per network address and one per email) use `checkSharedRateLimit` (`sharedRateLimit.ts`), a fixed window held in the `rate_limit_buckets` table through `src/lib/server/rateLimitBuckets.ts` (L-B2). A spent budget refuses from one read; otherwise one atomic upsert, under a 3-second statement timeout, decides. It fails closed when the database answers with an error or the upsert times out; the read has no timeout, so a database that accepts it and never answers holds the request instead (#213, #285). Every per-address budget, shared or not, keys an IPv6 address on its /64 (`addressBudgetKey` in `clientAddress.ts`, #284).
 
-⚠️ **Admin pages gate on the server; actions still gate themselves.** Every admin section's page calls `requireAdminSection(href)` (`src/lib/security/adminSectionGate.ts`) before rendering, which reads the same table (`src/lib/security/adminSections.ts`) as the nav in `src/app/admin/layout.tsx` and the `/admin` landing, so a new section needs a table entry and that call. `src/proxy.ts` answers `/admin/members` with a real HTTP 403 from the same table, on the cookie's role. The layout's client redirect is a convenience. None of these is the boundary: every admin Server Action must re-check authorization itself.
+⚠️ **Admin pages gate on the server; actions still gate themselves.** Every admin section's page calls `requireAdminSection(href)` (`src/lib/security/adminSectionGate.ts`) before rendering, which reads the same table (`src/lib/security/adminSections.ts`) as the nav in `src/app/admin/layout.tsx` and the `/admin` landing, so a new section needs a table entry and that call. `src/proxy.ts` answers `/admin/members` with a real HTTP 403 from the same table, on the member's stored role; when it cannot read the session, it leaves the answer to the page. The layout's client redirect is a convenience. None of these is the boundary: every admin Server Action must re-check authorization itself.
 
 ### L-B6 — Services & integrations
 
@@ -194,18 +200,17 @@ A textbook port/adapter: the `StorageProvider` interface with `LocalStorageProvi
 
 |  |  |
 |---|---|
-| **Files** | `src/actions/{pets,applications,auth,donations,settings,audit}.ts` (`"use server"`) · `src/app/api/upload/route.ts` |
+| **Files** | `src/actions/{pets,applications,auth,donations,settings,audit}.ts` (`"use server"`) · `src/app/api/**/route.ts` |
 | **Owns** | The app's entire public write/query API |
 | **May import** | L-B2 through L-B7 |
 
-**Server Actions are the API.** There is exactly one REST route, and only because it must accept `multipart/form-data`: `/api/upload` authenticates via `verifyAdminSession()`, enforces a 5 MB cap, an allow-list of four image MIME types, and **magic-number signature validation** to defeat MIME spoofing.
+**Server Actions are the API.** A route handler exists only for what an action cannot do: a mail provider's unsubscribe call, a sponsor's media beside a prerendered page, the daily deletion Vercel calls, and an upload. `/api/upload` accepts `multipart/form-data`, authenticates via `verifyAdminSession()`, enforces a 5 MB cap, an allow-list of four image MIME types, and **magic-number signature validation** to defeat MIME spoofing.
 
 The canonical shape of an action — each step is a different layer:
 
 ```
 "use server"
-  → getCurrentSession()               // L-B5
-  → assertAuthorized(user, [ROLES…])  // L-B5
+  → requirePermission(PERMISSIONS.…)  // L-B5
   → checkRateLimit(...)               // L-B5
   → schema.parse(input)               // L-B4
   → validate*Transition(...)          // L-B3
@@ -328,7 +333,7 @@ What is still hardcoded is **the donate page**: `src/app/donate/page.tsx:107` ho
 Deliberately not recorded here — it changes daily. Run:
 
 ```bash
-npx tsc --noEmit | grep -v '^scratch/'   # scratch/ is type-checked but is not real code
+npm run typecheck | grep -v '^scratch/'   # scratch/ is type-checked but is not real code
 npm test                                  # Vitest, node env
 node docs/architecture/layer-graph.mjs    # the structural guard (§8)
 ```
@@ -387,7 +392,7 @@ Recorded rather than silently fixed; amending `CLAUDE.md` is the maintainer's ca
 
 | `CLAUDE.md` says | Verified reality |
 |---|---|
-| `userStore` is one of the *client* stores | It has no `"use client"` directive, imports `@/lib/server/prisma`, and is server-side L-B2 — it now lives at `src/lib/server/userStore.ts`. Only the six modules in `src/lib/client/` are client stores. |
+| `userStore` is one of the *client* stores | It has no `"use client"` directive and is server-side L-B2: `src/lib/server/userStore.ts` holds the five demo staff accounts. Only the six modules in `src/lib/client/` are client stores. |
 | The Zod enums in `validations/pet.ts` "still only know the three original statuses" | `PET_STATUS_VALUES` contains all five, including both rehab spellings. |
 | `PET_TRANSITION_GRAPH` "still only knows the three original statuses" | It has all five plus a `normalizePetStatus` alias resolver. |
 | "`npx tsc --noEmit` currently fails" — the whole *Work in progress / known broken* section | That propagation was completed. `tsc` is clean outside `scratch/`; the suite is green. The section is stale. |

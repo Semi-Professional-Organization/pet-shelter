@@ -16,6 +16,7 @@ import {
   BULLETIN_CATEGORY_PRESENTATION,
   BULLETIN_TARGET_PAGE_LABELS,
 } from "@/lib/presentation/bulletinPresentation";
+import { BULLETIN_TEAM_BYLINES, BULLETIN_TEAMS } from "@/lib/domain/bulletinBylines";
 import { BULLETIN_EMBED_HOSTS, BULLETIN_IMAGE_HOSTS } from "@/lib/domain/bulletinMedia";
 import { BulletinRecord } from "@/types/bulletin";
 import { shelterToday } from "@/lib/domain/bulletinSchedule";
@@ -28,6 +29,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { adminFieldSelectClass } from "@/components/admin/AdminPrimitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -56,6 +58,7 @@ const EMPTY: BulletinFormInput = {
   content: "",
   titleMs: "",
   contentMs: "",
+  byline: "shelter",
   mediaType: "none",
   mediaUrl: "",
   videoEmbedUrl: "",
@@ -66,9 +69,6 @@ const EMPTY: BulletinFormInput = {
   // ago in a long-lived tab, and any `reset(EMPTY)` would post with it.
   publishedAt: "",
 };
-
-const selectClass =
-  "w-full bg-background border border-input px-3.5 py-2.5 text-sm text-foreground focus:ring-2 focus:ring-foreground";
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null;
@@ -124,9 +124,9 @@ function UnrecognisedNote({ field }: { field: string }) {
 /**
  * Create/edit form for a community bulletin.
  *
- * Note what the form does NOT offer: a byline field. The author is taken from
- * the verified session by `createBulletinAction`, so one editor cannot publish
- * under another's name. An edit leaves the original byline alone.
+ * "Posted by" is a choice from a fixed list, never a text box, so one editor
+ * cannot publish under another's name. An edit keeps the byline unless the
+ * editor moves the notice to a team, and does not offer "My name".
  *
  * The media URL fields name their allowed hosts inline rather than only failing
  * validation, because the allow-list is not guessable — an editor pasting a
@@ -173,6 +173,7 @@ export function BulletinFormDialog({
         // the Malay column.
         titleMs: editingBulletin.titleMs ?? "",
         contentMs: editingBulletin.contentMs ?? "",
+        byline: "",
         mediaType: editingBulletin.mediaType,
         mediaUrl: editingBulletin.mediaUrl ?? "",
         videoEmbedUrl: editingBulletin.videoEmbedUrl ?? "",
@@ -215,9 +216,8 @@ export function BulletinFormDialog({
             {editingBulletin ? "Edit Bulletin" : "Post a New Bulletin"}
           </DialogTitle>
           <DialogDescription>
-            Published notices appear immediately on the public feeds. The byline is
-            your own name and is not editable. The Bahasa Malaysia fields are stored
-            but not yet rendered — the public feed is English-only for now.
+            Published notices appear immediately on the public feeds. A Bahasa Malaysia
+            field left empty shows its English on the Malay site.
           </DialogDescription>
         </DialogHeader>
 
@@ -228,7 +228,7 @@ export function BulletinFormDialog({
               <select
                 id="bulletin-category"
                 {...register("category")}
-                className={selectClass}
+                className={adminFieldSelectClass}
               >
                 {unknownCategory && <UnrecognisedOption value={unknownCategory} />}
                 {BULLETIN_CATEGORIES.map((value) => (
@@ -246,7 +246,7 @@ export function BulletinFormDialog({
               <select
                 id="bulletin-target"
                 {...register("targetPage")}
-                className={selectClass}
+                className={adminFieldSelectClass}
               >
                 {unknownTargetPage && <UnrecognisedOption value={unknownTargetPage} />}
                 {BULLETIN_TARGET_PAGES.map((value) => (
@@ -291,13 +291,37 @@ export function BulletinFormDialog({
             <FieldError message={errors.content?.message} />
           </div>
 
+          <div>
+            <Label htmlFor="bulletin-byline">Posted by</Label>
+            <select
+              id="bulletin-byline"
+              {...register("byline")}
+              className={adminFieldSelectClass}
+              aria-describedby="bulletin-byline-help"
+            >
+              {editingBulletin && <option value="">Keep “{editingBulletin.authorName}”</option>}
+              {BULLETIN_TEAMS.map((team) => (
+                <option key={team} value={team}>
+                  {BULLETIN_TEAM_BYLINES[team]}
+                </option>
+              ))}
+              {!editingBulletin && <option value="self">My name</option>}
+            </select>
+            <p id="bulletin-byline-help" className="text-xs text-muted-foreground mt-1">
+              {editingBulletin
+                ? "Shown on the public site. Choose a team to replace the name on this notice."
+                : "Shown on the public site. “My name” publishes your own name with the notice."}
+            </p>
+            <FieldError message={errors.byline?.message} />
+          </div>
+
           <div className="border-t border-border pt-5 space-y-4">
             <div>
               <Label htmlFor="bulletin-media-type">Media</Label>
               <select
                 id="bulletin-media-type"
                 {...register("mediaType")}
-                className={selectClass}
+                className={adminFieldSelectClass}
               >
                 {unknownMediaType && <UnrecognisedOption value={unknownMediaType} />}
                 {BULLETIN_MEDIA_TYPES.map((value) => (
@@ -353,8 +377,8 @@ export function BulletinFormDialog({
           </div>
 
           <div className="border-t border-border pt-5 space-y-4">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Bahasa Malaysia (optional, not yet rendered)
+            <p className="text-sm font-semibold text-muted-foreground">
+              Bahasa Malaysia (optional)
             </p>
 
             <div>
@@ -393,9 +417,9 @@ export function BulletinFormDialog({
           {error && (
             <div
               role="alert"
-              className="flex items-start gap-2.5 border border-destructive/40 bg-destructive/10 px-4 py-3 rounded-xl text-sm text-destructive"
+              className="flex items-start gap-2.5 rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
             >
-              <AlertCircle className="size-4 mt-0.5 shrink-0" />
+              <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
               <span>{error}</span>
             </div>
           )}

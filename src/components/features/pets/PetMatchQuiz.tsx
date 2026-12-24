@@ -11,6 +11,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { isPetAdoptable } from "@/lib/presentation/petStatusPresentation";
 import {
   Compass,
   Home,
@@ -43,7 +44,7 @@ export function PetMatchQuiz(props: UsePetMatchQuizControllerProps) {
         {/* Header */}
         <div className="bg-primary text-primary-foreground p-6 sm:p-8">
           <div className="flex items-center gap-2 mb-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider bg-primary-foreground/15 text-primary-foreground">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 text-sm font-semibold bg-primary-foreground/15 text-primary-foreground">
               <Compass className="size-3.5" />
               Interactive Matcher
             </span>
@@ -80,7 +81,7 @@ export function PetMatchQuiz(props: UsePetMatchQuizControllerProps) {
               {step === 1 && (
                 <div className="space-y-6">
                   <div>
-                    <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Step 1 of 4</span>
+                    <span className="text-sm font-semibold text-muted-foreground">Step 1 of 4</span>
                     <h3 className="font-heading text-lg sm:text-xl font-bold text-foreground mt-1">
                       What is your residence and pet preference?
                     </h3>
@@ -91,7 +92,7 @@ export function PetMatchQuiz(props: UsePetMatchQuizControllerProps) {
 
                   {/* Species Preference */}
                   <div className="space-y-2">
-                    <label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                    <label className="text-sm font-semibold text-foreground">
                       Are you looking for a Dog or Cat?
                     </label>
                     <div className="grid grid-cols-3 gap-3">
@@ -123,7 +124,7 @@ export function PetMatchQuiz(props: UsePetMatchQuizControllerProps) {
 
                   {/* Housing Type */}
                   <div className="space-y-2">
-                    <label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                    <label className="text-sm font-semibold text-foreground">
                       Your Living Space
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -186,7 +187,7 @@ export function PetMatchQuiz(props: UsePetMatchQuizControllerProps) {
               {step === 2 && (
                 <div className="space-y-6">
                   <div>
-                    <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Step 2 of 4</span>
+                    <span className="text-sm font-semibold text-muted-foreground">Step 2 of 4</span>
                     <h3 className="font-heading text-lg sm:text-xl font-bold text-foreground mt-1">
                       Who lives in your home?
                     </h3>
@@ -253,7 +254,7 @@ export function PetMatchQuiz(props: UsePetMatchQuizControllerProps) {
               {step === 3 && (
                 <div className="space-y-6">
                   <div>
-                    <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Step 3 of 4</span>
+                    <span className="text-sm font-semibold text-muted-foreground">Step 3 of 4</span>
                     <h3 className="font-heading text-lg sm:text-xl font-bold text-foreground mt-1">
                       Do you have existing pets at home?
                     </h3>
@@ -320,7 +321,7 @@ export function PetMatchQuiz(props: UsePetMatchQuizControllerProps) {
               {step === 4 && (
                 <div className="space-y-6">
                   <div>
-                    <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Step 4 of 4</span>
+                    <span className="text-sm font-semibold text-muted-foreground">Step 4 of 4</span>
                     <h3 className="font-heading text-lg sm:text-xl font-bold text-foreground mt-1">
                       Daily Routine & Pet Experience
                     </h3>
@@ -331,7 +332,7 @@ export function PetMatchQuiz(props: UsePetMatchQuizControllerProps) {
 
                   {/* Activity Routine */}
                   <div className="space-y-2">
-                    <label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                    <label className="text-sm font-semibold text-foreground">
                       Daily Walking & Active Play Time
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -379,7 +380,7 @@ export function PetMatchQuiz(props: UsePetMatchQuizControllerProps) {
 
                   {/* Experience */}
                   <div className="space-y-2">
-                    <label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                    <label className="text-sm font-semibold text-foreground">
                       Your Pet Ownership Background
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -418,7 +419,7 @@ export function PetMatchQuiz(props: UsePetMatchQuizControllerProps) {
               )}
 
               {/* Step Navigation Buttons */}
-              <div className="flex items-center justify-between border-t border-border pt-6 mt-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-6 mt-6">
                 {step > 1 ? (
                   <Button variant="outline" size="sm" onClick={handlePrev} className="gap-1.5">
                     <ArrowLeft className="size-4" />
@@ -526,11 +527,10 @@ export function PetMatchQuiz(props: UsePetMatchQuizControllerProps) {
 
                         {/* Actions */}
                         <div className="flex flex-wrap items-center gap-2 pt-1">
-                          {pet.status === "Available" && (
+                          {isPetAdoptable(pet) && (
                             <Button
                               size="sm"
                               onClick={() => handleApplyForPet(pet)}
-                              className="text-xs font-bold"
                             >
                               Apply to Adopt {pet.name}
                             </Button>
@@ -539,7 +539,6 @@ export function PetMatchQuiz(props: UsePetMatchQuizControllerProps) {
                             variant="outline"
                             size="sm"
                             onClick={() => handleSelectPet(pet)}
-                            className="text-xs"
                           >
                             Full Profile
                           </Button>

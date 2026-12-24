@@ -22,8 +22,14 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { SHELTER_WHATSAPP_URL } from "@/lib/domain/shelterIdentity";
 import { usePetGalleryController } from "@/hooks/usePetGalleryController";
+import {
+  useLocalPetFilters,
+  useUrlPetFilters,
+  type PetFilterState,
+} from "@/hooks/usePetGalleryFilters";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { SectionHeader } from "@/components/layout/Section";
+import type { TranslationKey } from "@/lib/i18n/translations";
 import { AGE_BANDS, formatAgeBandRange } from "@/lib/domain/petAge";
 import { GENDER_VALUES } from "@/lib/validations/pet";
 import { genderLabelArgs } from "@/lib/presentation/petLabels";
@@ -34,11 +40,11 @@ import { getPlacementOptions } from "@/lib/presentation/petStatusPresentation";
  * from `AGE_BAND_MIN_MONTHS`, not written here — hand-written ranges drifted from the maths and
  * left both 3 and 7 claimed by two filter options at once (PS-114).
  */
-const AGE_BAND_LABEL_KEYS: Record<(typeof AGE_BANDS)[number], string> = {
-  puppy_kitten: "pets.puppyKitten",
-  young: "pets.young",
-  adult: "pets.adult",
-  senior: "pets.senior",
+const AGE_BAND_LABEL_KEYS: Record<(typeof AGE_BANDS)[number], TranslationKey> = {
+  puppy_kitten: "common.puppyKitten",
+  young: "common.young",
+  adult: "common.adult",
+  senior: "common.senior",
 };
 
 interface PetGalleryProps {
@@ -52,17 +58,37 @@ interface PetGalleryProps {
   sponsorshipEnabled?: boolean;
 }
 
-export function PetGallery({
+/**
+ * Two components rather than one hook with a flag: only the URL-synced gallery may call
+ * `useSearchParams`, because a prerendered page such as the home page has no query to render with
+ * and could not put the animals in its HTML.
+ * `syncUrl` is fixed per call site; changing it on a mounted gallery would remount it.
+ */
+export function PetGallery({ syncUrl = true, ...props }: PetGalleryProps) {
+  return syncUrl ? <UrlFilteredGallery {...props} /> : <LocallyFilteredGallery {...props} />;
+}
+
+type FilteredGalleryProps = Omit<PetGalleryProps, "syncUrl">;
+
+function UrlFilteredGallery(props: FilteredGalleryProps) {
+  return <GalleryView {...props} filterState={useUrlPetFilters()} />;
+}
+
+function LocallyFilteredGallery(props: FilteredGalleryProps) {
+  return <GalleryView {...props} filterState={useLocalPetFilters()} />;
+}
+
+function GalleryView({
   initialPets,
   featuredOnly = false,
   title,
   subtitle,
   showFilters = true,
-  syncUrl = true,
   sponsorshipEnabled = false,
-}: PetGalleryProps) {
+  filterState,
+}: FilteredGalleryProps & { filterState: PetFilterState }) {
   const { t, isMs } = useLanguage();
-  const { state, handlers } = usePetGalleryController({ initialPets, featuredOnly, syncUrl });
+  const { state, handlers } = usePetGalleryController({ initialPets, featuredOnly, filterState });
   const {
     pets,
     filteredPets,

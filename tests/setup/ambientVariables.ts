@@ -27,10 +27,19 @@ export const AMBIENT_VARIABLES = [
   "ALLOW_REMOTE_DB_TESTS",
   "E2E_ALLOW_REMOTE_DATABASE",
   "SESSION_SECRET",
-  "ADMIN_SECRET_KEY",
   // Off by default in every test; a suite that needs sponsorship on stubs it through
   // `tests/support/sponsorshipFlag.ts`.
   "SPONSORSHIP_ENABLED",
+  "BETTER_AUTH_SECRET",
+  // Read by the `better-auth` library itself, not by `src/`. The first two would replace the
+  // secret under test.
+  "BETTER_AUTH_SECRETS",
+  "AUTH_SECRET",
+  "BETTER_AUTH_URL",
+  "BETTER_AUTH_TRUSTED_ORIGINS",
+  "BETTER_AUTH_TELEMETRY",
+  "BETTER_AUTH_TELEMETRY_DEBUG",
+  "BETTER_AUTH_TELEMETRY_ENDPOINT",
   // Read by `pg` itself as connection defaults (node-postgres follows libpq), so a
   // shell exporting one would change how a pool connects, though `src/` never names it.
   "PGHOST",

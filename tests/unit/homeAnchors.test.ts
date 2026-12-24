@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync, existsSync, mkdtempSync, writeFileSync, rmSync } from "fs";
+import { sourceFiles as repoSourceFiles } from "../support/sourceTree";
 import { tmpdir } from "os";
 import { join, dirname, resolve, relative, sep } from "path";
 import { fileURLToPath } from "url";
@@ -208,13 +209,9 @@ function stripComments(
   return chars.join("");
 }
 
-/** Every `.ts`/`.tsx` file under `src`. */
-function sourceFiles(dir: string = SRC): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const full = join(dir, name);
-    if (statSync(full).isDirectory()) return sourceFiles(full);
-    return /\.tsx?$/.test(name) ? [full] : [];
-  });
+/** Every `.ts`/`.tsx` file under `src`, as an absolute path: the import resolver below works on those. */
+function sourceFiles(): string[] {
+  return repoSourceFiles().map((file) => join(ROOT, file));
 }
 
 /** Resolve an `@/`-aliased or relative import to a file on disk. */

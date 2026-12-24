@@ -6,8 +6,7 @@ import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { LanguageProvider } from "@/components/providers/LanguageProvider";
 import { DonationQrProvider } from "@/components/providers/DonationQrProvider";
 import { getDonationQrConfig } from "@/lib/domain/donationQrConfig";
-import { Navbar } from "@/components/layout/Navbar";
-import { Footer } from "@/components/layout/Footer";
+import { AppShell } from "@/components/layout/AppShell";
 import { isSponsorshipEnabled } from "@/lib/sponsorshipFlag";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
@@ -102,12 +101,7 @@ export default async function RootLayout({
           {/* defaultTheme was "system"; light while dark mode is off for the alpha release */}
           <ThemeProvider defaultTheme="light" storageKey="hope_for_strays_theme">
             <DonationQrProvider value={donationQr}>
-              {/* Centered Application Frame with Softer Gray Tones */}
-              <div className="w-full border border-frame-border bg-frame-panel shadow-xs flex flex-col min-h-screen">
-                <Navbar sponsorshipEnabled={sponsorshipEnabled} />
-                <main className="flex-1 w-full">{children}</main>
-                <Footer sponsorshipEnabled={sponsorshipEnabled} />
-              </div>
+              <AppShell sponsorshipEnabled={sponsorshipEnabled}>{children}</AppShell>
               <Analytics />
               <SpeedInsights />
             </DonationQrProvider>

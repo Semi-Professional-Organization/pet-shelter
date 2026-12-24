@@ -62,14 +62,32 @@ describe("trainingKindsIn", () => {
     ]);
   });
 
+  it.each(["House-Trained, Leash Trained", "leash trained; house_trained", "Shy, Leash Trained,House-Trained,"])(
+    "reads every training in the combined tag %j",
+    (tag) => {
+      expect(trainingKindsIn([tag])).toEqual(["houseTrained", "leashTrained"]);
+    },
+  );
+
+  it("skips a NULL or non-string tag", () => {
+    expect(trainingKindsIn([null, 7, "House-Trained"] as unknown as string[])).toEqual(["houseTrained"]);
+  });
+
   it("is empty when no tag is a training tag", () => {
     expect(trainingKindsIn(["Playful", "Gentle"])).toEqual([]);
   });
 });
 
 describe("tagsWithoutTraining", () => {
-  it("keeps qualified, combined and negated tags as chips, since the row does not show them", () => {
-    const kept = ["Mostly house-trained", "House-Trained, Leash Trained", "Not House Trained"];
+  it("drops the training out of a combined tag and keeps the rest of it", () => {
+    expect(tagsWithoutTraining(["House-Trained, Leash Trained", "Gentle, House-Trained; Loves Water"])).toEqual([
+      "Gentle",
+      "Loves Water",
+    ]);
+  });
+
+  it("keeps qualified, negated and training-free combined tags whole, since the row does not show them", () => {
+    const kept = ["Mostly house-trained", "Shy, but sweet;", "Not House Trained"];
     expect(tagsWithoutTraining([...kept, "Litter Trained"])).toEqual(kept);
   });
 
@@ -82,8 +100,8 @@ describe("tagsWithoutTraining", () => {
 });
 
 describe("match quiz house training", () => {
-  // Rocky (pet-005) with his tags replaced and his special-needs note cleared: any
-  // special-needs text, even a routine one, blocks the beginner score.
+  // Rocky (pet-005) with his tags replaced and his medical note cleared, though the quiz does not
+  // read the note (`matchQuizExperience.test.ts` pins that).
   const rocky = (initialPetsData as unknown as Pet[]).find((p) => p.id === "pet-005")!;
   const firstTimer: QuizAnswers = {
     housing: "landed_fenced_yard",
@@ -116,7 +134,7 @@ describe("match quiz house training", () => {
     const temperament = "Gentle & beginner-friendly demeanor makes them an easy first pet.";
     expect(reasons(["Litter Box Trained"])).toContain("Already litter box trained, which makes them an easy first pet.");
     expect(reasons(["Litter Box Trained"])).not.toContain(temperament);
-    // A substring match such as "Unfriendly" must not outrank the exact training match.
+    // "Unfriendly" is not a temperament the quiz rewards, so it cannot supply the reason.
     expect(reasons(["Unfriendly", "House-Trained"])).toContain("Already house trained, which makes them an easy first pet.");
     expect(reasons(["Unfriendly", "House-Trained"])).not.toContain(temperament);
     expect(reasons(["Gentle"])).toContain(temperament);

@@ -76,8 +76,8 @@ size. The one blue in type is `text-primary-ink`, and only in the roles marked b
 | **Body** | `text-base leading-relaxed text-muted-foreground` | 16 | editorial copy |
 | **Card body** | `text-sm leading-relaxed text-muted-foreground` | 14 | |
 | **Bullet / highlight** | `text-sm font-medium text-foreground/90` | 14 | with a `size-4 text-primary-ink` icon |
-| **Eyebrow** | `text-2xs font-bold uppercase tracking-wider text-primary-ink` | 11 | category label above an H3 or a panel title — **never above the page H1**, which stands alone |
-| **Inline CTA link** | `text-xs font-bold uppercase tracking-wider text-primary-ink` | 12 | with a `size-3.5` arrow |
+| **Eyebrow** | `text-xs font-semibold text-primary-ink` | 12 | category label above an H3 or a panel title — **never above the page H1**, which stands alone |
+| **Inline CTA link** | `text-sm font-semibold text-primary-ink` | 14 | with a `size-3.5` arrow |
 | **Figure** | `font-heading text-2xl sm:text-3xl font-bold tabular-nums text-primary-ink` | 24 → 30 | impact counters; no pill or chip behind it |
 | **Step number** | `size-10 rounded-full bg-primary font-mono text-sm font-bold text-primary-foreground` | 14 | the timeline marker on the steps rail |
 
@@ -115,7 +115,7 @@ One per page, first band, directly under the navbar.
   air. Same side gutter as every section.
 - **Alignment**: centred, single column, `max-w-2xl`. The hero is the **only** centred text on the site.
 - **One CTA.** The primary button (§6), with a leading and trailing `size-4` icon.
-- **Impact strip** directly beneath, still on `bg-work-ground`: a `text-2xs` uppercase label, then a
+- **Impact strip** directly beneath, still on `bg-work-ground`: a `text-xs` label, then a
   `grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4` of **white** panels (§5) holding a figure
   (§3) and its label. One colour for every figure — no per-tile accent.
 - **Imagery**: transparent cut-outs, not framed photos — no border, no radius, `object-contain`,
@@ -194,9 +194,9 @@ which turns pale in dark mode.
 
 - **Primary button** — `buttonVariants({ size: "lg", className: "gap-2" })` from
   [`button.tsx`](../src/components/ui/button.tsx). Use a `Link` with that class for navigation.
-  The shell already supplies the radius, uppercase tracked label and shadow; do not restyle them
+  The shell already supplies the radius, 14px sentence-case label and shadow; do not restyle them
   (see §8 for why).
-- **Inline text CTA** — inside a card, the uppercase `text-primary-ink` label from §3 with an arrow.
+- **Inline text CTA** — inside a card, the `text-primary-ink` label from §3 with an arrow.
   Not a button.
 - **Focus** — every button and link shows the base 2px `outline-ring` at `outline-offset-2`, on the
   page ground. Do not add `outline-none` or a bare `focus-visible:ring-2`.
@@ -221,13 +221,12 @@ Recorded so a new page copies the intent, not the drift.
 1. **Hero CTA overrides are partly dead.** `Hero.tsx` passes `px-6 text-sm font-bold tracking-wide
    rounded-xl shadow-xs` into `buttonVariants`, which concatenates without merging. Checked in the
    compiled dev CSS (built 2026-09-28): the later rule wins at equal specificity, so `rounded-xl`
-   and `shadow-xs` take effect while `text-sm`, `font-bold`, `tracking-wide` and `px-6` lose to the
-   shell's `text-xs`, `font-semibold`, `tracking-widest` and `px-8`. Use the plain shell (§6).
+   and `shadow-xs` take effect while `font-bold` and `px-6` lose to the shell's `font-semibold` and
+   `px-8`. Use the plain shell (§6).
 2. **`Card` still carries a ring and a shadow.** `ui/card.tsx` is `rounded-card` + `ring-1` +
    `shadow-brand-lg`; the home panel (§5) shares the radius but has neither. `PetCard` passes
-   `ring-0`, but its `shadow-brand-lg` survives. Interior pages (`/donate`, `/applications/track`,
-   `/get-involved`, `/transparency`) still use the old `rounded-3xl border border-border shadow-xs`
-   panel; they have not been moved to §5 yet.
+   `ring-0`, but its `shadow-brand-lg` survives. `/donate` and `/sponsors` still use the old
+   `rounded-3xl border border-border shadow-xs` panel; they have not been moved to §5 yet.
 3. **`<Section className="space-y-…">` spaces nothing.** `Section` puts `className` on the outer
    `<section>`, but renders children inside its own inner `<div>`, so a `space-y-*` there applies
    to one child. Every home section now wraps its children in a `<div className="space-y-10">`,

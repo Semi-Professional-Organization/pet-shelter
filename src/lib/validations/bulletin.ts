@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { BULLETIN_TEAMS } from "@/lib/domain/bulletinBylines";
 import { isIsoDate } from "@/lib/domain/transparency";
 
 import {
@@ -70,12 +71,9 @@ const MAX_YEARS_AHEAD = 5;
  * A calendar day that exists and that Postgres can store.
  *
  * The existence half is `isIsoDate` from `@/lib/domain/transparency`, the
- * shared implementation — an earlier revision of this file carried a third copy
- * of it, and the copies had already diverged (`src/lib/validations/pet.ts`
- * still refuses years 0000-0099, which this one had been fixed for; recorded in
- * `tasks/open/three-calendar-day-validators-disagree.md`). It rejects 31
- * February rather than rolling it to 3 March, which a `Date.parse` check does
- * not, and the card would then print a different day from the one typed.
+ * shared implementation. It rejects 31 February rather than rolling it to 3
+ * March, which a `Date.parse` check does not, and the card would then print a
+ * different day from the one typed.
  *
  * The year-zero rule is the one thing added here. `isIsoDate` accepts year 0;
  * Postgres has no year zero, so letting it through trades a clear field message
@@ -96,15 +94,13 @@ const EMBED_HOST_MESSAGE =
 /**
  * Payload accepted by the admin create/update actions.
  *
- * Note what is NOT here: `authorName`. The byline is taken from the verified
- * session by the action, never from the form — otherwise any CONTENT_EDITOR
- * could publish a notice under a colleague's name, or under "Veterinary Team"
- * without being on it. `id`, `createdAt` and `updatedAt` are likewise the
- * database's to set.
+ * Note what is NOT here: `authorName`. The form chooses a `byline` from a fixed
+ * list and the server works out the name, so no CONTENT_EDITOR can publish under
+ * a colleague's. Any editor may sign as any team; the audit log records who
+ * posted. `id`, `createdAt` and `updatedAt` are likewise the database's to set.
  *
  * Malay fields are optional: staff may publish an English notice and translate
- * it later. Nothing renders them yet — see the note on `Bulletin` in
- * `@/types/bulletin`.
+ * it later. Until they do, the Malay site shows the English.
  */
 export const bulletinFormSchema = z
   .object({
@@ -122,6 +118,12 @@ export const bulletinFormSchema = z
       .max(5000, "Content is too long (maximum 5,000 characters)"),
     titleMs: optionalText(200, "Malay title"),
     contentMs: optionalText(5000, "Malay content"),
+    /** Empty is what the edit form sends for "keep the byline it has". */
+    byline: z
+      .enum([...BULLETIN_TEAMS, "self"])
+      .optional()
+      .or(z.literal(""))
+      .transform((v) => v || undefined),
     mediaType: bulletinMediaTypeSchema.default("none"),
     mediaUrl: optionalUrl(),
     videoEmbedUrl: optionalUrl(),

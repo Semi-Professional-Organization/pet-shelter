@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { enableSponsorship } from "../support/sponsorshipFlag";
 
 // Sponsorship is off unless SPONSORSHIP_ENABLED is "true", and these tests exercise it on.
@@ -21,9 +21,12 @@ import {
   diffNewGalleryImages,
   dispatchPetPhotoUpdate,
   isEligibleForPhotoUpdates,
+  PHOTO_UPDATE_SEND_WINDOW_MS,
 } from "@/lib/domain/photoUpdateDispatch";
 import { setNotificationPreference } from "@/lib/server/notificationPreferences";
-import { absolutizeAssetUrl } from "@/lib/email";
+import { absolutizeAssetUrl, EMAIL_SEND_TIMEOUT_MS } from "@/lib/email";
+import { getAuditLogs } from "@/lib/domain/auditLog";
+import { maxDuration } from "@/app/admin/pets/page";
 import type { SponsorshipRecord } from "@/lib/server/sponsorshipLedger";
 import { senFromInteger } from "@/lib/domain/money";
 
@@ -307,6 +310,70 @@ describe("Photo update dispatch", () => {
     expect(result.truncated).toBe(true);
     expect(result.dispatched).toBe(250);
   }, 20_000);
+});
+
+describe("a photo update that cannot reach everybody in the page's time", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("stops starting sends, and records who was not attempted before the page is cut off", async () => {
+    listActiveSponsorshipsForPet.mockResolvedValue(
+      Array.from({ length: 250 }, (_, i) => sponsorship({ sponsorEmail: `slow${i}@example.com` }))
+    );
+    vi.stubEnv("RESEND_API_KEY", "test_key");
+    vi.useFakeTimers();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    // Takes every request and never answers.
+    const provider = vi.spyOn(globalThis, "fetch").mockImplementation(
+      (_input, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        })
+    );
+
+    const sending = dispatchPetPhotoUpdate({
+      petId: "pet-slow-provider",
+      petName: "Barnaby",
+      newImageUrls: ["https://cdn/new.jpg"],
+      notifySponsors: true,
+    });
+    await vi.advanceTimersByTimeAsync(maxDuration * 1000 - 1);
+
+    const closing = getAuditLogs(500).find(
+      (entry) => entry.action === "SPONSOR_PHOTO_UPDATE_DISPATCHED" && entry.entityId === "pet-slow-provider"
+    );
+    const { dispatched, failed, notAttempted } = closing?.details as Record<string, number>;
+    expect(dispatched).toBe(0);
+    expect(failed).toBe(provider.mock.calls.length);
+    // Six rounds of five begin in 45 seconds, eight seconds apart.
+    expect(failed).toBe(30);
+    expect(notAttempted).toBe(220);
+
+    expect(await sending).toMatchObject({ dispatched, failed, notAttempted });
+  }, 20_000);
+
+  it("attempts everybody when the provider answers", async () => {
+    listActiveSponsorshipsForPet.mockResolvedValue([sponsorship({ sponsorEmail: "prompt@example.com" })]);
+
+    const result = await dispatchPetPhotoUpdate({
+      petId: "pet-prompt-provider",
+      petName: "Barnaby",
+      newImageUrls: ["https://cdn/new.jpg"],
+      notifySponsors: true,
+    });
+
+    expect(result).toMatchObject({ dispatched: 1, failed: 0, notAttempted: 0 });
+  });
+
+  it("leaves the last send time to give up, and the record time to be written, inside the page's limit", () => {
+    const spareForSavingAndRecordingMs = 5_000;
+
+    expect(PHOTO_UPDATE_SEND_WINDOW_MS + EMAIL_SEND_TIMEOUT_MS + spareForSavingAndRecordingMs).toBeLessThanOrEqual(
+      maxDuration * 1000
+    );
+  });
 });
 
 describe("Absolute asset URLs", () => {

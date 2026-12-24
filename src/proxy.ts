@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE_NAME, unsealSession } from "@/lib/security/sessionToken";
+import { STAFF_SESSION_COOKIE_NAME, readStaffSession, type StaffSession } from "@/lib/server/auth";
 import { canOpenAdminSection, type AdminSectionHref } from "@/lib/security/adminSections";
+import { USER_STATUSES, type Role } from "@/lib/security/permissions";
 import { EMAIL_BRAND, EMAIL_TONE } from "@/lib/presentation/emailTokens";
 import { FORBIDDEN_COPY } from "@/lib/presentation/accessDenialCopy";
 import { escapeHtml } from "@/lib/presentation/escapeHtml";
@@ -16,28 +17,24 @@ import { escapeHtml } from "@/lib/presentation/escapeHtml";
  * happens.
  *
  * It is a status layer, not the security boundary. The page and every server
- * action guard themselves independently, and only they can see database state
- * such as a suspension, which this signature-only check cannot. Deleting this
- * file would cost the correct status code, not the protection.
+ * action guard themselves independently. Deleting this file would cost the
+ * correct status code, not the protection. So whenever this cannot answer with
+ * certainty, it lets the request through to the page.
  *
- * Scope is deliberately one route. Generalising this into a route -> permission
- * table for all of /admin was considered and rejected: proxy can only read the
- * signed cookie, which makes it an optimistic check. Promoting someone
- * mid-session would then produce a false negative — the DAL refreshes the role
- * from the database and would allow the request, but the stale cookie would
- * have proxy reject it before the app ran. Server Functions also POST to the
- * route they are used on, so a route-level permission would wrongly reject
- * legitimate actions (a Volunteer Coordinator sending a test email from
- * /admin/settings, say). Route data is guarded at its source instead.
+ * Scope is deliberately one route. Each guarded page load reads the session
+ * once more, and Server Functions also POST to the route they are used on, so
+ * a route-level permission would wrongly reject legitimate actions (a Volunteer
+ * Coordinator sending a test email from /admin/settings, say). Route data is
+ * guarded at its source instead.
  *
- * Proxy runs on the Node.js runtime in Next 16, so the real token codec and
- * permission matrix are reused here rather than reimplemented.
+ * Proxy runs on the Node.js runtime in Next 16, so the real session store and
+ * permission matrix are used here rather than reimplemented.
  */
 
 /**
  * Sections that must answer with an accurate status before rendering. Who may open
  * one is the section table's answer (`adminSections.ts`), the one its nav tab and
- * page gate give, so the three cannot drift; only the role read here is the cookie's.
+ * page gate give, so the three cannot drift.
  */
 const GUARDED_SECTIONS: AdminSectionHref[] = ["/admin/members"];
 
@@ -58,14 +55,9 @@ const GUARDED_SECTIONS: AdminSectionHref[] = ["/admin/members"];
  *   so the status is silently dropped and you are back to a 200.
  *
  * The residual gap — a client-side navigation receiving HTML — is reachable
- * where the nav and the cookie disagree. The admin nav draws its tabs from the
- * member's live role when the console loads (from the browser's cached copy if
- * that check fails), and this function reads the role sealed into the cookie at
- * sign-in, so a member promoted since signing in is offered the tab and refused
- * here. The sentence this document adds to the shared 403 words says what ends
- * it: signing in again.
+ * where the nav is behind: it draws its tabs when the console loads, so a member
+ * demoted since then is still offered the tab and refused here.
  */
-const STALE_ROLE_HINT = "If your role was changed since you signed in, sign out and sign in again.";
 
 function forbiddenResponse(): NextResponse {
   // Deliberately minimal: this is a network-boundary rejection, and the styled
@@ -86,10 +78,10 @@ function forbiddenResponse(): NextResponse {
 </head>
 <body style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center;background:${EMAIL_BRAND.muted};color:${EMAIL_BRAND.foreground}">
 <main style="max-width:32rem;padding:2rem;text-align:center">
-<p style="font-size:.75rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:${EMAIL_TONE.danger.text};margin:0 0 .5rem">${escapeHtml(FORBIDDEN_COPY.label)}</p>
+<p style="font-size:.75rem;font-weight:600;color:${EMAIL_TONE.danger.text};margin:0 0 .5rem">${escapeHtml(FORBIDDEN_COPY.label)}</p>
 <h1 style="font-size:1.5rem;margin:0 0 .75rem">${escapeHtml(FORBIDDEN_COPY.heading)}</h1>
-<p style="font-size:.875rem;color:${EMAIL_BRAND.mutedForeground};margin:0 0 1.5rem">${escapeHtml(`${FORBIDDEN_COPY.body} ${STALE_ROLE_HINT}`)}</p>
-<a href="${escapeHtml(FORBIDDEN_COPY.backHref)}" style="font-size:.75rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:${EMAIL_BRAND.foreground};border:1px solid ${EMAIL_BRAND.border};padding:.6rem 1rem;text-decoration:none">${escapeHtml(FORBIDDEN_COPY.backLabel)}</a>
+<p style="font-size:.875rem;color:${EMAIL_BRAND.mutedForeground};margin:0 0 1.5rem">${escapeHtml(FORBIDDEN_COPY.body)}</p>
+<a href="${escapeHtml(FORBIDDEN_COPY.backHref)}" style="font-size:.875rem;font-weight:600;color:${EMAIL_BRAND.foreground};border:1px solid ${EMAIL_BRAND.border};padding:.6rem 1rem;text-decoration:none">${escapeHtml(FORBIDDEN_COPY.backLabel)}</a>
 </main>
 </body>
 </html>`;
@@ -104,7 +96,7 @@ function forbiddenResponse(): NextResponse {
   });
 }
 
-export function proxy(request: NextRequest): NextResponse {
+export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
 
   const section = GUARDED_SECTIONS.find(
@@ -118,19 +110,27 @@ export function proxy(request: NextRequest): NextResponse {
   // found"; the 403 document is no more readable to it.
   if (request.method !== "GET" && request.method !== "HEAD") return NextResponse.next();
 
-  const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
-  const session = token ? unsealSession(token) : null;
+  const cookieValue = request.cookies.get(STAFF_SESSION_COOKIE_NAME)?.value;
 
-  // No valid session — none, expired or tampered with: the sign-in form, as the
-  // section gates answer (`refuseMissingSession`). It used to be a 401 reading
-  // "Your session has ended", wrong for a session that never existed.
-  if (!session) {
+  // Nobody signed in: the sign-in form, as the section gates answer (`refuseMissingSession`).
+  if (!cookieValue) {
     return NextResponse.redirect(new URL("/admin/login", request.url));
   }
 
-  // The table resolves deprecated aliases, so a cookie issued before the RBAC
-  // migration (role "ADMIN") is still recognised as a Super Admin here.
-  if (!canOpenAdminSection(session.role, section)) {
+  let session: StaffSession | null;
+  try {
+    session = await readStaffSession(cookieValue);
+  } catch {
+    // The database is down. The page cannot check them either, and refuses with a reason.
+    return NextResponse.next();
+  }
+
+  // A cookie nobody will honour: expired, deleted, tampered with, or a member who is suspended. The
+  // page answers with the 401 page, which says what to do.
+  if (session?.status !== USER_STATUSES.ACTIVE) return NextResponse.next();
+
+  // The table resolves deprecated aliases, so a stored "ADMIN" still opens what a Super Admin can.
+  if (!canOpenAdminSection(session.role as Role, section)) {
     return forbiddenResponse();
   }
 

@@ -1,11 +1,14 @@
 import { cache, Suspense } from "react";
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getPets, getPetById } from "@/actions/pets";
+import { getPetById } from "@/actions/pets";
+import { getServerPetsAsync } from "@/lib/server/petRepository";
+import { DatabaseReadError } from "@/lib/persistenceMode";
 import { PetDetailView } from "@/components/features/pets/PetDetailView";
 import { PetExclusiveMediaPanel } from "@/components/features/sponsors";
 import { serializeJsonLd } from "@/lib/presentation/jsonLd";
 import { isSponsorshipEnabled } from "@/lib/sponsorshipFlag";
+import { parseAdoptionFee } from "@/lib/domain/adoptionFee";
 
 /**
  * One profile read per request, shared by `generateMetadata` and the page.
@@ -26,11 +29,18 @@ interface PetPageProps {
   params: Promise<{ id: string }>;
 }
 
+/**
+ * A build that cannot read the animals saves no profiles: each is then rendered, and saved, on its
+ * first visit. Saving the in-memory copy's demo animals would keep them until the next deployment.
+ */
 export async function generateStaticParams() {
-  const pets = await getPets();
-  return pets.map((pet) => ({
-    id: pet.id,
-  }));
+  try {
+    const pets = await getServerPetsAsync({ onOutage: "refuse" });
+    return pets.filter((pet) => !pet.isArchived).map((pet) => ({ id: pet.id }));
+  } catch (error) {
+    if (error instanceof DatabaseReadError) return [];
+    throw error;
+  }
 }
 
 export async function generateMetadata({ params }: PetPageProps): Promise<Metadata> {
@@ -82,6 +92,8 @@ export default async function PetProfilePage({ params }: PetPageProps) {
     notFound();
   }
 
+  const price = parseAdoptionFee(pet.adoptionFee);
+
   // Structured Data (JSON-LD) for Google Animal Shelter & Product schema
   const jsonLd = {
     "@context": "https://schema.org",
@@ -101,9 +113,10 @@ export default async function PetProfilePage({ params }: PetPageProps) {
         addressCountry: "MY",
       },
     },
-    offers: {
+    // Left out when the fee text names no amount: a price of 0 would advertise the animal as free.
+    offers: price === null ? undefined : {
       "@type": "Offer",
-      price: pet.adoptionFee.toLowerCase().includes("free") ? "0" : (pet.adoptionFee.replace(/[^0-9]/g, "") || "0"),
+      price,
       priceCurrency: "MYR",
       availability: pet.status === "Available" ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
     },

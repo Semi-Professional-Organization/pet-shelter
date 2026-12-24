@@ -34,8 +34,7 @@ beforeEach(async () => {
     if (vi.isMockFunction(value)) value.mockClear();
   }
   // The coordinator's queue re-reads the signed-in member on every call. Answered with
-  // the row the test identity has, so authorization goes through the member check and
-  // not the DAL's outage fallback (tasks/open/seven-unit-suites-are-authorized-by-the-dal-fallback.md).
+  // the row the test identity has, so authorization goes through the member check.
   // Every other query still meets the offline client and is served from memory.
   vi.spyOn(prisma.user, "findUnique").mockImplementation(
     findMemberRow as unknown as typeof prisma.user.findUnique

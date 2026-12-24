@@ -20,6 +20,10 @@ Measured on 2026-10-20 in a browser with emulated phone widths:
 `/donate` and `/get-involved` share one cause: the button shell's
 `whitespace-nowrap uppercase tracking-widest` in `src/components/ui/button.tsx:7`.
 
+**Update, 2026-12-23:** `/transparency` and `/get-involved` now fit in English at 320, 375 and 414 px
+and in Malay at 320 and 375 px, checked in Chromium. `/donate` was not measured again and is what
+remains; it waits for the sponsorship pull request (#354), which edits the same files.
+
 **Settles when:** each of these pages has `document.documentElement.scrollWidth` equal to the
 viewport width at 320, 375 and 414 px, checked in a browser, and the donate call to action reads in
 full at each width.

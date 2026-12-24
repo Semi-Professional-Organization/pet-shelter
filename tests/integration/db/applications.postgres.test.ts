@@ -1,16 +1,11 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
+import type { Prisma } from "@prisma/client";
 import { prisma, disconnectPrisma } from "@/lib/server/prisma";
-import { signInAs, TEST_ADMIN_ACTOR } from "../../setup/authSession";
+import { signInAs, TEST_ADMIN_ACTOR, type TestIdentity } from "../../setup/authSession";
 import { ROLES } from "@/lib/security/permissions";
 import type { AdoptionApplicationRecord } from "@/types/application";
 import { requireDatabaseUrl, assertDatabaseReachable, isDatabaseReady } from "./support/database";
 
-// The signed-in coordinator is vouched for here rather than by a seeded `users` row, so this
-// file does not depend on which accounts the seed creates or suspends.
-vi.mock("@/lib/server/memberStore", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/server/memberStore")>()),
-  findMemberAuthStateById: vi.fn(),
-}));
 // No mail leaves a test; the four senders these actions reach answer at once.
 vi.mock("@/lib/email", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/email")>()),
@@ -61,6 +56,16 @@ const PET_B = `probe-2999-pet-${crypto.randomUUID()}`;
 /** Two animals share this name. Not "Milo": the seed already holds an open application for its Milo. */
 const TWIN = `Probe Twin ${RUN}`;
 const EMAIL = `probe.${RUN}@example.test`;
+/**
+ * Who reviews the applications. This file's own `users` row rather than a seeded one, so it does not
+ * depend on which accounts the seed creates or suspends.
+ */
+const COORDINATOR: TestIdentity = {
+  id: `probe-2999-staff-${RUN}`,
+  email: `coordinator.${RUN}@example.test`,
+  name: "Probe Coordinator",
+  role: ROLES.VOLUNTEER_COORDINATOR,
+};
 
 const trackedApplicationIds = new Set<string>();
 const trackedPetIds = new Set<string>([PET_A, PET_B]);
@@ -79,6 +84,46 @@ function probeApplicationId(): string {
   trackedApplicationIds.add(id);
   return id;
 }
+
+/** Runs `whileHeld` while another session holds the rows `lock` touched, then lets that session commit. */
+async function whileAnotherSessionHolds(
+  lock: (tx: Prisma.TransactionClient) => Promise<unknown>,
+  whileHeld: () => Promise<void>
+): Promise<void> {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  let held = () => {};
+  const holding = new Promise<void>((resolve) => (held = resolve));
+  const holder = prisma.$transaction(
+    async (tx) => {
+      await lock(tx);
+      held();
+      await released;
+    },
+    { timeout: 20_000 }
+  );
+  try {
+    // A holder that failed to take its lock ends the test here, instead of never holding.
+    await Promise.race([holding, holder]);
+    await whileHeld();
+  } finally {
+    release();
+    await holder;
+  }
+}
+
+/** Statements in this database waiting for a row somebody else has locked. */
+async function countBlockedWrites(): Promise<number> {
+  const [{ blocked }] = await prisma.$queryRaw<[{ blocked: number }]>`
+    SELECT count(*)::int AS blocked FROM pg_stat_activity
+     WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+  return blocked;
+}
+
+const MOVED_MEANWHILE = {
+  success: false,
+  error: "Application was modified concurrently; reload and retry",
+};
 
 async function createProbePet(id: string): Promise<void> {
   await prisma.pet.create({
@@ -107,6 +152,7 @@ async function createRowInPostgres(overrides: {
   petId: string | null;
   petName: string;
   status: "SUBMITTED" | "UNDER_REVIEW";
+  adminReviewNotes?: string;
 }): Promise<string> {
   const id = probeApplicationId();
   await prisma.adoptionApplication.create({
@@ -152,7 +198,7 @@ function record(petId: string, status: "SUBMITTED" | "UNDER_REVIEW"): AdoptionAp
  */
 async function warmMirrorWith(id: string): Promise<void> {
   const moved = await atomicUpdateApplicationStatus(id, "UNDER_REVIEW", undefined, TEST_ADMIN_ACTOR);
-  expect(moved).toEqual({ success: true });
+  expect(moved).toEqual({ success: true, application: expect.objectContaining({ id }) });
 }
 
 async function statusesInPostgres(ids: string[]): Promise<Record<string, string>> {
@@ -186,14 +232,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await signInAs(ROLES.VOLUNTEER_COORDINATOR);
-  const { findMemberAuthStateById } = await import("@/lib/server/memberStore");
-  vi.mocked(findMemberAuthStateById).mockResolvedValue({
-    role: ROLES.VOLUNTEER_COORDINATOR,
-    status: "ACTIVE",
-    name: "Probe Coordinator",
-    email: "coordinator@example.test",
-  });
+  await signInAs(COORDINATOR);
 });
 
 // The harness clears the set of pending audit writes before each test, so one still in flight
@@ -209,6 +248,8 @@ afterAll(async () => {
     await prisma.auditLog.deleteMany({ where: { targetId: { in: targetIds } } });
     await prisma.adoptionApplication.deleteMany({ where: { id: { in: [...trackedApplicationIds] } } });
     await prisma.pet.deleteMany({ where: { id: { in: [...trackedPetIds] } } });
+    // Its sessions go with it.
+    await prisma.user.deleteMany({ where: { id: COORDINATOR.id } });
   }
   await disconnectPrisma();
 });
@@ -276,7 +317,7 @@ describe("an application from submission to approval, on Postgres", () => {
       "Reference call done.",
       TEST_ADMIN_ACTOR
     );
-    expect(reviewed).toEqual({ success: true });
+    expect(reviewed).toEqual({ success: true, application: expect.objectContaining({ id: app.id }) });
 
     const scheduled = await scheduleApplicationInterview({ applicationId: app.id, ...MEETING });
 
@@ -332,7 +373,19 @@ describe("an application from submission to approval, on Postgres", () => {
     await warmMirrorWith(legacyOtherName);
 
     const approved = await atomicUpdateApplicationStatus(app.id, "APPROVED", "Approved after the home visit.", TEST_ADMIN_ACTOR);
-    expect(approved).toEqual({ success: true });
+    // Whom to tell (#387): from the rows Postgres changed, the cold one included, and no review notes.
+    expect(approved.success).toBe(true);
+    const told = (id: string) => ({
+      id,
+      petName: TWIN,
+      applicantName: `Applicant ${id}`,
+      email: `${id}@example.test`,
+      phone: "012-3456789",
+    });
+    const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id);
+    expect.soft([...((approved.success && approved.turnedDown) || [])].sort(byId)).toEqual(
+      [told(sameAnimalWarm.id), told(sameAnimalCold)].sort(byId)
+    );
 
     // Three places, checked softly so a failure reports every one that disagrees. Postgres:
     expect.soft(
@@ -377,6 +430,113 @@ describe("an application from submission to approval, on Postgres", () => {
   });
 });
 
+/**
+ * #360: the closing note was written as the whole of each closed application's review notes, one
+ * value for every row, so what reviewers had written on them was lost.
+ */
+describe("the notes of the applications an approval closes, on Postgres", () => {
+  it("keeps each one's own notes, with the closing note after them, in Postgres and the mirror", async () => {
+    const petId = `probe-2999-pet-${crypto.randomUUID()}`;
+    trackedPetIds.add(petId);
+    await createProbePet(petId);
+    const meeting = "[Meet & Greet Scheduled: 2999-03-01 at 11:00 (In-Person Visit) - Location: Shelter]";
+    const open = (adminReviewNotes?: string, status: "SUBMITTED" | "UNDER_REVIEW" = "UNDER_REVIEW") =>
+      createRowInPostgres({ petId, petName: TWIN, status, adminReviewNotes });
+    const approved = await open("The one approved.");
+    const noted = await open("Landlord agreed.\n", "SUBMITTED");
+    const sameNote = await open("Landlord agreed.\n");
+    const withMeeting = await open(`Called twice.\n\n${meeting}`);
+    const unnoted = await open();
+    // In this instance's mirror with an older note than Postgres holds, so a mirror built from its
+    // own copy rather than from the row the transaction changed would show.
+    await warmMirrorWith(noted);
+    await prisma.adoptionApplication.update({ where: { id: noted }, data: { adminReviewNotes: "Landlord refused." } });
+
+    expect(await atomicUpdateApplicationStatus(approved, "APPROVED", undefined, TEST_ADMIN_ACTOR)).toMatchObject({
+      success: true,
+    });
+
+    const rows = await prisma.adoptionApplication.findMany({
+      where: { petId },
+      select: { id: true, status: true, adminReviewNotes: true },
+    });
+    const closing = `Automatically closed: ${TWIN} was adopted by an approved applicant on ${new Date().toISOString().slice(0, 10)}.`;
+    expect(Object.fromEntries(rows.map((row) => [row.id, [row.status, row.adminReviewNotes]]))).toEqual({
+      [approved]: ["APPROVED", "The one approved."],
+      [noted]: ["REJECTED", `Landlord refused.\n\n${closing}`],
+      [sameNote]: ["REJECTED", `Landlord agreed.\n\n${closing}`],
+      [withMeeting]: ["REJECTED", `Called twice.\n\n${meeting}\n\n${closing}`],
+      [unnoted]: ["REJECTED", closing],
+    });
+    expect(getServerApplications().find((app) => app.id === noted)?.adminReviewNotes).toBe(
+      `Landlord refused.\n\n${closing}`
+    );
+
+    // The applicant is told of the closure and of their own meeting, and none of the notes.
+    const lookup = await lookupApplicationStatusAction({
+      referenceId: withMeeting,
+      email: `${withMeeting}@example.test`,
+    });
+    expect(lookup.data).toMatchObject({
+      status: "REJECTED",
+      milestone: "DECISION",
+      interviewDetails: { interviewDate: "2999-03-01", interviewTime: "11:00", location: "Shelter" },
+    });
+    expect(JSON.stringify(lookup)).not.toMatch(/Called twice|Automatically closed/);
+  });
+});
+
+describe("two reviewers at once, on Postgres", () => {
+  it("lets one of two approvals for an animal through and refuses the other, without a deadlock", async () => {
+    const petId = `probe-2999-pet-${crypto.randomUUID()}`;
+    trackedPetIds.add(petId);
+    await createProbePet(petId);
+    const first = await createRowInPostgres({ petId, petName: TWIN, status: "UNDER_REVIEW" });
+    const second = await createRowInPostgres({ petId, petName: TWIN, status: "UNDER_REVIEW" });
+    let approvals: ReturnType<typeof atomicUpdateApplicationStatus>[] = [];
+
+    // Both approvals reach the animal while it is held, so neither can finish before the other starts.
+    await whileAnotherSessionHolds(
+      (tx) => tx.pet.update({ where: { id: petId }, data: { weight: "13kg" } }),
+      async () => {
+        approvals = [first, second].map((id) =>
+          atomicUpdateApplicationStatus(id, "APPROVED", undefined, TEST_ADMIN_ACTOR)
+        );
+        await expect.poll(countBlockedWrites, { timeout: 10_000 }).toBe(2);
+      }
+    );
+    const results = await Promise.all(approvals);
+
+    expect(results.filter((result) => result.success)).toHaveLength(1);
+    expect(results.filter((result) => !result.success)).toEqual([MOVED_MEANWHILE]);
+    expect(Object.values(await statusesInPostgres([first, second])).sort()).toEqual(["APPROVED", "REJECTED"]);
+    const pet = await prisma.pet.findUnique({ where: { id: petId }, select: { status: true } });
+    expect(pet?.status).toBe("Adopted");
+  }, 30_000);
+
+  it("refuses a meet and greet built from notes a colleague was changing, and keeps the colleague's", async () => {
+    const id = await createRowInPostgres({
+      petId: PET_B,
+      petName: TWIN,
+      status: "UNDER_REVIEW",
+      adminReviewNotes: "Reference call pending.",
+    });
+    let scheduling: ReturnType<typeof scheduleApplicationInterview> | undefined;
+
+    await whileAnotherSessionHolds(
+      (tx) => tx.adoptionApplication.update({ where: { id }, data: { adminReviewNotes: "Reference call done." } }),
+      async () => {
+        scheduling = scheduleApplicationInterview({ applicationId: id, ...MEETING });
+        await expect.poll(countBlockedWrites, { timeout: 10_000 }).toBe(1);
+      }
+    );
+
+    expect(await scheduling).toEqual(MOVED_MEANWHILE);
+    const row = await prisma.adoptionApplication.findUnique({ where: { id } });
+    expect(row).toMatchObject({ status: "UNDER_REVIEW", adminReviewNotes: "Reference call done.", interviewAt: null });
+  }, 30_000);
+});
+
 describe("approving a legacy application with no animal, on Postgres", () => {
   it("closes no other application, though they share its empty petId", async () => {
     const legacy = await createRowInPostgres({ petId: null, petName: `Probe Legacy ${RUN}`, status: "SUBMITTED" });
@@ -386,7 +546,7 @@ describe("approving a legacy application with no animal, on Postgres", () => {
 
     const approved = await atomicUpdateApplicationStatus(legacy, "APPROVED", "Approved.", TEST_ADMIN_ACTOR);
 
-    expect(approved).toEqual({ success: true });
+    expect(approved).toEqual({ success: true, application: expect.objectContaining({ id: legacy }) });
     expect.soft(await statusesInPostgres([legacy, otherLegacy])).toEqual({
       [legacy]: "APPROVED",
       [otherLegacy]: "UNDER_REVIEW",

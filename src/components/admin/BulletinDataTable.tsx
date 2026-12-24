@@ -16,7 +16,9 @@ import {
 } from "lucide-react";
 
 import { BulletinFormDialog } from "@/components/admin/BulletinFormDialog";
+import { AdminToolbar, adminSelectClass } from "@/components/admin/AdminPrimitives";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   Dialog,
@@ -46,9 +48,6 @@ import { cn } from "@/lib/utils";
 
 type CategoryFilter = (typeof BULLETIN_CATEGORIES)[number] | "all";
 type PublishedFilter = "all" | "published" | "draft";
-
-const selectClass =
-  "bg-background border border-input px-3 py-2 text-sm text-foreground focus:ring-2 focus:ring-foreground";
 
 /**
  * Shown when a server action fails before it returns its own result.
@@ -234,15 +233,15 @@ export function BulletinDataTable({ initialBulletins, today }: BulletinDataTable
   return (
     <div className="space-y-5">
       {/* Toolbar */}
-      <div className="flex flex-col lg:flex-row lg:items-end gap-3 lg:justify-between">
-        <div className="flex flex-col sm:flex-row gap-3 flex-1">
-          <div className="relative flex items-center border-b border-input focus-within:border-b-ring transition-colors sm:max-w-xs flex-1">
-            <Search aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <AdminToolbar>
+        <div className="flex flex-1 flex-wrap items-center gap-3">
+          <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
+            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search notices…"
-              className="pl-3 border-b-transparent focus-visible:border-b-transparent"
+              className="pl-9"
               aria-label="Search bulletins"
             />
           </div>
@@ -250,7 +249,7 @@ export function BulletinDataTable({ initialBulletins, today }: BulletinDataTable
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value as CategoryFilter)}
-            className={selectClass}
+            className={adminSelectClass}
             aria-label="Filter by category"
           >
             <option value="all">All categories</option>
@@ -264,7 +263,7 @@ export function BulletinDataTable({ initialBulletins, today }: BulletinDataTable
           <select
             value={published}
             onChange={(e) => setPublished(e.target.value as PublishedFilter)}
-            className={selectClass}
+            className={adminSelectClass}
             aria-label="Filter by publication status"
           >
             <option value="all">Published &amp; drafts</option>
@@ -274,10 +273,10 @@ export function BulletinDataTable({ initialBulletins, today }: BulletinDataTable
         </div>
 
         <Button onClick={handleOpenCreate} className="shrink-0">
-          <Plus className="size-4" />
+          <Plus className="size-4" aria-hidden="true" />
           Post Bulletin
         </Button>
-      </div>
+      </AdminToolbar>
 
       <p className="text-xs text-muted-foreground">
         {bulletins.length} total · {publishedCount - scheduledCount} live ·{" "}
@@ -288,25 +287,26 @@ export function BulletinDataTable({ initialBulletins, today }: BulletinDataTable
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 border border-destructive/40 bg-destructive/10 px-4 py-3 rounded-xl text-sm text-destructive"
+          className="flex items-start gap-2.5 rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
         >
-          <AlertCircle className="size-4 mt-0.5 shrink-0" />
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
 
       {filtered.length === 0 ? (
-        <div className="border border-border rounded-2xl bg-muted/30 px-6 py-12 text-center">
+        <Card className="px-6 py-12 text-center">
           <p className="text-sm text-muted-foreground">
             {bulletins.length === 0
               ? "No bulletins yet. A notice dated today goes on the public feeds as soon as you publish it; a later date schedules it."
               : "No bulletins match the current filters."}
           </p>
-        </div>
+        </Card>
       ) : (
-        <div
+        <Card
+          size="none"
           className={cn(
-            "border border-border rounded-xl overflow-hidden bg-background divide-y divide-border",
+            "divide-y divide-border/60",
             isPending && "opacity-60 pointer-events-none"
           )}
         >
@@ -425,7 +425,7 @@ export function BulletinDataTable({ initialBulletins, today }: BulletinDataTable
               </div>
             );
           })}
-        </div>
+        </Card>
       )}
 
       {isPending && (

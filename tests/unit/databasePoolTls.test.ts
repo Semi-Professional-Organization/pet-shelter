@@ -1,6 +1,5 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
 import { describe, it, expect } from "vitest";
+import { readRepoFile, repoFiles } from "../support/sourceTree";
 
 /**
  * Every Postgres pool in this repository takes its TLS settings from `resolveDatabaseSsl`.
@@ -12,20 +11,15 @@ import { describe, it, expect } from "vitest";
  * They could not import the policy, because the module holding it built a pool on import.
  */
 
-const ROOT = join(__dirname, "..", "..");
 const CODE_DIRS = ["src", "prisma", "scripts"];
 
-function codeFiles(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) return name === "node_modules" ? [] : codeFiles(path);
-    return /\.(ts|tsx|mts|js|mjs|cjs)$/.test(name) ? [path] : [];
-  });
-}
+// Wider than the shared default on purpose: the seed and the migration scripts build pools of
+// their own, and the scripts are written in plain JavaScript as well as TypeScript.
+const CODE_EXTENSIONS = ["ts", "tsx", "mts", "js", "mjs", "cjs"];
 
-const sources = CODE_DIRS.flatMap((dir) => codeFiles(join(ROOT, dir))).map((path) => ({
-  file: relative(ROOT, path).replace(/\\/g, "/"),
-  text: readFileSync(path, "utf8"),
+const sources = CODE_DIRS.flatMap((dir) => repoFiles(dir, CODE_EXTENSIONS)).map((file) => ({
+  file,
+  text: readRepoFile(file),
 }));
 
 describe("database pool TLS", () => {

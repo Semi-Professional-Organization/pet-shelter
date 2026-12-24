@@ -72,7 +72,9 @@ describe("sponsor sign-in", () => {
 
     expect(await open("login")).toBeNull();
     // ...and says so, or the outage looks exactly like a signed-out visitor.
-    expect(logged).toHaveBeenCalledWith(expect.stringContaining("[Sponsor Sign-In]"), expect.any(Error));
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining("[Sponsor Sign-In]"), expect.objectContaining({ name: "Error" }));
+    // The matcher above accepts a raw Error too, whose text can quote the query.
+    expect(logged.mock.calls[0]?.[1]).not.toBeInstanceOf(Error);
     logged.mockRestore();
   });
 

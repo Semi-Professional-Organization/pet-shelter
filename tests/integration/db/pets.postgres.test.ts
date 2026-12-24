@@ -29,7 +29,6 @@ vi.mock("@/lib/security/adminSession", async (importOriginal) => {
       name: "Probe Admin",
       role: "ADMIN",
       expiresAt: Date.now() + 3_600_000,
-      authMethod: "session",
     }),
   };
 });
@@ -189,6 +188,24 @@ describe("an archive by an id that is not stored verbatim (#292)", () => {
 
     expect(result).toEqual({ success: false, error: "Pet not found" });
     expect((await row(id)).isArchived).toBe(false);
+  });
+});
+
+describe("a NULL element in the tags column", () => {
+  // Prisma refuses the row before the mapper that would drop the element, so one such pet fails the
+  // read of every pet. The form cannot write one; an import or a hand-written UPDATE can.
+  it("fails the read of that pet and of the whole catalogue", async () => {
+    const id = await newProbe();
+    try {
+      await prisma.$executeRawUnsafe(`UPDATE "pets" SET "tags" = ARRAY['Probe', NULL]::text[] WHERE "id" = $1`, id);
+
+      await expect(findServerPetByIdAsync(id)).rejects.toThrow(/Expected a string in column 'tags/);
+      await expect(getServerPetsAsync()).rejects.toThrow(/Expected a string in column 'tags/);
+    } finally {
+      // Left in place, the row would fail every later read in this tier.
+      await prisma.$executeRawUnsafe(`UPDATE "pets" SET "tags" = ARRAY['Probe']::text[] WHERE "id" = $1`, id);
+    }
+    expect((await findServerPetByIdAsync(id))?.tags).toEqual(["Probe"]);
   });
 });
 

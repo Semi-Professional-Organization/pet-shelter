@@ -7,6 +7,9 @@ import { getSessionSecret } from "@/lib/security/secrets";
 const SESSION_SECRET = getSessionSecret();
 const ENCRYPTION_KEY = crypto.createHash("sha256").update(SESSION_SECRET).digest(); // 32 bytes key for AES-256
 const IV_LENGTH = 12; // 12 bytes for GCM
+const AUTH_TAG_LENGTH = 16; // The full GCM tag; Node 24 accepts a shorter one unless told this
+/** `encryptField`'s output, exactly: a 12-byte IV, a 16-byte tag and whole ciphertext bytes. */
+const ENCRYPTED_FIELD = /^([0-9a-f]{24}):([0-9a-f]{32}):((?:[0-9a-f]{2})*)$/;
 
 /**
  * Derives a cryptographically strong scrypt hash for password storage.
@@ -72,13 +75,13 @@ export function verifySignature(payload: string, signature: string): boolean {
 }
 
 /**
- * Constant-time comparison of two secret strings (signatures, shared keys).
+ * Constant-time comparison of two secret strings.
  *
  * Both sides are hashed first so the comparison always runs over equal-length
  * buffers: `crypto.timingSafeEqual` throws on a length mismatch, and bailing
  * out early on length would leak the secret's size.
  */
-export function timingSafeCompare(actual: string, expected: string): boolean {
+function timingSafeCompare(actual: string, expected: string): boolean {
   const actualDigest = crypto.createHash("sha256").update(actual, "utf8").digest();
   const expectedDigest = crypto.createHash("sha256").update(expected, "utf8").digest();
   return crypto.timingSafeEqual(actualDigest, expectedDigest);
@@ -98,20 +101,24 @@ export function encryptField(plainText: string): string {
 }
 
 /**
- * Decrypts text encrypted via AES-256-GCM.
+ * Decrypts text encrypted via AES-256-GCM. Anything but the exact string `encryptField` writes is
+ * refused before it is decoded: `Buffer.from(x, "hex")` stops at the first non-hex character, so a
+ * tag cut to 4 bytes used to be checked as a 4-byte tag, about 2^32 forgeries instead of 2^128
+ * (#295).
  */
 export function decryptField(encryptedPayload: string): string | null {
   try {
-    const parts = encryptedPayload.split(":");
-    if (parts.length !== 3) return null;
+    // `exec` would read an array or a Buffer as its text; only the string itself is a payload.
+    if (typeof encryptedPayload !== "string") return null;
+    const parts = ENCRYPTED_FIELD.exec(encryptedPayload);
+    if (!parts) return null;
 
-    const [ivHex, authTagHex, encryptedHex] = parts;
-    if (!ivHex || !authTagHex || encryptedHex === undefined) return null;
-
+    const [, ivHex, authTagHex, encryptedHex] = parts;
     const iv = Buffer.from(ivHex, "hex");
-    const authTag = Buffer.from(authTagHex, "hex");
-    const decipher = crypto.createDecipheriv("aes-256-gcm", ENCRYPTION_KEY, iv);
-    decipher.setAuthTag(authTag);
+    const decipher = crypto.createDecipheriv("aes-256-gcm", ENCRYPTION_KEY, iv, {
+      authTagLength: AUTH_TAG_LENGTH,
+    });
+    decipher.setAuthTag(Buffer.from(authTagHex, "hex"));
 
     let decrypted = decipher.update(encryptedHex, "hex", "utf8");
     decrypted += decipher.final("utf8");

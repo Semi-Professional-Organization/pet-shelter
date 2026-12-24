@@ -99,7 +99,7 @@ export const ACCESS_REQUEST_UNAVAILABLE_MESSAGE =
  * with the same neutral wording as any other refusal.
  *
  * ceiling: this bounds what a flood does to the approval list, not where it comes from.
- * The shared per-address and per-email budgets bound one source; a caller spread across many
+ * The shared per-address budget bounds one source; a caller spread across many network
  * addresses can still fill the list, and real requests are then refused until it drains or a
  * Super Admin rejects the junk. The upgrade is a CAPTCHA on the form.
  *
@@ -110,10 +110,7 @@ export const ACCESS_REQUEST_UNAVAILABLE_MESSAGE =
  * ceiling: a known address adds no row and a new one does, so with the list one short of full,
  * the next request's reply shows whether the one before it was known. That leaks, slowly,
  * whether an address already has a row. It is recorded in
- * tasks/open/the-public-access-request-form-has-known-limits.md, for the owner to decide. It is
- * left in place because sign-in timing already reveals the same thing far faster
- * (tasks/open/sign-in-timing-reveals-which-addresses-have-accounts.md), so closing this alone
- * would hide nothing.
+ * tasks/open/the-public-access-request-form-has-known-limits.md, for the owner to decide.
  */
 export const MAX_OUTSTANDING_ACCESS_REQUESTS = 25;
 
@@ -133,7 +130,7 @@ export function isLiveAccessRequest(
  * The live authorization state of an account, as the database currently has it.
  *
  * Read on every guarded request so a role change or suspension applies at once
- * rather than whenever the 24-hour session cookie happens to expire.
+ * rather than whenever the 24-hour session happens to expire.
  */
 export interface MemberAuthState {
   role: string;

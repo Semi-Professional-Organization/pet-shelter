@@ -7,6 +7,7 @@ import {
   formatReportPeriod,
   formatTimestampDate,
 } from "@/lib/domain/transparency";
+import { buttonVariants } from "@/components/ui/button";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 
 /** Absolute http(s) links leave the site; relative paths are our own files. */
@@ -23,7 +24,7 @@ export function FinancialReportsTable({
 
   if (reports.length === 0) {
     return (
-      <div className="rounded-2xl border border-border bg-background p-8 text-center">
+      <div className="rounded-card bg-work-panel p-8 text-center">
         <p className="text-sm text-muted-foreground">
           {isMs
             ? "Penyata kewangan akan disenaraikan di sini selepas diterbitkan."
@@ -34,7 +35,7 @@ export function FinancialReportsTable({
   }
 
   return (
-    <div className="overflow-x-auto rounded-2xl border border-border">
+    <div className="relative overflow-x-auto rounded-card bg-work-panel">
       <table className="w-full min-w-[560px] border-collapse text-sm">
         <caption className="sr-only">
           {isMs
@@ -43,16 +44,16 @@ export function FinancialReportsTable({
         </caption>
         <thead>
           <tr className="bg-muted/40 text-left">
-            <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            <th scope="col" className="px-4 py-3 text-sm font-semibold text-muted-foreground">
               {isMs ? "Tempoh" : "Period"}
             </th>
-            <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            <th scope="col" className="px-4 py-3 text-sm font-semibold text-muted-foreground">
               {isMs ? "Dokumen" : "Document"}
             </th>
-            <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            <th scope="col" className="px-4 py-3 text-sm font-semibold text-muted-foreground">
               {isMs ? "Diterbitkan" : "Published"}
             </th>
-            <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            <th scope="col" className="px-4 py-3 text-right text-sm font-semibold text-muted-foreground">
               {isMs ? "Muat turun" : "Download"}
             </th>
           </tr>
@@ -90,7 +91,7 @@ export function FinancialReportsTable({
                   {...(isExternal(report.fileUrl)
                     ? { target: "_blank", rel: "noopener noreferrer" }
                     : { download: true })}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-bold text-foreground hover:bg-muted"
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
                 >
                   <Download className="size-3.5" aria-hidden="true" />
                   PDF

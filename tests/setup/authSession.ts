@@ -1,9 +1,9 @@
-import {
-  setSessionCookie,
-  clearSessionCookie,
-  SessionUser,
-} from "@/lib/security/session";
-import { ROLES, type Role } from "@/lib/security/rbac";
+import type { SessionUser } from "@/lib/security/session";
+import { ROLES, USER_STATUSES, type Role, type UserStatus } from "@/lib/security/permissions";
+
+// The session modules are imported inside the functions that use them, never here. Seventeen suites
+// mock `@/lib/server/prisma` with a factory that loads this file, and an import of `server/auth` at
+// the top would reach the module still being mocked: the suite then fails to load, or hangs.
 
 /** Re-exported so a suite needs one import for the whole sign-in ceremony. */
 export type { Role };
@@ -22,10 +22,11 @@ export type { Role };
  * works is an author who reaches for `vi.mock("@/lib/security/adminSession")` and
  * relocates the authentication hole into the test suite.
  *
- * Nothing here is a stub. `signInAs` goes through the real `setSessionCookie()`,
- * so a test authenticates exactly as the login action does -- a signed, expiring
- * cookie that `verifyAdminSession()` then validates for real. A test that forgets
- * to call it is refused by the same code path a browser would be.
+ * `signInAs` skips the password and nothing else: it starts a real session in the store the app
+ * reads, sets the same signed cookie, and throws if the app cannot read it back. That last part
+ * matters because a test expecting a refusal passes just as well when nobody is signed in. A test
+ * that forgets to call it is refused by the same code path a browser would be. The password path
+ * itself is covered by `tests/unit/auth.test.ts` and `tests/integration/db/staffSignIn.postgres.test.ts`.
  *
  * ## Call it from the suite's own `beforeEach`
  *
@@ -41,7 +42,7 @@ export type { Role };
  * alongside this module did.
  */
 
-/** A session identity before it is sealed; `expiresAt` is set by the real seal. */
+/** Who a test signs in as; `expiresAt` comes from the session it gets. */
 export type TestIdentity = Omit<SessionUser, "expiresAt">;
 
 /** The administrator an admin-mutation suite acts as unless it needs another. */
@@ -77,11 +78,10 @@ export function identityForRole(role: Role): TestIdentity {
  * A `users` row as a Prisma double returns it.
  *
  * Carries more than `findMemberAuthStateById` selects on purpose. A double
- * answering `user.findUnique` answers it for *every* caller, and the other two
- * readers of that row — `memberStore.toMemberRecord` and `userStore.findUserById`
- * — dereference `createdAt`/`updatedAt` and read `passwordHash`. A row with only
- * the four authorization columns turns those into a `TypeError` on `undefined`
- * instead of the safe `null` they used to get.
+ * answering `user.findUnique` answers it for *every* caller, and
+ * `memberStore.toMemberRecord` dereferences `createdAt` and `updatedAt`. A row with only
+ * the four authorization columns turns that into a `TypeError` on `undefined`
+ * instead of the safe `null` it used to get.
  */
 export interface TestMemberRow {
   id: string;
@@ -101,16 +101,13 @@ export interface TestMemberRow {
  * and a mirror kept in another file is a mirror that drifts.
  *
  * Needed because `getVerifiedSession` re-reads the member on every guarded
- * call. A double that answered this lookup with `null` used to work anyway —
- * the DAL fell through to the cookie's own claims — but that fall-through let
- * a member deleted from a reachable database keep every capability their cookie
- * asserted, and closing it (`src/lib/security/dal.ts`) means a doubled Prisma
- * now has to answer for the member the suite signed in as.
+ * call, so a doubled Prisma has to answer for the member the suite signed in as. A
+ * double that answers `null` means a deleted member, who is refused.
  *
  * Resolves exactly the identities this module mints — the `identityForRole`
  * ids and `TEST_ADMIN` — and returns null for anything else. That is not a gap:
  * an id no test signs in as is a member who does not exist, and must stay
- * unauthenticated. The seeded `userStore` fixtures `usr-coord-01`,
+ * unauthenticated. The seeded `INITIAL_STAFF_USERS` `usr-coord-01`,
  * `usr-animal-01` and `usr-editor-01` are deliberately among the nulls; they
  * are database fixtures rather than test identities, and an earlier version's
  * claim that a numeric suffix always resolved to a role was wrong for three of
@@ -152,22 +149,95 @@ function memberRowFor(identity: TestIdentity): TestMemberRow {
     email: identity.email,
     role: identity.role,
     status: "ACTIVE",
-    // Never verified against: these suites authenticate by sealing a cookie,
-    // not by presenting a password. Present so the row's other readers do not
-    // dereference undefined.
+    // Never verified against: these suites do not present a password.
     passwordHash: "scrypt:test-fixture-hash",
     createdAt: new Date("2026-01-01T00:00:00.000Z"),
     updatedAt: new Date("2026-01-01T00:00:00.000Z"),
   };
 }
 
+/** What sign-in knows about a person, for a suite that drives the real `loginAction` or `acceptInvitation`. */
+export interface TestAccount extends TestIdentity {
+  status?: UserStatus;
+  /** From `hashPassword`. Without one the person has no sign-in row, and no password opens the account. */
+  passwordHash?: string;
+}
+
 /**
- * Seals a real session cookie for `who` and returns the sealed user, including
- * the `expiresAt` the seal computed.
+ * Puts a person in the store sign-in reads, without signing them in.
+ *
+ * With no database that is the in-memory store, reset before every test, and an existing row is
+ * overwritten: `TEST_ADMIN` shares its id with a seeded Super Admin and has to be an ADMIN here. With
+ * one (the integration-db tier) an existing row is never touched, because it may be a developer's.
  */
+export async function addAccount({ status = USER_STATUSES.ACTIVE, passwordHash, ...person }: TestAccount): Promise<void> {
+  const { getStaffAuth } = await import("@/lib/server/auth");
+  const { adapter } = await getStaffAuth().$context;
+  const byId = [{ field: "id", value: person.id }];
+  const existing = await adapter.findOne({ model: "user", where: byId });
+
+  if (adapter.id !== "memory") {
+    if (existing) return;
+    const { prisma } = await import("@/lib/server/prisma");
+    const password = passwordHash ?? "unusable";
+    await prisma.user.create({
+      data: {
+        ...person,
+        status,
+        passwordHash: password,
+        ...(passwordHash && {
+          accounts: { create: { accountId: person.id, providerId: "credential", password: passwordHash } },
+        }),
+      },
+    });
+    return;
+  }
+
+  const user = { ...person, status };
+  if (existing) await adapter.update({ model: "user", where: byId, update: user });
+  else {
+    const now = new Date();
+    await adapter.create({
+      model: "user",
+      data: { ...user, emailVerified: false, image: null, createdAt: now, updatedAt: now },
+      forceAllowId: true,
+    });
+  }
+
+  await adapter.deleteMany({ model: "account", where: [{ field: "userId", value: person.id }] });
+  if (passwordHash) {
+    const now = new Date();
+    await adapter.create({
+      model: "account",
+      data: {
+        userId: person.id,
+        accountId: person.id,
+        providerId: "credential",
+        password: passwordHash,
+        createdAt: now,
+        updatedAt: now,
+      },
+    });
+  }
+}
+
+/** Starts a real session for `who`, sets its cookie, and returns who the app then says is signed in. */
 export async function signInAs(who: Role | TestIdentity): Promise<SessionUser> {
-  const user = typeof who === "string" ? identityForRole(who) : who;
-  return setSessionCookie(user);
+  const { id, email, name, role } = typeof who === "string" ? identityForRole(who) : who;
+  await addAccount({ id, email, name, role });
+
+  const { getStaffAuth, STAFF_SESSION_COOKIE_NAME } = await import("@/lib/server/auth");
+  const { makeSignature } = await import("better-auth/crypto");
+  const { internalAdapter, secret } = await getStaffAuth().$context;
+  const { token } = await internalAdapter.createSession(id);
+
+  const { cookies } = await import("next/headers");
+  (await cookies()).set(STAFF_SESSION_COOKIE_NAME, `${token}.${await makeSignature(token, secret)}`);
+
+  const { getCurrentSession } = await import("@/lib/security/session");
+  const session = await getCurrentSession();
+  if (session?.id !== id) throw new Error(`signInAs: the app cannot read the session of ${id} back.`);
+  return session;
 }
 
 /** Signs in as `TEST_ADMIN`. The one line an admin-mutation suite needs. */
@@ -175,7 +245,8 @@ export async function signInAsAdmin(): Promise<SessionUser> {
   return signInAs(TEST_ADMIN);
 }
 
-/** Clears the session cookie, for a test that asserts an unauthenticated refusal. */
+/** Signs out, for a test that asserts an unauthenticated refusal. */
 export async function signOut(): Promise<void> {
-  return clearSessionCookie();
+  const { endSession } = await import("@/lib/security/session");
+  return endSession();
 }

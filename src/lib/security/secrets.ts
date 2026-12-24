@@ -9,7 +9,7 @@
  *
  * | Environment              | Missing / weak / known-default secret                      |
  * |--------------------------|------------------------------------------------------------|
- * | `production`             | throw — refuse the secret rather than serve forgeries; only |
+ * | `production`             | throw — refuse the secret rather than serve forgeries.      |
  * |                          | `SESSION_SECRET` also stops the boot (see `BOOT_CHECKS`)    |
  * | `development` / `test`   | warn once per reason; an unset secret falls back to a dev   |
  * |                          | default, any other weak value is used as configured         |
@@ -59,24 +59,25 @@ export interface ResolveSecretOptions {
  */
 export const DEV_SECRET_DEFAULTS = {
   SESSION_SECRET: "dev-only-insecure-session-secret-change-me-before-deploy",
-  ADMIN_SECRET_KEY: "dev-only-insecure-admin-secret-key-change-me",
+  BETTER_AUTH_SECRET: "dev-only-insecure-better-auth-secret-change-me-before-deploy",
 } as const;
 
 /**
- * Values this repository published for these secrets in the past: placeholders
+ * Values this repository published for a secret in the past: placeholders
  * from earlier versions of `.env.example`, and the hardcoded fallbacks the source
  * used before `3b43293` (still printed in `docs/tasks/TARGET_SECRET_HARDENING.md`).
  * Still in git history, so still public: production must not use one.
  *
- * The two invite-code values are from `STAFF_INVITE_SECRET`, removed with staff
- * sign-up by code (#322). They stay listed because they are still public, and
- * pasting one into another secret's slot was refused before the removal.
+ * That holds for the two secrets that no longer exist, `STAFF_INVITE_SECRET` (#322)
+ * and `ADMIN_SECRET_KEY` (2026-12-23): their values stay listed, because pasting
+ * one into a remaining secret's slot was refused before the removal.
  */
 const PUBLISHED_PLACEHOLDERS: readonly string[] = [
   "replace-me-with-a-random-32-plus-character-secret",
   "generate-a-secure-random-32-character-secret-key-here",
   "replace-me-with-a-random-admin-secret-key",
   "generate-a-secure-admin-secret-key-here",
+  "dev-only-insecure-admin-secret-key-change-me",
   "replace-me-with-a-random-staff-invite-code",
   "dev-only-insecure-staff-invite-code-change-me",
   "hope-for-strays-secret-key-32-chars-long-secure-salt!",
@@ -85,17 +86,19 @@ const PUBLISHED_PLACEHOLDERS: readonly string[] = [
 
 /**
  * Every documented development default and every published placeholder. Passed as
- * `published` to both accessors, so one secret's default pasted into the
- * other's slot (the wrong `.env.example` line), or an old placeholder, is
- * refused, not just a secret's own current default.
+ * `published` by each accessor, so another secret's default, or an old
+ * placeholder, is refused, not just a secret's own current default.
  */
 const PUBLISHED_DEFAULTS: readonly string[] = [
   ...Object.values(DEV_SECRET_DEFAULTS),
   ...PUBLISHED_PLACEHOLDERS,
 ];
 
-/** Minimum length for the HMAC key that signs every session cookie. */
+/** Minimum length for `SESSION_SECRET`, an HMAC key and the source of the field encryption key. */
 const SESSION_SECRET_MIN_LENGTH = 32;
+
+/** Better Auth's own recommended minimum. The library only warns below it. */
+const BETTER_AUTH_SECRET_MIN_LENGTH = 32;
 
 const warnedSecrets = new Set<string>();
 
@@ -171,14 +174,14 @@ function describeWeakness(
   // Exact in case, as it always was: matching case variants too would be a new
   // way to refuse a secret (and, for SESSION_SECRET, the boot). But also with its outer quotes
   // removed, because `.env.example` publishes the default *inside* quotes, and
-  // pasting that line's value verbatim left a session or admin key that anyone
+  // pasting that line's value verbatim left a session key that anyone
   // can read in this repository. Refusing that value is the point of the check.
   if (unwrapped === devDefault) {
     return { kind: "dev-default", description: "still set to the documented development default" };
   }
   // Both forms, as set and with its edge characters removed: a published value
   // that itself ended in a quote mark would otherwise never match. Exact in
-  // letter case, for the same reason as above: a case variant of a key must not
+  // letter case, for the same reason as above: a case variant of a secret must not
   // become a new way to refuse it.
   const targets = [value, unwrapped];
   if (published.some((p) => targets.includes(p))) {
@@ -227,8 +230,8 @@ export function resolveSecret(name: string, opts: ResolveSecretOptions): string 
 
   if (!weakness) {
     // A value accepted *with* edge characters (see `stripEdges`): they are part
-    // of it, so a caller sending it without them (the admin key, say) is refused
-    // with nothing to say why. Say so here, without the value, for every secret.
+    // of it, so anyone who re-enters it without them has a different secret, with
+    // nothing to say why. Say so here, without the value, for every secret.
     if (unwrapped !== value) {
       warnOnce(
         // Keyed on the length too, so a rotation to another quoted value warns again.
@@ -236,7 +239,7 @@ export function resolveSecret(name: string, opts: ResolveSecretOptions): string 
         `[security/secrets] ${name} starts or ends with a quote mark or an invisible ` +
           `character, which is part of the value: anyone entering it must include it ` +
           `too. Check whether it was meant to be; a random key may legitimately end ` +
-          `in one, and changing it would refuse every caller sending the old value.`
+          `in one, and changing it breaks everything the old value signed or encrypted.`
       );
     }
     return value;
@@ -265,7 +268,7 @@ export function resolveSecret(name: string, opts: ResolveSecretOptions): string 
   return value.length === 0 ? opts.devDefault : value;
 }
 
-/** HMAC key for sealing the `hope_shelter_session` cookie (and the AES field key). */
+/** HMAC key for sponsor sessions, notification links and shared rate limits, and the AES field key. */
 export function getSessionSecret(): string {
   return resolveSecret("SESSION_SECRET", {
     devDefault: DEV_SECRET_DEFAULTS.SESSION_SECRET,
@@ -274,43 +277,49 @@ export function getSessionSecret(): string {
   });
 }
 
-/** Shared secret accepted by the legacy `admin_session` cookie. */
-export function getAdminSecretKey(): string {
-  return resolveSecret("ADMIN_SECRET_KEY", {
-    devDefault: DEV_SECRET_DEFAULTS.ADMIN_SECRET_KEY,
+/** Signs the staff session cookie (`src/lib/server/auth.ts`). Changing it signs every member out. */
+export function getBetterAuthSecret(): string {
+  return resolveSecret("BETTER_AUTH_SECRET", {
+    devDefault: DEV_SECRET_DEFAULTS.BETTER_AUTH_SECRET,
+    minLength: BETTER_AUTH_SECRET_MIN_LENGTH,
     published: PUBLISHED_DEFAULTS,
   });
 }
 
+/** One secret checked at boot. */
+interface BootCheck {
+  name: string;
+  accessor: () => string;
+  /**
+   * What a bad value switches off, for a secret that gates one feature: it is
+   * logged and the boot goes ahead. Left out, a bad value stops the boot.
+   */
+  disables?: string;
+}
+
 /**
- * The secrets checked at boot, and whether a bad one may stop the boot.
+ * The secrets checked at boot.
  *
- * Only `SESSION_SECRET` is fatal: it signs every session cookie and keys field
- * encryption, so `crypto.ts` resolves it at module load and nothing that reads
- * a session can run without it. `ADMIN_SECRET_KEY` gates one feature, and its
- * accessor throws on every call in production, so a bad one disables only that
- * feature: `verifyAdminSession` catches the throw and grants nothing to the
- * legacy `admin_session` cookie. Failing the boot for a feature's secret took
- * every public page down
+ * `SESSION_SECRET` is fatal: it signs sponsor sessions and notification links and
+ * keys field encryption, so `crypto.ts` resolves it at module load. A secret that
+ * gates one feature takes a `disables` instead: failing the boot for one of those
+ * took every public page down
  * (`tasks/decisions/2026-10-27-only-the-session-secret-can-stop-the-boot.md`).
  *
- * `STAFF_INVITE_SECRET` was the third entry until staff sign-up stopped taking
- * an invite code (#322,
- * `tasks/decisions/2026-12-16-staff-sign-up-is-a-request-not-an-invite-code.md`).
- * Nothing reads it now, so a deployment that still sets it is unaffected.
+ * `STAFF_INVITE_SECRET` (#322) and `ADMIN_SECRET_KEY` (2026-12-23) used to be
+ * entries. Nothing reads either now, so a deployment that still sets one is
+ * unaffected.
  */
-const BOOT_CHECKS: readonly { name: string; accessor: () => string; disables?: string }[] = [
-  // No `disables`: a bad session secret stops the boot. Deleting an entry's
-  // `disables` is how a secret is made fatal again.
+const BOOT_CHECKS: readonly BootCheck[] = [
   { name: "SESSION_SECRET", accessor: getSessionSecret },
-  { name: "ADMIN_SECRET_KEY", accessor: getAdminSecretKey, disables: "the legacy admin_session cookie" },
+  { name: "BETTER_AUTH_SECRET", accessor: getBetterAuthSecret, disables: "staff sign-in" },
 ];
 
 /**
  * Validates every authentication secret in one pass, for the startup hook.
  *
- * `ADMIN_SECRET_KEY` is read lazily per request, so without this a production
- * deploy missing it booted silently and failed on the first upload instead —
+ * A feature's secret is read lazily, per request, so without this a production
+ * deploy missing it would boot silently and fail on the first use instead —
  * the "runtime check per call" failure mode that `TARGET_SECRET_HARDENING.md`
  * §2 rejects, because it surfaces when nobody is watching. This keeps it loud
  * at boot: it is logged with `console.error`, naming the feature it disables.
@@ -318,15 +327,16 @@ const BOOT_CHECKS: readonly { name: string; accessor: () => string; disables?: s
  * Reports *every* misconfigured secret at once so a single deploy cycle fixes
  * them all, rather than revealing them one restart at a time.
  *
- * @throws {SecretConfigurationError} in production when `SESSION_SECRET` is
- * unsafe. The message lists the other unsafe secrets too.
+ * @param checks the app's own list. Only a test passes another.
+ * @throws {SecretConfigurationError} in production when a secret with no
+ * `disables` is unsafe. The message lists the other unsafe secrets too.
  */
-export function assertSecretsConfigured(): void {
+export function assertSecretsConfigured(checks: readonly BootCheck[] = BOOT_CHECKS): void {
   const failures: string[] = [];
   const disabled: string[] = [];
   const fatal: string[] = [];
 
-  for (const check of BOOT_CHECKS) {
+  for (const check of checks) {
     try {
       check.accessor();
     } catch (error) {
@@ -356,7 +366,7 @@ export function assertSecretsConfigured(): void {
 }
 
 /**
- * Clears the "warned once" bookkeeping. Test-only, mirroring `resetUserStore()`:
+ * Clears the "warned once" bookkeeping. Test-only:
  * production code has no reason to make a secret warn twice.
  */
 export function resetSecretWarnings(): void {

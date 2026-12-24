@@ -22,6 +22,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { AlertCircle, Plus, X, Loader2, Star, Eye, Send } from "lucide-react";
 import type { PhotoNotificationOptions } from "@/actions/pets";
+import { CANONICAL_ROLES, PERMISSIONS, ROLE_LABELS, roleHasPermission } from "@/lib/security/permissions";
+import { localDayString } from "@/lib/domain/calendarDay";
 import {
   AGE_BANDS,
   computeAgeCategory,
@@ -37,6 +39,16 @@ const ADMIN_AGE_BAND_NAMES: Record<(typeof AGE_BANDS)[number], string> = {
   senior: "Senior",
 };
 
+// Who can save a pet and email its sponsors, read from the permission matrix rather than named
+// here, so the note follows the matrix the action enforces. "Super Admin" today.
+const SPONSOR_EMAIL_ROLES = new Intl.ListFormat("en", { type: "disjunction" }).format(
+  CANONICAL_ROLES.filter(
+    (role) =>
+      roleHasPermission(role, PERMISSIONS.MANAGE_PETS) &&
+      roleHasPermission(role, PERMISSIONS.SEND_SHELTER_EMAIL)
+  ).map((role) => ROLE_LABELS[role])
+);
+
 interface PetFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -51,6 +63,10 @@ interface PetFormDialogProps {
    * (`tasks/decisions/2026-10-20-the-pet-form-locks-save-until-it-opens-again.md`)
    */
   onSave: (data: PetFormInput, notification?: PhotoNotificationOptions) => void | Promise<void>;
+  /**
+   * SEND_SHELTER_EMAIL. Without it the server emails nobody, so the form does not offer to (#274).
+   */
+  canEmailSponsors: boolean;
   /** `isSponsorshipEnabled()`, from the admin page. Off hides "Notify active sponsors". */
   sponsorshipEnabled?: boolean;
 }
@@ -60,6 +76,7 @@ export function PetFormDialog({
   onOpenChange,
   editingPet,
   onSave,
+  canEmailSponsors,
   sponsorshipEnabled = false,
 }: PetFormDialogProps) {
   const [tagInput, setTagInput] = useState("");
@@ -98,7 +115,7 @@ export function PetFormDialog({
       image: "https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=800&q=80",
       tags: ["Vaccinated", "House-Trained"],
       featured: false,
-      intakeDate: new Date().toISOString().split("T")[0],
+      intakeDate: localDayString(),
       customQrUrl: "",
       vaccinated: true,
       microchipped: true,
@@ -222,7 +239,7 @@ export function PetFormDialog({
         image: defaultImg,
         tags: ["Vaccinated", "Friendly"],
         featured: false,
-        intakeDate: new Date().toISOString().split("T")[0],
+        intakeDate: localDayString(),
         customQrUrl: "",
         rehabStage: undefined,
         rehabStageMs: undefined,
@@ -325,9 +342,12 @@ export function PetFormDialog({
   const newlyAddedPhotos = galleryImages
     .map((img) => img.url)
     .filter((url) => url && !existingGallery.includes(url));
-  // Sponsorship off: no option and no notification payload. The dispatcher refuses as well.
-  const canNotifySponsors =
+  // Sponsorship off: no option, no notice and no notification payload. The dispatcher refuses as well.
+  const hasNewsForSponsors =
     sponsorshipEnabled && Boolean(editingPet) && newlyAddedPhotos.length > 0;
+  // The dispatcher emails nobody about an archived animal, whoever saves.
+  const isArchived = Boolean(editingPet?.isArchived);
+  const canNotifySponsors = hasNewsForSponsors && canEmailSponsors && !isArchived;
 
   const onSubmit = async (data: PetFormInput) => {
     if (submittedRef.current) return;
@@ -628,6 +648,14 @@ export function PetFormDialog({
                   label=""
                   description="Add 3 more photos to showcase the pet from different angles"
                 />
+                {/* Always mounted, so a screen reader announces the text when a photo is added. */}
+                <p role="status" className="text-xs text-muted-foreground leading-relaxed not-empty:mt-3">
+                  {hasNewsForSponsors &&
+                    !canNotifySponsors &&
+                    (isArchived
+                      ? "Sponsors will not be emailed about photos added while this animal is archived."
+                      : `Sponsors will not be emailed about photos you add. That needs the ${SPONSOR_EMAIL_ROLES} role, and only the save that adds a photo can send it.`)}
+                </p>
               </div>
 
               {canNotifySponsors && (

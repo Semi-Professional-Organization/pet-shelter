@@ -1,3 +1,6 @@
+import type { TranslationKey } from "@/lib/i18n/translations";
+import { petTagKey, petTagParts } from "@/lib/domain/petTags";
+
 /**
  * The `t()` arguments for a pet's sex — spread them: `t(...genderLabelArgs(pet.gender))`.
  *
@@ -21,23 +24,31 @@
  * validation module through other imports anyway — and an earlier version of this comment
  * claimed it did.
  */
-export function genderLabelArgs(gender: string): [key: string, fallback: string] {
+export function genderLabelArgs(gender: string): [key: TranslationKey, fallback: string] {
   return gender === "Male" ? ["common.male", "Male"] : ["common.female", "Female"];
 }
 
 /**
- * The staff tag that asks visitors to sponsor an animal, matched as `PetCard`'s icon table
- * matches it: trimmed and case-insensitive.
- * ceiling: the one spelling staff use today; another wording of the same ask still shows.
+ * The staff tag that asks visitors to sponsor an animal, as `petTagKey` folds it, so it matches the
+ * spellings `PetCard` draws the sponsor icon for ("Sponsor Needed", "sponsor-needed").
+ * ceiling: the one wording staff use today; another wording of the same ask still shows.
  */
-const SPONSORSHIP_TAG = "sponsor needed";
+const SPONSORSHIP_TAG_KEY = petTagKey("Sponsor Needed");
 
 /**
  * A pet's tags as a public surface shows them. While sponsorship is off the "sponsor needed" tag
- * is dropped, because it asks for something the site no longer offers. The stored tags are not
- * touched, so turning sponsorship back on shows it again.
+ * is dropped, because it asks for something the site no longer offers; in a combined tag such as
+ * "Playful, Sponsor Needed" only that part goes. The stored tags are not touched, so turning
+ * sponsorship back on shows it again. A non-string element is passed through for the reader to
+ * skip, as it does with sponsorship on.
  */
 export function visiblePetTags(tags: readonly string[], sponsorshipEnabled: boolean): string[] {
   if (sponsorshipEnabled) return [...tags];
-  return tags.filter((tag) => tag.trim().toLowerCase() !== SPONSORSHIP_TAG);
+  return tags.flatMap((tag) => {
+    if (typeof tag !== "string") return [tag];
+    const parts = petTagParts(tag);
+    const kept = parts.filter((part) => petTagKey(part) !== SPONSORSHIP_TAG_KEY);
+    if (kept.length === parts.length) return [tag];
+    return kept.length === 0 ? [] : [kept.join(", ")];
+  });
 }

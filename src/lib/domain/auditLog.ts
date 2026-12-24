@@ -1,8 +1,10 @@
 import { after } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/server/prisma";
-import { handlePersistenceError, isStrictPersistence } from "@/lib/persistenceMode";
+import { handlePersistenceError, isDatabasePersistent, isStrictPersistence } from "@/lib/persistenceMode";
 import { registerStateReset } from "@/lib/stateResets";
+import { describeFailureWithoutValues } from "@/lib/failureForLog";
+import { dropUnstorable } from "@/lib/storableText";
 
 interface DbAuditLogRecord {
   id: string;
@@ -89,6 +91,11 @@ export function resetAuditLogs(): void {
 registerStateReset("auditLog", resetAuditLogs);
 
 function auditLogCreateData(entry: AuditEntryInput) {
+  // Cleaned here, not by each caller: `recordAuditLog` writes after the change, so a row Postgres
+  // refuses leaves no record of it (#368).
+  const details = JSON.stringify(entry.details || {}, (_key, value: unknown) =>
+    typeof value === "string" ? dropUnstorable(value) : value
+  );
   return {
     action: entry.action,
     actorId: entry.actorId,
@@ -96,8 +103,8 @@ function auditLogCreateData(entry: AuditEntryInput) {
     actorRole: entry.actorRole,
     targetEntity: entry.entity,
     targetId: entry.entityId,
-    details: JSON.stringify(entry.details || {}),
-    metadata: entry.details ? (entry.details as object) : undefined,
+    details,
+    metadata: entry.details ? (JSON.parse(details) as object) : undefined,
   };
 }
 
@@ -140,11 +147,16 @@ export function recordAuditLog(entry: AuditEntryInput): AuditEntry {
       () => undefined,
       (err: unknown) => {
         lastAuditWriteError = err;
-        if (!isStrictPersistence() && process.env.NODE_ENV === "development") {
-          console.warn(
-            "[Database Store] Audit log write fallback notice:",
-            err instanceof Error ? err.message : err
-          );
+        // The change this entry records has already happened, so the line is the only trace that its
+        // entry was lost (#369). Not with no database configured, where memory is the store and
+        // `prisma.ts` has said so. It names the kind of entry and the failure, never the entry's
+        // contents, its id or its actor, nor the error's own text, which can quote them.
+        if (isDatabasePersistent()) {
+          console.error("[Audit] An audit entry could not be saved:", {
+            action: entry.action,
+            entity: entry.entity,
+            failure: describeFailureWithoutValues(err),
+          });
         }
       }
     )

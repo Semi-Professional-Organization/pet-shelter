@@ -18,9 +18,8 @@ enum Role {
   STAFF // Standard read-only operational access
 
   // --- Deprecated aliases, retained so existing rows stay readable ---
-  // Postgres cannot drop an enum value while any row references it, and live
-  // session cookies still carry these. Normalised on read by
-  // normalizeRole() in src/lib/security/permissions.ts. Do not assign.
+  // Postgres cannot drop an enum value while any row references it. Normalised on
+  // read by normalizeRole() in src/lib/security/permissions.ts. Do not assign.
   ADMIN // -> SUPER_ADMIN
   COORDINATOR // -> VOLUNTEER_COORDINATOR
   VOLUNTEER // -> STAFF
@@ -74,12 +73,79 @@ model User {
   accessRequestExpiresAt DateTime?
   accessRequestNote      String?
 
+  // Better Auth's core user fields. It reads them with the row; the app never does.
+  // Added by prisma/migrations/manual/20261223_better_auth.
+  emailVerified Boolean @default(false)
+  image         String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  sessions AuthSession[]
+  accounts AuthAccount[]
 
   @@index([status])
   @@index([role])
   @@map("users")
+}
+
+// Better Auth's own tables, behind staff sign-in (src/lib/server/auth.ts). The library also reads
+// every column of `users` above, at sign-in and on every session read, so a new one has to be in
+// production before the code that adds it. It checks for every column it knows when it starts, so the
+// ones this app never fills (the OAuth tokens, `scope`) have to stay. Its `joins` option must stay off
+// with these names: it looks for relations called authsessions/authaccounts.
+// Added by prisma/migrations/manual/20261223_better_auth.
+
+/// One signed-in browser. Deleting the row signs it out on its next request.
+model AuthSession {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("auth_sessions")
+}
+
+/// One way a member can sign in. For a password, `providerId` is "credential", `accountId` is the
+/// member's own id, and `password` holds the same scrypt hash as `User.passwordHash`.
+model AuthAccount {
+  id                    String    @id @default(cuid())
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId             String
+  providerId            String
+  password              String?
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+  @@map("auth_accounts")
+}
+
+/// A single-use token with an expiry, such as a password reset link.
+model AuthVerification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("auth_verifications")
 }
 
 model Pet {
@@ -332,6 +398,32 @@ model AuditLog {
   @@map("audit_logs")
 }
 
+/// Someone who asked to volunteer, from the public form (#263).
+///
+/// Written once, never edited, and deleted by the app about a month after it arrived, so nothing else
+/// may depend on a row: a rota keeps its own copy of a name. A row exists only if the person consented:
+/// `consentedAt` is the server's clock when they did. `helpTypes` and `availableDays` are the lists in
+/// `src/lib/validations/volunteer.ts`, checked there and not by the database.
+///
+/// `availableDays` says which weekdays suit someone. It is not a shift or a booking: nothing in this
+/// schema holds a rota.
+///
+/// Added in production by hand: `prisma/migrations/manual/20261223_volunteer_applications`.
+model VolunteerApplication {
+  id            String   @id @default(cuid())
+  name          String
+  email         String
+  phone         String
+  helpTypes     String[]
+  availableDays String[]
+  /// The applicant's own words: times that suit them, or a group's name and size.
+  notes         String?
+  consentedAt   DateTime
+  createdAt     DateTime @default(now())
+
+  @@map("volunteer_applications")
+}
+
 model ShelterSettings {
   id                 String  @id @default("default-settings")
   shelterName        String  @default("Hope for Strays")
@@ -415,8 +507,9 @@ model ReceiptSequence {
 ///
 /// Shared by every server instance, which the per-process `Map` in
 /// `src/lib/security/rateLimit.ts` is not. Read and written only through raw SQL
-/// in `src/lib/server/rateLimitBuckets.ts`: one atomic upsert per hit, and a
-/// sweep that deletes rows whose window has ended. `key` is an HMAC-SHA256 of
+/// in `src/lib/server/rateLimitBuckets.ts`: a plain read that refuses when the
+/// budget is spent, one atomic upsert for every other hit, and a sweep that
+/// deletes rows whose window has ended. `key` is an HMAC-SHA256 of
 /// the budget name under `SESSION_SECRET` (`rateLimitKeyDigest`), so no email or
 /// address is stored here, and rotating that secret resets every budget.
 ///
@@ -1036,18 +1129,8 @@ model Bulletin {
   /// means a later edit to the English still shows through instead of leaving a
   /// stale duplicate behind — the same reasoning as Faq.questionMs.
   ///
-  /// Unlike Faq, **nothing resolves these yet**: the `Bulletin` type carries no
-  /// Malay fields and the public feed is English-only. Whoever settles
-  /// tasks/open/bulletin-malay-text-is-stored-but-not-rendered.md adds the
-  /// fields and the `titleMs ?? title` fallback in bulletinRepository together.
-  ///
-  /// These columns are written by the editor but not yet rendered: the public
-  /// feed is English-only until
-  /// tasks/open/bulletin-malay-text-is-stored-but-not-rendered.md is settled,
-  /// which owns the render side. They exist now because adding them later would
-  /// mean a second DDL migration against a production branch that has no Prisma
-  /// down path — TARGET_SCHEMA_TYPE_INTEGRITY P-C's warning about baking a
-  /// violation into columns, applied in the cheap direction.
+  /// The public feed reads the English where these are null or blank; the
+  /// fallback is `toBulletin` in bulletinRepository.
   titleMs   String?
   contentMs String? @db.Text
 
@@ -1068,10 +1151,10 @@ model Bulletin {
   isPinned    Boolean @default(false)
   isPublished Boolean @default(true)
 
-  /// Byline shown on the card. A point-in-time snapshot of the editor's display
-  /// name at the moment of writing, captured by the action from the verified
-  /// session — never accepted from the form, which would let any CONTENT_EDITOR
-  /// publish under another person's name.
+  /// Byline shown on the card: a team from src/lib/domain/bulletinBylines.ts, or
+  /// the editor's display name as it was at the moment of writing, taken from the
+  /// verified session. The form sends a choice, never a name, which would let any
+  /// CONTENT_EDITOR publish under another person's.
   ///
   /// Denormalised on purpose, in the same way AdoptionApplication.petName is: the
   /// byline on a published notice must survive the staff member's row being

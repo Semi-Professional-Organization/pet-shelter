@@ -212,39 +212,93 @@ export const routerMock = {
   prefetch: vi.fn(),
 };
 
-let currentPathname = "/";
-let currentSearchParams = new URLSearchParams();
-
-/** Points `usePathname()` and `useSearchParams()` at a URL for the next render. */
-export function setMockLocation(pathname: string, search = ""): void {
-  currentPathname = pathname;
-  currentSearchParams = new URLSearchParams(search);
+interface MockLocation {
+  pathname: string;
+  searchParams: URLSearchParams;
 }
 
-vi.mock("next/navigation", () => ({
-  redirect: vi.fn((url: string) => {
-    lastRedirect = url;
-    throw new MockNavigationError("NEXT_REDIRECT", url);
-  }),
-  permanentRedirect: vi.fn((url: string) => {
-    lastRedirect = url;
-    throw new MockNavigationError("NEXT_REDIRECT", url);
-  }),
-  notFound: vi.fn(() => {
-    throw new MockNavigationError("NEXT_NOT_FOUND");
-  }),
-  // The digests the real ones throw, so a test can tell a 403 from a 401.
-  forbidden: vi.fn(() => {
-    throw new MockNavigationError("NEXT_HTTP_ERROR_FALLBACK;403");
-  }),
-  unauthorized: vi.fn(() => {
-    throw new MockNavigationError("NEXT_HTTP_ERROR_FALLBACK;401");
-  }),
-  useRouter: () => routerMock,
-  usePathname: () => currentPathname,
-  useSearchParams: () => currentSearchParams,
-  useParams: () => ({}),
-}));
+let currentLocation: MockLocation = { pathname: "/", searchParams: new URLSearchParams() };
+const locationListeners = new Set<() => void>();
+
+function moveTo(pathname: string, search: string): void {
+  currentLocation = { pathname, searchParams: new URLSearchParams(search) };
+  for (const listener of locationListeners) listener();
+}
+
+/**
+ * The browser's own history methods, or nothing in the node tiers.
+ *
+ * Next patches `pushState` and `replaceState` so that a component calling them reads the new URL
+ * back from `usePathname` and `useSearchParams`. The same is done here, so a component test sees
+ * what a hook reads after it writes, not only what it wrote. `routerMock` stays a set of spies: a
+ * test of a `router.push` asserts the call, and the page it leads to is not mounted here.
+ */
+const browserHistory = typeof window === "undefined" ? null : window.history;
+const setAddressBar = browserHistory?.replaceState.bind(browserHistory);
+if (browserHistory) {
+  for (const method of ["pushState", "replaceState"] as const) {
+    const original = browserHistory[method].bind(browserHistory);
+    browserHistory[method] = (data, unused, url) => {
+      original(data, unused, url);
+      moveTo(window.location.pathname, window.location.search);
+    };
+  }
+}
+
+/**
+ * Points `usePathname()`, `useSearchParams()` and, in the components tier, `window.location` at a
+ * URL. Mounted components follow it, as they follow a link or the back button, so call it inside
+ * `act` once something is rendered.
+ */
+export function setMockLocation(pathname: string, search = ""): void {
+  setAddressBar?.(null, "", search ? `${pathname}?${search.replace(/^\?/, "")}` : pathname);
+  moveTo(pathname, search);
+}
+
+vi.mock("next/navigation", async () => {
+  // Imported here so that only a file that reaches `next/navigation` loads React.
+  const { startTransition, useEffect, useState } = await import("react");
+
+  /**
+   * In a transition, as Next schedules it: `window.location` has the new URL at once and the hooks
+   * have it a moment later. A component that reads a text box back from the hook alone loses what
+   * was typed in that moment, and a double that updated at once could not show it.
+   */
+  function useMockLocation(): MockLocation {
+    const [location, setLocation] = useState(currentLocation);
+    useEffect(() => {
+      const follow = () => startTransition(() => setLocation(currentLocation));
+      locationListeners.add(follow);
+      return () => void locationListeners.delete(follow);
+    }, []);
+    return location;
+  }
+
+  return {
+    redirect: vi.fn((url: string) => {
+      lastRedirect = url;
+      throw new MockNavigationError("NEXT_REDIRECT", url);
+    }),
+    permanentRedirect: vi.fn((url: string) => {
+      lastRedirect = url;
+      throw new MockNavigationError("NEXT_REDIRECT", url);
+    }),
+    notFound: vi.fn(() => {
+      throw new MockNavigationError("NEXT_NOT_FOUND");
+    }),
+    // The digests the real ones throw, so a test can tell a 403 from a 401.
+    forbidden: vi.fn(() => {
+      throw new MockNavigationError("NEXT_HTTP_ERROR_FALLBACK;403");
+    }),
+    unauthorized: vi.fn(() => {
+      throw new MockNavigationError("NEXT_HTTP_ERROR_FALLBACK;401");
+    }),
+    useRouter: () => routerMock,
+    usePathname: () => useMockLocation().pathname,
+    useSearchParams: () => useMockLocation().searchParams,
+    useParams: () => ({}),
+  };
+});
 
 // ---------------------------------------------------------------------------
 // Lifecycle
@@ -268,8 +322,7 @@ export function resetNextMocks(): void {
   lastRedirect = null;
   Object.values(routerMock).forEach((fn) => fn.mockClear());
 
-  currentPathname = "/";
-  currentSearchParams = new URLSearchParams();
+  setMockLocation("/");
 }
 
 /**

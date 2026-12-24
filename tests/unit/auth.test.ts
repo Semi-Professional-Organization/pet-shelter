@@ -1,6 +1,10 @@
+import crypto from "node:crypto";
+import { inspect } from "node:util";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { NextRequest } from "next/server";
 import { loginAction, requestAccessAction, logoutAction, getCurrentUserAction } from "@/actions/auth";
-import { resetUserStore } from "@/lib/server/userStore";
+import { getStaffAuth, STAFF_SESSION_COOKIE_NAME } from "@/lib/server/auth";
+import { prisma } from "@/lib/server/prisma";
 import {
   countLiveAccessRequests,
   createAccessRequest,
@@ -9,6 +13,7 @@ import {
   renewLapsedAccessRequest,
   unusablePasswordHash,
 } from "@/lib/server/memberStore";
+import { hashPassword } from "@/lib/security/crypto";
 import { checkSharedRateLimit } from "@/lib/security/sharedRateLimit";
 import { checkAddressRateLimit } from "@/lib/security/clientAddress";
 import { scheduleAfterResponse } from "@/lib/scheduleAfterResponse";
@@ -21,27 +26,27 @@ import {
   type MemberRecord,
 } from "@/lib/domain/member";
 import type { UserStatus } from "@/lib/security/permissions";
-import { ROLES } from "@/lib/security/rbac";
+import { ROLES, SessionCheckUnavailableError } from "@/lib/security/rbac";
 import { acceptInvitationSchema } from "@/lib/validations/member";
+import { addAccount } from "../setup/authSession";
+import { mockCookieStore, mockRequestHeaders } from "../setup/nextMocks";
 
-// Mock Next.js next/headers cookies store
-const cookieStore = new Map<string, { name: string; value: string; [key: string]: unknown }>();
+/** Set by the sign-in before Better Auth. Nothing reads it now. */
+const RETIRED_COOKIE_NAME = "hope_shelter_session";
 
-vi.mock("next/headers", () => {
-  return {
-    cookies: async () => ({
-      get: (name: string) => cookieStore.get(name),
-      set: (name: string, value: string, options: Record<string, unknown>) => {
-        if (options?.maxAge === 0) {
-          cookieStore.delete(name);
-        } else {
-          cookieStore.set(name, { name, value, ...options });
-        }
-      },
-      delete: (name: string) => cookieStore.delete(name),
-    }),
-  };
-});
+/** Somebody no seed lists, for the tests that need a password of their own. */
+const DIRECTOR = {
+  id: "usr-director-01",
+  email: "director@hopeforstrays.org",
+  name: "Test Director",
+  role: ROLES.SUPER_ADMIN,
+};
+
+/** Every session the auth store holds, whoever it belongs to. */
+async function sessionRows(): Promise<unknown[]> {
+  const { adapter } = await getStaffAuth().$context;
+  return adapter.findMany({ model: "session" });
+}
 
 // The access-request half of memberStore, doubled at the repository boundary. Everything else in
 // the module stays real, so loginAction below still stamps `recordLogin` exactly as it did.
@@ -74,32 +79,30 @@ vi.mock("@/lib/email", async (importOriginal) => ({
 }));
 
 describe("Authentication Server Actions (Native Login & Access Requests)", () => {
-  beforeEach(async () => {
-    cookieStore.clear();
-    await resetUserStore();
-  });
-
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
 
   describe("loginAction", () => {
+    const ADMIN = { email: "admin@hopeforstrays.org", password: "admin123" };
+    const ADMIN_ID = "usr-admin-01";
+    const INVALID = {
+      success: false,
+      error: "Invalid staff email or password. Please check your credentials.",
+    };
+
     it("should successfully log in with valid demo credentials and set session cookie", async () => {
-      const response = await loginAction({
-        email: "admin@hopeforstrays.org",
-        password: "admin123",
-      });
+      const response = await loginAction(ADMIN);
 
       expect(response.success).toBe(true);
       expect(response.user).toBeDefined();
       expect(response.user?.email).toBe("admin@hopeforstrays.org");
       expect(response.user?.role).toBe(ROLES.SUPER_ADMIN);
 
-      // Verify cookie was set
-      const sessionCookie = cookieStore.get("hope_shelter_session");
-      expect(sessionCookie).toBeDefined();
-      expect(sessionCookie?.value).toMatch(/\./); // base64.signature
+      // The cookie the browser gets is one the app can read back.
+      expect(mockCookieStore.has(STAFF_SESSION_COOKIE_NAME)).toBe(true);
+      expect((await getCurrentUserAction()).user?.id).toBe(ADMIN_ID);
     });
 
     it("should log a coordinator in with their own password hash", async () => {
@@ -120,10 +123,9 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
         password: "1234",
       });
 
-      expect(response.success).toBe(false);
-      expect(response.user).toBeUndefined();
-      expect(response.error).toMatch(/Invalid staff email or password/i);
-      expect(cookieStore.get("hope_shelter_session")).toBeUndefined();
+      expect(response).toEqual(INVALID);
+      expect(mockCookieStore.has(STAFF_SESSION_COOKIE_NAME)).toBe(false);
+      expect(await sessionRows()).toEqual([]);
     });
 
     it("must NOT accept the removed master password for the ADMIN account", async () => {
@@ -133,7 +135,8 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
       });
 
       expect(response.success).toBe(false);
-      expect(cookieStore.get("hope_shelter_session")).toBeUndefined();
+      expect(mockCookieStore.has(STAFF_SESSION_COOKIE_NAME)).toBe(false);
+      expect(await sessionRows()).toEqual([]);
     });
 
     it("should reject login with wrong password", async () => {
@@ -142,34 +145,238 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
         password: "wrong-password-999",
       });
 
-      expect(response.success).toBe(false);
-      expect(response.error).toMatch(/Invalid staff email or password/i);
-      expect(cookieStore.get("hope_shelter_session")).toBeUndefined();
+      expect(response).toEqual(INVALID);
+      expect(mockCookieStore.has(STAFF_SESSION_COOKIE_NAME)).toBe(false);
+      expect(await sessionRows()).toEqual([]);
     });
 
-    it("should reject login for non-existent email", async () => {
-      const response = await loginAction({
-        email: "nobody@unknown.com",
-        password: "somepassword",
+    it.each(["nobody@unknown.com", "not-an-address"])(
+      "answers %s, which has no account, exactly as a wrong password",
+      async (email) => {
+        const response = await loginAction({ email, password: "somepassword" });
+
+        expect(response).toEqual(INVALID);
+        expect(mockCookieStore.has(STAFF_SESSION_COOKIE_NAME)).toBe(false);
+      }
+    );
+
+    // Otherwise the response time says which addresses are shelter staff.
+    it.each([
+      ["an unknown address", "nobody@unknown.com"],
+      ["a wrong password", ADMIN.email],
+      ["an access request, which has no password", DIRECTOR.email],
+    ])("costs one password hash to refuse %s", async (_label, email) => {
+      await addAccount({ ...DIRECTOR, status: "PENDING" });
+      const scrypt = vi.spyOn(crypto, "scrypt");
+
+      expect(await loginAction({ email, password: "somepassword" })).toEqual(INVALID);
+
+      expect(scrypt).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ["no credentials", null],
+      ["an email that is no string", { email: { length: 8 }, password: "admin123" }],
+    ])("asks for both when it is sent %s", async (_label, credentials) => {
+      expect(await loginAction(credentials as never)).toEqual({
+        success: false,
+        error: "Email and password are required.",
+      });
+    });
+
+    it.each([
+      ["an object", { length: 8 }],
+      ["a list holding the right password", ["admin123"]],
+      ["a number", 5],
+    ])("asks for a password when it is sent %s, and does not call it an outage", async (_label, password) => {
+      expect(await loginAction({ email: "admin@hopeforstrays.org", password: password as never })).toEqual({
+        success: false,
+        error: "Email and password are required.",
+      });
+    });
+
+    // The invitation form sets no maximum, and Better Auth's own is 128.
+    it("signs in with a correct password of 200 characters", async () => {
+      const password = "x9".repeat(100);
+      await addAccount({ ...DIRECTOR, passwordHash: await hashPassword(password) });
+
+      expect((await loginAction({ email: DIRECTOR.email, password })).success).toBe(true);
+      expect(await loginAction({ email: DIRECTOR.email, password: `${password}x` })).toEqual(INVALID);
+    });
+
+    describe("sign-in limits", () => {
+      const TOO_MANY = {
+        success: false,
+        error: expect.stringMatching(/Too many login attempts/),
+        retryAfterSeconds: expect.any(Number),
+      };
+
+      afterEach(() => {
+        vi.useRealTimers();
       });
 
-      expect(response.success).toBe(false);
-      expect(response.error).toMatch(/Invalid staff email or password/i);
+      it("refuses the sixth attempt on one account within a minute, without checking the password", async () => {
+        for (let i = 0; i < 5; i++) {
+          // One budget, however the address is typed.
+          const email = i % 2 ? ` ${ADMIN.email.toUpperCase()} ` : ADMIN.email;
+          expect(await loginAction({ email, password: `wrong-${i}` })).toEqual(INVALID);
+        }
+        const scrypt = vi.spyOn(crypto, "scrypt");
+
+        const blocked = await loginAction(ADMIN);
+
+        expect(blocked).toEqual(TOO_MANY);
+        expect(blocked.retryAfterSeconds).toBeGreaterThan(0);
+        expect(scrypt).not.toHaveBeenCalled();
+        expect(await sessionRows()).toEqual([]);
+
+        // Only the limit refused it: the same credentials sign in a minute later.
+        vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 61_000 });
+        expect((await loginAction(ADMIN)).success).toBe(true);
+      });
+
+      it("counts the attempts that succeed", async () => {
+        for (let i = 0; i < 5; i++) expect((await loginAction(ADMIN)).success).toBe(true);
+        const fifth = await sessionRows();
+
+        expect(await loginAction(ADMIN)).toEqual(TOO_MANY);
+        // No sixth session, and the fifth is still theirs.
+        expect(fifth).toHaveLength(1);
+        expect(await sessionRows()).toEqual(fifth);
+      });
+
+      it("refuses the 21st attempt from one network address, whichever accounts it tried", async () => {
+        vi.stubEnv("VERCEL", "1");
+        mockRequestHeaders().set("x-vercel-forwarded-for", "203.0.113.7");
+        const tried = await Promise.all(
+          Array.from({ length: 20 }, (_, i) => loginAction({ email: `spray-${i}@example.org`, password: "guess" }))
+        );
+        expect(tried).toEqual(Array(20).fill(INVALID));
+        const scrypt = vi.spyOn(crypto, "scrypt");
+
+        expect(await loginAction(ADMIN)).toEqual(TOO_MANY);
+        expect(scrypt).not.toHaveBeenCalled();
+        expect(await sessionRows()).toEqual([]);
+
+        mockRequestHeaders().set("x-vercel-forwarded-for", "203.0.113.8");
+        expect((await loginAction(ADMIN)).success).toBe(true);
+      });
     });
 
-    it("should enforce rate limiting on repeated failed login attempts", async () => {
-      const email = "bruteforce@target.com";
+    describe("audit log and last sign-in", () => {
+      it("records a sign-in under the member, and stamps lastLoginAt", async () => {
+        const update = vi.spyOn(prisma.user, "update");
 
-      // 5 failed attempts
-      for (let i = 0; i < 5; i++) {
-        await loginAction({ email, password: `wrong-${i}` });
-      }
+        await loginAction(ADMIN);
 
-      // 6th attempt should be blocked by rate limiter
-      const blockedRes = await loginAction({ email, password: "attempt-6" });
-      expect(blockedRes.success).toBe(false);
-      expect(blockedRes.error).toMatch(/Too many login attempts/i);
-      expect(blockedRes.retryAfterSeconds).toBeGreaterThan(0);
+        expect(getAuditLogs()).toMatchObject([
+          {
+            actorId: ADMIN_ID,
+            actorEmail: ADMIN.email,
+            actorRole: ROLES.SUPER_ADMIN,
+            action: "AUTH_LOGIN_SUCCESS",
+            entity: "Auth",
+            entityId: ADMIN_ID,
+          },
+        ]);
+        expect(update).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ where: { id: ADMIN_ID }, data: { lastLoginAt: expect.any(Date) } })
+        );
+      });
+
+      it("records a wrong password under nobody, and stamps nothing", async () => {
+        const update = vi.spyOn(prisma.user, "update");
+
+        await loginAction({ email: ADMIN.email, password: "wrong-password-999" });
+
+        expect(getAuditLogs()).toMatchObject([
+          {
+            actorId: "anonymous",
+            actorEmail: ADMIN.email,
+            actorRole: "UNKNOWN",
+            action: "AUTH_LOGIN_FAILED",
+            entity: "Auth",
+            entityId: ADMIN.email,
+            details: { reason: "Invalid email or password" },
+          },
+        ]);
+        expect(JSON.stringify(getAuditLogs())).not.toContain("wrong-password-999");
+        expect(update).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("the cookie", () => {
+      it("lasts 24 hours, is hidden from scripts, and is sent over HTTPS only in production", async () => {
+        const password = "CorrectHorseBattery1";
+        await addAccount({ ...DIRECTOR, passwordHash: await hashPassword(password) });
+        // Exact, so an attribute that widens it, such as `domain`, fails here too.
+        const cookie = {
+          name: STAFF_SESSION_COOKIE_NAME,
+          value: expect.stringMatching(/^[^.]+\../),
+          httpOnly: true,
+          sameSite: "lax",
+          path: "/",
+          maxAge: 86_400,
+        };
+
+        await loginAction({ email: DIRECTOR.email, password });
+        expect(mockCookieStore.getAll()).toEqual([{ ...cookie, secure: false }]);
+
+        vi.stubEnv("NODE_ENV", "production");
+        await loginAction({ email: DIRECTOR.email, password });
+        expect(mockCookieStore.getAll()).toEqual([{ ...cookie, secure: true }]);
+      });
+
+      it("replaces the retired cookie", async () => {
+        mockCookieStore.seed(RETIRED_COOKIE_NAME, "sealed.signature");
+        const set = vi.spyOn(mockCookieStore, "set");
+
+        await loginAction(ADMIN);
+
+        expect(mockCookieStore.getAll().map(({ name }) => name)).toEqual([STAFF_SESSION_COOKIE_NAME]);
+        // A browser deletes a cookie only when the path matches the one it was set with.
+        expect(set).toHaveBeenCalledWith(RETIRED_COOKIE_NAME, "", expect.objectContaining({ path: "/", maxAge: 0 }));
+      });
+
+      it("is the only thing that carries the session token", async () => {
+        const response = await loginAction(ADMIN);
+
+        const [token, signature] = String(mockCookieStore.get(STAFF_SESSION_COOKIE_NAME)?.value).split(".");
+        expect(await sessionRows()).toMatchObject([{ token, userId: ADMIN_ID }]);
+        const returned = JSON.stringify([response, await getCurrentUserAction()]);
+        expect(returned).toContain(ADMIN.email);
+        expect(returned).not.toContain(token);
+        expect(returned).not.toContain(signature);
+      });
+    });
+
+    it.each([
+      ["the account cannot be looked up", "findUserByEmail"],
+      ["the session cannot be written", "createSession"],
+    ] as const)("says sign-in is unavailable, not that the password was wrong, when %s", async (_label, method) => {
+      const { internalAdapter } = await getStaffAuth().$context;
+      const outage = vi.spyOn(internalAdapter, method).mockRejectedValue(new Error(`Refused: ${ADMIN.email}`));
+      const update = vi.spyOn(prisma.user, "update");
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      expect(await loginAction(ADMIN)).toEqual({
+        success: false,
+        error:
+          "Sign-in is unavailable right now. This does not mean your password is wrong. Please try again in a few minutes.",
+      });
+
+      expect(getAuditLogs()).toEqual([]);
+      expect(mockCookieStore.getAll()).toEqual([]);
+      expect(await sessionRows()).toEqual([]);
+      expect(update).not.toHaveBeenCalled();
+      // The failure is logged, without the text that can quote a row.
+      expect(log).toHaveBeenCalled();
+      // `inspect`, as the console prints it: `JSON.stringify` drops an Error's message.
+      expect(inspect(log.mock.calls, { depth: 10 })).not.toContain(ADMIN.email);
+
+      // Only the outage refused it.
+      outage.mockRestore();
+      expect((await loginAction(ADMIN)).success).toBe(true);
     });
   });
 
@@ -277,7 +484,7 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
         expiresAt: SEVEN_DAYS_LATER,
       });
       expect(vi.mocked(renewLapsedAccessRequest)).not.toHaveBeenCalled();
-      expect(cookieStore.size).toBe(0);
+      expect(mockCookieStore.getAll()).toEqual([]);
       await expect(getCurrentUserAction()).resolves.toEqual({ user: null });
     });
 
@@ -374,7 +581,7 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
         now: NOW,
       });
       expect(vi.mocked(createAccessRequest)).not.toHaveBeenCalled();
-      expect(cookieStore.size).toBe(0);
+      expect(mockCookieStore.getAll()).toEqual([]);
       expect(vi.mocked(scheduleAfterResponse)).not.toHaveBeenCalled();
       expect(lastAudit()).toMatchObject({ entityId: "usr-existing-01", details: { outcome: "existing" } });
     });
@@ -436,7 +643,7 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
       const res = await requestAccessAction(REQUEST);
 
       expect(res).toStrictEqual({ success: false, error: ACCESS_REQUEST_UNAVAILABLE_MESSAGE });
-      expect(cookieStore.size).toBe(0);
+      expect(mockCookieStore.getAll()).toEqual([]);
       expect(vi.mocked(scheduleAfterResponse)).not.toHaveBeenCalled();
       expect(getAuditLogs()).toEqual([]);
     });
@@ -484,6 +691,13 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
       expect(lastAudit()).toMatchObject({ entityId: REQUEST.email, details: { outcome: "full" } });
     });
 
+    it("spends the address budget and no budget on the email", async () => {
+      await requestAccessAction(REQUEST);
+
+      expect(vi.mocked(checkAddressRateLimit).mock.calls).toEqual([["register", 10, 60_000, { shared: true }]]);
+      expect(vi.mocked(checkSharedRateLimit)).not.toHaveBeenCalled();
+    });
+
     it("still takes the 25th request when 24 are waiting", async () => {
       vi.mocked(countLiveAccessRequests).mockResolvedValue(24);
 
@@ -503,7 +717,6 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
       expect(res.success).toBe(false);
       expect(res.error).toMatch(message);
       expect(vi.mocked(checkAddressRateLimit)).not.toHaveBeenCalled();
-      expect(vi.mocked(checkSharedRateLimit)).not.toHaveBeenCalled();
       for (const fn of [unusablePasswordHash, countLiveAccessRequests, findMemberByEmail, createAccessRequest]) {
         expect(vi.mocked(fn)).not.toHaveBeenCalled();
       }
@@ -544,7 +757,7 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
         const res = await requestAccessAction({ ...REQUEST, email });
 
         expect(res).toStrictEqual({ success: false, error: "Please enter a valid email address." });
-        expect(vi.mocked(checkSharedRateLimit)).not.toHaveBeenCalled();
+        expect(vi.mocked(checkAddressRateLimit)).not.toHaveBeenCalled();
         expect(vi.mocked(findMemberByEmail)).not.toHaveBeenCalled();
         expect(vi.mocked(createAccessRequest)).not.toHaveBeenCalled();
       }
@@ -598,7 +811,7 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
         expiresAt: SEVEN_DAYS_LATER,
       });
       expect(vi.mocked(renewLapsedAccessRequest)).not.toHaveBeenCalled();
-      expect(cookieStore.size).toBe(0);
+      expect(mockCookieStore.getAll()).toEqual([]);
     });
 
     it("schedules the Super Admin alert after a new request, and does not send it inline", async () => {
@@ -623,6 +836,53 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
       expect(JSON.stringify(vi.mocked(sendAccessRequestAlertEmail).mock.calls)).not.toMatch(/mallory|evil/i);
     });
 
+    it("records the failed alerts of five Super Admins within one send's time limit", async () => {
+      const { sendAccessRequestAlertEmail: realSend, EMAIL_SEND_TIMEOUT_MS } =
+        await vi.importActual<typeof import("@/lib/email")>("@/lib/email");
+      vi.mocked(sendAccessRequestAlertEmail).mockImplementation(realSend);
+      const superAdmins = [1, 2, 3, 4, 5, 6].map((n) => `super${n}@hopeforstrays.org`);
+      vi.mocked(listActiveSuperAdminEmails).mockResolvedValue(superAdmins);
+      vi.stubEnv("RESEND_API_KEY", "test_key");
+      // Takes the request and never answers.
+      vi.stubGlobal("fetch", (_url: string, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        })
+      );
+      const silenced = vi.spyOn(console, "error").mockImplementation(() => {});
+      await requestAccessAction(REQUEST);
+      const [[alert]] = vi.mocked(scheduleAfterResponse).mock.calls;
+
+      vi.useRealTimers();
+      vi.useFakeTimers({ now: NOW });
+      const done = alert();
+      await vi.advanceTimersByTimeAsync(EMAIL_SEND_TIMEOUT_MS);
+
+      const failedSoFar = () =>
+        getAuditLogs(20)
+          .filter((entry) => entry.action === "EMAIL_FAILED")
+          .map((entry) => entry.details?.recipient)
+          .sort();
+      expect(failedSoFar()).toEqual(superAdmins.slice(0, 5));
+
+      await vi.advanceTimersByTimeAsync(EMAIL_SEND_TIMEOUT_MS);
+      await done;
+      expect(failedSoFar()).toEqual(superAdmins);
+      silenced.mockRestore();
+    });
+
+    it("tries every Super Admin when one alert throws, and still reports the throw", async () => {
+      vi.mocked(listActiveSuperAdminEmails).mockResolvedValue(["director@hopeforstrays.org", "deputy@hopeforstrays.org"]);
+      vi.mocked(sendAccessRequestAlertEmail).mockRejectedValueOnce(new Error("template broke"));
+
+      await requestAccessAction(REQUEST);
+      const [[alert]] = vi.mocked(scheduleAfterResponse).mock.calls;
+
+      // scheduleAfterResponse logs what its work throws; a swallowed one would leave no trace.
+      await expect(alert()).rejects.toThrow("template broke");
+      expect(vi.mocked(sendAccessRequestAlertEmail)).toHaveBeenCalledTimes(2);
+    });
+
     it("sends at most one alert per 10 minutes, however many requests arrive", async () => {
       for (const email of ["one@example.org", "two@example.org"]) {
         await requestAccessAction({ ...REQUEST, email });
@@ -643,25 +903,130 @@ describe("Authentication Server Actions (Native Login & Access Requests)", () =>
   });
 
   describe("logoutAction & getCurrentUserAction", () => {
-    it("should clear session cookie on logout", async () => {
-      // First login
-      await loginAction({
-        email: "admin@hopeforstrays.org",
-        password: "admin123",
-      });
-      expect(cookieStore.get("hope_shelter_session")).toBeDefined();
+    const STAFF = { email: "staff@hopeforstrays.org", password: "staff123" };
+    const STAFF_ID = "usr-staff-01";
 
-      // Logout
-      const logoutRes = await logoutAction();
-      expect(logoutRes.success).toBe(true);
-      expect(cookieStore.get("hope_shelter_session")).toBeUndefined();
+    it("should clear session cookie on logout, and the retired one", async () => {
+      await loginAction(STAFF);
+      mockCookieStore.seed(RETIRED_COOKIE_NAME, "sealed.signature");
+      expect(mockCookieStore.has(STAFF_SESSION_COOKIE_NAME)).toBe(true);
+      const set = vi.spyOn(mockCookieStore, "set");
+
+      expect(await logoutAction()).toEqual({ success: true });
+
+      expect(mockCookieStore.getAll()).toEqual([]);
+      // A browser deletes a cookie only when the path matches the one it was set with.
+      for (const name of [STAFF_SESSION_COOKIE_NAME, RETIRED_COOKIE_NAME]) {
+        expect(set).toHaveBeenCalledWith(name, "", expect.objectContaining({ path: "/", maxAge: 0 }));
+      }
+    });
+
+    it("deletes the session, so a copy of the cookie signs nobody in", async () => {
+      await loginAction(STAFF);
+      const copy = String(mockCookieStore.get(STAFF_SESSION_COOKIE_NAME)?.value);
+      expect((await getCurrentUserAction()).user?.id).toBe(STAFF_ID);
+
+      await logoutAction();
+
+      expect(await sessionRows()).toEqual([]);
+      mockCookieStore.seed(STAFF_SESSION_COOKIE_NAME, copy);
+      expect(await getCurrentUserAction()).toEqual({ user: null });
+    });
+
+    // Next decodes a cookie before anything here reads it, so any spelling arrives as the issued one.
+    it("refuses a percent-encoded copy of a signed-out cookie, which worked until then", async () => {
+      await loginAction(STAFF);
+      const issued = String(mockCookieStore.get(STAFF_SESSION_COOKIE_NAME)?.value);
+      const encoded = Array.from(issued, (c) => "%" + c.charCodeAt(0).toString(16).padStart(2, "0")).join("");
+      const arrived = new NextRequest("http://localhost/admin", {
+        headers: { cookie: `${STAFF_SESSION_COOKIE_NAME}=${encoded}` },
+      }).cookies.get(STAFF_SESSION_COOKIE_NAME)?.value;
+      mockCookieStore.seed(STAFF_SESSION_COOKIE_NAME, String(arrived));
+      expect((await getCurrentUserAction()).user?.id).toBe(STAFF_ID);
+
+      await logoutAction();
+
+      mockCookieStore.seed(STAFF_SESSION_COOKIE_NAME, String(arrived));
+      expect(await getCurrentUserAction()).toEqual({ user: null });
+    });
+
+    it("ends only the session of the browser that signed out", async () => {
+      await loginAction(STAFF);
+      const otherBrowser = String(mockCookieStore.get(STAFF_SESSION_COOKIE_NAME)?.value);
+      mockCookieStore.delete(STAFF_SESSION_COOKIE_NAME);
+      await loginAction(STAFF);
+
+      await logoutAction();
+
+      mockCookieStore.seed(STAFF_SESSION_COOKIE_NAME, otherBrowser);
+      expect((await getCurrentUserAction()).user?.id).toBe(STAFF_ID);
+    });
+
+    it("records who signed out", async () => {
+      await loginAction(STAFF);
+
+      await logoutAction();
+
+      expect(getAuditLogs(1)).toMatchObject([
+        {
+          actorId: STAFF_ID,
+          actorEmail: STAFF.email,
+          actorRole: ROLES.STAFF,
+          action: "AUTH_LOGOUT",
+          entity: "Auth",
+          entityId: STAFF_ID,
+        },
+      ]);
+    });
+
+    // The library swallows a failed delete and not every other failure, so both are here.
+    it.each([
+      [
+        "the store cannot answer",
+        async () => {
+          const { internalAdapter } = await getStaffAuth().$context;
+          vi.spyOn(internalAdapter, "findSession").mockRejectedValue(new Error("down"));
+          vi.spyOn(internalAdapter, "deleteSession").mockRejectedValue(new Error("down"));
+        },
+      ],
+      [
+        "the library itself fails",
+        async () => {
+          vi.spyOn(getStaffAuth().api, "getSession").mockRejectedValue(new Error("down"));
+          vi.spyOn(getStaffAuth().api, "signOut").mockRejectedValue(new Error("down"));
+        },
+      ],
+    ])("still clears both cookies when %s", async (_label, breakIt) => {
+      await loginAction(STAFF);
+      mockCookieStore.seed(RETIRED_COOKIE_NAME, "sealed.signature");
+      await breakIt();
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      await expect(getCurrentUserAction()).rejects.toBeInstanceOf(SessionCheckUnavailableError);
+      const deletion = vi.spyOn(getStaffAuth().api, "signOut");
+
+      expect(await logoutAction()).toEqual({ success: true });
+
+      expect(mockCookieStore.getAll()).toEqual([]);
+      // It would fail too, and the browser keeps its cookie for as long as both take.
+      expect(deletion).not.toHaveBeenCalled();
+      // Nobody can say who signed out.
+      expect(getAuditLogs().filter(({ action }) => action === "AUTH_LOGOUT")).toEqual([]);
+    });
+
+    it("still clears both cookies when only the delete fails", async () => {
+      await loginAction(STAFF);
+      mockCookieStore.seed(RETIRED_COOKIE_NAME, "sealed.signature");
+      vi.spyOn(getStaffAuth().api, "signOut").mockRejectedValue(new Error("down"));
+      vi.spyOn(console, "error").mockImplementation(() => {});
+
+      expect(await logoutAction()).toEqual({ success: true });
+
+      expect(mockCookieStore.getAll()).toEqual([]);
+      expect(getAuditLogs(1)).toMatchObject([{ action: "AUTH_LOGOUT", actorId: STAFF_ID }]);
     });
 
     it("should return the current session user when authenticated", async () => {
-      await loginAction({
-        email: "staff@hopeforstrays.org",
-        password: "staff123",
-      });
+      await loginAction(STAFF);
 
       const userRes = await getCurrentUserAction();
       expect(userRes.user).not.toBeNull();

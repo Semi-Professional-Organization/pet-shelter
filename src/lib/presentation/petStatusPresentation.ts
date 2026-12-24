@@ -1,4 +1,6 @@
+import type { TranslationKey } from "@/lib/i18n/translations";
 import { Pet, PetStatus } from "@/types/pet";
+import { hasPetTag } from "@/lib/domain/petTags";
 import { isKnownPetStatus, normalizePetStatus } from "@/lib/domain/stateMachine";
 
 export type PetStatusTone = "available" | "rehabilitation" | "pending" | "adopted";
@@ -17,7 +19,7 @@ export type PetTrack = "adoptable" | "rehabilitation" | "alumni";
 export interface PetStatusPresentation {
   tone: PetStatusTone;
   /** Dictionary key for the badge label. */
-  labelKey: string;
+  labelKey: TranslationKey;
   /** English text used until the key is looked up. */
   labelFallback: string;
   /**
@@ -31,7 +33,10 @@ export interface PetStatusPresentation {
   badgeClass: string;
   /** Admin-table variant — the same fill in a squarer chip. Also self-contained. */
   chipClass: string;
-  /** Only adoptable animals accept an adoption application. */
+  /**
+   * The status is open to applications. Not enough to offer adoption: ask `getPlacementOptions`,
+   * which also knows the animals open to foster only.
+   */
   isAdoptable: boolean;
   /** Under veterinary or behavioural care: sponsorship is the supported action, not adoption. */
   isInRehabilitation: boolean;
@@ -133,7 +138,7 @@ export interface PetStatusFilterOption {
   /** Canonical status, used as the `<option value>` and fed back to `matchesStatusFilter`. */
   value: PetStatus;
   tone: PetStatusTone;
-  labelKey: string;
+  labelKey: TranslationKey;
   labelFallback: string;
   /** How many of the supplied animals carry this status, either spelling. */
   count: number;
@@ -153,10 +158,13 @@ export function getPetStatusPresentation(status: PetStatus): PetStatusPresentati
   return { ...PRESENTATIONS.pending, labelKey: "common.statusUnknown", labelFallback: "Status unknown" };
 }
 
-/** Whether an animal accepts adoption applications, as the adoption form and gallery ask it.
- * `submitApplication` reads the same `isAdoptable` flag for its label alongside. */
-export function isPetAdoptable(pet: Pick<Pet, "status">): boolean {
-  return getPetStatusPresentation(pet.status).isAdoptable;
+/**
+ * Whether an animal accepts adoption applications, as the adoption form and the match quiz ask it.
+ * Not the `isAdoptable` flag: that reads the status alone, and an Available animal can be open to
+ * foster only. `submitApplication` refuses by the same rule.
+ */
+export function isPetAdoptable(pet: PlacementFields): boolean {
+  return getPlacementOptions(pet).adopt;
 }
 
 /**
@@ -249,7 +257,7 @@ export const PET_TRACK_SEQUENCE: PetTrack[] = ["adoptable", "rehabilitation", "a
  * joins the rehabilitation track, that tab's label must not start following whichever status
  * happens to be listed first.
  */
-const TRACK_LABELS: Record<PetTrack, { labelKey: string; labelFallback: string }> = {
+const TRACK_LABELS: Record<PetTrack, { labelKey: TranslationKey; labelFallback: string }> = {
   adoptable: { labelKey: "pets.trackAdoptable", labelFallback: "Adoptable" },
   rehabilitation: { labelKey: "pets.trackRehabilitation", labelFallback: "In Rehabilitation" },
   alumni: { labelKey: "pets.trackAlumni", labelFallback: "Adopted" },
@@ -258,7 +266,7 @@ const TRACK_LABELS: Record<PetTrack, { labelKey: string; labelFallback: string }
 export interface PetTrackOption {
   /** Canonical track, used as the tab value and fed back to `matchesTrackFilter`. */
   value: PetTrack;
-  labelKey: string;
+  labelKey: TranslationKey;
   labelFallback: string;
   /** How many of the supplied animals file under this track. */
   count: number;
@@ -347,12 +355,12 @@ export interface PlacementOptions {
 
 /**
  * The tag staff put on an animal that needs a foster home to socialise — shy or nervous animals
- * who must warm up to people. Matched case-insensitively, with either spelling.
+ * who must warm up to people. Matched by its tag key, with either spelling.
  */
 export const NEEDS_SOCIALISING_TAG = "Needs Socialising";
 
 function needsSocialising(tags: readonly string[] | undefined): boolean {
-  return (tags ?? []).some((t) => /^needs sociali[sz]ing$/i.test(t.trim()));
+  return hasPetTag(tags ?? [], [NEEDS_SOCIALISING_TAG, "Needs Socializing"]);
 }
 
 type PlacementFields = Pick<Pet, "status" | "tags">;

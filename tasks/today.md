@@ -63,7 +63,7 @@ foster** and branches from there. Decision: `tasks/decisions/2026-10-02-foster-u
 - [ ] **Does a fosterer pick a specific animal, or does the shelter assign one?** Decides whether
       the foster branch goes through `/pets` or straight to the form.
 - [ ] Is "not registered" confirmed? Has the live site ever issued a tax receipt? (step 2 of
-      `tasks/open/shelter-not-registered-tax-receipts.md`)
+      `tasks/open/production-faqs-need-the-edits-the-fixture-made.md`)
 - [ ] Volunteer shift days/times, orientation needed? Event group size, participation certificate?
 - [ ] Adopter (and fosterer) criteria — for the Adopt or Foster page
 - [ ] Real bank details: account number and account holder name
@@ -123,7 +123,7 @@ colour — styling gets redone later.
       not a registered society: ROS number, LHDN 44(6) and "Persatuan/Pertubuhan" naming gone from
       donate, home, footer, navbar, get-involved, terms, privacy, donation form copy, 4 FAQs and
       the translation strings. Step 2 (the tax-receipt feature) is open:
-      `tasks/open/shelter-not-registered-tax-receipts.md`.
+      `tasks/open/production-faqs-need-the-edits-the-fixture-made.md`.
 - [x] **Design-system guard green (20/20)** — `--background` back to `#fff8f4`, `text-[11px]` →
       `text-2xs` in `PetGallery`.
 

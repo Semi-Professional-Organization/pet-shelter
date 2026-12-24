@@ -6,7 +6,7 @@ This guide walks new developers through setting up the pet-shelter application l
 
 ## Prerequisites
 
-- **Node.js**: v20 or later (check via `node --version`)
+- **Node.js**: v22.22.2 or later in 22.x, v24.15 or later in 24.x, or v26 and up (check via `node --version`)
 - **npm**: v10 or later (check via `npm --version`)
 - **Git**: Configured with your GitHub account
 - **PostgreSQL**: Neon serverless or local Postgres 15+
@@ -104,7 +104,7 @@ This command:
 npm run db:seed
 ```
 
-This populates the database with sample pets, applications, and audit logs for local testing.
+This populates the database with sample pets, applications, audit logs and staff accounts for local testing. With a `DATABASE_URL` set, nobody can sign in at `/admin/login` until the database holds a staff account.
 
 ---
 
@@ -215,7 +215,7 @@ docs/
 
 4. **Type-check and lint**:
    ```bash
-   npx tsc --noEmit
+   npm run typecheck
    npm run lint -- --fix
    ```
 
@@ -258,7 +258,7 @@ npx prisma migrate dev --name descriptive_migration_name
 
 ```bash
 npm run db:generate
-npx tsc --noEmit
+npm run typecheck
 ```
 
 Then restart your dev server and reload the IDE.
@@ -314,7 +314,7 @@ npm run build
 
 ## Getting Help
 
-- **TypeScript Errors**: Run `npx tsc --noEmit` to get detailed type information
+- **TypeScript Errors**: Run `npm run typecheck` to get detailed type information
 - **Prisma Issues**: See [Prisma Docs](https://www.prisma.io/docs/)
 - **Next.js Questions**: See [Next.js Docs](https://nextjs.org/docs)
 - **Tailwind Help**: See [Tailwind Docs](https://tailwindcss.com/docs)

@@ -23,10 +23,9 @@
   already pending or rejected, so the reply's wording never says who is staff. That is all it
   guarantees. The 25-request cap and response timing can still tell a known address from a new
   one, slowly, and sign-in timing on the same page already reveals which addresses have
-  accounts, far faster. All are recorded limits:
-  `tasks/open/the-public-access-request-form-has-known-limits.md` and
-  `tasks/open/sign-in-timing-reveals-which-addresses-have-accounts.md`. What actually happened is
-  in the audit log only (`AUTH_ACCESS_REQUESTED`, `details.outcome`).
+  accounts, far faster. (2026-12-23: no longer. Every sign-in now costs one password hash.) The
+  rest are recorded limits: `tasks/open/the-public-access-request-form-has-known-limits.md`. What
+  actually happened is in the audit log only (`AUTH_ACCESS_REQUESTED`, `details.outcome`).
 - **At most 25 live requests.** Beyond that the form gives a neutral refusal, so a flood cannot
   bury real requests. The existing shared budgets (10 a minute per address, 5 a minute per email,
   in Postgres, failing closed) still apply.

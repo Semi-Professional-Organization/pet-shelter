@@ -272,7 +272,7 @@ export function AnalyticsMetricGrid({ metrics }: { metrics: ShelterMetrics }) {
 npm test -- --run
 
 # 2. Strict Type Check
-npx tsc --noEmit
+npm run typecheck
 
 # 3. Production Build
 npm run build

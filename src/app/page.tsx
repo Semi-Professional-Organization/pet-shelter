@@ -1,10 +1,8 @@
-import { Suspense } from "react";
 import { isSponsorshipEnabled } from "@/lib/sponsorshipFlag";
 import { Hero } from "@/components/layout/Hero";
 import { PetGallery } from "@/components/features/pets/PetGallery";
 import { BulletinFeed } from "@/components/features/bulletins/BulletinFeed";
 import {
-  HomeGalleryLoading,
   HomeStandardsSection,
   HomeOurWorkSection,
   HomeProcessSection,
@@ -71,15 +69,16 @@ export default async function HomePage() {
 
       {/* 4. Adoptable & Recovering Pets Gallery Showcase */}
       <Section id="adopt">
-        <Suspense fallback={<HomeGalleryLoading />}>
-          <PetGallery
-            initialPets={initialPets}
-            featuredOnly
-            showFilters={false}
-            syncUrl={false}
-            sponsorshipEnabled={sponsorshipEnabled}
-          />
-        </Suspense>
+        {/* No Suspense boundary: a large one is prerendered as its fallback, with the animals in a
+            hidden block for a script to swap in. Without one, a gallery that reads the URL here
+            (`syncUrl`) fails the build instead of quietly emptying the static page. */}
+        <PetGallery
+          initialPets={initialPets}
+          featuredOnly
+          showFilters={false}
+          syncUrl={false}
+          sponsorshipEnabled={sponsorshipEnabled}
+        />
       </Section>
 
       {/* 5. Adoption Process Steps — the #how-it-works anchor */}

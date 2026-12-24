@@ -1,28 +1,27 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { UnauthorizedError } from "@/lib/security/rbac";
+import { signInAs } from "../../setup/authSession";
 
 /**
- * A suspended or deleted member's still-valid session cookie authorizes no content action.
+ * A suspended or deleted member's still-valid session authorizes no content action.
  *
- * The session cookie lives for 24 hours and carries its own role. The DAL
- * (`getVerifiedSession`) re-reads status on every request so a suspension takes effect at
- * once — but the transparency actions and FAQ editing asked `getCurrentSession()` instead,
- * which checks only the signature. So after the production lockdown suspended the seeded
- * accounts, a Super Admin cookie issued before it could still write the public expense
- * ledger and edit FAQs. See `tasks/decisions/2026-09-18-content-actions-honour-suspension.md`.
+ * A session lives for 24 hours and says only who signed in. The DAL (`getVerifiedSession`)
+ * re-reads status on every request so a suspension takes effect at once — but the
+ * transparency actions and FAQ editing asked `getCurrentSession()` instead, which does not.
+ * So after the production lockdown suspended the seeded accounts, a Super Admin cookie issued
+ * before it could still write the public expense ledger and edit FAQs. See
+ * `tasks/decisions/2026-09-18-content-actions-honour-suspension.md`.
  *
- * A PENDING or REJECTED row is an access request, not a member (#322), so a cookie naming one
+ * Suspending a member in the console now deletes their sessions too. The session is left in
+ * place here, as a suspension by hand in SQL leaves it, so what refuses is the DAL.
+ *
+ * A PENDING or REJECTED row is an access request, not a member (#322), so a session naming one
  * is refused the same way: the DAL admits ACTIVE only, and these cases keep it an allow-list.
  */
 
 vi.mock("@/lib/server/memberStore", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/server/memberStore")>()),
   findMemberAuthStateById: vi.fn(),
-}));
-
-vi.mock("@/lib/server/userStore", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/server/userStore")>()),
-  findUserById: vi.fn(),
 }));
 
 vi.mock("next/server", () => ({ after: vi.fn() }));
@@ -38,20 +37,16 @@ const REFUSED = new UnauthorizedError().message;
 
 async function memberRowIs(state: "SUSPENDED" | "DELETED" | "PENDING" | "REJECTED" | "ACTIVE") {
   const { findMemberAuthStateById } = await import("@/lib/server/memberStore");
-  const { findUserById } = await import("@/lib/server/userStore");
   vi.mocked(findMemberAuthStateById).mockResolvedValue(
     state === "DELETED" ? null : { role: MEMBER.role, status: state, name: MEMBER.name, email: MEMBER.email }
   );
-  // What the in-memory fallback would say about an id no store holds.
-  vi.mocked(findUserById).mockResolvedValue(null);
 }
 
 describe("content actions refuse a member the database no longer vouches for", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
-    // A cookie signed exactly as sign-in signs it, still inside its 24 hours.
-    const { setSessionCookie } = await import("@/lib/security/session");
-    await setSessionCookie(MEMBER);
+    // A real session, still inside its 24 hours.
+    await signInAs(MEMBER);
   });
 
   for (const state of ["SUSPENDED", "DELETED", "PENDING", "REJECTED"] as const) {

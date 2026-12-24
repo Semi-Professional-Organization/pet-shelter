@@ -282,3 +282,46 @@ describe("the navbar's desktop dropdowns, with mouse and keyboard together", () 
     expect(link).toHaveFocus();
   });
 });
+
+describe("the trimmed public navbar", () => {
+  it.each(["en", "ms"] as const)("renders the focused links and actions in %s without UM branding", async (language) => {
+    const user = setupUser();
+    const dict = translations[language];
+    renderWithLanguage(<Navbar />, { language });
+
+    expect(screen.queryByText("Hope for Strays UM")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: dict.nav.bulletinsShort })).toHaveAttribute("href", "/bulletins");
+    expect(screen.getByRole("link", { name: dict.nav.transparencyShort })).toHaveAttribute("href", "/transparency");
+    expect(screen.getByRole("link", { name: dict.nav.faq })).toHaveAttribute("href", "/faq");
+    expect(screen.getByRole("button", { name: dict.nav.matchQuiz })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: language === "en" ? "Sponsor Care" : "Taja Rawatan" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: dict.nav.donateShort })).toHaveAttribute("href", "/donate");
+
+    const adoptBtn = screen.getByRole("button", {
+      name: language === "en" ? /Adopt & Foster/ : /Adopsi & Asuh/,
+    });
+    await user.click(adoptBtn);
+    expect(
+      screen.getByRole("link", {
+        name: language === "en" ? "Meet Our Animals" : "Lihat Haiwan Reskue",
+      })
+    ).toHaveAttribute("href", "/pets");
+
+    const involvedBtn = screen.getByRole("button", { name: dict.nav.getInvolved });
+    await user.click(involvedBtn);
+    expect(screen.getByRole("link", { name: dict.nav.needs })).toHaveAttribute("href", "/needs");
+    expect(screen.getAllByRole("link", { name: dict.nav.corporateCsr })).toHaveLength(1);
+    expect(screen.getByRole("link", { name: dict.nav.corporateCsr })).toHaveAttribute(
+      "href",
+      "/get-involved#corporate"
+    );
+  });
+
+  it("merges the desktop Donate focus outline and caps button width for wrapping", () => {
+    renderWithLanguage(<Navbar />, { language: "en" });
+    const donateLink = screen.getByRole("link", { name: translations.en.nav.donateShort });
+    expect(donateLink.className).toContain("focus-visible:outline-primary-foreground");
+    expect(donateLink.className).not.toContain("focus-visible:outline-ring");
+    expect(donateLink.className).toContain("max-w-full");
+  });
+});

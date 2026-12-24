@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync, readdirSync, statSync } from "fs";
-import { join, relative, resolve } from "path";
+import { readFileSync } from "fs";
+import { join, resolve } from "path";
 import { fileURLToPath } from "url";
+import { readRepoFile, sourceFiles } from "../support/sourceTree";
 import {
   compositeOver,
   contrastRatio,
@@ -32,7 +33,6 @@ import {
  */
 
 const ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
-const SRC = join(ROOT, "src");
 const GLOBALS = "src/app/globals.css";
 
 /**
@@ -89,19 +89,6 @@ const HEX_ALLOWED = new Set([
 // Source loading
 // ---------------------------------------------------------------------------
 
-function walk(dir: string, out: string[] = []): string[] {
-  for (const entry of readdirSync(dir)) {
-    const full = join(dir, entry);
-    if (statSync(full).isDirectory()) walk(full, out);
-    else if (/\.tsx?$/.test(full)) out.push(toRepoPath(full));
-  }
-  return out;
-}
-
-function toRepoPath(abs: string): string {
-  return relative(ROOT, abs).replace(/\\/g, "/");
-}
-
 /**
  * Blanks block and line comments, preserving line and column offsets so the
  * failure messages below can still report a real `file:line`.
@@ -122,10 +109,10 @@ function lineAt(source: string, index: number): number {
   return source.slice(0, index).split("\n").length;
 }
 
-const files = walk(SRC);
+const files = sourceFiles();
 /** Repo path → comment-stripped source. Everything below reads this. */
 const sources = new Map<string, string>(
-  files.map((file) => [file, stripComments(readFileSync(join(ROOT, file), "utf8"))])
+  files.map((file) => [file, stripComments(readRepoFile(file))])
 );
 const css = readFileSync(join(ROOT, GLOBALS), "utf8");
 
@@ -251,7 +238,7 @@ describe("design system guards", () => {
     // Guards the guard: a broken walk, a mangled comment stripper or a literal
     // scanner that matches nothing would make every assertion below pass
     // vacuously — green, and enforcing nothing.
-    expect(files.length, "walk(src) found almost nothing").toBeGreaterThan(100);
+    expect(files.length, "sourceFiles() found almost nothing").toBeGreaterThan(100);
     expect(
       declaredClasses.size,
       `@layer components in ${GLOBALS} parsed to almost no classes`
@@ -480,7 +467,7 @@ describe("design system guards", () => {
    * text on cream and 3.00:1 under white text — below AA in both directions, across 262
    * utility uses. The token was darkened; this is what stops it drifting back.
    *
-   * Scoped to *text* on purpose. WCAG's 3:1 non-text rule covers boundaries required to
+   * Scoped to *text* on purpose, with field borders the one exception. WCAG's 3:1 non-text rule covers boundaries required to
    * understand content, not a decorative hairline on a panel already distinguished by its
    * fill — asserting those would turn sixteen legitimate design choices red and teach people
    * to skip the guard, which is the failure mode this whole file is written to avoid.
@@ -519,6 +506,16 @@ describe("design system guards", () => {
       ["--destructive-foreground", "--destructive"],
       ["--destructive", "--background"],
       ["--destructive", "--card"],
+      ["--sidebar-foreground", "--sidebar"],
+      ["--sidebar-primary-foreground", "--sidebar-primary"],
+      ["--sidebar-accent-foreground", "--sidebar-accent"],
+      ["--sidebar-ring", "--sidebar"],
+      ["--foreground", "--work-ground"],
+      ["--foreground", "--work-panel"],
+      ["--muted-foreground", "--work-ground"],
+      ["--muted-foreground", "--work-panel"],
+      ["--background", "--foreground"],
+      ["--foreground", "--accent-subtle-strong"],
     ];
 
     /** Slot pairings the tone vocabulary promises: `text` reads on a surface, `on-solid` on `solid`. */
@@ -585,6 +582,21 @@ describe("design system guards", () => {
       ).toEqual([]);
     });
 
+    it("draws the border of a field at 3:1 or better on every ground it sits on", () => {
+      // The one non-text pairing measured here: the border is all that says where to type, so
+      // WCAG 1.4.11 applies to it. It was 1.26:1 on white until 2026-12-23.
+      const grounds = ["--background", "--card", "--popover", "--muted", "--work-ground", "--work-panel", "--band-blush", "--band-mint"];
+      const offenders = THEMES.flatMap(({ name, tokens }) => {
+        const page = parseCssColor(tokens.get("--background")!).hex;
+        return grounds.flatMap((ground) => {
+          const result = measure(tokens, page, ["--input", ground]);
+          if (typeof result === "string") return [`${name}: ${result}`];
+          return result.ratio < 3 ? [`${name} --input on ${ground}: ${result.ratio.toFixed(2)}:1, needs 3:1`] : [];
+        });
+      });
+      expect(offenders).toEqual([]);
+    });
+
     it("puts every promised text pairing at or above AA", () => {
       const offenders: string[] = [];
 
@@ -616,6 +628,43 @@ describe("design system guards", () => {
   // -------------------------------------------------------------------------
   // Type and shape scales
   // -------------------------------------------------------------------------
+
+  it("sets no text in capitals", () => {
+    // Small tracked capitals are slower to read, and hid which words were labels, headings and
+    // buttons. Sentence case since 2026-12-23. What is listed still has them: the certificate is a
+    // printed document, the email has its own look, and the others wait for the pull request that is
+    // changing them (#354). Take a file off as it moves; never add one.
+    //
+    // ceiling: it reads the word where a class or a style holds it whole. Capitals typed into the
+    // copy, or a class name put together from parts, pass.
+    const HELD = new Set([
+      "src/components/features/sponsors/SponsorCertificate.tsx",
+      "src/lib/email.ts",
+      "src/app/sponsor/login/page.tsx",
+      "src/app/sponsors/page.tsx",
+      "src/components/admin/PetDataTable.tsx",
+      "src/components/admin/PetFormDialog.tsx",
+      "src/components/features/donations/DonatePageView.tsx",
+      "src/components/features/donations/DonationWidget.tsx",
+      "src/components/features/donations/PetChooserCarousel.tsx",
+      "src/components/features/faq/FaqBrowser.tsx",
+      "src/components/features/pets/PetCard.tsx",
+      "src/components/features/pets/PetDetailDialog.tsx",
+      "src/components/features/pets/PetDetailView.tsx",
+      "src/components/features/pets/PetGallery.tsx",
+      "src/components/layout/Footer.tsx",
+      "src/components/layout/HomeSections.tsx",
+      "src/components/layout/Navbar.tsx",
+    ]);
+    const capitals = /(?<=["'`\s:])uppercase(?=["'`\s;])/g;
+    const found = [...sources, [GLOBALS, css] as const].flatMap(([file, source]) =>
+      [...source.matchAll(capitals)].map((match) => ({ file, at: `${file}:${lineAt(source, match.index)}` }))
+    );
+
+    // Guards the guard: a pattern that matched nothing would report green.
+    expect(found.some(({ file }) => file.endsWith("SponsorCertificate.tsx"))).toBe(true);
+    expect(found.filter(({ file }) => !HELD.has(file)).map(({ at }) => at)).toEqual([]);
+  });
 
   it("uses no arbitrary type, radius or elevation value", () => {
     // 121 arbitrary font sizes (text-[9px], text-[10px], text-[11px]) and a
@@ -665,7 +714,7 @@ describe("design system guards", () => {
       "g"
     );
     const tonePattern = new RegExp(
-      `(?:^|[^a-zA-Z0-9_-])(?:[a-z][a-z0-9-]*:)*(?:${COLOUR_PREFIXES})-([a-z][a-z0-9]*)-(?:surface-strong|surface|on-solid|solid|accent)(?![a-zA-Z0-9_-])`,
+      `(?:^|[^a-zA-Z0-9_-])(?:[a-z][a-z0-9-]*:)*(?:${COLOUR_PREFIXES})-([a-z][a-z0-9]*)-(surface-strong|surface|on-solid|solid|accent)(?![a-zA-Z0-9_-])`,
       "g"
     );
 
@@ -684,7 +733,10 @@ describe("design system guards", () => {
 
       tonePattern.lastIndex = 0;
       while ((match = tonePattern.exec(source))) {
-        if (!(TONES as readonly string[]).includes(match[1])) {
+        const isDeclaredNonToneToken = new RegExp(
+          `--color-${match[1]}-${match[2]}\\s*:`
+        ).test(themeBlock);
+        if (!(TONES as readonly string[]).includes(match[1]) && !isDeclaredNonToneToken) {
           offenders.push(
             `${file}:${lineAt(source, match.index)}  ${match[1]} is not a tone`
           );

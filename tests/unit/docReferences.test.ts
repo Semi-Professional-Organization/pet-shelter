@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync, readdirSync, statSync, existsSync } from "fs";
-import { join, relative, resolve } from "path";
+import { existsSync } from "fs";
+import { join, resolve } from "path";
 import { fileURLToPath } from "url";
+import { readRepoFile, repoFiles } from "../support/sourceTree";
 
 /**
  * Guard: every `docs/**.md` path cited from code must resolve to a real file.
@@ -27,7 +28,9 @@ import { fileURLToPath } from "url";
 
 const ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
 const SEARCH_ROOTS = ["src", "tests", "prisma"];
-const SOURCE_FILE = /\.(tsx?|mts|prisma)$/;
+// Wider than the shared default on purpose: a docs path is cited from the tests and from the
+// Prisma schema as well as from src/.
+const SOURCE_EXTENSIONS = ["ts", "tsx", "mts", "prisma"];
 
 /**
  * Matches a repo-root-relative docs path. Deliberately not anchored to comment
@@ -40,28 +43,17 @@ const SOURCE_FILE = /\.(tsx?|mts|prisma)$/;
  */
 const DOCS_REFERENCE = /docs\/[A-Za-z0-9_./-]+\.md/g;
 
-function walk(dir: string, out: string[] = []): string[] {
-  for (const entry of readdirSync(dir)) {
-    const full = join(dir, entry);
-    if (statSync(full).isDirectory()) walk(full, out);
-    else if (SOURCE_FILE.test(full)) out.push(full);
-  }
-  return out;
-}
-
 type Citation = { file: string; line: number; ref: string };
 
 function collectCitations(): Citation[] {
   const found: Citation[] = [];
   for (const root of SEARCH_ROOTS) {
-    const dir = join(ROOT, root);
-    if (!existsSync(dir)) continue;
-    for (const abs of walk(dir)) {
-      const lines = readFileSync(abs, "utf-8").split(/\r?\n/);
+    for (const file of repoFiles(root, SOURCE_EXTENSIONS)) {
+      const lines = readRepoFile(file).split(/\r?\n/);
       lines.forEach((line, index) => {
         for (const match of line.match(DOCS_REFERENCE) ?? []) {
           found.push({
-            file: relative(ROOT, abs).replace(/\\/g, "/"),
+            file,
             line: index + 1,
             ref: match,
           });

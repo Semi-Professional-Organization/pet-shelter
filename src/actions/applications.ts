@@ -7,6 +7,7 @@ import {
   ApplicationFormInput,
   updateApplicationStatusSchema,
   UpdateApplicationStatusInput,
+  UpdateApplicationStatusResult,
   scheduleInterviewSchema,
   ScheduleInterviewInput,
   recordHomeVisitSchema,
@@ -20,19 +21,23 @@ import {
 } from "@/lib/validations/applicationTracking";
 import { AdoptionApplicationRecord, ApplicationStatus } from "@/types/application";
 import { getVerifiedSession } from "@/lib/security/dal";
-import { assertHasPermission, PERMISSIONS } from "@/lib/security/rbac";
+import { assertHasPermission, isAuthorizationError, PERMISSIONS } from "@/lib/security/rbac";
 import { checkRateLimit } from "@/lib/security/rateLimit";
 import { checkAddressRateLimit } from "@/lib/security/clientAddress";
 import { withIdempotency } from "@/lib/security/idempotency";
 import {
   getServerApplicationsAsync,
+  APPLICATION_CHANGE_UNCONFIRMED_MESSAGE,
   ApplicationWriteError,
+  ApplicantContact,
+  applicantKey,
   insertServerApplication,
   atomicUpdateApplicationStatus,
   deleteServerApplication,
   findServerApplicationByIdAsync,
   findServerApplicationByReferenceAsync,
-  recordApplicationMilestones,
+  recordHomeVisitMilestone,
+  scheduleApplicationMeeting,
 } from "@/lib/server/applicationRepository";
 import {
   generateReferenceCode,
@@ -43,10 +48,10 @@ import {
 } from "@/lib/domain/applicationWorkflow";
 import {
   PetStoreUnavailableError,
-  findPetForWriteAsync,
   findServerPetById,
 } from "@/lib/server/petRepository";
-import { getPetStatusPresentation } from "@/lib/presentation/petStatusPresentation";
+import { findVisiblePetById } from "@/lib/server/visiblePet";
+import { getPetStatusPresentation, getPlacementOptions } from "@/lib/presentation/petStatusPresentation";
 import {
   sendApplicationConfirmationEmail,
   sendStaffApplicationAlert,
@@ -55,12 +60,14 @@ import {
 } from "@/lib/email";
 import { recordAuditLog } from "@/lib/domain/auditLog";
 import { uniqueViolationOn } from "@/lib/server/uniqueViolation";
+import { describeFailureWithoutValues } from "@/lib/failureForLog";
+import { scheduleAfterResponse } from "@/lib/scheduleAfterResponse";
 
 export async function getApplications(): Promise<AdoptionApplicationRecord[]> {
   const session = await getVerifiedSession();
   assertHasPermission(session, PERMISSIONS.VIEW_APPLICATIONS);
 
-  return getServerApplicationsAsync();
+  return getServerApplicationsAsync({ onOutage: "refuse" });
 }
 
 const MAX_REFERENCE_CODE_ATTEMPTS = 5;
@@ -134,13 +141,10 @@ async function insertWithUniqueReferenceCode(
 }
 
 /**
- * What the submit path writes to the server log for an unexpected failure. Never the error
- * object itself: a Prisma validation error's message renders the whole `data` argument, and a
- * Postgres constraint error's detail prints the failing row, so either would copy an applicant's
- * NRIC, phone and address into host logs
- * (`tasks/decisions/2026-10-13-an-nric-is-not-copied-into-the-audit-log.md`). A Prisma error is
- * reduced to its name, code, model, SQLSTATE and constraint name or columns; anything else is
- * logged whole, since its message is this codebase's or Node's own text.
+ * What the submit, status and lookup paths write to the server log for an unexpected failure. An
+ * error from Prisma is reduced by `describeFailureWithoutValues`, because its text can hold an
+ * applicant's details; anything else is logged whole, since its message is this codebase's or
+ * Node's own text.
  *
  * ceiling: "from Prisma" is recognised by a `Prisma*` or `DriverAdapterError` name, a `P####`
  * code, or a `meta.driverAdapterError`. A database error that reached here in some other shape
@@ -149,35 +153,16 @@ async function insertWithUniqueReferenceCode(
  */
 function describeFailureForLog(err: unknown): unknown {
   if (typeof err !== "object" || err === null) return err;
-  const { name, code, errorCode, meta } = err as {
+  const { name, code, meta } = err as {
     name?: unknown;
     code?: unknown;
-    errorCode?: unknown;
-    meta?: {
-      modelName?: unknown;
-      target?: unknown;
-      driverAdapterError?: {
-        cause?: { originalCode?: unknown; constraint?: { fields?: unknown; index?: unknown } };
-      };
-    };
+    meta?: { driverAdapterError?: unknown };
   };
-  const cause = meta?.driverAdapterError?.cause;
   const fromPrisma =
     (typeof name === "string" && (name.startsWith("Prisma") || name === "DriverAdapterError")) ||
     (typeof code === "string" && /^P\d{4}$/.test(code)) ||
     meta?.driverAdapterError !== undefined;
-  if (!fromPrisma) return err;
-  return {
-    name,
-    // An initialization error carries its code as `errorCode`.
-    code: code ?? errorCode,
-    modelName: meta?.modelName,
-    sqlState: cause?.originalCode,
-    // Names only, never values: which unique an insert broke is what tells an `id` collision
-    // (#201) from a reference-code one.
-    fields: cause?.constraint?.fields ?? meta?.target,
-    constraint: cause?.constraint?.index,
-  };
+  return fromPrisma ? describeFailureWithoutValues(err) : err;
 }
 
 export async function submitApplication(
@@ -208,64 +193,54 @@ export async function submitApplication(
 
     // 2. The target animal: it must exist, not be archived, and be adoptable.
     //
-    // The first two lines are the same checks as `getPetById`'s guard in `src/actions/pets.ts`,
-    // whose comment explains them, but over a different reader: that page uses the display reader,
-    // which may answer from the mirror during an outage, and this uses `findPetForWriteAsync`,
-    // which may not. Sponsorship checkout is the third site carrying the exact-id and archive checks
-    // (not the status check: whether an adopted animal may still be sponsored is the status-guards
-    // work's call), so the extraction into the repository is now due —
-    // `tasks/open/three-copies-of-the-pet-visibility-guard.md`.
+    // The first two are `findVisiblePetById`, which the profile page and sponsorship checkout share.
+    // The third is this form's own.
     //
     // Placed after the rate limits on purpose. This is a database query on an unauthenticated
     // POST; the mirror read it replaces was free, so leaving it above the budgets would hand
     // an anonymous caller one `findUnique` per request with nothing bounding it.
     //
-    // Read with `findPetForWriteAsync`, not the display reader: when the database is configured
-    // and cannot answer, it throws rather than handing back the `src/data/pets.json` mirror, so an
-    // outage refuses the application instead of accepting one against a demo animal
+    // `forWrite`: when the database is configured and cannot answer, this throws rather than handing
+    // back the `src/data/pets.json` mirror, so an outage refuses the application instead of accepting
+    // one against a demo animal
     // (`tasks/decisions/2026-10-27-fixture-animals-are-display-only-during-an-outage.md`).
-    //
-    // The exact-id comparison is **not** redundant. Where the database answers, a case-variant is
-    // simply not found. With no database configured the mirror is the store, and its lookup
-    // lowercases while Postgres does not, so `PET-001` resolves to fixture `pet-001`. That is the
-    // one route left to this comparison, and `tests/integration/adoptionSubmissionGuards.test.ts`
-    // covers it there for exactly that reason.
-    const requestedPetId = validated.petId.trim();
-    let pet;
+    let target;
     try {
-      pet = await findPetForWriteAsync(requestedPetId);
+      target = await findVisiblePetById(validated.petId, { forWrite: true });
     } catch (err) {
       if (!(err instanceof PetStoreUnavailableError)) throw err;
       return { success: false, error: APPLICATION_STORE_UNAVAILABLE_MESSAGE };
     }
-    if (!pet || pet.id !== requestedPetId) {
-      // The comment above the old check said "verify target pet exists"; the code read
-      // `pet && pet.isArchived`, which skipped the check entirely when nothing matched, so any
-      // id the mirror did not hold — including one that exists nowhere — was accepted.
+    if (!target.pet) {
       return {
         success: false,
-        error: "We could not find that animal. Please choose one from the adoption gallery and try again.",
+        error:
+          target.hidden === "archived"
+            ? "This animal is currently archived and is no longer accepting new adoption applications."
+            : "We could not find that animal. Please choose one from the adoption gallery and try again.",
       };
     }
-    if (pet.isArchived) {
+    const { pet } = target;
+    const placement = getPlacementOptions(pet);
+    if (placement.foster) {
+      // Its own words: the status label below would read "Available" (#425).
       return {
         success: false,
-        error: "This animal is currently archived and is no longer accepting new adoption applications.",
+        error: `${pet.name} needs a foster home first, so we are not taking adoption applications for them right now. Please message us on WhatsApp to ask about fostering.`,
       };
     }
-    const presentation = getPetStatusPresentation(pet.status);
-    if (!presentation.isAdoptable) {
-      // `isAdoptable` rather than a status comparison here, so this agrees with the gallery's
-      // preselect and the detail page's button by construction. It is true for `Available`
-      // alone: `Pending` is a stage of the adoption track whose button already renders
-      // disabled, and that is the product call recorded in
+    if (!placement.adopt) {
+      // `getPlacementOptions` rather than a status comparison here, so this agrees with the card,
+      // the profile and the form by construction. Only an `Available` animal is open: `Pending`
+      // is a stage of the adoption track whose button already renders disabled, and that is the
+      // product call recorded in
       // `tasks/decisions/2026-09-10-pending-is-a-stage-of-adoption-not-a-track.md`.
       //
       // A stored status the mapper did not recognise reaches here unchanged, not as Available,
       // and is refused with the label "Status unknown".
       return {
         success: false,
-        error: `${pet.name} is not currently accepting adoption applications (${presentation.labelFallback}).`,
+        error: `${pet.name} is not currently accepting adoption applications (${getPetStatusPresentation(pet.status).labelFallback}).`,
       };
     }
 
@@ -337,11 +312,10 @@ export async function submitApplication(
         // Safe outside Next.js runtime
       }
 
-      // Non-blocking, resilient email notification dispatch
-      Promise.allSettled([
-        sendApplicationConfirmationEmail(newApp),
-        sendStaffApplicationAlert(newApp),
-      ]).catch((err) => console.error("[Email Notification Dispatch Failed]", err));
+      // Not awaited: the application is saved, so a mail outage must not fail it. Scheduled apart,
+      // so neither email waits for the other or is lost to its failure.
+      scheduleAfterResponse(() => sendApplicationConfirmationEmail(newApp), "application receipt email");
+      scheduleAfterResponse(() => sendStaffApplicationAlert(newApp), "staff application alert");
 
       return { success: true, data: newApp };
     });
@@ -370,44 +344,95 @@ export async function submitApplication(
   }
 }
 
+/**
+ * Between the starts of two emails to closed applicants: four a second, well under the ten a
+ * second Resend allows a team by default, past which it refuses the email.
+ *
+ * ceiling: about 200 applicants inside the 60 seconds `src/app/admin/applications/page.tsx` allows;
+ * any past it are cut off. Use
+ * Resend's batch endpoint if an animal ever draws that many.
+ */
+const CLOSED_EMAIL_INTERVAL_MS = 250;
+
+/**
+ * Emails the applicants an approval turned down. Each send starts on its own time and none waits
+ * for the one before, so one that fails or never answers holds up nobody else's.
+ *
+ * One letter for each person, however many times they applied.
+ */
+async function emailClosedApplicants(closed: ApplicantContact[]): Promise<void> {
+  const byPerson = new Map<string, ApplicantContact>();
+  for (const app of closed) {
+    const person = applicantKey(app);
+    if (!byPerson.has(person)) byPerson.set(person, app);
+  }
+  await Promise.all(
+    [...byPerson.values()].map(async (app, index) => {
+      await new Promise((resolve) => setTimeout(resolve, (index + 1) * CLOSED_EMAIL_INTERVAL_MS));
+      try {
+        await sendApplicationStatusUpdateEmail(app, "REJECTED");
+      } catch (err) {
+        console.error("[updateApplicationStatus] Email to a closed applicant failed", app.id, err);
+      }
+    })
+  );
+}
+
+/**
+ * Saves a review decision. `nothingToEmail` says no email was due.
+ *
+ * An email is due when the box is ticked and there is something to tell the applicant: a changed
+ * status, a message, or a decision the board marks as owed one. Without that rule an internal
+ * note on an application approved last month sent "Application Approved!" again (#361).
+ *
+ * The email is written to the row the save itself read, so it goes out even when this action
+ * could not read the application beforehand (#380). That case used to save, send nothing and
+ * return a `warning`; nothing returns one now. `emailOwed` still marks the applicants an
+ * approval closed without emailing them (#387).
+ */
 export async function updateApplicationStatus(
   input: UpdateApplicationStatusInput
-): Promise<{ success: boolean; error?: string }> {
+): Promise<UpdateApplicationStatusResult> {
   try {
     const session = await getVerifiedSession();
     assertHasPermission(session, PERMISSIONS.REVIEW_APPLICATIONS);
 
     const validated = updateApplicationStatusSchema.parse(input);
-    // No `|| findServerApplicationById`: the reader already serves the mirror when there is no
-    // database or it is down, and after an empty read the mirror holds only fixtures (#206).
-    const existingApp = await findServerApplicationByIdAsync(validated.id);
+    const notifyApplicant = validated.notifyApplicant !== false;
+    const applicantMessage = validated.applicantMessage || undefined;
 
     const result = await atomicUpdateApplicationStatus(
       validated.id,
       validated.status,
       validated.adminReviewNotes,
-      session
+      session,
+      notifyApplicant ? applicantMessage : undefined
     );
 
     if (!result.success) {
-      return result;
+      return { success: false, error: result.error };
     }
+
+    const emailDue =
+      notifyApplicant && (!result.statusUnchanged || !!applicantMessage || !!validated.emailOwed);
 
     // Non-blocking transactional email notification for status change. The applicant reads only
     // the message written for them, never the review notes saved above: those are the
-    // reviewers' own (owner's decision on PR #334, 2026-12-18). The message is not stored.
-    if (existingApp && validated.notifyApplicant !== false) {
-      const updatedApp: AdoptionApplicationRecord = {
-        ...existingApp,
-        status: validated.status,
-        adminReviewNotes: validated.adminReviewNotes ?? existingApp.adminReviewNotes,
-      };
+    // reviewers' own (owner's decision on PR #334, 2026-12-18). The audit entry written above keeps
+    // a copy of the message, since a failed send is not reported here.
+    const recipient = result.application;
+    if (emailDue) {
+      scheduleAfterResponse(() =>
+        sendApplicationStatusUpdateEmail(recipient, validated.status, applicantMessage),
+        "application status email"
+      );
+    }
 
-      sendApplicationStatusUpdateEmail(
-        updatedApp,
-        validated.status,
-        validated.applicantMessage || undefined
-      ).catch((err) => console.error("[Status Email Notification Error]", err));
+    // The applicants this approval turned down get the ordinary rejection, under the same box, and
+    // never the message above, which was written to somebody else (#387).
+    const turnedDown = result.turnedDown ?? [];
+    if (notifyApplicant && turnedDown.length > 0) {
+      scheduleAfterResponse(() => emailClosedApplicants(turnedDown), "closed-application emails");
     }
 
     try {
@@ -419,10 +444,26 @@ export async function updateApplicationStatus(
       // Safe outside Next.js runtime
     }
 
-    return { success: true };
+    const answer: UpdateApplicationStatusResult = { success: true };
+    if (turnedDown.length > 0 || result.ownDuplicates) {
+      answer.closed = {
+        applicants: turnedDown.map(({ id, applicantName }) => ({ id, applicantName })),
+        emailed: notifyApplicant,
+        ...(result.ownDuplicates ? { ownDuplicates: result.ownDuplicates } : {}),
+      };
+    }
+    if (notifyApplicant && !emailDue) answer.nothingToEmail = true;
+    return answer;
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Failed to update application status";
-    return { success: false, error: msg };
+    if (isAuthorizationError(err)) return { success: false, error: err.message };
+    // A ZodError's `.message` is its serialised issues.
+    if (err instanceof ZodError) {
+      return { success: false, error: err.issues[0]?.message ?? "Please check the decision and try again." };
+    }
+    // Refused transitions were returned above. What is left was not written for staff, and is logged
+    // here because `handlePersistenceError` rethrows without logging.
+    console.error("[updateApplicationStatus] Unexpected failure", describeFailureForLog(err));
+    return { success: false, error: APPLICATION_CHANGE_UNCONFIRMED_MESSAGE };
   }
 }
 
@@ -432,6 +473,13 @@ export async function updateApplicationStatus(
  * (`readInterviewDetails`); it hands the applicant nothing else from the notes.
  */
 const MEET_AND_GREET_NOTE_MARKER = "[Meet & Greet Scheduled:";
+
+/**
+ * What a reviewer is told when the save behind a meet and greet could not be confirmed (#401).
+ * The meeting may be saved, on the tracking page too, and none of the steps after it ran.
+ */
+const MEET_AND_GREET_UNCONFIRMED_MESSAGE =
+  "We could not confirm that this meet and greet was saved. Before trying again, open the application in another tab and check its review notes. If the meeting is there, nothing that follows a save was done: no invitation was sent, and the audit log has no entry for it. Scheduling it again does those steps and adds a second note for the same meeting.";
 
 /**
  * Schedules a meet and greet. Answers with the status it wrote; the board shows the rest from
@@ -450,42 +498,32 @@ export async function scheduleApplicationInterview(
     assertHasPermission(session, PERMISSIONS.REVIEW_APPLICATIONS);
 
     const validated = scheduleInterviewSchema.parse(input);
-    const app = await findServerApplicationByIdAsync(validated.applicationId);
-
-    if (!app) {
-      return { success: false, error: "Application not found" };
+    // Refused before anything is written: a note the columns cannot hold would leave the tracking
+    // page on an earlier meeting while the invitation names this one (#359).
+    const interviewAt = combineInterviewDateTime(validated.interviewDate, validated.interviewTime);
+    if (!interviewAt) {
+      return { success: false, error: "Meeting date and time could not be understood." };
     }
 
     const meetingTypeLabel = validated.meetingType === "video_call" ? "Virtual Video Call" : "In-Person Visit";
     const formattedNotes = `${MEET_AND_GREET_NOTE_MARKER} ${validated.interviewDate} at ${validated.interviewTime} (${meetingTypeLabel}) - Location: ${validated.location}] ${validated.coordinatorNotes || ""}`.trim();
 
-    // A submitted application moves to Under Review; any other status is kept. Either way
-    // the meeting's details are appended to the review notes, inside the transaction, after
-    // what the database holds. A write the repository refused stops here, before the
-    // milestones, the audit entry and the invitation claim it happened.
-    const status: ApplicationStatus = app.status === "SUBMITTED" ? "UNDER_REVIEW" : app.status;
-    const written = await atomicUpdateApplicationStatus(app.id, status, { append: formattedNotes }, session);
-    if (!written.success) {
-      return { success: false, error: written.error || "Failed to schedule interview" };
-    }
-
-    // Record the interview as structured data. The formatted note above stays
-    // for staff readability, but the public tracking portal now reads these
-    // columns instead of parsing that text back out of the notes field.
-    //
-    // Only written when the date and time actually parse. Passing the null
-    // through would clear whatever interview was already on the record, so an
-    // unparseable time would silently un-schedule a real appointment; leaving
-    // the columns alone instead means the note above still carries it, and the
-    // legacy reader in `readInterviewDetails` still lights the step.
-    const interviewAt = combineInterviewDateTime(validated.interviewDate, validated.interviewTime);
-    if (interviewAt) {
-      await recordApplicationMilestones(app.id, {
+    // A write the repository refused stops here, before the audit entry and the invitation claim
+    // it happened.
+    const written = await scheduleApplicationMeeting(
+      validated.applicationId,
+      {
         interviewAt,
         interviewLocation: validated.location,
         interviewMeetingType: validated.meetingType,
-      });
+      },
+      formattedNotes,
+      session
+    );
+    if (!written.success) {
+      return { success: false, error: written.unconfirmed ? MEET_AND_GREET_UNCONFIRMED_MESSAGE : written.error };
     }
+    const { application, status, petId } = written;
 
     // Record interview scheduled audit log
     recordAuditLog({
@@ -494,11 +532,11 @@ export async function scheduleApplicationInterview(
       actorRole: session.role,
       action: "INTERVIEW_SCHEDULED",
       entity: "AdoptionApplication",
-      entityId: app.id,
+      entityId: application.id,
       details: {
-        petId: app.petId,
-        petName: app.petName,
-        applicantName: app.applicantName,
+        petId,
+        petName: application.petName,
+        applicantName: application.applicantName,
         interviewDate: validated.interviewDate,
         interviewTime: validated.interviewTime,
         meetingType: validated.meetingType,
@@ -508,14 +546,17 @@ export async function scheduleApplicationInterview(
 
     // Dispatch interview invitation email to applicant
     if (validated.notifyApplicant !== false) {
-      sendInterviewInvitationEmail(app, {
-        interviewDate: validated.interviewDate,
-        interviewTime: validated.interviewTime,
-        location: validated.location,
-        meetingType: validated.meetingType,
-        coordinatorNotes: validated.coordinatorNotes,
-        coordinatorName: session.email.split("@")[0],
-      }).catch((err) => console.error("[Interview Email Notification Error]", err));
+      scheduleAfterResponse(() =>
+        sendInterviewInvitationEmail(application, {
+          interviewDate: validated.interviewDate,
+          interviewTime: validated.interviewTime,
+          location: validated.location,
+          meetingType: validated.meetingType,
+          coordinatorNotes: validated.coordinatorNotes,
+          coordinatorName: session.email.split("@")[0],
+        }),
+        "interview invitation email"
+      );
     }
 
     try {
@@ -558,7 +599,7 @@ export async function recordApplicationHomeVisit(
       return { success: false, error: "Home visit date and time could not be understood." };
     }
 
-    const recorded = await recordApplicationMilestones(app.id, { homeVisitAt });
+    const recorded = await recordHomeVisitMilestone(app.id, homeVisitAt);
     if (!recorded) {
       return { success: false, error: "Failed to record the home visit." };
     }

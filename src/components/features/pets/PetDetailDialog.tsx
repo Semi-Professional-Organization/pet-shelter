@@ -11,7 +11,8 @@ import {
   Cat 
 } from "lucide-react";
 import { Pet } from "@/types/pet";
-import { getPetStatusPresentation } from "@/lib/presentation/petStatusPresentation";
+import { petAgeLabel } from "@/lib/domain/petAge";
+import { getPetStatusPresentation, getPlacementOptions } from "@/lib/presentation/petStatusPresentation";
 import { genderLabelArgs, visiblePetTags } from "@/lib/presentation/petLabels";
 import { PetStatusIcon } from "./PetStatusIcon";
 import { PetTraining } from "./PetTraining";
@@ -23,7 +24,9 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { fosterInquiryUrl } from "@/lib/domain/shelterIdentity";
+import { cn } from "@/lib/utils";
 import { MedicalTimeline } from "./MedicalTimeline";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 
@@ -46,12 +49,15 @@ export function PetDetailDialog({
   sponsorshipEnabled = false,
 }: PetDetailDialogProps) {
   const { t, isMs } = useLanguage();
-  const [imgSrc, setImgSrc] = useState(pet?.image || FALLBACK_PET_IMAGE);
+  // Only the failure is state: the gallery mounts this with no pet, so a copied source would stick.
+  // ceiling: remembers one failed photo, so with two broken ones each reopening asks for it again.
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   if (!pet) return null;
+  const imgSrc = pet.image && pet.image !== failedSrc ? pet.image : FALLBACK_PET_IMAGE;
   const chipTags = tagsWithoutTraining(visiblePetTags(pet.tags, sponsorshipEnabled));
 
   const status = getPetStatusPresentation(pet.status);
-  const isAvailable = status.isAdoptable;
+  const placement = getPlacementOptions(pet);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -65,10 +71,10 @@ export function PetDetailDialog({
         {/* Photo Banner */}
         <div className="relative aspect-16/9 w-full bg-muted">
           <Image
-            src={imgSrc || pet.image}
+            src={imgSrc}
             alt={`${pet.name} - ${pet.breed}`}
             fill
-            onError={() => setImgSrc(FALLBACK_PET_IMAGE)}
+            onError={() => setFailedSrc(pet.image)}
             className="object-cover"
             sizes="(max-width: 768px) 100vw, 700px"
           />
@@ -84,7 +90,7 @@ export function PetDetailDialog({
                   {t(status.labelKey, status.labelFallback)}
                 </span>
                 <span className="bg-black/85 px-3 py-1 text-xs font-semibold text-white">
-                  {t(...genderLabelArgs(pet.gender))} • {pet.age}
+                  {t(...genderLabelArgs(pet.gender))} • {petAgeLabel(pet, isMs)}
                 </span>
               </div>
               <h2 className="font-heading text-3xl sm:text-4xl font-bold text-white tracking-tight">
@@ -210,19 +216,34 @@ export function PetDetailDialog({
               {t("common.close", "Close")}
             </Button>
 
-            <Button
-              disabled={!isAvailable}
-              onClick={() => {
-                onOpenChange(false);
-                onStartAdoption(pet);
-              }}
-              className="text-sm font-semibold px-6 py-2.5 focus-visible:ring-2 cursor-pointer"
-            >
-              <Heart className="size-4 fill-current mr-1.5" />
-              {isAvailable
-                ? `${t("petDetail.applyToAdopt", "Apply to Adopt")} (${pet.name})`
-                : t(status.labelKey, status.labelFallback)}
-            </Button>
+            {placement.foster ? (
+              <a
+                href={fosterInquiryUrl(pet.name)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(
+                  buttonVariants(),
+                  "text-sm font-semibold px-6 py-2.5 focus-visible:ring-2 cursor-pointer"
+                )}
+              >
+                <Heart className="size-4 mr-1.5" />
+                {t("petDetail.applyToFoster", "Apply to Foster")} ({pet.name})
+              </a>
+            ) : (
+              <Button
+                disabled={!placement.adopt}
+                onClick={() => {
+                  onOpenChange(false);
+                  onStartAdoption(pet);
+                }}
+                className="text-sm font-semibold px-6 py-2.5 focus-visible:ring-2 cursor-pointer"
+              >
+                <Heart className="size-4 fill-current mr-1.5" />
+                {placement.adopt
+                  ? `${t("petDetail.applyToAdopt", "Apply to Adopt")} (${pet.name})`
+                  : t(status.labelKey, status.labelFallback)}
+              </Button>
+            )}
           </div>
         </div>
       </DialogContent>

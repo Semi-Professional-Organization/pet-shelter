@@ -1,6 +1,8 @@
 name: Commit messages
 
-# docs/reference/COMMIT_MESSAGES.md, applied to what a pull request adds.
+# docs/reference/COMMIT_MESSAGES.md, applied to what a pull request adds, and a declaration of the
+# issues it names (scripts/check-pr-issues.mjs). The second lives here because this check is already
+# required and already reruns when the description is edited.
 #
 # Its own workflow, rather than a job in ci.yml, so that it also runs when the title is edited.
 # The title becomes the squash-merge subject and this is a required check, so a check that ran only
@@ -13,6 +15,9 @@ on:
 
 permissions:
   contents: read
+  # For the last step, which reads the pull request and the issues it names.
+  pull-requests: read
+  issues: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
@@ -23,15 +28,15 @@ jobs:
   # "Basic". Renaming it blocks every pull request until the ruleset names it too.
   commits:
     name: Commit messages
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The default shallow clone has no base branch to diff against.
           fetch-depth: 0
-          # The audit reads local history only; nothing here needs the token.
+          # The audit reads local history only, so git keeps no token. The last step is handed its own.
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
       # No `npm ci`: the linter is dependency-free Node on purpose, so this job
@@ -64,3 +69,12 @@ jobs:
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: printf '%s\n' "$PR_TITLE" | node scripts/commit-msg.mjs --stdin
+      # GitHub closes an issue on merge only for a closing keyword before its number, so an issue a
+      # pull request merely mentions stays open. It reads the pull request as it is now, not as the
+      # event saw it, and runs whether or not the lints above passed.
+      - name: Check which issues the pull request declares
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node scripts/check-pr-issues.mjs "$PR_NUMBER"

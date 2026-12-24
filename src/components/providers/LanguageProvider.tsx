@@ -6,7 +6,8 @@ import { Language, TranslationDictionary, TranslationKey, translations } from "@
 interface LanguageContextValue {
   language: Language;
   setLanguage: (lang: Language) => void;
-  t: (path: string, fallbackOrParams?: string | Record<string, string | number>, params?: Record<string, string | number>) => string;
+  /** Takes only keys the dictionary has, so a missing one is a compile error, not English on the Malay site. */
+  t: (key: TranslationKey, fallbackOrParams?: string | Record<string, string | number>, params?: Record<string, string | number>) => string;
   dictionary: TranslationDictionary;
   isMs: boolean;
 }
@@ -136,10 +137,10 @@ export function LanguageProvider({
 
   const t = useCallback(
     (
-      path: string,
+      key: TranslationKey,
       fallbackOrParams?: string | Record<string, string | number>,
       params?: Record<string, string | number>
-    ): string => translate(language, path, fallbackOrParams, params),
+    ): string => translate(language, key, fallbackOrParams, params),
     [language]
   );
 
@@ -170,7 +171,7 @@ export function useLanguage(): LanguageContextValue {
     return {
       language: fallbackLang,
       setLanguage: () => {},
-      t: (path, fallbackOrParams, params) => translate(fallbackLang, path, fallbackOrParams, params),
+      t: (key, fallbackOrParams, params) => translate(fallbackLang, key, fallbackOrParams, params),
       dictionary: dict,
       isMs: false,
     };
@@ -179,21 +180,11 @@ export function useLanguage(): LanguageContextValue {
 }
 
 /**
- * `t`, restricted to keys that exist in the dictionary.
+ * `t` without the English fallback argument.
  *
- * `useLanguage().t` takes a plain `string` and, as its last resort, returns
- * the path it was handed. So a key that is renamed, misspelled or never added
- * type-checks clean and renders as literal text — `home.step1Title` as a card
- * heading. Calling through this hook makes that a compile error instead.
- *
- * Why a second hook rather than typing `t` itself: typing `t` was tried and
- * produced 38 errors in nine files when measured. Twenty were dynamic keys
- * that need threading through as `TranslationKey`; the rest were keys that
- * exist in neither dictionary, and so render English on the Malay site. The
- * live list, not a count to keep in step here, is
- * `tasks/open/translation-keys-the-dictionary-does-not-have.md`. Components
- * move to this hook one at a time; once nothing still needs the untyped form,
- * `t` itself should take `TranslationKey` and this hook should go.
+ * It existed to check keys while `useLanguage().t` took any string. That `t` takes
+ * `TranslationKey` now, so this hook is redundant and should go:
+ * `tasks/open/translation-keys-the-dictionary-does-not-have.md`.
  */
 export function useTypedTranslation(): {
   t: (key: TranslationKey, params?: Record<string, string | number>) => string;

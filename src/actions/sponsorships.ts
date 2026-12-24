@@ -41,7 +41,8 @@ import { PERMISSIONS, isAuthorizationError } from "@/lib/security/rbac";
 import { isSponsorshipEnabled, SPONSORSHIP_DISABLED_ERROR } from "@/lib/sponsorshipFlag";
 import { getCurrentSponsorSession } from "@/lib/security/sponsorSession";
 import { findSponsorById } from "@/lib/server/sponsorRepository";
-import { PetStoreUnavailableError, findPetForWriteAsync } from "@/lib/server/petRepository";
+import { PetStoreUnavailableError } from "@/lib/server/petRepository";
+import { findVisiblePetById } from "@/lib/server/visiblePet";
 import { scheduleAfterResponse } from "@/lib/scheduleAfterResponse";
 
 /** What the supporter sees the moment checkout completes. */
@@ -138,14 +139,14 @@ export async function createPetSponsorshipAction(
   const amountSen = senFromRinggit(validated.amountMYR);
   const pledgeRef = generatePledgeRef();
 
-  // `findPetForWriteAsync`, not the display reader: a pledge must name an animal the database
+  // `forWrite`, not the display reader: a pledge must name an animal the database
   // holds, so an outage throws here rather than answering from the `src/data/pets.json` mirror
   // (`tasks/decisions/2026-10-27-fixture-animals-are-display-only-during-an-outage.md`).
-  let pet;
+  let target;
   let sponsorUserId: string | null;
   try {
-    [pet, sponsorUserId] = await Promise.all([
-      findPetForWriteAsync(validated.petId),
+    [target, sponsorUserId] = await Promise.all([
+      findVisiblePetById(validated.petId, { forWrite: true }),
       resolveCheckoutSponsorId(sponsorEmail),
     ]);
   } catch (err) {
@@ -157,16 +158,17 @@ export async function createPetSponsorshipAction(
     }
     return { success: false, error: SPONSORSHIP_RECORDING_FAILURE_MESSAGE };
   }
-  // Exact id, as in `submitApplication`: with no database configured the in-memory lookup
-  // lowercases, and the two write paths should accept the same ids.
-  if (!pet || pet.id !== validated.petId.trim()) {
-    return { success: false, error: SPONSORSHIP_ANIMAL_NOT_FOUND_MESSAGE };
+  // Archiving is the shelter's "take this down" action, and checkout is the path that takes money (#91).
+  if (!target.pet) {
+    return {
+      success: false,
+      error:
+        target.hidden === "archived"
+          ? SPONSORSHIP_ANIMAL_UNAVAILABLE_MESSAGE
+          : SPONSORSHIP_ANIMAL_NOT_FOUND_MESSAGE,
+    };
   }
-  // Archiving is the shelter's "take this down" action. `getPetById` already refuses an archived
-  // animal on the profile; checkout is the path that takes money, so it refuses too (#91).
-  if (pet.isArchived) {
-    return { success: false, error: SPONSORSHIP_ANIMAL_UNAVAILABLE_MESSAGE };
-  }
+  const { pet } = target;
 
   let record;
   try {
@@ -235,7 +237,7 @@ export async function createPetSponsorshipAction(
   // The pledge is already durable, so mail failure cannot undo it. Register the
   // promise with the request lifecycle so a serverless instance is not frozen
   // while the acknowledgement is still in flight.
-  scheduleAfterResponse(() => sendSponsorshipWelcomeEmail(dto));
+  scheduleAfterResponse(() => sendSponsorshipWelcomeEmail(dto), "sponsorship welcome email");
 
   return { success: true, data: dto };
 }
@@ -440,7 +442,7 @@ export async function reconcilePetSponsorshipAction(
     },
   });
 
-  scheduleAfterResponse(() => sendDonationReceiptEmail(toDonationReceiptDTO(donation), "sponsorship"));
+  scheduleAfterResponse(() => sendDonationReceiptEmail(toDonationReceiptDTO(donation), "sponsorship"), "sponsorship receipt email");
 
   return {
     success: true,

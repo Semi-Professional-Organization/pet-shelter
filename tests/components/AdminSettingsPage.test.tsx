@@ -130,9 +130,11 @@ describe("/admin/settings", () => {
     await setupUser().click(screen.getByRole("button", { name: /Reset Defaults/i }));
 
     expect(nameInput).toHaveValue("Hope for Strays");
-    expect(screen.getByRole("status")).toHaveTextContent(
-      /Default values loaded into the form only.*Save All Settings/i
-    );
+    expect(
+      screen.getAllByRole("status").some((region) =>
+        /Default values loaded into the form only.*Save All Settings/i.test(region.textContent ?? "")
+      )
+    ).toBe(true);
     expect(settingsActions.updateShelterSettings).not.toHaveBeenCalled();
   });
 

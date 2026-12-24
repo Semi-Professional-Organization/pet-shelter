@@ -12,6 +12,7 @@ import {
 import { getApplicationStatusPresentation } from "@/lib/presentation/applicationStatusPresentation";
 import { escapeHtml } from "@/lib/presentation/escapeHtml";
 import { SHELTER_PHONE_DISPLAY } from "@/lib/domain/shelterIdentity";
+import { toSingleLine } from "@/lib/domain/donationPledge";
 
 export interface EmailResult {
   success: boolean;
@@ -38,6 +39,32 @@ const APP_BASE_URL = SHARED_APP_BASE_URL;
 
 function getTrackingUrl(appId: string, email: string): string {
   return `${APP_BASE_URL}/applications/track?ref=${encodeURIComponent(appId)}&email=${encodeURIComponent(email)}`;
+}
+
+/**
+ * How long one send waits for the provider. A send runs after the response, inside whatever time
+ * the route has left, and a provider that takes the connection and never answers would hold it
+ * until the platform stops the function, leaving neither EMAIL_SENT nor EMAIL_FAILED (#381).
+ *
+ * ceiling: a limit for each send, not for a route, so sends made one after another add up. Vercel
+ * documents 300 seconds for a route that sets no `maxDuration` (Fluid compute, read 2026-12-23; not
+ * checked for this project). The applications, donations and pets pages in the admin set 60. Why no
+ * deadline is shared by a whole route:
+ * tasks/decisions/2026-12-24-each-email-send-has-a-limit-and-a-route-has-none.md.
+ */
+export const EMAIL_SEND_TIMEOUT_MS = 8_000;
+
+/**
+ * The provider's id for an email it accepted, or undefined when its answer stalled or made no sense.
+ * Never throws: the email is on its way by then, and calling it failed invites a second copy.
+ */
+async function readMessageId(accepted: Response): Promise<string | undefined> {
+  try {
+    const data = await accepted.json();
+    return data?.id || undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -77,7 +104,9 @@ async function sendRawEmail({
 
   if (!apiKey) {
     if (process.env.NODE_ENV !== "test") {
-      console.log(`[Email Simulation] Template: [${template}] | To: ${recipientList.join(", ")} | Subject: "${subject}"`);
+      // A deployment that lost its mail key would otherwise print every recipient to the host's log.
+      const message = process.env.NODE_ENV === "production" ? "" : ` | To: ${recipientList.join(", ")} | Subject: "${subject}"`;
+      console.log(`[Email Simulation] Template: [${template}]${message}`);
     }
 
     const messageId = `sim-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -105,9 +134,15 @@ async function sendRawEmail({
     };
   }
 
+  // A hand-made timer, not `AbortSignal.timeout`: this one is cleared as soon as the provider
+  // answers, and a test can advance it.
+  const limit = new AbortController();
+  const timer = setTimeout(() => limit.abort(), EMAIL_SEND_TIMEOUT_MS);
+
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
+      signal: limit.signal,
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,
@@ -132,8 +167,9 @@ async function sendRawEmail({
     });
 
     if (!res.ok) {
-      const errText = await res.text();
-      console.error("[Email Dispatch Error]", res.status, errText);
+      const errText = await res.text().catch(() => "the provider's explanation could not be read");
+      // The provider's answer can quote the recipient. The audit entry below keeps it.
+      console.error("[Email Dispatch Error]", res.status, template);
 
       recordAuditLog({
         actorId: "system_mailer",
@@ -153,7 +189,7 @@ async function sendRawEmail({
       return { success: false, error: `HTTP ${res.status}: ${errText}` };
     }
 
-    const data = await res.json();
+    const messageId = await readMessageId(res);
 
     recordAuditLog({
       actorId: "system_mailer",
@@ -166,14 +202,19 @@ async function sendRawEmail({
         template,
         recipient: primaryRecipient,
         subject,
-        messageId: data.id,
+        messageId,
         simulated: false,
+        ...(messageId ? {} : { note: "The provider accepted this email, but its id could not be read." }),
       },
     });
 
-    return { success: true, messageId: data.id };
+    return { success: true, messageId };
   } catch (err: unknown) {
-    const errorMsg = err instanceof Error ? err.message : "Unknown email dispatch failure";
+    const errorMsg = limit.signal.aborted
+      ? `No answer from the email provider within ${EMAIL_SEND_TIMEOUT_MS / 1000} seconds`
+      : err instanceof Error
+        ? err.message
+        : "Unknown email dispatch failure";
     console.error("[Email Network Error]", errorMsg);
 
     recordAuditLog({
@@ -192,6 +233,8 @@ async function sendRawEmail({
     });
 
     return { success: false, error: errorMsg };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -420,11 +463,17 @@ ${APP_BASE_URL}/admin/applications
   });
 }
 
+/** What a status email reads of an application: never its review notes. */
+export type StatusEmailApplication = Pick<
+  AdoptionApplicationRecord,
+  "id" | "petName" | "applicantName" | "email" | "phone"
+>;
+
 /**
  * 3. Sends status update email to the applicant (Approved, Under Review, or Rejected).
  */
 export async function sendApplicationStatusUpdateEmail(
-  app: AdoptionApplicationRecord,
+  app: StatusEmailApplication,
   newStatus: ApplicationStatus,
   notes?: string
 ): Promise<EmailResult> {
@@ -433,6 +482,10 @@ export async function sendApplicationStatusUpdateEmail(
   let subject = "";
   let statusTitle = "";
   let messageBody = "";
+  // The same letter as `messageBody`, for a mail program that shows plain text (#397). Written
+  // beside the HTML, status by status, so a change to one is made next to the other.
+  let plainBody = "";
+  const plainMessageUnder = (heading: string) => (notes ? `\n\n${heading}:\n${notes}` : "");
 
   // The status badge is coloured by the app's own status → tone mapping, so the inbox cannot
   // disagree with the admin table about what an approved application looks like. Every tone
@@ -465,6 +518,18 @@ export async function sendApplicationStatusUpdateEmail(
       </div>
       <p>If you have any questions or would like to confirm your arrival time, reply directly to this email or call us at <strong>${SHELTER_PHONE}</strong>.</p>
     `;
+    plainBody = `Congratulations ${app.applicantName}!
+Our adoption coordinator team has reviewed and approved your adoption application for ${petName}!
+
+Next Steps to Welcome ${petName} Home:
+1. Adoption Appointment: Visit our shelter at ${SHELTER_ADDRESS} to meet ${petName} and sign the adoption charter.
+2. Medical Dossier: We will provide full vaccination passports, deworming history, and microchip registration certificates (100% Free of charge).
+3. Starter Essentials: Bring a secure pet carrier (for cats) or leash/collar (for dogs) on adoption day.${plainMessageUnder("Coordinator Remarks")}
+
+View Official Adoption Dossier:
+${trackingUrl}
+
+If you have any questions or would like to confirm your arrival time, reply directly to this email or call us at ${SHELTER_PHONE}.`;
   } else if (newStatus === "UNDER_REVIEW") {
     subject = `Application Update: Review in Progress for ${petName} - ${SHELTER_NAME}`;
     statusTitle = `Your Application for ${petName} is Under Active Review`;
@@ -479,6 +544,16 @@ export async function sendApplicationStatusUpdateEmail(
       </div>
       <p>Thank you for your patience as we find loving, lifelong homes for our rescue animals.</p>
     `;
+    plainBody = `Dear ${app.applicantName},
+
+Our adoption coordinators are currently reviewing your application details, housing profile, and compatibility requirements for ${petName}.
+
+A team member may reach out to you via phone (${app.phone}) or email if additional verification or reference checks are required.${plainMessageUnder("Coordinator Notes")}
+
+Track Application Progress:
+${trackingUrl}
+
+Thank you for your patience as we find loving, lifelong homes for our rescue animals.`;
   } else if (newStatus === "REJECTED") {
     subject = `Adoption Application Status Update: ${petName} - ${SHELTER_NAME}`;
     statusTitle = `Application Status Update for ${petName}`;
@@ -493,23 +568,34 @@ export async function sendApplicationStatusUpdateEmail(
       ${messageUnder("Shelter Feedback")}
       <p>We receive multiple inquiries for our rescues, and our decisions are made solely with the animal's specific temperament and long-term wellbeing in mind. We warmly encourage you to check back for other wonderful animals who may be an ideal match for your home.</p>
     `;
+    plainBody = `Dear ${app.applicantName},
+
+Thank you so much for your interest in adopting ${petName} and for taking the time to share your application with us.
+
+After careful evaluation of ${petName}'s specific behavioral needs and current shelter applications, we regret to inform you that we are unable to proceed with this adoption match at this time.${plainMessageUnder("Shelter Feedback")}
+
+We receive multiple inquiries for our rescues, and our decisions are made solely with the animal's specific temperament and long-term wellbeing in mind. We warmly encourage you to check back for other wonderful animals who may be an ideal match for your home.
+
+Track Application Online:
+${trackingUrl}`;
   } else {
     subject = `Application Status Update: ${petName} (${newStatus})`;
     statusTitle = `Application Status: ${newStatus}`;
     messageBody = `<p>Your application status has been updated to <strong>${newStatus}</strong>.</p>
       ${messageUnder("Coordinator Notes")}`;
+    plainBody = `Dear ${app.applicantName},
+
+Your application status has been updated to ${newStatus}.${plainMessageUnder("Coordinator Notes")}
+
+Track Application Online:
+${trackingUrl}`;
   }
 
   const plainText = `
-Dear ${app.applicantName},
+${statusTitle}
+Application Ref: ${app.id}
 
-Status Update for ${petName} (Application Ref: ${app.id}):
-Status: ${newStatus}
-
-Track Application Online:
-${trackingUrl}
-
-${notes ? `Coordinator Notes:\n${notes}\n` : ""}
+${plainBody}
 
 Shelter Contact:
 ${SHELTER_NAME}
@@ -538,7 +624,7 @@ Phone: ${SHELTER_PHONE}
  * 4. Sends Meet & Greet / Interview scheduling invitation to the applicant.
  */
 export async function sendInterviewInvitationEmail(
-  app: AdoptionApplicationRecord,
+  app: Pick<AdoptionApplicationRecord, "id" | "petName" | "applicantName" | "email">,
   details: InterviewDetails
 ): Promise<EmailResult> {
   const subject = `📅 Meet & Greet Invitation for ${app.petName} - ${SHELTER_NAME}`;
@@ -692,6 +778,17 @@ export async function sendDonationReceiptEmail(
       "This email acknowledges your gift. It is not a tax receipt and cannot be used to claim tax relief. Reply to this email if you have any questions.",
   };
 
+  // The donor's values as the text half prints them. The HTML half needs only `escapeHtml`: a
+  // newline cannot start a row there.
+  const line = {
+    donorName: toSingleLine(receipt.donorName),
+    donorEmail: toSingleLine(receipt.donorEmail),
+    donorPhone: toSingleLine(fields.donorPhone),
+    tierName: toSingleLine(receipt.tierName),
+    targetPetName: toSingleLine(fields.targetPetName),
+    notes: toSingleLine(fields.notes),
+  };
+
   const subject = `🐾 Thank you, we received your gift of ${fields.amount} - ${receipt.receiptNumber} (${SHELTER_NAME})`;
 
   // One row, placed by lane: with the donor's details for a dedication, with the
@@ -716,13 +813,13 @@ Date: ${receipt.date}
 Contribution Frequency: ${fields.frequencyLabel}
 
 DONOR INFORMATION:
-- Name: ${receipt.donorName}
-- Email: ${receipt.donorEmail}
-${fields.donorPhone ? `- Phone: ${fields.donorPhone}\n` : ""}${fields.targetPetName && lane === "general_gift" ? `- ${fields.targetPetLabel}: ${fields.targetPetName}\n` : ""}
+- Name: ${line.donorName}
+- Email: ${line.donorEmail}
+${line.donorPhone ? `- Phone: ${line.donorPhone}\n` : ""}${line.targetPetName && lane === "general_gift" ? `- ${fields.targetPetLabel}: ${line.targetPetName}\n` : ""}
 SPONSORSHIP ALLOCATION:
-- Allocation: ${receipt.tierName}
-${fields.targetPetName && lane === "sponsorship" ? `- ${fields.targetPetLabel}: ${fields.targetPetName}\n` : ""}- Payment Rail: ${fields.paymentRail}
-${fields.notes ? `- Donor Message: "${fields.notes}"\n` : ""}
+- Allocation: ${line.tierName}
+${line.targetPetName && lane === "sponsorship" ? `- ${fields.targetPetLabel}: ${line.targetPetName}\n` : ""}- Payment Rail: ${fields.paymentRail}
+${line.notes ? `- Donor Message: "${line.notes}"\n` : ""}
 TOTAL RECEIVED: ${fields.amount}
 
 * ${fields.notice}
@@ -829,23 +926,30 @@ export async function sendSponsorshipWelcomeEmail(
     paymentRail: PAYMENT_RAIL_LABELS[pledge.paymentMethod],
   };
 
+  // Read by the text half only, for the reason `sendDonationReceiptEmail` gives.
+  const line = {
+    petName: toSingleLine(pledge.petName),
+    sponsorName: toSingleLine(pledge.sponsorName),
+    tierName: toSingleLine(pledge.tierName),
+  };
+
   const subject = `🐾 We recorded your pledge for ${pledge.petName}`;
 
   const plainText = `
-SPONSORSHIP PLEDGE RECORDED FOR ${pledge.petName.toUpperCase()}
+SPONSORSHIP PLEDGE RECORDED FOR ${line.petName.toUpperCase()}
 ===================================================
 ${SHELTER_NAME}
 ${SHELTER_ADDRESS}
 Phone: ${SHELTER_PHONE} | Email: ${SHELTER_EMAIL}
 
-Dear ${pledge.sponsorName},
+Dear ${line.sponsorName},
 
-We recorded your pledge for ${pledge.petName}. Thank you for standing behind an
+We recorded your pledge for ${line.petName}. Thank you for standing behind an
 animal who needed someone while the shelter matches your transfer.
 
 YOUR SPONSORSHIP:
-- Sponsored Animal: ${pledge.petName}
-- Care Programme: ${pledge.tierName}
+- Sponsored Animal: ${line.petName}
+- Care Programme: ${line.tierName}
 - Commitment: ${fields.amount}${fields.cadence} (${fields.frequencyLabel})
 - Payment Rail: ${fields.paymentRail}
 - Pledge Reference: ${pledge.pledgeRef}
@@ -1000,6 +1104,13 @@ export async function sendDonationPledgeEmail(
     dedication: pledge.targetPetName ?? "",
   };
 
+  // Read by the text half only, for the reason `sendDonationReceiptEmail` gives.
+  const line = {
+    donorName: toSingleLine(pledge.donorName),
+    tierName: toSingleLine(pledge.tierName),
+    dedication: toSingleLine(fields.dedication),
+  };
+
   const subject = `🐾 We recorded your gift of ${fields.amount} — ${pledge.pledgeRef}`;
 
   const plainText = `
@@ -1009,16 +1120,16 @@ ${SHELTER_NAME}
 ${SHELTER_ADDRESS}
 Phone: ${SHELTER_PHONE} | Email: ${SHELTER_EMAIL}
 
-Dear ${pledge.donorName},
+Dear ${line.donorName},
 
 Thank you. We have recorded your intention to give, and your gift now sits with
 our coordinator to be matched against the shelter's bank statement.
 
 YOUR GIFT:
-- Programme: ${pledge.tierName}
+- Programme: ${line.tierName}
 - Amount: ${fields.amount}${fields.cadence} (${fields.frequencyLabel})
 - Payment Rail: ${fields.paymentRail}
-${fields.dedication ? `- Your dedication: ${fields.dedication}\n` : ""}- Pledge Reference: ${pledge.pledgeRef}
+${line.dedication ? `- Your dedication: ${line.dedication}\n` : ""}- Pledge Reference: ${pledge.pledgeRef}
 
 WHAT HAPPENS NEXT:
 ${pledge.reconciliationNotice}
@@ -1374,7 +1485,7 @@ export async function sendAccessRequestAlertEmail(alert: {
   const plainText = [
     `${waiting} waiting for review in the ${SHELTER_NAME} staff portal.`,
     ``,
-    `Approve or reject them under Staff & Permissions:`,
+    `Approve or reject them on the Staff page:`,
     membersUrl,
     ``,
     `Approving sends the person an invitation link; nobody gets access until they use it.`,
@@ -1457,5 +1568,35 @@ Reply directly to this email to answer the sponsor.
     html,
     template: "CARETAKER_QUESTION",
     entity: "Sponsor",
+  });
+}
+
+/**
+ * Tells the staff inbox that a volunteer application is waiting (#263).
+ *
+ * Carries nothing the applicant typed. An application is deleted from the site after a month, and a
+ * copy in an inbox would outlive it. The page it links to and the public form ship together (#264), so
+ * no email goes out before that page exists.
+ */
+export async function sendVolunteerApplicationAlertEmail(applicationId: string): Promise<EmailResult> {
+  const listUrl = `${APP_BASE_URL}/admin/volunteers`;
+  const waiting = "Someone has applied to volunteer.";
+  const nextStep =
+    "Sign in and open the volunteer list to read the application and contact them. It is deleted about a month after it arrived.";
+
+  return sendRawEmail({
+    to: SHELTER_EMAIL,
+    subject: `[New Volunteer] Application ${applicationId}`,
+    text: [waiting, nextStep, "", listUrl].join("\n"),
+    html: wrapEmailHtml(`
+    <p><strong>${waiting}</strong></p>
+    <p>${nextStep}</p>
+    <p style="text-align: center;">
+      <a href="${escapeHtml(listUrl)}" class="btn-track">Open the volunteer list</a>
+    </p>
+  `),
+    template: "VOLUNTEER_APPLICATION_ALERT",
+    entity: "VolunteerApplication",
+    entityId: applicationId,
   });
 }

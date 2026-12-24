@@ -5,16 +5,14 @@ import {
   petEditSchema,
   petFormSchema,
   PetFormInput,
-  PetFilterInput,
 } from "@/lib/validations/pet";
 import { Pet } from "@/types/pet";
-import { matchesStatusFilter } from "@/lib/presentation/petStatusPresentation";
 import { buildNewPet, mergePetEdit, withStatus } from "@/lib/domain/petEdit";
 import { normalizePetStatus } from "@/lib/domain/stateMachine";
-import { matchesPetSearch } from "@/lib/domain/petSearch";
 import { getVerifiedSession } from "@/lib/security/dal";
-import { AdminPrincipal, verifyAdminSession } from "@/lib/security/adminSession";
-import { assertHasPermission, PERMISSIONS, UnauthorizedError } from "@/lib/security/rbac";
+import { verifyAdminSession } from "@/lib/security/adminSession";
+import type { SessionUser } from "@/lib/security/session";
+import { assertHasPermission, hasPermission, PERMISSIONS, UnauthorizedError } from "@/lib/security/rbac";
 import {
   getServerPetsAsync,
   findServerPetByIdAsync,
@@ -22,6 +20,7 @@ import {
   updateServerPet,
   archiveServerPet,
 } from "@/lib/server/petRepository";
+import { findVisiblePetById } from "@/lib/server/visiblePet";
 import { scheduleAfterResponse } from "@/lib/scheduleAfterResponse";
 import {
   diffNewGalleryImages,
@@ -31,49 +30,15 @@ import { photoNotificationSchema, PhotoNotificationInput } from "@/lib/validatio
 import { getServerApplicationsAsync } from "@/lib/server/applicationRepository";
 
 /**
- * Public catalog query: only returns active, non-archived pets.
+ * Public catalog query: every active, non-archived pet.
+ *
+ * It takes no filter. The gallery filters in the browser, over the whole list its tabs count, and
+ * a filter here was a second copy of those rules, on a public endpoint, that no page used
+ * (`tasks/decisions/2026-12-23-get-public-pets-takes-no-filter.md`).
  */
-export async function getPublicPets(filters?: PetFilterInput): Promise<Pet[]> {
+export async function getPublicPets(): Promise<Pet[]> {
   const allPets = await getServerPetsAsync();
-  let filtered = allPets.filter((p) => !p.isArchived);
-
-  if (filters?.species && filters.species !== "all") {
-    filtered = filtered.filter((p) => p.species === filters.species);
-  }
-
-  if (filters?.gender && filters.gender !== "all") {
-    filtered = filtered.filter((p) => p.gender === filters.gender);
-  }
-
-  if (filters?.status && filters.status !== "all") {
-    // The gallery's own rule, so both alias spellings match each other and an unrecognised
-    // stored status lands under Pending here exactly as it does in the gallery's filter.
-    const wantedStatus = filters.status;
-    filtered = filtered.filter((p) => matchesStatusFilter(p.status, wantedStatus));
-  }
-
-  if (filters?.ageCategory && filters.ageCategory !== "all") {
-    filtered = filtered.filter((p) => p.ageCategory === filters.ageCategory);
-  }
-
-  if (filters?.size && filters.size !== "all") {
-    filtered = filtered.filter((p) => p.size === filters.size);
-  }
-
-  if (filters?.search) {
-    // The same rule the gallery filters with, not a copy of it — see `matchesPetSearch`.
-    const query = filters.search;
-    filtered = filtered.filter((p) => matchesPetSearch(p, query));
-  }
-
-  return filtered;
-}
-
-/**
- * Backward-compatible alias for getPublicPets
- */
-export async function getPets(filters?: PetFilterInput): Promise<Pet[]> {
-  return getPublicPets(filters);
+  return allPets.filter((p) => !p.isArchived);
 }
 
 /**
@@ -86,13 +51,16 @@ export async function getPets(filters?: PetFilterInput): Promise<Pet[]> {
  * check an anonymous request to /admin/pets received the whole inventory,
  * archived animals and application counts included. Authorization belongs as
  * close to the data as possible; the route-level 403 is a separate concern.
+ *
+ * Throws when either list cannot be read: demo animals, or no applications for a real one, would
+ * be taken for the shelter's own records.
  */
 export async function getAdminPets(): Promise<(Pet & { applicationCount: number })[]> {
   const session = await getVerifiedSession();
   assertHasPermission(session, PERMISSIONS.MANAGE_PETS);
 
-  const allPets = await getServerPetsAsync();
-  const apps = await getServerApplicationsAsync();
+  const allPets = await getServerPetsAsync({ onOutage: "refuse" });
+  const apps = await getServerApplicationsAsync({ onOutage: "refuse" });
 
   return allPets.map((pet) => {
     const petApps = apps.filter(
@@ -117,54 +85,23 @@ export async function getAdminPets(): Promise<(Pet & { applicationCount: number 
  * mutations read with, and they must see the row they are about to write.
  */
 export async function getPetById(id: string): Promise<Pet | null> {
-  // `findServerPetByIdAsync`, not `findServerPetById`. The synchronous reader only searches the
-  // in-memory mirror, which a cold process initialises from `src/data/pets.json` — so an archive
-  // performed in another instance was invisible here, and the guard below read `isArchived` off
-  // a fixture. The same read also 404'd any animal that exists only in the database. The
-  // catalogue beside it has always gone through the async path (`getServerPetsAsync`); this is
-  // the single-animal read catching up with it.
-  //
-  // And an exact id match, not just a found one. The database lookup is case-sensitive; the
-  // in-memory fallback it drops to when that lookup finds nothing is not. So `/pets/PET-001`
-  // missed Postgres, fell through to the mirror, matched fixture `pet-001` — unarchived there —
-  // and served an animal the database had archived. Refusing any result whose id is not exactly
-  // the one requested makes both readers agree without assuming anything about id casing.
-  //
-  // The exact-id guard still earns its place, but it is no longer the only thing standing
-  // between this page and the fixture. A database that answers "no such row" for an id that
-  // *is* in `pets.json` used to fall through and publish the demo animal; the repository now
-  // returns null for that, and reaches the mirror only from its `catch` or with no database
-  // configured (`tasks/decisions/2026-09-22-a-pet-the-database-lacks-is-a-missing-pet.md`).
-  // Two routes to the mirror remain — no database configured, and a non-strict outage, whose
-  // `catch` also returns `findServerPetById(id)` — and on both the mirror's lookup lowercases.
-  // The guard below is what refuses `/pets/PET-001` there. Be precise about what that buys:
-  // it refuses a *case-variant* of a fixture id, and nothing more. `/pets/pet-001`, spelled
-  // exactly as `pets.json` spells it, satisfies `pet.id === requested` and is served from the
-  // fixture on either route. That residual is deliberate for a page, and only for a page: the
-  // public adoption and sponsorship writes read with `findPetForWriteAsync` instead
-  // (`tasks/decisions/2026-10-27-fixture-animals-are-display-only-during-an-outage.md`); the
-  // admin edits and the archive further down read with `readPetForEdit`, which refuses an
-  // unreadable database, and their writes refuse a failure the database reports (#204). So: do not
-  // delete this guard on the grounds that the repository "returns null now" — it does not, on
-  // those two paths — and do not read it as closing them.
-  const requested = id.trim();
-  const pet = await findServerPetByIdAsync(requested);
-  if (!pet || pet.id !== requested || pet.isArchived) return null;
-  return pet;
+  // An unreadable database throws rather than answers. Next.js saves this page, so the demo
+  // animal, or "not found" for a real one the mirror does not hold, was still served after the
+  // database recovered (#203). A render that throws is not saved, and a page saved earlier stays up
+  // (`tasks/decisions/2026-12-23-a-failed-read-is-not-shown-as-records.md`).
+  return (await findVisiblePetById(id)).pet;
 }
 
 /**
  * The actor to attribute a privileged pet mutation to.
  *
- * `verifyAdminSession()` names the principal it authorized, so the second
- * session read this used to do is gone -- and with it the case where the legacy
- * token authorized the request but a lower-privileged session cookie was
- * present, and *that* user got written into the audit row.
+ * `verifyAdminSession()` returns the member it authorized, so the audit row
+ * names the same person the permission check passed.
  *
  * Asks for MANAGE_PETS specifically rather than "is an operator", so a
  * CONTENT_EDITOR cannot reach the pet mutations.
  */
-async function getAdminActorOrThrow(): Promise<AdminPrincipal> {
+async function getAdminActorOrThrow(): Promise<SessionUser> {
   const principal = await verifyAdminSession(PERMISSIONS.MANAGE_PETS);
   if (principal) return principal;
 
@@ -256,6 +193,7 @@ export async function createPet(
  *
  * Explicit opt-in at the API level: the admin form defaults the checkbox to
  * checked, but no other caller of `updatePet` can mail supporters by accident.
+ * Honoured only for a member who also holds SEND_SHELTER_EMAIL (#274).
  * Validated with `photoNotificationSchema` — Server Action arguments are
  * untrusted input, and this one reaches both the email body and the audit
  * metadata column.
@@ -285,7 +223,9 @@ export async function updatePet(
     const stale = staleScreenError(existing, expected);
     if (stale) return { success: false, error: stale };
 
-    const parsedNotification = notification
+    // Saving needs only MANAGE_PETS; mailing supporters needs SEND_SHELTER_EMAIL as well (#274).
+    // Without it the option is ignored whole, not refused, so the save still goes through.
+    const parsedNotification = notification && hasPermission(actor, PERMISSIONS.SEND_SHELTER_EMAIL)
       ? photoNotificationSchema.safeParse(notification)
       : null;
 
@@ -340,8 +280,8 @@ export async function updatePet(
     if (wantsNotification && newPhotos.length > 0) {
       // Deferred with `after()` so the admin save returns immediately while the
       // fan-out runs on an invocation the platform keeps alive.
-      scheduleAfterResponse(() =>
-        dispatchPetPhotoUpdate({
+      scheduleAfterResponse(
+        () => dispatchPetPhotoUpdate({
           petId: id,
           petName: updated.name,
           newImageUrls: newPhotos,
@@ -349,7 +289,8 @@ export async function updatePet(
           notifySponsors: true,
           petIsArchived: updated.isArchived,
           actorEmail: actor.email,
-        })
+        }),
+        "photo update"
       );
     }
 

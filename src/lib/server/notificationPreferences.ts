@@ -2,6 +2,7 @@ import { prisma } from "@/lib/server/prisma";
 import { isLedgerPersistent } from "@/lib/server/donationLedger";
 import { normalizeEmail } from "@/lib/notificationTokens";
 import { NotificationPreferenceRecord } from "@/types/notifications";
+import { describeFailureWithoutValues } from "@/lib/failureForLog";
 import { registerStateReset } from "@/lib/stateResets";
 
 /**
@@ -244,7 +245,7 @@ export async function partitionByConsent(
       readFailed = true;
       console.error(
         "[Notification Preferences] Consent lookup failed; unresolved addresses will not be mailed:",
-        err instanceof Error ? err.message : err
+        describeFailureWithoutValues(err)
       );
     }
   }

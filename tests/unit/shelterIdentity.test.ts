@@ -1,7 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync, readdirSync, statSync } from "fs";
-import { join, relative, resolve, sep } from "path";
-import { fileURLToPath } from "url";
+import { readRepoFile, repoFiles } from "../support/sourceTree";
 import {
   SHELTER_PHONE_DISPLAY,
   SHELTER_PHONE_TEL,
@@ -10,20 +8,7 @@ import {
   SHELTER_WHATSAPP_URL,
 } from "@/lib/domain/shelterIdentity";
 
-const ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
-const SRC = join(ROOT, "src");
 const OWNER = "src/lib/domain/shelterIdentity.ts";
-
-const PUBLIC_REPORTS = join(ROOT, "public", "reports");
-
-function walk(dir: string, accept: RegExp, out: string[] = []): string[] {
-  for (const entry of readdirSync(dir)) {
-    const full = join(dir, entry);
-    if (statSync(full).isDirectory()) walk(full, accept, out);
-    else if (accept.test(full)) out.push(full);
-  }
-  return out;
-}
 
 interface SourceLine {
   at: string;
@@ -44,10 +29,11 @@ let cachedLines: SourceLine[] | undefined;
  */
 function sourceLines(): SourceLine[] {
   if (cachedLines) return cachedLines;
-  const files = [...walk(SRC, /\.(tsx?|json)$/), ...walk(PUBLIC_REPORTS, /\.pdf$/)];
-  cachedLines = files.flatMap((file) => {
-    const repoPath = relative(ROOT, file).split(sep).join("/");
-    return readFileSync(file, file.endsWith(".pdf") ? "latin1" : "utf8")
+  // Wider than the shared default on purpose: the statutory literals also sit in the JSON
+  // fixtures under src/ and in the placeholder report PDFs, which no `.ts` scan would reach.
+  const files = [...repoFiles("src", ["ts", "tsx", "json"]), ...repoFiles("public/reports", ["pdf"])];
+  cachedLines = files.flatMap((repoPath) => {
+    return readRepoFile(repoPath, repoPath.endsWith(".pdf") ? "latin1" : "utf8")
       .split("\n")
       .map((text, index) => ({ at: `${repoPath}:${index + 1}`, repoPath, text }));
   });
@@ -67,6 +53,22 @@ function offendersAnywhere(pattern: RegExp): string[] {
     .filter((l) => pattern.test(l.text))
     .map((l) => l.at);
 }
+
+describe("the scan these guards share", () => {
+  it("reads the code, the data and the report PDFs it is meant to check", () => {
+    // Every guard below expects an empty list, which a scan of nothing also gives.
+    const scanned = new Set(sourceLines().map((line) => line.repoPath));
+
+    expect(scanned).toContain(OWNER);
+    expect(scanned).toContain("src/data/pets.json");
+    expect([...scanned].some((path) => /^public\/reports\/.+\.pdf$/.test(path))).toBe(true);
+    // The matcher itself: a name only the owner declares is found there, and reported by line.
+    expect(offendersAnywhere(/export const SHELTER_WHATSAPP_NUMBER\b/)).toEqual([
+      expect.stringMatching(/^src\/lib\/domain\/shelterIdentity\.ts:\d+$/),
+    ]);
+    expect(offendersOutsideOwner(/export const SHELTER_WHATSAPP_NUMBER\b/)).toEqual([]);
+  });
+});
 
 describe("registration claims the shelter cannot back", () => {
   // The shelter is not a registered society and holds no LHDN Subsection 44(6) approval

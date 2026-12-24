@@ -112,10 +112,7 @@ export function withDerivedAge<T extends {
   age: string;
   ageCategory: AgeCategory;
 } {
-  const birthDate = deriveBirthDate(pet);
-  // A birthday nobody entered is always an estimate: with no `birthDate` the value below is
-  // approximated from the age text or falls back to intake, and neither is an exact birthday.
-  const birthDateIsEstimate = pet.birthDate ? (pet.birthDateIsEstimate ?? true) : true;
+  const { birthDate, birthDateIsEstimate } = deriveBirthDate(pet);
 
   return {
     ...pet,
@@ -148,34 +145,70 @@ export function formatAgeString(
 }
 
 /**
- * Resolves the birth date to reckon from: the stored one, else one approximated from a legacy
- * age string, else the intake date. Shared by the read mapper, the persistence payload builder
- * and `withDerivedAge`, which previously carried three copies of this expression.
+ * A pet's age in the reader's language. English returns the `age` the server sent, so that the
+ * browser's first render matches the served HTML. A saved Malay choice applies after that render.
+ *
+ * ceiling: on the day a pet turns a month older the two languages can differ for some hours, because
+ * the server counts in UTC and serves cached pages. Send both texts from the server if that matters.
  */
-export function deriveBirthDate(pet: { birthDate?: string; age?: string; intakeDate: string }): string {
-  return pet.birthDate || (pet.age ? approximateBirthDate(pet.age, pet.intakeDate).birthDate : pet.intakeDate);
+export function petAgeLabel(
+  pet: { age: string; birthDate?: string; intakeDate: string },
+  isMs: boolean
+): string {
+  return isMs ? formatAgeString(deriveBirthDate(pet).birthDate).ms : pet.age;
+}
+
+/**
+ * Resolves the birth date to reckon from: the stored one, else one approximated from a legacy
+ * age string, else the intake date. The last two are always estimates, whatever flag is stored
+ * beside them, because nobody entered that birthday.
+ */
+export function deriveBirthDate(pet: {
+  birthDate?: string;
+  birthDateIsEstimate?: boolean;
+  age?: string;
+  intakeDate: string;
+}): { birthDate: string; birthDateIsEstimate: boolean } {
+  if (pet.birthDate) {
+    return { birthDate: pet.birthDate, birthDateIsEstimate: pet.birthDateIsEstimate ?? true };
+  }
+  return {
+    birthDate: pet.age ? approximateBirthDate(pet.age, pet.intakeDate).birthDate : pet.intakeDate,
+    birthDateIsEstimate: true,
+  };
 }
 
 /**
  * The age units this module understands, English and Malay. Applied to an already-lowercased
  * string, so none needs the `i` flag.
  *
- * **Every unit ends at a word boundary, and every abbreviation is listed explicitly.** Those two
- * properties are one decision, not two. A bare `m` with no boundary matches the *m* of `minggu`
- * — Malay for *weeks* — and read "3 minggu" as three months, ten weeks early, for exactly the
- * operators the Malay vocabulary was added to serve. But adding the boundary alone is a worse
- * bug: `\b` after a bare `m` or `y` rejects any abbreviation that continues with letters, so
- * `2 mth`, `2 mths`, `3 mnth` and `5 yo` all stop parsing and fall silently through to the
- * intake date. Measured, both ways. The boundary is only safe because `mths?`, `mnths?`, `mos?`
- * and `yo` are spelled out beside the bare forms.
+ * **A unit ends at a word boundary, or runs straight into the next number and its unit, and every
+ * abbreviation is listed explicitly.** Those are one decision. A bare `m` with no end rule matches
+ * the *m* of `minggu` — Malay for *weeks* — and read "3 minggu" as three months, ten weeks early.
+ * A bare `\b` rejects `2y3m`, and rejects any abbreviation that continues with letters, so `2 mth`,
+ * `3 mnth` and `5 yo` are only read because they are spelled out beside the bare forms. `old` may
+ * be joined on (`2 yrsold`).
  *
- * `mnths?` is here and is deliberately *not* in the backfill SQL's list: the app has always read
- * `3 mnth` via the bare `m`, and dropping it to match the migration would trade a wrong date for
- * a silent fall-through.
+ * The number after a unit needs a unit of its own. `2m3f` is a litter's sex count, so letting any
+ * digit follow read "2m3f 8 weeks" as two months.
+ *
+ * ceiling: a closed list of spellings. `6-month-old`, `8wo` and `3 mnt` are not read, and a
+ * decimal or range is misread. Only a browser's saved copy from before the birthday field can reach it;
+ * `tasks/decisions/2026-12-23-the-age-parser-stays-a-closed-list-of-spellings.md`.
  */
-const AGE_YEARS_PATTERN = /(\d+)\s*(?:years?|yrs?|yo|tahun|thn|y)\b/;
-const AGE_MONTHS_PATTERN = /(\d+)\s*(?:months?|mths?|mnths?|mos?|bulan|bln|m)\b/;
-const AGE_WEEKS_PATTERN = /(\d+)\s*(?:weeks?|wks?|minggu|mggu)\b/;
+const YEAR_UNITS = "years?|yrs?|yo|tahun|thn|y";
+const MONTH_UNITS = "months?|mons?|mths?|mnths?|mts?|mos?|bulan|bln|m";
+const WEEK_UNITS = "weeks?|wks?|minggu|mggu|mgg";
+
+function agePattern(units: string): RegExp {
+  // A bare `w` counts only as what follows another unit, in `1y2w`. On its own it is not read.
+  const next = `\\d+\\s*(?:${YEAR_UNITS}|${MONTH_UNITS}|${WEEK_UNITS}|w)(?:old)?(?![a-z])`;
+  return new RegExp(`(\\d+)\\s*(?:${units})(?:old)?(?=\\b|${next})`);
+}
+
+const AGE_YEARS_PATTERN = agePattern(YEAR_UNITS);
+const AGE_MONTHS_PATTERN = agePattern(MONTH_UNITS);
+const AGE_WEEKS_PATTERN = agePattern(WEEK_UNITS);
 
 /**
  * UTC calendar arithmetic on parsed date parts, as a `YYYY-MM-DD` string — or `null` when the
@@ -184,10 +217,8 @@ const AGE_WEEKS_PATTERN = /(\d+)\s*(?:weeks?|wks?|minggu|mggu)\b/;
  * `Date.UTC` reads a year argument of 0–99 as 1900–1999, so `2000 years` before 2026 lands in
  * 1926. That is left alone deliberately. Replacing it with `setUTCFullYear` was tried and
  * withdrawn: it fixed only junk ages, and it turned a hand-typed two-digit intake (`26-06-12`)
- * from 1926 into 26 AD, and put year-0026 dates into the pet form, whose `isoDateSchema` still
- * has the `Date.UTC` reading and calls them "not a real calendar day". A third copy, `isIsoDate`
- * in `transparency.ts`, already reads years 0–99 literally, so the copies disagree today; a fix
- * for the century reading has to settle all three together.
+ * from 1926 into 26 AD, which is no nearer the truth. `isIsoDate` in `transparency.ts` reads
+ * years 0–99 literally, because it checks a full date that somebody typed.
  */
 function isoDate(year: number, month: number, day: number): string | null {
   const d = new Date(Date.UTC(year, month, day));
@@ -237,17 +268,19 @@ const EARLIEST_DATE = new Date(-8.64e15).toISOString().split("T")[0];
  * did not, and stored six months where this function reads one year.) The decision and what it
  * does and does not verify: `tasks/decisions/2026-10-14-the-backfill-refuses-any-age-with-a-unit-it-does-not-read.md`.
  *
+ * `mons`, `mts`, `mgg`, a joined `old` and compact compounds were added after the backfill ran, so
+ * none of the above covers them.
+ *
  * They also disagree outside ASCII, because this function's patterns are JS regexes and the SQL's
  * are Postgres ones: `\s`, `\b` and `[[:space:]]`, `\M` treat a no-break space, U+0085 and accented
  * letters differently. So the backfill refuses any `age` containing a non-ASCII character, before
  * any of its pattern results is used — widening this function to read Unicode (`\p{Zs}`, normalisation)
  * changes nothing there. `tasks/decisions/2026-10-15-the-backfill-refuses-any-non-ascii-age.md`.
  *
- * It is not a licence to treat the arithmetic as independent. Adding a unit HERE widens the gap, so
- * the backfill must refuse it — `20260922_pets_birth_date_contract/rehearse.mjs` imports this
- * function and compares it against the backfill's SQL. But only when someone runs it with
- * `npx tsx`: it is not part of `npm test` or CI, so changing this function does not, on its own,
- * run that comparison. Run it.
+ * The backfill ran in production on 2026-10-16 and the `age` column it read is gone, so a new unit
+ * here needs no change to that SQL. `20260922_pets_birth_date_contract/rehearse.mjs` still imports
+ * this function and pins some of its readings. It is not part of `npm test` or CI, so run it with
+ * `npx tsx` after changing this function.
  *
  * **The day of month rolls forward, deliberately.** `Date.UTC(2023, 1, 29)` is 1 March, so one
  * year before 2024-02-29 is 2023-03-01, not 2023-02-28; one month before 2026-03-31 is

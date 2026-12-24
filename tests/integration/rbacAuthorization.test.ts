@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, beforeAll, vi } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, beforeAll, vi } from "vitest";
 import {
   getPrismaDouble,
   makeDbApplication,
@@ -6,13 +6,16 @@ import {
   type PrismaDouble,
 } from "./support/prismaDouble";
 import { mockCookieStore } from "../setup/nextMocks";
-import { signInAs } from "../setup/authSession";
+import { TEST_ADMIN, addAccount, signInAs } from "../setup/authSession";
 // Static, not imported inside the first test: `vi.mock` is hoisted above every
 // import in this file, so the actions bind to the double either way, and a
 // dynamic import only made that first test load the whole action graph against
 // its own 5 s timeout.
 import { deleteApplication, getApplications, updateApplicationStatus } from "@/actions/applications";
 import { getAuditLogs } from "@/lib/domain/auditLog";
+import { hashPassword } from "@/lib/security/crypto";
+import { getCurrentSession, startSession } from "@/lib/security/session";
+import { STAFF_SESSION_COOKIE_NAME } from "@/lib/server/auth";
 
 /**
  * Tier 3a — RBAC on the Server Action surface, under `STRICT_PERSISTENCE=true`.
@@ -51,11 +54,9 @@ beforeAll(async () => {
  * touched?" assertions.
  *
  * `user` is deliberately excluded. Resolving the caller is itself a database
- * read now: `getVerifiedSession()` re-reads the member's live role and status so
- * a suspension or demotion takes effect on the next request instead of whenever
- * the 24-hour cookie expires. That lookup cannot be skipped for a caller the
- * cookie appears to reject, because the database is exactly what would tell us
- * they had since been promoted.
+ * read: `getVerifiedSession()` re-reads the member's live role and status so a
+ * suspension or demotion takes effect on the next request, not when the 24-hour
+ * session ends. It has to happen before anybody can be refused.
  *
  * The property these assertions defend is unchanged and is the one that matters:
  * a refused caller must not reach applications, pets, or the audit log.
@@ -95,8 +96,8 @@ function givenPersistedApplication() {
     async (args?: { where?: { id?: string } }) =>
       args?.where?.id === SUBMITTED_APPLICATION.id ? SUBMITTED_APPLICATION : null
   );
-  // The status change's conditional write, `where: { id, status: <as read> }`,
-  // finds the one row still in the status it was read in.
+  // The status change's conditional write, on the status and notes as read, finds the one row
+  // still holding both.
   prismaDouble.adoptionApplication.updateMany.mockResolvedValue({ count: 1 });
 }
 
@@ -169,10 +170,10 @@ describe("RBAC on the Server Action surface", () => {
       // Success, not merely "no authorization error". That weaker assertion
       // passed while this action failed on `findUnique is not a function`.
       expect(result).toEqual({ success: true });
-      // The write went through the transaction, conditional on the status read.
+      // The write went through the transaction, conditional on the status and notes read.
       expect(prismaDouble.adoptionApplication.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: input.id, status: "SUBMITTED" },
+          where: { id: input.id, status: "SUBMITTED", adminReviewNotes: null },
           data: expect.objectContaining({ status: "UNDER_REVIEW" }),
         })
       );
@@ -220,54 +221,71 @@ describe("RBAC on the Server Action surface", () => {
     });
   });
 
-  describe("the session cookie the roles are read from", () => {
-    it("round-trips a sealed session", async () => {
-      const { sealSession, unsealSession } = await import("@/lib/security/session");
+  describe("the session cookie the caller is known by", () => {
+    const heldCookie = () => mockCookieStore.get(STAFF_SESSION_COOKIE_NAME)!.value;
+    const holdCookie = (value: string) => mockCookieStore.seed(STAFF_SESSION_COOKIE_NAME, value);
 
-      const restored = unsealSession(
-        sealSession({ id: "usr-1", email: "a@b.org", name: "A", role: "ADMIN" })
-      );
-
-      expect(restored).toMatchObject({ id: "usr-1", role: "ADMIN" });
+    afterEach(() => {
+      vi.useRealTimers();
     });
 
-    it("refuses a token whose payload was edited", async () => {
-      const { sealSession, unsealSession } = await import("@/lib/security/session");
-      const [payload, signature] = sealSession({
-        id: "usr-1",
-        email: "a@b.org",
-        name: "A",
-        role: "STAFF",
-      }).split(".");
+    it("leads to the member who signed in, and says nothing about them itself", async () => {
+      // Through the app's own sign-in, so the cookie below is the one a browser gets.
+      const password = "a-password-only-this-test-uses";
+      await addAccount({ ...TEST_ADMIN, passwordHash: await hashPassword(password) });
+      await startSession(TEST_ADMIN.email, password);
 
-      // Re-encoding the payload as an ADMIN while keeping the old signature is
-      // the privilege escalation the HMAC exists to stop.
-      const forged = Buffer.from(
-        JSON.stringify({
-          id: "usr-1",
-          email: "a@b.org",
-          name: "A",
-          role: "ADMIN",
-          expiresAt: Date.now() + 60_000,
-        }),
-        "utf8"
-      ).toString("base64url");
-
-      expect(unsealSession(`${forged}.${signature}`)).toBeNull();
-      expect(unsealSession(`${payload}.${signature}`)).not.toBeNull();
+      expect(await getCurrentSession()).toMatchObject(TEST_ADMIN);
+      // A random token and its signature. There is no role in it to edit.
+      expect(heldCookie()).toMatch(/^[A-Za-z0-9]{32}\.[A-Za-z0-9+/]{43}=$/);
     });
 
-    it("refuses an expired session", async () => {
-      const { sealSession, unsealSession } = await import("@/lib/security/session");
+    it("refuses another member's session token without its own signature", async () => {
+      givenPersistedApplication();
+      await signInAs("ADMIN");
+      const adminCookie = heldCookie();
+      const [adminToken] = adminCookie.split(".");
+      await signInAs("STAFF");
+      const staffCookie = heldCookie();
+      const [, staffSignature] = staffCookie.split(".");
 
-      const expired = sealSession({ id: "usr-1", email: "a@b.org", name: "A", role: "ADMIN" }, -1);
+      // Taking an administrator's token, read out of the session table say, is the
+      // privilege escalation the signature exists to stop.
+      for (const forged of [`${adminToken}.${staffSignature}`, adminToken]) {
+        holdCookie(forged);
+        await expect(deleteApplication(SUBMITTED_APPLICATION.id)).resolves.toMatchObject({
+          success: false,
+          error: expect.stringMatching(/sign in/i),
+        });
+      }
+      expect(databaseCalls()).toBe(0);
 
-      expect(unsealSession(expired)).toBeNull();
+      // Both sessions were live throughout.
+      holdCookie(staffCookie);
+      await expect(getApplications()).resolves.toBeInstanceOf(Array);
+      holdCookie(adminCookie);
+      await expect(deleteApplication(SUBMITTED_APPLICATION.id)).resolves.toEqual({ success: true });
+    });
+
+    it("refuses a session 24 hours after sign-in, however recently it was used", async () => {
+      const oneDay = 24 * 60 * 60 * 1000;
+      const signedInAt = Date.now();
+      vi.setSystemTime(signedInAt);
+      await signInAs("ADMIN");
+
+      vi.setSystemTime(signedInAt + oneDay - 60_000);
+      await expect(getApplications()).resolves.toBeInstanceOf(Array);
+
+      vi.setSystemTime(signedInAt + oneDay + 1);
+      await expect(getApplications()).rejects.toThrow(/sign in/i);
     });
 
     it("treats an unreadable cookie as signed out rather than erroring", async () => {
-      const { SESSION_COOKIE_NAME } = await import("@/lib/security/session");
-      mockCookieStore.seed(SESSION_COOKIE_NAME, "not-a-sealed-token");
+      // Signed in first, so the caller is refused only if this is the cookie the app reads.
+      await signInAs("ADMIN");
+      await expect(getApplications()).resolves.toBeInstanceOf(Array);
+
+      holdCookie("not-a-session-cookie");
 
       await expect(getApplications()).rejects.toThrow(/sign in/i);
     });

@@ -12,10 +12,11 @@ Two things remain:
    from a bank statement or the bank's confirmation. The holder name decides whether
    "Pertubuhan Kebajikan" can return; the society-name guard in `tests/unit/shelterIdentity.test.ts`
    will fail on it, which is intended, since the shelter is not a registered society (#239).
-   Then add the DuitNow/transfer FAQ that #238 waits on.
+   Then add the DuitNow/transfer FAQ (item 2).
 2. **Production FAQs.** `faq-024` is not on production `/faq`
-   (`tasks/open/production-faqs-need-the-edits-the-fixture-made.md`), so no production edit is
-   needed for it; add the fixed wording there only if that entry brings it across.
+   (`tasks/open/production-faqs-need-the-edits-the-fixture-made.md`), so nothing there is wrong
+   today. Once the account is filled in, add the reworded question at `/admin/faqs`: this entry
+   tracks that, not #238.
 
 When filling it in, also: reword `faq-024` in `src/data/faqs.json`, the README donation line and
 the runbook's §6 "Bank account" paragraph, which all describe the WhatsApp fallback; update every component test that asserts the WhatsApp fallback
@@ -42,11 +43,10 @@ Declined in #281's review, recorded here once:
 - The pledge and sponsorship emails (`src/lib/email.ts`) ask a bank-transfer donor to quote the
   reference but give no account or WhatsApp route. They gave no account before #281 either.
 - The guard also misses `_` and U+2212 as separators (beyond its ceiling).
-- The pre-filled WhatsApp text is built with `isMs` in the component, not the dictionary, and
-  `BankTransferDetails` uses the untyped `t()` rather than `useTypedTranslation`, like its callers.
+- The pre-filled WhatsApp text is built with `isMs` in the component, not the dictionary.
 - `${SHELTER_WHATSAPP_URL}?text=...` is built inline in about eight places; a
   `shelterWhatsAppLink(text)` helper is its own refactor.
-- README's donation section still promises LHDN/ROS tax receipts and exports (#239's scope).
+- README's donation section still promises LHDN/ROS tax receipts and exports (#238's scope).
 - Once confirmed, the account prints before any pledge on `/donate` and the popup's general
   gift, as it did before #281, so a donor can transfer with no reference. Whether to hold it
   back until the reference exists, as the pet path does, is a choice for the fill-in PR. The
@@ -55,4 +55,5 @@ Declined in #281's review, recorded here once:
   no reliable shape for Malaysian account numbers that does not also match phone numbers and
   references.
 
-**Settles when:** the real account is in `SHELTER_BANK_ACCOUNT`.
+**Settles when:** the real account is in `SHELTER_BANK_ACCOUNT`, and the live `/faq` answers how to
+give by DuitNow or bank transfer with it.

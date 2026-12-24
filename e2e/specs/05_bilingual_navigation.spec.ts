@@ -167,9 +167,9 @@ test.describe("home hero copy", () => {
           // wrapper they share also holds the below-`xl` picture row.
           const copy = [...h1.parentElement!.querySelectorAll(":scope > h1, :scope > p, :scope a")].map((el) => {
             const r = el.getBoundingClientRect();
-            // The button's focus ring is `ring-2` with no offset (buttonVariants),
-            // drawn 2px outside its box; it must clear the pictures too.
-            const ring = el.tagName === "A" ? 2 : 0;
+            // The button draws outline-2 with outline-offset-2 (buttonVariants),
+            // extending 4px outside its box; it must clear the pictures too.
+            const ring = el.tagName === "A" ? 4 : 0;
             return { name: el.tagName.toLowerCase(), left: r.left - ring, right: r.right + ring, top: r.top - ring, bottom: r.bottom + ring };
           });
           // Only the copy on screen at this width: the other one is display:none.

@@ -105,7 +105,7 @@ Use descriptive branch names:
 
 4. **Type safety**:
    ```bash
-   npx tsc --noEmit
+   npm run typecheck
    ```
    All TypeScript must compile without errors.
 
@@ -164,7 +164,7 @@ npm run commit:hook                           # install the commit-msg hook (opt
 npm run lint -- --fix
 
 # Type-check
-npx tsc --noEmit
+npm run typecheck
 
 # Run tests
 npm test
@@ -214,7 +214,10 @@ Include:
 3. **How does it work?** (brief technical summary)
 4. **Testing**: How to verify the changes work
 5. **Breaking changes?** (if any)
-6. **Related issues** (if applicable, e.g., `Closes #42`)
+6. **Related issues** (required, and checked by CI): `Closes #42`, `Part of #42`, or a line reading
+   `No issue`. The keyword goes before every number, because `Closes #1, #2` closes only #1. Mark
+   any other open issue you name `Refs #42`.
+7. **Code review passes** — keep the trial record below current.
 
 Example:
 ```markdown
@@ -243,7 +246,7 @@ Closes #18 — "Add media upload feature"
 Before hitting "Create Pull Request", verify:
 
 - [ ] All tests pass: `npm test`
-- [ ] No TypeScript errors: `npx tsc --noEmit`
+- [ ] No TypeScript errors: `npm run typecheck`
 - [ ] Code is linted: `npm run lint`
 - [ ] Build succeeds: `npm run build`
 - [ ] Commits are atomic and descriptive
@@ -398,3 +401,13 @@ Your work helps rescue animals find their forever homes.
 ---
 
 **Last Updated**: 2026-08-15
+
+## Work tiers
+
+Use [the work-tier classifier](../docs/bench.md#classifying-work) to assess difficulty.
+Preview issue label changes with `node scripts/issue-fields.mjs`. The sync derives tiers
+from issue fields. Leave model and tier labels out of `.github/issue-fields.json`.
+
+## Code review passes
+
+Follow [the shared trial](the-code-review-pass.md), including point 9 for the PR body and status. Keep a single record per PR. Update it after merge when a Critical or High is discovered.

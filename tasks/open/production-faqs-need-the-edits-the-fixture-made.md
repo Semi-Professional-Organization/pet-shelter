@@ -1,18 +1,30 @@
-# Production FAQs still need the edits `feature/frontend` made to the fixture
+# Production content and settings still need the hand edits the tax-receipt removal left
 
-**Status:** open · opened 2026-10-20
+**Status:** open · opened 2026-10-20 · restated 2026-12-23, when the rest of #239 was folded in
 
-`feature/frontend` changed FAQ content by editing `src/data/faqs.json`: it moved the `/donate`
-page's inline FAQ into the catalogue (as faq-021 to faq-025 after the rebase, renumbered because
-master already uses faq-009 to faq-013 for adoption questions) and deleted the tax-deductibility
-questions (faq-005 and the three moved tax FAQs). Since
-`tasks/decisions/2026-09-03-faq-cms-replaces-the-json-catalog.md`, that file only seeds a fresh
-database and backs an outage. **The live `/faq` reads the database**, so on production:
+The shelter is not a registered society, and the code that said otherwise is gone: every sub-issue
+of #239 is closed, and the reasons are in
+`tasks/decisions/2026-11-05-a-reconciled-gift-earns-an-acknowledgement-not-a-tax-receipt.md` and
+`tasks/decisions/2026-11-05-receipt-tax-columns-are-dropped-not-archived.md`. What is left cannot be
+done by a merge, because the live site reads its content from the database and
+`src/data/faqs.json` only seeds a fresh one
+(`tasks/decisions/2026-09-03-faq-cms-replaces-the-json-catalog.md`).
 
-- faq-005 ("Is my donation tax-deductible…") is still published, claiming Section 44(6) approval;
-- the DuitNow and drop-off questions (fixture faq-024, faq-025) are not on `/faq`, and the
-  `/donate` page no longer shows them inline.
+- **FAQs.** The owner reported on 2026-11-05 that faq-005, the tax-deductibility question, is off
+  production; no session has read the live `/faq` to confirm it. Two fixture questions are not there
+  either. The drop-off one (faq-025) needs its address and hours checked first. The DuitNow one
+  (faq-024) waits for the real account in
+  `tasks/open/the-shelter-bank-account-is-not-confirmed.md` (#282).
+- **Transparency data.** If the sample ledger was ever seeded into production, its
+  `tax_receipts_issued` impact stat and "filed with ROS" report summaries are still in the database.
+  The baseline file no longer carries them.
+- **Configuration.** Nothing in `src/` reads `ROS_REGISTRATION_NO`. It can be deleted from Vercel and
+  from `.env.production.enc`.
 
-**Settles when:** staff have unpublished faq-005 and added the DuitNow and drop-off questions at
-`/admin/faqs` (or `npm run db:migrate:faqs` has been run deliberately against production), checked
-by reading `/faq` on the live site.
+Internal names (the `DONATION_RECEIPT` email template, the `DonationReceiptEmail` audit entity, the
+`--receipt-*` tokens, `receiptNumber`) are kept on purpose: renaming them changes how old audit rows
+read, for no visible difference.
+
+**Settles when:** `/faq` on the live site shows no tax-deductibility question and carries the
+drop-off one, `/transparency` there makes no tax-receipt or ROS claim, and the variable is gone from
+Vercel and the encrypted file. The DuitNow question is settled with #282, not here.

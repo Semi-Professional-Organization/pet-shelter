@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useMemo, useOptimistic, startTransition } from "react";
+import { useState, useCallback, useMemo, useOptimistic, startTransition } from "react";
 import { SortingState } from "@tanstack/react-table";
 import { AdoptionApplicationRecord, ApplicationStatus } from "@/types/application";
+import type { ApplicantsClosedByApproval, UpdateApplicationStatusResult } from "@/lib/validations/application";
 import { exportApplicationsToCsv } from "@/lib/presentation/exportCsv";
 import {
   updateApplicationStatus as serverUpdateStatus,
@@ -46,6 +47,37 @@ function applyBoardChange(
   return shown;
 }
 
+/** What the board says of the applicants an approval turned down (#387). */
+function describeClosed(
+  approved: AdoptionApplicationRecord,
+  { applicants, emailed, ownDuplicates = [] }: ApplicantsClosedByApproval
+): string {
+  const total = applicants.length + ownDuplicates.length;
+  const count = `${total} other application${total === 1 ? "" : "s"}`;
+  // A repeated name may be one person or two, so it carries its number of applications.
+  const perName = new Map<string, number>();
+  for (const { applicantName } of applicants) perName.set(applicantName, (perName.get(applicantName) ?? 0) + 1);
+  const names = new Intl.ListFormat("en").format(
+    [...perName].map(([name, times]) => (times === 1 ? name : `${name} (${times} applications)`))
+  );
+  const sentences = [
+    `Approving ${approved.applicantName} closed ${count} for ${approved.petName}${names ? `: ${names}` : ""}.`,
+  ];
+  if (names) {
+    sentences.push(
+      emailed
+        ? "Each applicant is being emailed that they were not successful. The audit log lists each email once it is sent."
+        : "They were not emailed with this approval. To email one, open their application and save it with the email box ticked."
+    );
+  }
+  if (ownDuplicates.length > 0) {
+    const several = `${ownDuplicates.length} of them were`;
+    const which = total === 1 ? "It was" : ownDuplicates.length === 1 ? "One of them was" : several;
+    sentences.push(`${which} ${approved.applicantName}'s own, closed without an email.`);
+  }
+  return sentences.join(" ");
+}
+
 /**
  * State and handlers for the applications board, over the server's applications.
  *
@@ -87,10 +119,31 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
   // the server's status may be one the reviewer has already changed, so nothing may be saved over it.
   const isActiveAppChanging =
     activeAppForDetail !== null && applications.find((app) => app.id === activeAppId) !== activeAppForDetail;
-  const setActiveAppForDetail = (app: AdoptionApplicationRecord | null) => setActiveAppId(app?.id ?? null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
+  // Keeps its reference, as the table's columns depend on it: rebuilt columns mount every row's
+  // buttons again, and the dialog then has no button to give the focus back to when it closes.
+  const openApplication = useCallback((app: AdoptionApplicationRecord) => {
+    setActiveAppId(app.id);
+    setIsDetailOpen(true);
+  }, []);
   const [deleteCandidate, setDeleteCandidate] = useState<AdoptionApplicationRecord | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
+  // Decisions saved but not emailed, by application id. Apart from `statusError`, which the next
+  // change on any row clears: each stands until a later save emails its applicant or it is
+  // dismissed, so one applicant's is not lost to another's.
+  // ceiling: held in this page only, so a reload loses them. Write the skip to the audit log if
+  // that ever leaves an applicant untold.
+  const [emailWarnings, setEmailWarnings] = useState<Record<string, string | undefined>>({});
+  // The same decisions, until a save emails the applicant: dismissing the warning hides it but
+  // tells nobody. Sent with the next save, whose status is already stored (#361).
+  // ceiling: held in this page, without the message typed for the skipped email (the dialog's hint
+  // asks for it again). A reload forgets it, and an email another reviewer sends meanwhile does not
+  // clear it, so that applicant can be told twice. Record the skip on the server if either bites.
+  const [emailsOwed, setEmailsOwed] = useState<Record<string, boolean>>({});
+
+  // Who each approval closed, by the approved application's id, until dismissed. Kept as text: the
+  // board's own rows change under it.
+  const [closedNotices, setClosedNotices] = useState<Array<{ id: string; petName: string; text: string }>>([]);
 
   const filteredData = useMemo(() => {
     return applications.filter((app) => {
@@ -124,44 +177,67 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
     });
   }
 
-  const handleQuickStatus = (id: string, nextStatus: ApplicationStatus) => {
-    setStatusError(null);
-    runChange({ id, patch: { status: nextStatus } }, () => serverUpdateStatus({ id, status: nextStatus }))
-      .then((serverRes) => {
-        if (serverRes && !serverRes.success) {
-          setStatusError(serverRes.error || "Failed to update application status.");
-        }
-      })
-      .catch((err) => {
-        console.warn("Background server action sync:", err);
-        setStatusError(err instanceof Error ? err.message : "Failed to update application status.");
-      });
+  const setEmailWarning = (id: string, warning?: string) =>
+    setEmailWarnings((current) => ({ ...current, [id]: warning }));
+
+  /** After a save that emailed the applicant, or should have: with a warning it did not. */
+  const recordEmail = (id: string, warning?: string) => {
+    setEmailWarning(id, warning);
+    setEmailsOwed((current) => ({ ...current, [id]: !!warning }));
   };
+
+  /**
+   * Shows who an approval closed. One not emailed is owed the email, so saving that application
+   * sends it. One emailed is owed nothing from before, nor is a second application by the approved
+   * applicant, whom a rejection would contradict.
+   */
+  const recordClosed = (id: string, closed?: ApplicantsClosedByApproval) => {
+    const approved = initialApplications.find((app) => app.id === id);
+    if (!closed || !approved) return;
+    const notice = { id, petName: approved.petName, text: describeClosed(approved, closed) };
+    setClosedNotices((current) => [...current.filter((other) => other.id !== id), notice]);
+    const turnedDown = closed.applicants.map((applicant) => applicant.id);
+    const settled = [...(closed.emailed ? turnedDown : []), ...(closed.ownDuplicates ?? [])];
+    setEmailsOwed((current) => ({
+      ...current,
+      ...Object.fromEntries(turnedDown.map((one) => [one, true])),
+      ...Object.fromEntries(settled.map((one) => [one, false])),
+    }));
+    setEmailWarnings((current) => ({ ...current, ...Object.fromEntries(settled.map((one) => [one, undefined])) }));
+  };
+
+  const dismissClosedNotice = (id: string) =>
+    setClosedNotices((current) => current.filter((notice) => notice.id !== id));
 
   /**
    * The decision dialog's save. Applied on screen at once, but the answer is the
    * server's: the dialog waits for it, so a refused transition is reported where it was
    * made rather than after the dialog has said it worked.
    *
-   * `notes` are the reviewers' own and are stored; `applicantMessage` is what the decision
-   * email tells the applicant, and is not stored.
+   * `notes` are the reviewers' own and are stored, or kept as the server has them when undefined; `applicantMessage` is what the decision
+   * email tells the applicant, kept only in the audit log. A `warning` comes with a decision
+   * that was saved but not emailed, `nothingToEmail` with one that had nothing to tell them.
    */
   const handleUpdateStatusWithNotes = async (
     id: string,
     status: ApplicationStatus,
-    notes: string,
+    notes: string | undefined,
     notifyApplicant = true,
     applicantMessage?: string
-  ): Promise<{ success: boolean; error?: string }> => {
+  ): Promise<UpdateApplicationStatusResult> => {
     setStatusError(null);
+    const emailOwed = emailsOwed[id] || undefined;
     try {
-      const serverRes = await runChange({ id, patch: { status, adminReviewNotes: notes } }, () =>
-        serverUpdateStatus({ id, status, adminReviewNotes: notes, notifyApplicant, applicantMessage })
+      const serverRes = await runChange({ id, patch: { status, ...(notes === undefined ? {} : { adminReviewNotes: notes }) } }, () =>
+        serverUpdateStatus({ id, status, adminReviewNotes: notes, notifyApplicant, applicantMessage, emailOwed })
       );
       if (serverRes && !serverRes.success) {
         return { success: false, error: serverRes.error || "Failed to update application status." };
       }
-      return { success: true };
+      // A save that sent no email leaves an earlier warning standing: still nobody was told.
+      if (notifyApplicant && !serverRes?.nothingToEmail) recordEmail(id, serverRes?.warning);
+      recordClosed(id, serverRes?.closed);
+      return { success: true, warning: serverRes?.warning, nothingToEmail: serverRes?.nothingToEmail };
     } catch (err) {
       console.warn("Background server update sync:", err);
       return {
@@ -200,19 +276,23 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
       sorting,
       activeAppForDetail,
       isActiveAppChanging,
+      isActiveAppEmailOwed: activeAppId !== null && !!emailsOwed[activeAppId],
       isDetailOpen,
       deleteCandidate,
       statusError,
+      emailWarnings,
+      closedNotices,
     },
     handlers: {
       setGlobalFilter,
       setStatusFilter,
       setSorting,
-      setActiveAppForDetail,
+      openApplication,
       setIsDetailOpen,
       setDeleteCandidate,
       setStatusError,
-      handleQuickStatus,
+      setEmailWarning,
+      dismissClosedNotice,
       handleUpdateStatusWithNotes,
       confirmDelete,
       handleExportCsv,

@@ -1,0 +1,3 @@
+# Codex: run grill-me only when the user names it.
+policy:
+  allow_implicit_invocation: false

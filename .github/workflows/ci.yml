@@ -31,23 +31,23 @@ concurrency:
 # Each job's `name` is a required status check in the repository ruleset "Basic" (Settings →
 # Rules → Rulesets). Renaming a job blocks every pull request until the ruleset names it too.
 #
-# `ubuntu-24.04` rather than `ubuntu-latest`: the label moves to Ubuntu 26.04 gradually between
-# 2026-10-19 and 2026-11-19 (actions/runner-images#14748), so two runs of one commit could see
-# different images. Move every job deliberately, in one change.
+# `ubuntu-26.04` rather than `ubuntu-latest`: GitHub moves that label to a new release over several
+# weeks, so two runs of one commit could see different images. Move every job deliberately, in one
+# change.
 #
 # Actions are pinned to a commit, with the release as a comment. Dependabot keeps both current
 # (.github/dependabot.yml).
 jobs:
   static:
     name: Static & architecture analysis
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # No step here needs the token, and `npm ci` runs install scripts from the
           # registry. The same holds for every job in this file.
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -58,7 +58,7 @@ jobs:
       - name: Lint
         run: npm run lint
       - name: Typecheck
-        run: npx tsc --noEmit
+        run: npm run typecheck
       # The real architecture gate is tests/unit/layerBoundaries.test.ts, run via npm run test:all.
       - name: Doc invariants
         run: npm run docs:check
@@ -78,32 +78,30 @@ jobs:
   # depended on it could stay pending forever on a pull request that Dependabot opens.
   build:
     name: Production build
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # `next build` runs as production, where the app refuses to start without its
-      # secrets. Random throwaway values satisfy that, and nothing built here is deployed.
+      # `next build` runs as production, where the app refuses to start without its session
+      # secret. A random throwaway value satisfies that, and nothing built here is deployed.
       # With no DATABASE_URL, pages that read the database render their offline fallback.
       - name: Build
-        run: |
-          SESSION_SECRET="$(openssl rand -hex 32)" ADMIN_SECRET_KEY="$(openssl rand -hex 32)" \
-            npm run build
+        run: SESSION_SECRET="$(openssl rand -hex 32)" npm run build
 
   unit-and-components:
     name: Unit, integration & component tests
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -111,12 +109,16 @@ jobs:
       - run: npx prisma generate
       # Tiers 1-4. `test:all` deliberately excludes `integration-db`, so this
       # job needs no service container and no secret.
+      - name: Shared agent skill parity
+        run: node scripts/sync-agent-skills.mjs --check
+      - name: Review status and work tier tests
+        run: node --test scripts/ci/lib/*.test.mjs
       - name: Unit, strict-integration and component suites
         run: npm run test:all
 
   database:
     name: Strict persistence against Postgres
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     services:
       postgres:
         image: postgres:17
@@ -142,7 +144,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -161,7 +163,7 @@ jobs:
 
   e2e:
     name: Playwright golden paths
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     services:
       postgres:
         image: postgres:17
@@ -181,24 +183,25 @@ jobs:
       # `npm run test:db` overrode DATABASE_URL with the script's value and the
       # probes failed 28P01 against a database that was running fine.
       DATABASE_URL: postgresql://postgres:postgrespassword@localhost:5432/pet_shelter?schema=public
-      # The specs seal their own admin session cookie, so this must match what
-      # the server verifies with. Any value over 32 characters works; it is a
-      # throwaway for a throwaway database.
+      # Throwaways for a throwaway database, read only by the server. Without them `next dev`
+      # warns and uses the development values this repository publishes.
       SESSION_SECRET: ci-only-session-secret-not-used-anywhere-else-0000
+      BETTER_AUTH_SECRET: ci-only-better-auth-secret-not-used-anywhere-else-0000
       E2E_PORT: "3100"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - run: npx prisma generate
       - name: Apply the schema and seed the catalogue
-        # The golden paths assert on named fixture animals and applicants, so an
-        # empty database would fail them for the wrong reason.
+        # The golden paths sign in as the seeded Super Admin and assert on named
+        # fixture animals and applicants, so an empty database would fail them for
+        # the wrong reason.
         run: |
           npx prisma db push
           npm run db:seed

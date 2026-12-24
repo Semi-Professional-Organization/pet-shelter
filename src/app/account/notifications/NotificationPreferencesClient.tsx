@@ -159,7 +159,7 @@ export function NotificationPreferencesClient({
 
   if (error && !preferences) {
     return (
-      <Card className="border-border">
+      <Card variant="outlined">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
             <AlertCircle className="size-5 text-destructive" aria-hidden="true" />
@@ -179,7 +179,7 @@ export function NotificationPreferencesClient({
   if (!preferences) return null;
 
   return (
-    <Card className="border-border">
+    <Card variant="outlined">
       <CardHeader>
         <CardTitle className="text-lg">Email preferences</CardTitle>
         <CardDescription className="leading-relaxed">

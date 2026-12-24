@@ -31,10 +31,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Pet } from "@/types/pet";
+import { petAgeLabel } from "@/lib/domain/petAge";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { SHELTER_WHATSAPP_URL } from "@/lib/domain/shelterIdentity";
+import { fosterInquiryUrl } from "@/lib/domain/shelterIdentity";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import {
   getPetStatusPresentation,
@@ -44,6 +45,7 @@ import {
 } from "@/lib/presentation/petStatusPresentation";
 import { genderLabelArgs, visiblePetTags } from "@/lib/presentation/petLabels";
 import { ICON_BY_TRAINING } from "@/components/icons/pet-icons";
+import { petTagKey, petTagParts } from "@/lib/domain/petTags";
 import { trainingKindFor } from "@/lib/domain/petTraining";
 import { PetStatusIcon } from "./PetStatusIcon";
 
@@ -59,13 +61,13 @@ interface PetCardProps {
 const FALLBACK_PET_IMAGE = "https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=800&q=80";
 
 /**
- * Icons for the characteristic tags staff use today, matched case-insensitively. Tags are free
+ * Icons for the characteristic tags staff use today, matched by `petTagKey`. Tags are free
  * text (`tags: z.array(z.string())`), so any tag not listed here keeps its text chip.
  * ceiling: a hand-kept list; a new tag gets an icon only when someone adds it here.
  * Training tags are not listed: they go through `trainingKindFor` and `ICON_BY_TRAINING`, so a
  * card shows the same icon, for the same spellings, as the Training row in the views it opens.
  */
-const TAG_ICONS: Record<string, LucideIcon> = {
+const TAG_ICONS = new Map<string, LucideIcon>(Object.entries({
   "good with dogs": Dog,
   "good with cats": Cat,
   "good with kids": Baby,
@@ -86,10 +88,34 @@ const TAG_ICONS: Record<string, LucideIcon> = {
   "apartment friendly": Building2,
   "in foster care": HandHeart,
   "needs socialising": Sprout,
+  "needs socializing": Sprout,
   "under veterinary care": Stethoscope,
   "sponsor needed": HeartHandshake,
   "tnrm intake": ShieldCheck,
-};
+}).map(([name, Icon]) => [petTagKey(name), Icon]));
+
+function tagIconFor(tag: string): LucideIcon | undefined {
+  const training = trainingKindFor(tag);
+  return training ? ICON_BY_TRAINING[training] : TAG_ICONS.get(petTagKey(tag));
+}
+
+/**
+ * A combined tag's parts when every one has an icon. Otherwise only its training is taken out, and
+ * the rest stays whole: the "no" in "No cats, dogs or kids" is meant for all of it.
+ * ceiling: "No cats, puppy" is two icons, so a "no" meant for a list of known tags is lost.
+ */
+function cardTags(tag: string): string[] {
+  if (typeof tag !== "string") return [];
+  const parts = petTagParts(tag);
+  if (parts.length > 0 && parts.every(tagIconFor)) return parts;
+  const training = parts.filter(trainingKindFor);
+  return training.length === 0 ? [tag] : [...training, parts.filter((part) => !trainingKindFor(part)).join(", ")];
+}
+
+/** One tag for each meaning, whatever its spelling. */
+function uniqueTags(tags: string[]): string[] {
+  return [...new Map(tags.map((tag) => [trainingKindFor(tag) ?? petTagKey(tag), tag])).values()];
+}
 
 /**
  * One icon tag, with its name in a label centred above the icon while the pointer is on it.
@@ -168,7 +194,10 @@ export function PetCard({
   sponsorshipEnabled = false,
 }: PetCardProps) {
   const { t, isMs } = useLanguage();
-  const [imgSrc, setImgSrc] = useState(pet.image || FALLBACK_PET_IMAGE);
+  // Only the failure is state: a copied source would outlive a change of photo.
+  // ceiling: remembers one failed photo, so a broken one that comes back is asked for again.
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const imgSrc = pet.image && pet.image !== failedSrc ? pet.image : FALLBACK_PET_IMAGE;
   const status = getPetStatusPresentation(pet.status);
   const placement = getPlacementOptions(pet);
   const isAvailable = status.isAdoptable;
@@ -180,7 +209,11 @@ export function PetCard({
   const rehabProgress = status.isInRehabilitation ? getRehabProgressPercent(pet) : undefined;
 
   return (
-    <Card className="group flex h-full flex-col justify-between gap-0 py-0 ring-0 overflow-hidden bg-work-panel transition-colors duration-200 hover:bg-accent-subtle-strong">
+    <Card
+      variant="interactive"
+      size="none"
+      className="group flex h-full flex-col justify-between"
+    >
       <div>
         {/* Pet Image Container */}
         <div className="relative aspect-4/3 w-full overflow-hidden bg-work-ground">
@@ -188,7 +221,7 @@ export function PetCard({
             src={imgSrc}
             alt={`${pet.name}, ${pet.breed}`}
             fill
-            onError={() => setImgSrc(FALLBACK_PET_IMAGE)}
+            onError={() => setFailedSrc(pet.image)}
             className="object-cover transition-transform duration-300 group-hover:scale-102"
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
           />
@@ -216,7 +249,7 @@ export function PetCard({
               {pet.name}
             </h3>
             <span className="shrink-0 text-sm font-semibold text-muted-foreground">
-              {pet.age}
+              {petAgeLabel(pet, isMs)}
             </span>
           </div>
           <p className="text-sm font-medium text-muted-foreground mt-0.5">
@@ -273,15 +306,9 @@ export function PetCard({
               screens have no hover, so there the name shows beside the icon. Screen readers always get
               the name. See `TagIcon` for the hover label. */}
           <ul className="flex flex-wrap items-center gap-1.5 pt-1">
-            {visiblePetTags(pet.tags, sponsorshipEnabled).map((tag, idx) => {
+            {uniqueTags(visiblePetTags(pet.tags, sponsorshipEnabled).flatMap(cardTags)).map((tag, idx) => {
               const training = trainingKindFor(tag);
-              // Object.hasOwn: a tag such as "constructor" would otherwise find Object.prototype's.
-              const key = tag.trim().toLowerCase();
-              const Icon = training
-                ? ICON_BY_TRAINING[training]
-                : Object.hasOwn(TAG_ICONS, key)
-                  ? TAG_ICONS[key]
-                  : undefined;
+              const Icon = tagIconFor(tag);
               if (!Icon) {
                 return (
                   <li
@@ -337,9 +364,7 @@ export function PetCard({
           ) : null
         ) : placement.foster ? (
           <a
-            href={`${SHELTER_WHATSAPP_URL}?text=${encodeURIComponent(
-              `Hi Hope for Strays, I would like to foster ${pet.name}.`
-            )}`}
+            href={fosterInquiryUrl(pet.name)}
             target="_blank"
             rel="noopener noreferrer"
             className={cn(

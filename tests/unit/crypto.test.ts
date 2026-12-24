@@ -291,5 +291,49 @@ describe("Cryptographic Primitives & Security", () => {
         expect(decryptField(badPayload)).toBeNull();
       }
     });
+
+    // #295: Buffer.from(part, "hex") stops at the first non-hex character and ignores case, and
+    // Node 24 accepts a GCM tag as short as 4 bytes, so a shortened tag still decrypted.
+    // Node 26 refuses a short tag itself: there, only the format cases below were red.
+    describe("accepts only the exact parts encryptField writes (#295)", () => {
+      type Parts = [iv: string, tag: string, cipher: string];
+      // Redrawn until every part holds a letter, so "uppercase" always changes it.
+      const seal = (): Parts => {
+        for (;;) {
+          const parts = encryptField("Confidential shelter notes").split(":") as Parts;
+          if (parts.every((part) => /[a-f]/.test(part))) return parts;
+        }
+      };
+
+      it.each<[string, (parts: Parts) => Parts]>([
+        ["a tag cut to 8 characters", ([iv, tag, c]) => [iv, tag.slice(0, 8), c]],
+        ["a tag cut to 24 characters", ([iv, tag, c]) => [iv, tag.slice(0, 24), c]],
+        ["8 good tag characters, then a non-hex one", ([iv, tag, c]) => [iv, `${tag.slice(0, 8)}z`, c]],
+        ["a 32-character tag that stops being hex", ([iv, tag, c]) => [iv, `${tag.slice(0, 8)}${"z".repeat(24)}`, c]],
+        ["a non-hex character after the tag", ([iv, tag, c]) => [iv, `${tag}z`, c]],
+        ["an odd hex character after the tag", ([iv, tag, c]) => [iv, `${tag}0`, c]],
+        ["an uppercase tag", ([iv, tag, c]) => [iv, tag.toUpperCase(), c]],
+        ["a non-hex character after the IV", ([iv, tag, c]) => [`${iv}z`, tag, c]],
+        ["an uppercase IV", ([iv, tag, c]) => [iv.toUpperCase(), tag, c]],
+        ["a short IV", ([iv, tag, c]) => [iv.slice(0, 22), tag, c]],
+        ["a non-hex character after the ciphertext", ([iv, tag, c]) => [iv, tag, `${c}z`]],
+        ["an odd hex character after the ciphertext", ([iv, tag, c]) => [iv, tag, `${c}0`]],
+        ["an uppercase ciphertext", ([iv, tag, c]) => [iv, tag, c.toUpperCase()]],
+        ["a trailing newline", ([iv, tag, c]) => [iv, tag, `${c}\n`]],
+      ])("refuses %s", (_label, alter) => {
+        const parts = seal();
+        expect(decryptField(parts.join(":"))).toBe("Confidential shelter notes");
+
+        const altered = alter(parts).join(":");
+        expect(altered).not.toBe(parts.join(":"));
+        expect(decryptField(altered)).toBeNull();
+      });
+
+      it("refuses a payload that is not a string", () => {
+        const payload = seal().join(":");
+        expect(decryptField([payload] as unknown as string)).toBeNull();
+        expect(decryptField(Buffer.from(payload) as unknown as string)).toBeNull();
+      });
+    });
   });
 });

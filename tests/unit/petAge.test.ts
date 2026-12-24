@@ -246,6 +246,60 @@ describe("Pet Age & Lifecycle Domain Math (petAge.ts)", () => {
   });
 
   /**
+   * #126. Compact compounds and unlisted spellings read as a smaller unit, or as the intake date,
+   * which shows the animal as a newborn.
+   */
+  describe("approximateBirthDate on compact and unlisted spellings", () => {
+    const read = (age: string) => approximateBirthDate(age, "2026-06-12").birthDate;
+
+    it.each([
+      ["2y3m", "2024-06-12"],
+      ["5yrs8mths", "2021-06-12"],
+      ["1y6m", "2025-06-12"],
+      ["1y2w", "2025-06-12"],
+      ["1y6mths2w", "2025-06-12"],
+      ["1tahun6bulan", "2025-06-12"],
+      ["6 mons", "2025-12-12"],
+      ["6 mon", "2025-12-12"],
+      ["6 mts", "2025-12-12"],
+      ["3 mgg", "2026-05-22"],
+      ["2 yrsold", "2024-06-12"],
+      ["3 weeksold", "2026-05-22"],
+      ["2y3mold", "2024-06-12"],
+      ["1y6mthsold", "2025-06-12"],
+      ["1y2wkold", "2025-06-12"],
+    ])("reads %j", (age, expected) => {
+      expect(read(age)).toBe(expected);
+    });
+
+    // A newly read unit takes its place in the years, months, weeks order.
+    it.each([
+      ["6 mons 2 weeks", "2025-12-12"],
+      ["2 weeks 6 mons", "2025-12-12"],
+      ["1 year 6 mons", "2025-06-12"],
+      ["6 mons 1 year", "2025-06-12"],
+      ["3 mgg 2 bulan", "2026-04-12"],
+    ])("lets the largest unit win in %j", (age, expected) => {
+      expect(read(age)).toBe(expected);
+    });
+
+    // `2m3f` is a litter's sex count, so a unit runs into a number only when that number has an
+    // age unit of its own.
+    it.each([
+      ["2m3f 8 weeks", "2026-04-17"],
+      ["3m2f, 8 wks", "2026-04-17"],
+    ])("reads the weeks, not the sex count, in %j", (age, expected) => {
+      expect(read(age)).toBe(expected);
+    });
+
+    // A unit letter that starts another word is not a unit. These pin the years, months and weeks
+    // boundaries.
+    it.each(["3 young pups", "2 males", "2 weekends"])("finds no unit in %j", (age) => {
+      expect(read(age)).toBe("2026-06-12");
+    });
+  });
+
+  /**
    * A count so large the derived date leaves the range a `Date` can hold. These threw `RangeError`
    * from `toISOString()`. Kept in its own block, away from the spellings.
    */

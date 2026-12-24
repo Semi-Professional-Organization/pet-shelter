@@ -19,7 +19,7 @@ export function ImpactStatHighlights({ stats }: { stats: ImpactStatRecord[] }) {
 
   if (stats.length === 0) {
     return (
-      <div className="rounded-2xl border border-border bg-background p-8 text-center">
+      <div className="rounded-card bg-work-panel p-8 text-center">
         <p className="text-sm text-muted-foreground">
           {isMs
             ? "Statistik impak akan diterbitkan sebaik sahaja angka bulan ini disahkan."
@@ -38,13 +38,13 @@ export function ImpactStatHighlights({ stats }: { stats: ImpactStatRecord[] }) {
       {stats.map((stat) => (
         <div
           key={stat.key}
-          className="flex flex-col-reverse justify-end rounded-2xl border border-border bg-background p-6 shadow-xs"
+          className="flex flex-col-reverse justify-end rounded-card bg-work-panel p-6 sm:p-7"
         >
           <dt className="mt-3 space-y-1.5">
             <span className="block font-heading text-sm font-bold leading-snug text-foreground">
               {isMs && stat.labelMs ? stat.labelMs : stat.label}
             </span>
-            <span className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <span className="block text-sm font-semibold text-muted-foreground">
               {isMs && stat.periodMs ? stat.periodMs : stat.period}
             </span>
           </dt>

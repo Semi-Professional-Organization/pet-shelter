@@ -1,8 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { MockNavigationError } from "../setup/nextMocks";
+import { MockNavigationError, mockCookieStore } from "../setup/nextMocks";
 import { signInAs } from "../setup/authSession";
+import { STAFF_SESSION_COOKIE_NAME, endStaffSession } from "@/lib/server/auth";
+import { requireAdminSection } from "@/lib/security/adminSectionGate";
+import { getCurrentSession } from "@/lib/security/session";
 import { CANONICAL_ROLES, ROLES, type Role } from "@/lib/security/permissions";
 import { ADMIN_SECTIONS, canOpenAdminSection, type AdminSectionHref } from "@/lib/security/adminSections";
 
@@ -90,6 +93,12 @@ async function open(href: AdminSectionHref): Promise<string> {
 
 const sections = ADMIN_SECTIONS.map((section) => section.href);
 
+describe("the sidebar labels", () => {
+  it.each(ADMIN_SECTIONS.map(({ label }) => label))("%s is one to three words", (label) => {
+    expect(label.split(" ").length).toBeLessThanOrEqual(3);
+  });
+});
+
 describe("the section table", () => {
   it("covers exactly the sections in the matrix", () => {
     expect([...sections].sort()).toEqual(Object.keys(OPENS).sort());
@@ -136,12 +145,30 @@ describe("each section's page applies the table's gate", () => {
   it.each(sections)("%s answers a suspended member it would admit with the 401 page", async (href) => {
     const role = OPENS[href][0];
     await signInAs(role);
+    await liveRowIs(role);
+    await expect(requireAdminSection(href)).resolves.toMatchObject({ role });
+
     await liveRowIs(role, "SUSPENDED");
 
     expect(await open(href)).toBe(UNAUTHORIZED);
   });
 
-  it.each(sections)("%s refuses on the live role, not the one sealed into the cookie", async (href) => {
+  it.each(sections)("%s answers a suspended member whose session was deleted with the 401 page", async (href) => {
+    // Suspending deletes the sessions, so the cookie is all that is left to tell this member
+    // from a visitor, who gets the sign-in form.
+    const role = OPENS[href][0];
+    await signInAs(role);
+    await liveRowIs(role);
+    await expect(requireAdminSection(href)).resolves.toMatchObject({ role });
+
+    await liveRowIs(role, "SUSPENDED");
+    await endStaffSession(mockCookieStore.get(STAFF_SESSION_COOKIE_NAME)!.value);
+    expect(await getCurrentSession()).toBeNull();
+
+    expect(await open(href)).toBe(UNAUTHORIZED);
+  });
+
+  it.each(sections)("%s refuses on the live role, not the one its session was started with", async (href) => {
     // Signed in as a Super Admin, since demoted to a role this section does not open.
     const demotedTo = CANONICAL_ROLES.find((role) => !OPENS[href].includes(role))!;
     await signInAs(ROLES.SUPER_ADMIN);

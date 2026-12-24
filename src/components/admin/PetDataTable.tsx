@@ -2,15 +2,8 @@
 
 import React, { useMemo } from "react";
 import Image from "next/image";
-import {
-  useReactTable,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
-  ColumnDef,
-  flexRender,
-} from "@tanstack/react-table";
+import { flexRender, useTable } from "@tanstack/react-table";
+import { adminTableFeatures, type AdminColumnDef } from "./adminTableFeatures";
 import { Pet } from "@/types/pet";
 import { PetFormDialog } from "@/components/admin/PetFormDialog";
 import { Button } from "@/components/ui/button";
@@ -45,12 +38,15 @@ import { useLanguage } from "@/components/providers/LanguageProvider";
 
 export function PetDataTable({
   initialPets,
+  canEmailSponsors,
   sponsorshipEnabled = false,
 }: {
   initialPets?: (Pet & { applicationCount?: number })[];
+  /** SEND_SHELTER_EMAIL: email an animal's sponsors about photos a save adds. */
+  canEmailSponsors: boolean;
   /** `isSponsorshipEnabled()`, from the admin page; handed to the pet form. */
   sponsorshipEnabled?: boolean;
-} = {}) {
+}) {
   const { t } = useLanguage();
   const { state, handlers } = usePetTableController(initialPets);
   const {
@@ -85,13 +81,13 @@ export function PetDataTable({
     resetToDefaultPets,
   } = handlers;
 
-  const columns = useMemo<ColumnDef<Pet & { applicationCount?: number }>[]>(
+  const columns = useMemo<AdminColumnDef<Pet & { applicationCount?: number }>[]>(
     () => [
       {
         accessorKey: "image",
         header: "Photo",
         cell: ({ row }) => (
-          <div className="relative size-12 overflow-hidden border border-border bg-muted shrink-0">
+          <div className="relative size-12 shrink-0 overflow-hidden rounded-sm bg-primary-panel">
             <Image
               src={row.original.image}
               alt={row.original.name}
@@ -240,17 +236,14 @@ export function PetDataTable({
     [handleStatusChange, handleOpenEdit, setArchiveCandidate, t]
   );
 
-  const table = useReactTable({
+  const table = useTable({
+    features: adminTableFeatures,
     data: filteredData,
     columns,
     state: { sorting },
     onSortingChange: setSorting,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
     initialState: {
-      pagination: { pageSize: 8 },
+      pagination: { pageIndex: 0, pageSize: 8 },
     },
   });
 
@@ -269,7 +262,7 @@ export function PetDataTable({
       )}
 
       {/* Top Toolbar */}
-      <div className="border border-border bg-card p-4 sm:p-5 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+      <div className="flex flex-col items-stretch justify-between gap-4 rounded-card bg-work-panel p-4 sm:p-5 lg:flex-row lg:items-center">
         {/* Search & Filters */}
         <div className="flex flex-1 flex-wrap items-center gap-3">
           <div className="relative min-w-[220px] flex-1 sm:flex-none">
@@ -293,7 +286,7 @@ export function PetDataTable({
               id="filter-pet-status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-background border border-input text-xs font-semibold px-3 py-2 text-foreground focus:ring-1 focus:ring-foreground"
+              className="rounded-md border border-input bg-work-ground px-3 py-2 text-xs font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <option value="all">All Statuses ({statusFilterTotal})</option>
               {statusFilterOptions.map((option) => (
@@ -315,7 +308,7 @@ export function PetDataTable({
               id="filter-pet-species"
               value={speciesFilter}
               onChange={(e) => setSpeciesFilter(e.target.value)}
-              className="bg-background border border-input text-xs font-semibold px-3 py-2 text-foreground focus:ring-1 focus:ring-foreground"
+              className="rounded-md border border-input bg-work-ground px-3 py-2 text-xs font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <option value="all">All Species</option>
               <option value="dog">Dogs</option>
@@ -334,7 +327,7 @@ export function PetDataTable({
               id="filter-pet-archive"
               value={archiveFilter}
               onChange={(e) => setArchiveFilter(e.target.value)}
-              className="bg-background border border-input text-xs font-semibold px-3 py-2 text-foreground focus:ring-1 focus:ring-foreground"
+              className="rounded-md border border-input bg-work-ground px-3 py-2 text-xs font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <option value="active">Active Animals ({archiveCounts.active})</option>
               <option value="archived">Archived ({archiveCounts.archived})</option>
@@ -386,7 +379,7 @@ export function PetDataTable({
       </div>
 
       {/* TanStack Table Container */}
-      <div className="border border-border bg-card overflow-hidden">
+      <div className="overflow-hidden rounded-card bg-work-panel">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm border-collapse">
             <thead className="border-b border-border bg-muted/40 text-xs font-bold uppercase tracking-wider text-muted-foreground">
@@ -411,7 +404,7 @@ export function PetDataTable({
                       row.original.isArchived ? "bg-muted/15 opacity-80" : ""
                     }`}
                   >
-                    {row.getVisibleCells().map((cell) => (
+                    {row.getAllCells().map((cell) => (
                       <td key={cell.id} className="p-3.5 sm:p-4 align-middle">
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </td>
@@ -431,7 +424,7 @@ export function PetDataTable({
         </div>
 
         {/* Pagination Bar */}
-        <div className="border-t border-border p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground bg-background">
+        <div className="flex flex-col items-center justify-between gap-3 border-t border-border bg-work-panel px-4 py-3 text-xs text-muted-foreground sm:flex-row">
           <div>
             Showing <strong className="text-foreground">{table.getRowModel().rows.length}</strong> of{" "}
             <strong className="text-foreground">{filteredData.length}</strong> total records
@@ -448,7 +441,7 @@ export function PetDataTable({
               <ChevronLeft className="size-3.5 mr-0.5" /> Previous
             </Button>
             <span className="font-mono px-2">
-              Page {table.getState().pagination.pageIndex + 1} of {table.getPageCount() || 1}
+              Page {table.state.pagination.pageIndex + 1} of {table.getPageCount() || 1}
             </span>
             <Button
               variant="outline"
@@ -469,6 +462,7 @@ export function PetDataTable({
         onOpenChange={setIsFormOpen}
         editingPet={editingPet}
         onSave={handleFormSubmit}
+        canEmailSponsors={canEmailSponsors}
         sponsorshipEnabled={sponsorshipEnabled}
       />
 

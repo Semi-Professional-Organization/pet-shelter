@@ -82,7 +82,10 @@ export function AccessRequestsPanel({
   if (requests.length === 0) return null;
 
   return (
-    <section aria-labelledby="access-requests-heading" className="border border-info-border bg-card">
+    <section
+      aria-labelledby="access-requests-heading"
+      className="overflow-hidden rounded-card bg-work-panel ring-1 ring-info-border"
+    >
       <div className="border-b border-border bg-info-surface p-4 sm:p-5">
         <h2
           id="access-requests-heading"
@@ -145,7 +148,7 @@ export function AccessRequestsPanel({
                   onClick={() => onApprove(request)}
                   aria-label={`Approve ${request.name}'s request`}
                   data-approve-request={request.id}
-                  className="text-xs gap-1 text-success-text"
+                  className="gap-1 text-success-text"
                 >
                   <UserCheck className="size-3" />
                   Approve
@@ -156,7 +159,7 @@ export function AccessRequestsPanel({
                   disabled={isBusy}
                   onClick={() => onReject(request)}
                   aria-label={`Reject ${request.name}'s request`}
-                  className="text-xs gap-1 text-destructive hover:text-destructive"
+                  className="gap-1 text-destructive hover:text-destructive"
                 >
                   <UserX className="size-3" />
                   Reject
@@ -205,13 +208,13 @@ export function ApproveAccessRequestDialog({
         </DialogHeader>
 
         <fieldset className="space-y-2">
-          <legend className="mb-2 text-xs font-bold uppercase tracking-wider text-foreground">
+          <legend className="mb-2 text-sm font-semibold text-foreground">
             Access level
           </legend>
           {CANONICAL_ROLES.map((option) => (
             <label
               key={option}
-              className={`flex cursor-pointer items-start gap-3 border p-3 transition-colors ${
+              className={`flex cursor-pointer items-start gap-3 rounded-sm border p-3 transition-colors ${
                 role === option ? "border-foreground bg-muted/50" : "border-border hover:bg-muted/30"
               }`}
             >
@@ -235,7 +238,7 @@ export function ApproveAccessRequestDialog({
 
         {/* The Invite dialog's warning, word for word (InviteMemberDialog.tsx). */}
         {role === "SUPER_ADMIN" && (
-          <div className="border border-warning-border bg-warning-surface p-2.5 text-2xs text-warning-text leading-relaxed">
+          <div className="rounded-md border border-warning-border bg-warning-surface p-2.5 text-xs leading-relaxed text-warning-text">
             Super Admins can manage every record and every other staff account,
             including yours. Grant this only when it is genuinely required.
           </div>

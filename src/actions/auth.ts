@@ -3,17 +3,10 @@
 import { checkRateLimit } from "@/lib/security/rateLimit";
 import { checkAddressRateLimit } from "@/lib/security/clientAddress";
 import { checkSharedRateLimit } from "@/lib/security/sharedRateLimit";
-import { verifyPassword } from "@/lib/security/crypto";
-import {
-  setSessionCookie,
-  clearSessionCookie,
-  getCurrentSession,
-  SessionUser,
-} from "@/lib/security/session";
+import { clearSessionCookies, endSession, getCurrentSession, startSession, type SessionUser } from "@/lib/security/session";
 import { getVerifiedSession } from "@/lib/security/dal";
 import { recordAuditLog } from "@/lib/domain/auditLog";
-import { findUserByEmail, UserRecord } from "@/lib/server/userStore";
-import { normalizeRole } from "@/lib/security/rbac";
+import { SessionCheckUnavailableError, normalizeRole } from "@/lib/security/rbac";
 import {
   countLiveAccessRequests,
   createAccessRequest,
@@ -25,7 +18,9 @@ import {
 } from "@/lib/server/memberStore";
 import { uniqueViolationOn } from "@/lib/server/uniqueViolation";
 import { sendAccessRequestAlertEmail } from "@/lib/email";
+import { describeFailureWithoutValues } from "@/lib/failureForLog";
 import { scheduleAfterResponse } from "@/lib/scheduleAfterResponse";
+import { settleWithConcurrency } from "@/lib/concurrency";
 import {
   ACCESS_REQUEST_ALERT_WINDOW_MS,
   ACCESS_REQUEST_NAME_MAX_LENGTH,
@@ -57,28 +52,25 @@ export interface AccessRequestResponse {
   retryAfterSeconds?: number;
 }
 
-/**
- * Internal helper to seal session and issue signed cookie.
- */
-async function establishSession(user: Pick<UserRecord, "id" | "email" | "name" | "role">): Promise<SessionUser> {
-  return setSessionCookie({
-    id: user.id,
-    email: user.email,
-    name: user.name,
-    role: user.role,
-  });
-}
+const INVALID_CREDENTIALS_MESSAGE = "Invalid staff email or password. Please check your credentials.";
+
+const SIGN_IN_UNAVAILABLE_MESSAGE =
+  "Sign-in is unavailable right now. This does not mean your password is wrong. Please try again in a few minutes.";
 
 /**
  * Validates and authenticates existing staff or volunteers.
+ *
+ * The order is part of the protection: both limits are spent before anything about the account is
+ * looked at, and the account's status is told only to somebody who gave its password.
  */
 export async function loginAction(credentials: {
   email: string;
   password: string;
 }): Promise<AuthResponse> {
-  const emailKey = (credentials.email || "").trim().toLowerCase();
-
-  if (!emailKey || !credentials.password) {
+  // The shape is checked, because anybody can post to this. The library's refusal of a password that is
+  // no string would be reported as an outage.
+  const emailKey = typeof credentials?.email === "string" ? credentials.email.trim().toLowerCase() : "";
+  if (!emailKey || typeof credentials.password !== "string" || !credentials.password) {
     return { success: false, error: "Email and password are required." };
   }
 
@@ -88,9 +80,7 @@ export async function loginAction(credentials: {
   // fast one account can be attacked and does nothing about the attack that
   // actually works against a staff directory: one common password tried once
   // against every address in turn, which never spends a second attempt on any
-  // single key. Same defect as the registration limiter below, same fix, and
-  // fixed here too because leaving one of two identical holes open is how the
-  // next reader concludes the shape is acceptable.
+  // single key.
   const loginAddressLimit = await checkAddressRateLimit("login", 20, 60000);
   if (loginAddressLimit.limited) {
     return {
@@ -109,21 +99,28 @@ export async function loginAction(credentials: {
     };
   }
 
-  // 2. Fetch User & Verify Password
+  // 2. Check the password and start the session
   //
-  // A password this public repository publishes is not a credential in production,
-  // whichever store vouches for the account: the Postgres rows the seed wrote, or
-  // userStore's in-memory copy of the same seed when no database answers. Refused
-  // before the lookup, so the caller learns nothing about the account. Outside
-  // production the seeded logins are the offline demo, as in sponsorRepository.ts.
+  // A password this public repository publishes is not a credential in production, whichever store
+  // vouches for the account. Refused before the lookup, so the caller learns nothing about the
+  // account. Outside production the seeded logins are the offline demo, as in sponsorRepository.ts.
   const refusesPublishedPassword =
     process.env.NODE_ENV === "production" && isPublishedStaffPassword(credentials.password);
-  const user = refusesPublishedPassword ? null : await findUserByEmail(emailKey);
-  // master removed the universal "1234" fallback outright rather than gating it
-  // to non-production, which is the stricter of the two fixes. Kept as-is.
-  const isValidPassword = user ? await verifyPassword(credentials.password, user.passwordHash) : false;
 
-  if (!user || !isValidPassword) {
+  let started: Awaited<ReturnType<typeof startSession>>;
+  try {
+    started = refusesPublishedPassword
+      ? { ok: false, reason: "invalid-credentials" }
+      : await startSession(emailKey, credentials.password);
+  } catch (error) {
+    // An outage is not a failed attempt: no audit entry, and never "wrong password".
+    if (error instanceof SessionCheckUnavailableError) {
+      return { success: false, error: SIGN_IN_UNAVAILABLE_MESSAGE };
+    }
+    throw error;
+  }
+
+  if (!started.ok && started.reason === "invalid-credentials") {
     recordAuditLog({
       actorId: "anonymous",
       actorEmail: emailKey,
@@ -138,50 +135,42 @@ export async function loginAction(credentials: {
       },
     });
 
-    return {
-      success: false,
-      error: "Invalid staff email or password. Please check your credentials.",
-    };
+    return { success: false, error: INVALID_CREDENTIALS_MESSAGE };
   }
 
-  // 3. Account Status Gate
-  // A suspended member must not be able to obtain a fresh 24-hour session, and
-  // an invitee's password hash is unusable until they redeem their link.
-  //
-  // `status` rides along on the same userStore row that supplied the password
-  // hash, so this costs no extra query. In-memory demo accounts report ACTIVE.
-  if (user.status !== USER_STATUSES.ACTIVE) {
+  // 3. The password was right, and the account may not sign in. No session was started.
+  if (!started.ok) {
+    const { member } = started;
     recordAuditLog({
-      actorId: user.id,
-      actorEmail: user.email,
-      actorRole: normalizeRole(user.role),
+      actorId: member.id,
+      actorEmail: member.email,
+      actorRole: normalizeRole(member.role),
       action: "AUTH_LOGIN_BLOCKED",
       entity: "Auth",
-      entityId: user.id,
-      details: { reason: `Account status is ${user.status}` },
+      entityId: member.id,
+      details: { reason: `Account status is ${member.status}` },
     });
 
-    // An access request (PENDING or REJECTED) holds an unusable hash, so reaching here would
-    // need a matched password nobody chose. Should it happen anyway, it is answered as a wrong
-    // password: there is no invitation to point at, and a declined requester gets none.
+    // An access request (PENDING or REJECTED) has no password anybody chose, so reaching here would
+    // need one set by hand. Should it happen anyway, it is answered as a wrong password: there is no
+    // invitation to point at, and a declined requester gets none.
     const isAccessRequest =
-      user.status === USER_STATUSES.PENDING || user.status === USER_STATUSES.REJECTED;
+      member.status === USER_STATUSES.PENDING || member.status === USER_STATUSES.REJECTED;
     return {
       success: false,
       error:
-        user.status === USER_STATUSES.SUSPENDED
+        member.status === USER_STATUSES.SUSPENDED
           ? "This staff account has been suspended. Contact a shelter administrator."
           : isAccessRequest
-            ? "Invalid staff email or password. Please check your credentials."
+            ? INVALID_CREDENTIALS_MESSAGE
             : "This account has not been activated yet. Please use the invitation link sent to your email.",
     };
   }
 
-  // 4. Establish Session & Record Audit Log
-  // Normalised so a row still carrying a deprecated alias issues a canonical
-  // session; a role changed in /admin/members applies from the next sign-in.
-  const effectiveRole = normalizeRole(user.role);
-  const session = await establishSession({ ...user, role: effectiveRole });
+  // 4. Record the sign-in
+  // Normalised, so a row still carrying a deprecated alias shows a canonical role in the browser and
+  // the audit log. Authorization reads the stored one.
+  const user: SessionUser = { ...started.user, role: normalizeRole(started.user.role) };
 
   // Awaited deliberately. Serverless hosts suspend execution once the response
   // is sent, so a fire-and-forget write here can simply be dropped — and this
@@ -191,13 +180,13 @@ export async function loginAction(credentials: {
   recordAuditLog({
     actorId: user.id,
     actorEmail: user.email,
-    actorRole: effectiveRole,
+    actorRole: user.role,
     action: "AUTH_LOGIN_SUCCESS",
     entity: "Auth",
     entityId: user.id,
   });
 
-  return { success: true, user: session };
+  return { success: true, user };
 }
 
 /**
@@ -235,10 +224,14 @@ async function alertSuperAdmins(now: Date): Promise<void> {
     listActiveSuperAdminEmails(),
     countLiveAccessRequests(now),
   ]);
-  // One email each, so no Super Admin's address is shown to the others.
-  for (const to of recipients) {
-    await sendAccessRequestAlertEmail({ to, liveRequestCount });
-  }
+  // One email each, so no Super Admin's address is shown to the others. Five at a time, so that a
+  // provider that never answers costs five of them one time limit together and not one each.
+  // ceiling: every further five add another EMAIL_SEND_TIMEOUT_MS.
+  const outcomes = await settleWithConcurrency(recipients, 5, (to) =>
+    sendAccessRequestAlertEmail({ to, liveRequestCount })
+  );
+  const thrown = outcomes.find((outcome) => outcome.status === "rejected");
+  if (thrown) throw thrown.reason;
 }
 
 /**
@@ -286,33 +279,26 @@ export async function requestAccessAction(data: {
 
   // 1. Rate limiting
   //
-  // Two *independent* budgets, and deliberately not one composite key. The address budget
-  // bounds how many requests one caller can file under different addresses; it only works
-  // because the email is absent from its key. The email budget bounds how often one address
-  // can be submitted. `register:${email}` alone was the defect recorded in
-  // `tasks/decisions/2026-09-08-rate-limit-keys-carry-no-attacker-supplied-value.md`: the
-  // email is attacker-supplied, so varying it drew a fresh budget on every request, and folding
-  // the IP into that key only narrows it further.
+  // One budget, on the caller's network address, spent before anything about the account is read.
+  // The email is in no key here. The caller chooses it, so a key holding it draws a fresh budget
+  // for every new email, and a budget on the email alone lets anyone who knows an address spend
+  // it and have the address's owner refused.
   //
-  // Both are held in Postgres (`checkSharedRateLimit`), so every serverless instance spends the
-  // same budget (#213). With a DATABASE_URL, a budget that cannot be read refuses the request.
-  // The bucket names keep their `register` prefix from before #322; renaming them would only
-  // reset every budget once.
+  // Held in Postgres, so every serverless instance spends the same budget. With a DATABASE_URL, a
+  // budget that cannot be read refuses the request. Renaming `register` would only reset every
+  // budget once.
   //
-  // ceiling: many addresses still get one address budget each; MAX_OUTSTANDING_ACCESS_REQUESTS
-  // bounds what that does to the approval list.
+  // ceiling: a caller with many network addresses gets one budget for each.
+  // MAX_OUTSTANDING_ACCESS_REQUESTS bounds what that does to the approval list.
   //
-  // ceiling: the email budget is global, so anyone who knows an address can keep it refused by
-  // spending 5 tries a minute on it. Recorded in
-  // `tasks/open/a-shared-email-budget-can-lock-out-one-invitee.md`.
+  // ceiling: everyone behind one public address (an office, a mobile carrier) shares one budget,
+  // so one of them can use it up for the rest.
   //
-  // ceiling: the address budget runs only where `getClientAddress()` can return an address it is
-  // allowed to believe; see that function for why a guessed address is worse than none.
+  // ceiling: the budget runs only where `getClientAddress()` can return an address it is allowed
+  // to believe; see that function for why a guessed address is worse than none. Elsewhere only
+  // MAX_OUTSTANDING_ACCESS_REQUESTS applies.
   const addressLimit = await checkAddressRateLimit("register", 10, 60000, { shared: true });
   if (addressLimit.limited) return requestRefusal(addressLimit);
-
-  const rateLimit = await checkSharedRateLimit(`register:email:${email}`, 5, 60000);
-  if (!rateLimit.success) return requestRefusal(rateLimit);
 
   // 2. Record the request.
   //
@@ -358,10 +344,7 @@ export async function requestAccessAction(data: {
       }
     }
   } catch (error) {
-    console.error(
-      "[auth] Access request could not be recorded:",
-      error instanceof Error ? error.message : error
-    );
+    console.error("[auth] Access request could not be recorded:", describeFailureWithoutValues(error));
     return { success: false, error: ACCESS_REQUEST_UNAVAILABLE_MESSAGE };
   }
 
@@ -379,16 +362,26 @@ export async function requestAccessAction(data: {
     return { success: false, error: ACCESS_REQUESTS_FULL_MESSAGE };
   }
   if (outcome === "created" || outcome === "renewed") {
-    scheduleAfterResponse(() => alertSuperAdmins(now));
+    scheduleAfterResponse(() => alertSuperAdmins(now), "access-request alert");
   }
   return { success: true, message: ACCESS_REQUEST_RECEIVED_MESSAGE };
 }
 
 /**
- * Clears session and logs logout audit trail.
+ * Ends the session and logs logout audit trail.
+ *
+ * Works with the database down, but then nobody can say who signed out, so there is no audit entry.
  */
 export async function logoutAction(): Promise<{ success: boolean }> {
-  const currentSession = await getCurrentSession();
+  let currentSession: SessionUser | null;
+  try {
+    currentSession = await getCurrentSession();
+  } catch (error) {
+    if (!(error instanceof SessionCheckUnavailableError)) throw error;
+    // The browser keeps its cookie until this answers, so no second wait for a delete that would fail too.
+    await clearSessionCookies();
+    return { success: true };
+  }
 
   if (currentSession) {
     recordAuditLog({
@@ -401,7 +394,7 @@ export async function logoutAction(): Promise<{ success: boolean }> {
     });
   }
 
-  await clearSessionCookie();
+  await endSession();
   return { success: true };
 }
 
@@ -410,9 +403,10 @@ export async function logoutAction(): Promise<{ success: boolean }> {
  *
  * Read through the DAL rather than from the cookie. The admin layout decides from this
  * answer whether anyone is signed in and which tabs to draw, and every page and action
- * behind those tabs re-reads the member row. Answered from the cookie, it showed a
- * suspended member the console, a demoted one the tabs of a role they no longer hold,
- * and a VOLUNTEER the STAFF role its sign-in was sealed with, until the cookie expired.
+ * behind those tabs re-reads the member row.
+ *
+ * Throws when the member cannot be checked. The layout keeps its console on a thrown call and
+ * signs out on `{ user: null }`, so an outage must never be answered as "nobody".
  */
 export async function getCurrentUserAction(): Promise<{ user: SessionUser | null }> {
   return { user: await getVerifiedSession() };

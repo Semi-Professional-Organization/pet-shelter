@@ -11,8 +11,13 @@ import {
   sendTestEmailAction,
   loadShelterSettings,
 } from "@/actions/settings";
+import {
+  AdminPageHeader,
+  adminFieldSelectClass,
+} from "@/components/admin/AdminPrimitives";
 import { DonationQrSettings } from "@/components/admin/DonationQrSettings";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -206,87 +211,83 @@ export function ShelterSettingsForm({
   // Rendered on the Email tab for a member who manages settings, and alone for one
   // who may only send a test email.
   const testEmailTool = (
-    <div className="border border-border bg-muted/30 p-6 rounded-lg space-y-4">
-      <h3 className="text-sm font-bold uppercase tracking-wider text-foreground flex items-center gap-2">
-        <Send className="size-4 text-primary-ink" />
-        Live Email Dispatch Verification Tool
-      </h3>
-      <p className="text-xs text-muted-foreground leading-relaxed">
-        Send an immediate test email to verify that your Resend API key and template renderer are fully operational.
-      </p>
+    <Card>
+      <CardContent className="space-y-4">
+        <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+          <Send className="size-4 text-primary-ink" />
+          Live Email Dispatch Verification Tool
+        </h3>
+        <p className="text-xs text-muted-foreground leading-relaxed">
+          Send an immediate test email to verify that your Resend API key and template renderer are fully operational.
+        </p>
 
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="flex-1">
-          <Input
-            type="email"
-            placeholder="Enter test recipient email (e.g. applications@hopeforstrays.org)"
-            value={testRecipient}
-            onChange={(e) => setTestRecipient(e.target.value)}
-            className="text-xs bg-background"
-          />
-        </div>
-        <Button
-          type="button"
-          onClick={handleSendTestEmail}
-          disabled={sendingTest}
-          size="sm"
-          className="text-xs font-semibold gap-1.5 shrink-0 px-5"
-        >
-          {sendingTest ? (
-            <>
-              <Loader2 className="size-3.5 animate-spin" />
-              Sending...
-            </>
-          ) : (
-            <>
-              <Send className="size-3.5" />
-              Send Test Email
-            </>
-          )}
-        </Button>
-      </div>
-
-      {testResult && (
-        <div
-          className={`p-3.5 rounded-lg text-xs flex items-start gap-2.5 border ${
-            testResult.success
-              ? "tone-soft tone-success"
-              : "bg-destructive/10 border-destructive/30 text-destructive"
-          }`}
-        >
-          {testResult.success ? (
-            <CheckCircle2 className="size-4 shrink-0 mt-0.5 text-success-accent" />
-          ) : (
-            <AlertTriangle className="size-4 shrink-0 mt-0.5" />
-          )}
-          <div className="space-y-1">
-            <p className="font-semibold">
-              {testResult.success ? "Test Email Delivered Successfully!" : "Test Email Dispatch Failed"}
-            </p>
-            {testResult.messageId && (
-              <p className="font-mono text-2xs">
-                Resend Message ID: <strong>{testResult.messageId}</strong> {testResult.simulated && "(Simulation Mode)"}
-              </p>
-            )}
-            {testResult.error && <p>{testResult.error}</p>}
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="flex-1">
+            <Input
+              type="email"
+              placeholder="Enter test recipient email (e.g. applications@hopeforstrays.org)"
+              value={testRecipient}
+              onChange={(e) => setTestRecipient(e.target.value)}
+            />
           </div>
+          <Button
+            type="button"
+            onClick={handleSendTestEmail}
+            disabled={sendingTest}
+            size="sm"
+            className="gap-1.5 shrink-0 px-5"
+          >
+            {sendingTest ? (
+              <>
+                <Loader2 className="size-3.5 animate-spin" />
+                Sending...
+              </>
+            ) : (
+              <>
+                <Send className="size-3.5" />
+                Send Test Email
+              </>
+            )}
+          </Button>
         </div>
-      )}
-    </div>
+
+        {testResult && (
+          <div
+            className={`p-3.5 rounded-md text-xs flex items-start gap-2.5 border ${
+              testResult.success
+                ? "tone-soft tone-success"
+                : "bg-destructive/10 border-destructive/30 text-destructive"
+            }`}
+          >
+            {testResult.success ? (
+              <CheckCircle2 className="size-4 shrink-0 mt-0.5 text-success-accent" />
+            ) : (
+              <AlertTriangle className="size-4 shrink-0 mt-0.5" />
+            )}
+            <div className="space-y-1">
+              <p className="font-semibold">
+                {testResult.success ? "Test Email Delivered Successfully!" : "Test Email Dispatch Failed"}
+              </p>
+              {testResult.messageId && (
+                <p className="font-mono text-2xs">
+                  Resend Message ID: <strong>{testResult.messageId}</strong> {testResult.simulated && "(Simulation Mode)"}
+                </p>
+              )}
+              {testResult.error && <p>{testResult.error}</p>}
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 
   if (!canManageSettings) {
     return (
       <div className="space-y-6 max-w-3xl">
-        <div>
-          <h1 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-            Shelter Settings &amp; Service Integrations
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
-            The shelter&apos;s configuration is changed by a Super Admin. From here you can
-            send a test email to check that the shelter&apos;s email service is working.
-          </p>
-        </div>
+        <AdminPageHeader
+          title="Shelter Settings & Service Integrations"
+          description="The shelter's configuration is changed by a Super Admin. From here you can send a test email to check that the shelter's email service is working."
+        />
 
         {testEmailTool}
       </div>
@@ -295,37 +296,39 @@ export function ShelterSettingsForm({
 
   return (
     <div className="space-y-6 max-w-5xl">
-      <div>
-        <h1 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-          Shelter Settings & Service Integrations
-        </h1>
-        <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
-          Configure sanctuary identity, standard fees, live announcement banner, transactional emails (Resend), and media storage providers.
-        </p>
-      </div>
+      <AdminPageHeader
+        title="Shelter Settings & Service Integrations"
+        description="Configure sanctuary identity, standard fees, live announcement banner, transactional emails (Resend), and media storage providers."
+      />
 
       {saveError && (
-        <div className="bg-destructive/10 border border-destructive/30 text-destructive p-4 text-xs font-semibold flex items-center gap-2 rounded-lg shadow-sm animate-in">
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-4 text-xs font-semibold text-destructive animate-in"
+        >
           <AlertTriangle className="size-4 shrink-0" />
           <span>{saveError}</span>
         </div>
       )}
 
-      {savedSuccess && (
-        <div className="tone-soft tone-success border p-4 text-xs font-semibold flex items-center gap-2 rounded-lg shadow-sm animate-in">
-          <CheckCircle2 className="size-4 shrink-0" />
-          <span>Shelter settings and service parameters updated successfully! Changes are active immediately.</span>
-        </div>
-      )}
+      {/* Always mounted: a screen reader announces text put into a live region it already knows. */}
+      <div role="status" className={savedSuccess ? undefined : "sr-only"}>
+        {savedSuccess && (
+          <div className="tone-soft tone-success flex items-center gap-2 rounded-md border p-4 text-xs font-semibold animate-in">
+            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+            <span>Shelter settings and service parameters updated successfully! Changes are active immediately.</span>
+          </div>
+        )}
+      </div>
 
       {/* Tabs Navigation */}
-      <div className="flex border-b border-border gap-2 sm:gap-6 text-sm font-semibold">
+      <div className="flex gap-2 overflow-x-auto border-b border-border text-sm font-semibold sm:gap-6">
         <button
           type="button"
           onClick={() => setActiveTab("general")}
-          className={`pb-3 px-1 border-b-2 flex items-center gap-2 transition-colors ${
+          className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-2 pt-1.5 pb-3 transition-colors focus-visible:-outline-offset-2 ${
             activeTab === "general"
-              ? "border-primary text-primary-ink"
+              ? "border-primary-ink text-primary-ink"
               : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
@@ -336,9 +339,9 @@ export function ShelterSettingsForm({
         <button
           type="button"
           onClick={() => setActiveTab("email")}
-          className={`pb-3 px-1 border-b-2 flex items-center gap-2 transition-colors ${
+          className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-2 pt-1.5 pb-3 transition-colors focus-visible:-outline-offset-2 ${
             activeTab === "email"
-              ? "border-primary text-primary-ink"
+              ? "border-primary-ink text-primary-ink"
               : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
@@ -349,9 +352,9 @@ export function ShelterSettingsForm({
         <button
           type="button"
           onClick={() => setActiveTab("storage")}
-          className={`pb-3 px-1 border-b-2 flex items-center gap-2 transition-colors ${
+          className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-2 pt-1.5 pb-3 transition-colors focus-visible:-outline-offset-2 ${
             activeTab === "storage"
-              ? "border-primary text-primary-ink"
+              ? "border-primary-ink text-primary-ink"
               : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
@@ -362,9 +365,9 @@ export function ShelterSettingsForm({
         <button
           type="button"
           onClick={() => setActiveTab("donation")}
-          className={`pb-3 px-1 border-b-2 flex items-center gap-2 transition-colors ${
+          className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-2 pt-1.5 pb-3 transition-colors focus-visible:-outline-offset-2 ${
             activeTab === "donation"
-              ? "border-primary text-primary-ink"
+              ? "border-primary-ink text-primary-ink"
               : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
@@ -377,78 +380,78 @@ export function ShelterSettingsForm({
         
         {/* TAB 1: General Sanctuary Identity & Fees */}
         {activeTab === "general" && (
-          <div className="border border-border bg-card p-6 sm:p-8 space-y-6 rounded-lg shadow-sm">
+          <Card>
+            <CardContent className="space-y-6">
             <div className="space-y-4">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-foreground border-b border-border pb-1">
+              <h2 className="font-heading text-lg font-bold text-foreground border-b border-border pb-1">
                 1. Sanctuary Identity & Location
               </h2>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="shelterName" className="text-xs font-semibold">Organisation / Sanctuary Name *</Label>
-                  <Input id="shelterName" {...register("shelterName")} className="text-sm py-2.5" />
+                  <Label htmlFor="shelterName">Organisation / Sanctuary Name *</Label>
+                  <Input id="shelterName" {...register("shelterName")} />
                   {errors.shelterName && <p className="text-xs text-destructive">{errors.shelterName.message}</p>}
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="phone" className="text-xs font-semibold">Contact & WhatsApp Helpline *</Label>
-                  <Input id="phone" {...register("phone")} className="text-sm py-2.5 font-mono" />
+                  <Label htmlFor="phone">Contact & WhatsApp Helpline *</Label>
+                  <Input id="phone" {...register("phone")} className="font-mono" />
                   {errors.phone && <p className="text-xs text-destructive">{errors.phone.message}</p>}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="email" className="text-xs font-semibold">Public Inquiry Email *</Label>
-                  <Input id="email" type="email" {...register("email")} className="text-sm py-2.5" />
+                  <Label htmlFor="email">Public Inquiry Email *</Label>
+                  <Input id="email" type="email" {...register("email")} />
                   {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="operatingHours" className="text-xs font-semibold">Visiting Hours *</Label>
-                  <Input id="operatingHours" {...register("operatingHours")} className="text-sm py-2.5" />
+                  <Label htmlFor="operatingHours">Visiting Hours *</Label>
+                  <Input id="operatingHours" {...register("operatingHours")} />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="address" className="text-xs font-semibold">Sanctuary Address in Petaling Jaya *</Label>
-                <Input id="address" {...register("address")} className="text-sm py-2.5" />
+                <Label htmlFor="address">Sanctuary Address in Petaling Jaya *</Label>
+                <Input id="address" {...register("address")} />
               </div>
             </div>
 
             {/* Standard Adoption Fees */}
             <div className="space-y-4 border-t border-border pt-4">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-foreground border-b border-border pb-1 flex items-center gap-1.5">
+              <h2 className="font-heading text-lg font-bold text-foreground border-b border-border pb-1 flex items-center gap-1.5">
                 <DollarSign className="size-4 text-success-accent" />
                 2. Adoption Fee Model
               </h2>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="adoptionFeeDog" className="text-xs font-semibold">Dog Adoption Fee *</Label>
-                  <Input id="adoptionFeeDog" {...register("adoptionFeeDog")} className="text-sm py-2.5 font-semibold text-success-text " />
+                  <Label htmlFor="adoptionFeeDog">Dog Adoption Fee *</Label>
+                  <Input id="adoptionFeeDog" {...register("adoptionFeeDog")} className="font-semibold text-success-text" />
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="adoptionFeeCat" className="text-xs font-semibold">Cat Adoption Fee *</Label>
-                  <Input id="adoptionFeeCat" {...register("adoptionFeeCat")} className="text-sm py-2.5 font-semibold text-success-text " />
+                  <Label htmlFor="adoptionFeeCat">Cat Adoption Fee *</Label>
+                  <Input id="adoptionFeeCat" {...register("adoptionFeeCat")} className="font-semibold text-success-text" />
                 </div>
               </div>
             </div>
 
             {/* Live Announcement Banner */}
             <div className="space-y-3 border-t border-border pt-4">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-foreground border-b border-border pb-1">
+              <h2 className="font-heading text-lg font-bold text-foreground border-b border-border pb-1">
                 3. Live Site Announcement Banner
               </h2>
 
               <div className="space-y-1.5">
-                <Label htmlFor="announcementBanner" className="text-xs font-semibold">Headline Banner Text</Label>
+                <Label htmlFor="announcementBanner">Headline Banner Text</Label>
                 <Textarea
                   id="announcementBanner"
                   rows={2}
                   placeholder="e.g. Weekend Adoption Drive & Free Microchip Clinic this Saturday 9 AM – 1 PM!"
-                  className="text-sm leading-relaxed"
                   {...register("announcementBanner")}
                 />
               </div>
@@ -456,7 +459,7 @@ export function ShelterSettingsForm({
 
             {/* Volunteer intake (external Google Form) */}
             <div className="space-y-4 border-t border-border pt-4">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-foreground border-b border-border pb-1 flex items-center gap-1.5">
+              <h2 className="font-heading text-lg font-bold text-foreground border-b border-border pb-1 flex items-center gap-1.5">
                 <ClipboardList className="size-4 text-success-text" />
                 4. Volunteer Intake Form
               </h2>
@@ -469,7 +472,7 @@ export function ShelterSettingsForm({
               </p>
 
               <div className="space-y-1.5">
-                <Label htmlFor="volunteerFormUrl" className="text-xs font-semibold">
+                <Label htmlFor="volunteerFormUrl">
                   Official Volunteer Application Form URL
                 </Label>
                 <Input
@@ -477,7 +480,7 @@ export function ShelterSettingsForm({
                   type="url"
                   inputMode="url"
                   placeholder="https://forms.gle/your-volunteer-form"
-                  className="text-sm py-2.5 font-mono"
+                  className="font-mono"
                   {...register("volunteerFormUrl")}
                 />
                 {errors.volunteerFormUrl && (
@@ -493,7 +496,7 @@ export function ShelterSettingsForm({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="volunteerFormResponsesUrl" className="text-xs font-semibold">
+                <Label htmlFor="volunteerFormResponsesUrl">
                   Volunteer Form Responses Sheet URL
                 </Label>
                 <Input
@@ -501,7 +504,7 @@ export function ShelterSettingsForm({
                   type="url"
                   inputMode="url"
                   placeholder="https://docs.google.com/spreadsheets/d/.../edit"
-                  className="text-sm py-2.5 font-mono"
+                  className="font-mono"
                   {...register("volunteerFormResponsesUrl")}
                 />
                 {errors.volunteerFormResponsesUrl && (
@@ -515,13 +518,15 @@ export function ShelterSettingsForm({
                 </p>
               </div>
             </div>
-          </div>
+            </CardContent>
+          </Card>
         )}
 
         {/* TAB 2: Transactional Email & Live Dispatcher */}
         {activeTab === "email" && (
           <div className="space-y-6">
-            <div className="border border-border bg-card p-6 sm:p-8 space-y-6 rounded-lg shadow-sm">
+            <Card>
+              <CardContent className="space-y-6">
               <div className="flex items-center justify-between border-b border-border pb-3">
                 <div className="space-y-0.5">
                   <h2 className="text-base font-bold text-foreground flex items-center gap-2">
@@ -540,7 +545,7 @@ export function ShelterSettingsForm({
 
               <div className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="resendApiKey" className="text-xs font-semibold flex items-center justify-between">
+                  <Label htmlFor="resendApiKey" className="justify-between">
                     <span className="flex items-center gap-1.5">
                       <Key className="size-3.5" /> Resend API Key Override
                     </span>
@@ -558,7 +563,7 @@ export function ShelterSettingsForm({
                     type={showApiKey ? "text" : "password"}
                     placeholder="re_xxxxxxxxxxxxxxxxx (defaults to RESEND_API_KEY from .env.local)"
                     {...register("resendApiKey")}
-                    className="text-sm font-mono py-2.5"
+                    className="font-mono"
                   />
                   <p className="text-2xs text-muted-foreground">
                     Leave blank to inherit the global <code className="bg-muted px-1 py-0.5 rounded text-foreground">RESEND_API_KEY</code> from your environment.
@@ -567,23 +572,23 @@ export function ShelterSettingsForm({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <Label htmlFor="emailFrom" className="text-xs font-semibold">Sender Email Address (From) *</Label>
+                    <Label htmlFor="emailFrom">Sender Email Address (From) *</Label>
                     <Input
                       id="emailFrom"
                       placeholder="Hope for Strays <onboarding@resend.dev>"
                       {...register("emailFrom")}
-                      className="text-sm py-2.5 font-mono"
+                      className="font-mono"
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="shelterNotificationEmail" className="text-xs font-semibold">Staff Notification Destination *</Label>
+                    <Label htmlFor="shelterNotificationEmail">Staff Notification Destination *</Label>
                     <Input
                       id="shelterNotificationEmail"
                       type="email"
                       placeholder="applications@hopeforstrays.org"
                       {...register("shelterNotificationEmail")}
-                      className="text-sm py-2.5 font-mono"
+                      className="font-mono"
                     />
                     <p className="text-2xs text-muted-foreground">
                       Receives coordinator alerts whenever a public adopter submits an application.
@@ -591,7 +596,8 @@ export function ShelterSettingsForm({
                   </div>
                 </div>
               </div>
-            </div>
+              </CardContent>
+            </Card>
 
             {testEmailTool}
           </div>
@@ -599,62 +605,64 @@ export function ShelterSettingsForm({
 
         {/* TAB 3: Media Storage Provider */}
         {activeTab === "storage" && (
-          <div className="border border-border bg-card p-6 sm:p-8 space-y-6 rounded-lg shadow-sm">
-            <div className="border-b border-border pb-3">
-              <h2 className="text-base font-bold text-foreground flex items-center gap-2">
-                <HardDrive className="size-4 text-primary-ink" />
-                Media & Photo Upload Storage
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Configure where pet gallery photos and listing thumbnails are stored.
-              </p>
-            </div>
-
-            <div className="space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="storageProvider" className="text-xs font-semibold">Active Storage Provider *</Label>
-                <select
-                  id="storageProvider"
-                  {...register("storageProvider")}
-                  className="w-full bg-background border border-input rounded-md px-3 py-2 text-sm text-foreground font-semibold"
-                >
-                  <option value="local">Local Filesystem (/public/uploads) — Default</option>
-                  <option value="s3">AWS S3 / Cloudflare R2 / MinIO / Supabase Storage</option>
-                  <option value="cloudinary">Cloudinary Media Cloud</option>
-                </select>
+          <Card>
+            <CardContent className="space-y-6">
+              <div className="border-b border-border pb-3">
+                <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+                  <HardDrive className="size-4 text-primary-ink" />
+                  Media & Photo Upload Storage
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Configure where pet gallery photos and listing thumbnails are stored.
+                </p>
               </div>
 
-              {currentStorageProvider === "s3" && (
-                <div className="space-y-4 p-4 bg-muted/40 border border-border rounded-lg animate-in">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">S3-Compatible Settings</h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="s3Bucket" className="text-xs font-semibold">Bucket Name</Label>
-                      <Input id="s3Bucket" placeholder="hope-for-strays-uploads" {...register("s3Bucket")} className="text-sm font-mono" />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="s3Region" className="text-xs font-semibold">Region</Label>
-                      <Input id="s3Region" placeholder="ap-southeast-1" {...register("s3Region")} className="text-sm font-mono" />
-                    </div>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="s3CdnUrl" className="text-xs font-semibold">Custom CDN URL (Optional)</Label>
-                    <Input id="s3CdnUrl" placeholder="https://cdn.hopeforstrays.org" {...register("s3CdnUrl")} className="text-sm font-mono" />
-                  </div>
+              <div className="space-y-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="storageProvider">Active Storage Provider *</Label>
+                  <select
+                    id="storageProvider"
+                    {...register("storageProvider")}
+                    className={adminFieldSelectClass}
+                  >
+                    <option value="local">Local Filesystem (/public/uploads) — Default</option>
+                    <option value="s3">AWS S3 / Cloudflare R2 / MinIO / Supabase Storage</option>
+                    <option value="cloudinary">Cloudinary Media Cloud</option>
+                  </select>
                 </div>
-              )}
 
-              {currentStorageProvider === "cloudinary" && (
-                <div className="space-y-4 p-4 bg-muted/40 border border-border rounded-lg animate-in">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">Cloudinary Settings</h3>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="cloudinaryCloudName" className="text-xs font-semibold">Cloud Name</Label>
-                    <Input id="cloudinaryCloudName" placeholder="pet-shelter-cloud" {...register("cloudinaryCloudName")} className="text-sm font-mono" />
+                {currentStorageProvider === "s3" && (
+                  <div className="space-y-4 rounded-sm bg-muted/30 p-4 animate-in">
+                    <h3 className="text-sm font-semibold text-foreground">S3-Compatible Settings</h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="s3Bucket">Bucket Name</Label>
+                        <Input id="s3Bucket" placeholder="hope-for-strays-uploads" {...register("s3Bucket")} className="font-mono" />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="s3Region">Region</Label>
+                        <Input id="s3Region" placeholder="ap-southeast-1" {...register("s3Region")} className="font-mono" />
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="s3CdnUrl">Custom CDN URL (Optional)</Label>
+                      <Input id="s3CdnUrl" placeholder="https://cdn.hopeforstrays.org" {...register("s3CdnUrl")} className="font-mono" />
+                    </div>
                   </div>
-                </div>
-              )}
-            </div>
-          </div>
+                )}
+
+                {currentStorageProvider === "cloudinary" && (
+                  <div className="space-y-4 rounded-sm bg-muted/30 p-4 animate-in">
+                    <h3 className="text-sm font-semibold text-foreground">Cloudinary Settings</h3>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="cloudinaryCloudName">Cloud Name</Label>
+                      <Input id="cloudinaryCloudName" placeholder="pet-shelter-cloud" {...register("cloudinaryCloudName")} className="font-mono" />
+                    </div>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
         )}
 
         {/* TAB 4: Donation & QR Codes */}
@@ -675,18 +683,18 @@ export function ShelterSettingsForm({
         )}
 
         {/* Form Footer / Save Actions */}
-        <div className="border-t border-border pt-5 flex items-center justify-between">
+        <div className="border-t border-border pt-5 flex flex-wrap items-center justify-between gap-3">
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={handleResetDefaults}
-            className="text-xs text-muted-foreground"
+            className="text-muted-foreground"
           >
             <RotateCcw className="size-3.5 mr-1" /> Reset Defaults
           </Button>
 
-          <Button type="submit" disabled={isSubmitting} size="sm" className="text-xs font-semibold uppercase tracking-wider px-6 py-2">
+          <Button type="submit" disabled={isSubmitting} size="sm" className="px-6">
             <Save className="size-3.5 mr-1.5" />
             {isSubmitting ? "Saving..." : "Save All Settings"}
           </Button>

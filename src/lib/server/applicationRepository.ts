@@ -1,19 +1,39 @@
 import initialApplicationsData from "@/data/applications.json";
 import { AdoptionApplicationRecord, ApplicationStatus } from "@/types/application";
-import { validateApplicationTransition } from "@/lib/domain/stateMachine";
+import { DomainValidationError, validateApplicationTransition } from "@/lib/domain/stateMachine";
 import { recordAuditLog } from "@/lib/domain/auditLog";
 import { SessionUser } from "@/lib/security/session";
 import { prisma } from "@/lib/server/prisma";
-import { handlePersistenceError, isDatabasePersistent } from "@/lib/persistenceMode";
+import {
+  handlePersistenceError,
+  handleReadFailure,
+  isDatabasePersistent,
+  type OnOutage,
+} from "@/lib/persistenceMode";
 import { markCachedPetAdopted } from "./petRepository";
+import { normalizeEmail } from "@/lib/notificationTokens";
 import { registerStateReset } from "@/lib/stateResets";
 
 /**
- * Internal signal distinguishing "the caller asked for an illegal transition or
- * lost a race" from "the database is unreachable". The former is a user-facing
- * answer; the latter routes through handlePersistenceError.
+ * Internal signal distinguishing "the application is gone, or the caller lost a race" from "the
+ * database is unreachable". The former is a user-facing answer, as is the `DomainValidationError`
+ * of an illegal transition; the latter routes through handlePersistenceError.
  */
 class TransitionError extends Error {}
+
+/**
+ * What staff are told when a status save failed for any reason not written for them. The error's
+ * own text is never shown: Prisma's can quote the query, review notes included. A connection lost
+ * after Postgres committed also lands here, so this cannot claim nothing was saved. Another tab,
+ * not a reload: a reload loses what was typed in the dialog and which decision emails are still owed.
+ *
+ * It also says what a reviewer who finds the change saved cannot see: nothing that follows a save
+ * was done, and what saving again does and does not make up for (#401). A second save writes the
+ * decision's own audit entry; an approval's other entries and its emails belong to the first. Scheduling a meet and greet follows
+ * the same save with other steps, so its action answers `unconfirmed` in its own words.
+ */
+export const APPLICATION_CHANGE_UNCONFIRMED_MESSAGE =
+  "We could not confirm that this change was saved. Before trying again, open the application in another tab and check its status and review notes. If the change is there, nothing that follows a save was done: the audit log has no entry for it, and no email went to the applicant or to any applicant an approval closed. Saving the same decision again adds the decision to the audit log, though not an animal it marked adopted or the applications it closed. An unchanged decision is normally not emailed, so write a message to the applicant to send them one.";
 
 /**
  * A configured database refused or could not take a new application. Thrown
@@ -143,8 +163,13 @@ function mapDbApplicationToRecord(a: DbApplicationRecord): AdoptionApplicationRe
  * fixtures are reached only when the query throws or no database is configured.
  * Serving them after an empty read would put demo applicants on the staff
  * board. Pinned by `tests/integration/emptyReadersAreAnswers.test.ts` (#65).
+ *
+ * For the same reason the boards pass `"refuse"`, so a thrown query is not answered with the
+ * fixtures either (#271).
  */
-export async function getServerApplicationsAsync(): Promise<AdoptionApplicationRecord[]> {
+export async function getServerApplicationsAsync({
+  onOutage = "mirror",
+}: { onOutage?: OnOutage } = {}): Promise<AdoptionApplicationRecord[]> {
   if (isDatabasePersistent()) {
     try {
       const dbApps = await prisma.adoptionApplication.findMany({
@@ -152,7 +177,7 @@ export async function getServerApplicationsAsync(): Promise<AdoptionApplicationR
       });
       return dbApps.map((a) => mapDbApplicationToRecord(a as unknown as DbApplicationRecord));
     } catch (err) {
-      handlePersistenceError("Prisma applications query", err, "read");
+      handleReadFailure("Prisma applications query", err, onOutage);
       return serverApplications;
     }
   }
@@ -311,53 +336,26 @@ export async function insertServerApplication(newApp: AdoptionApplicationRecord)
   });
 }
 
-export interface ApplicationMilestoneInput {
-  interviewAt?: string | null;
-  interviewLocation?: string | null;
-  interviewMeetingType?: string | null;
-  homeVisitAt?: string | null;
-}
-
 /**
- * Records workflow milestones against an application.
+ * Records when a pre-adoption home visit took place.
  *
- * Separate from `atomicUpdateApplicationStatus` on purpose: a milestone is not
- * a status transition and must not be run through the FSM. Scheduling an
- * interview does not decide anything, so it has no legal-transition question to
- * answer and cannot be refused by the transition graph.
- *
- * Only the keys present are written; passing `null` clears a milestone.
+ * Separate from the status write on purpose: a milestone is not a status transition, so it is not
+ * run through the FSM and cannot be refused by the transition graph.
  */
-export async function recordApplicationMilestones(
-  applicationId: string,
-  milestones: ApplicationMilestoneInput
-): Promise<boolean> {
-  const data: Record<string, Date | string | null> = {};
-  if ("interviewAt" in milestones) {
-    data.interviewAt = milestones.interviewAt ? new Date(milestones.interviewAt) : null;
-  }
-  if ("interviewLocation" in milestones) data.interviewLocation = milestones.interviewLocation ?? null;
-  if ("interviewMeetingType" in milestones) {
-    data.interviewMeetingType = milestones.interviewMeetingType ?? null;
-  }
-  if ("homeVisitAt" in milestones) {
-    data.homeVisitAt = milestones.homeVisitAt ? new Date(milestones.homeVisitAt) : null;
-  }
-
-  if (Object.keys(data).length === 0) return true;
-
+export async function recordHomeVisitMilestone(applicationId: string, homeVisitAt: string): Promise<boolean> {
   if (isDatabasePersistent()) {
     try {
-      await prisma.adoptionApplication.update({ where: { id: applicationId }, data });
+      await prisma.adoptionApplication.update({
+        where: { id: applicationId },
+        data: { homeVisitAt: new Date(homeVisitAt) },
+      });
     } catch (err) {
       handlePersistenceError("Prisma application milestone update", err, "write");
       return false;
     }
   }
 
-  serverApplications = serverApplications.map((a) =>
-    a.id === applicationId ? { ...a, ...milestones } : a
-  );
+  serverApplications = serverApplications.map((a) => (a.id === applicationId ? { ...a, homeVisitAt } : a));
 
   return true;
 }
@@ -381,248 +379,361 @@ function autoRejectionNote(petName: string, day: string): string {
 }
 
 /**
- * Atomic status update with FSM enforcement, a single ACID Prisma transaction,
- * and audit trail.
+ * An approval writes once per distinct review-note text among the applications it closes, so an
+ * animal with many noted applications needs more than Prisma's default of 5 seconds. It may also
+ * wait here for another approval of the same animal.
  *
- * The authoritative pre-state is read from the **database inside the
- * transaction** — never from the mirror — so two concurrent writers cannot both
- * validate against the same stale status and both "succeed". The transition
- * guard is enforced twice: once for a human-readable error, and once as a
- * conditional `updateMany` (`where status = oldStatus`) inside the transaction,
- * which races-loses return zero affected rows on.
+ * ceiling: one round trip per distinct text. Append in a single SQL UPDATE if 15 seconds is ever
+ * too short.
+ */
+const STATUS_TRANSACTION = { timeout: 15_000 } as const;
+
+/** What an email to an applicant needs, and nothing reviewers wrote. */
+export type ApplicantContact = Pick<
+  AdoptionApplicationRecord,
+  "id" | "petName" | "applicantName" | "email" | "phone"
+>;
+
+function toContact({ id, petName, applicantName, email, phone }: ApplicantContact): ApplicantContact {
+  return { id, petName, applicantName, email, phone };
+}
+
+/**
+ * Who an application is from, for telling when one person applied twice. Nothing stops that.
  *
- * Failure semantics: if the transaction fails, the function returns
- * `{ success: false }` and touches *nothing* — no mirror mutation, no cascade,
- * no audit entry. The caller must never be told an approval succeeded while the
- * database says otherwise, and the auto-reject cascade must never run for a pet
- * the database did not actually mark Adopted.
+ * ceiling: an address and a name, ignoring case and spacing. Two spellings of one name count as two
+ * people, so the approved applicant can get a rejection for an application under another spelling.
+ * The alternative, the address alone, would leave a housemate untold. Pinned by the tests, not
+ * measured on real applications.
+ */
+export function applicantKey({ email, applicantName }: Pick<ApplicantContact, "email" | "applicantName">): string {
+  return JSON.stringify([normalizeEmail(email), applicantName.trim().replace(/\s+/g, " ").toLowerCase()]);
+}
+
+/** A meet and greet as the interview columns hold it. */
+export interface MeetingColumns {
+  interviewAt: string;
+  interviewLocation: string;
+  interviewMeetingType: string;
+}
+
+interface ApplicationChange {
+  /** Worked out from the status the store holds, never from one read earlier. */
+  nextStatus: (stored: ApplicationStatus) => ApplicationStatus;
+  notes: ReviewNotesChange;
+  meeting?: MeetingColumns;
+}
+
+/** One change as the store took it. */
+interface AppliedChange {
+  before: AdoptionApplicationRecord;
+  after: AdoptionApplicationRecord;
+  /** The animal this change moved to Adopted, not one that already was. */
+  adoptedPetId: string | null;
+  /** The animal's other open applications, closed by this approval, with the notes they now hold. */
+  closed: Array<ApplicantContact & { adminReviewNotes: string | null }>;
+}
+
+type RefusedChange = {
+  success: false;
+  error: string;
+  /** The one failure that may have been saved, such as a connection lost after the commit. */
+  unconfirmed?: true;
+};
+
+function applyChange(
+  before: AdoptionApplicationRecord,
+  { nextStatus, notes, meeting }: ApplicationChange,
+  today: string
+): AdoptionApplicationRecord {
+  const status = nextStatus(before.status);
+  validateApplicationTransition(before.status, status);
+  return {
+    ...before,
+    ...meeting,
+    status,
+    adminReviewNotes: applyReviewNotesChange(before.adminReviewNotes, notes) ?? undefined,
+    updatedAt: today,
+  };
+}
+
+/**
+ * The animal an approval adopts and whose other applications it closes, or null. Those belong to
+ * the transition alone: run on any write naming APPROVED, new notes on an old approval adopted an
+ * animal returned since and rejected whoever had applied for it in the meantime.
+ */
+function petToAdopt(before: AdoptionApplicationRecord, after: AdoptionApplicationRecord): string | null {
+  const becomesApproved = after.status === "APPROVED" && before.status !== "APPROVED";
+  return (becomesApproved && before.petId) || null;
+}
+
+function changeInDatabase(id: string, change: ApplicationChange, today: string): Promise<AppliedChange> {
+  return prisma.$transaction(async (tx) => {
+    const row = await tx.adoptionApplication.findUnique({ where: { id } });
+    if (!row) throw new TransitionError("Application not found");
+
+    // Mapped before anything is written, so a row the mapper cannot read refuses the save.
+    const before = {
+      ...mapDbApplicationToRecord(row as unknown as DbApplicationRecord),
+      adminReviewNotes: row.adminReviewNotes ?? undefined,
+    };
+    const after = applyChange(before, change, today);
+    const petId = petToAdopt(before, after);
+
+    // Approvals for one animal queue here, before either holds an application the other must close.
+    if (petId) await tx.$queryRaw`SELECT id FROM "pets" WHERE id = ${petId} FOR NO KEY UPDATE`;
+
+    const updated = await tx.adoptionApplication.updateMany({
+      where: { id, status: before.status, adminReviewNotes: row.adminReviewNotes },
+      data: {
+        ...(change.meeting && { ...change.meeting, interviewAt: new Date(change.meeting.interviewAt) }),
+        status: after.status,
+        adminReviewNotes: after.adminReviewNotes ?? null,
+        updatedAt: new Date(),
+      },
+    });
+    if (updated.count === 0) {
+      throw new TransitionError("Application was modified concurrently; reload and retry");
+    }
+    if (!petId) return { before, after, adoptedPetId: null, closed: [] };
+
+    // `not: "Adopted"` so the count means a transition: re-approving after a step back to
+    // review matches an animal already adopted, and must not audit Adopted -> Adopted.
+    const adopted = await tx.pet.updateMany({
+      where: { id: petId, status: { not: "Adopted" } },
+      data: { status: "Adopted" },
+    });
+
+    const rejected = await tx.adoptionApplication.updateManyAndReturn({
+      where: { petId, id: { not: id }, status: { in: ["SUBMITTED", "UNDER_REVIEW"] } },
+      data: { status: "REJECTED" },
+      select: {
+        id: true,
+        petName: true,
+        applicantName: true,
+        email: true,
+        phone: true,
+        adminReviewNotes: true,
+      },
+    });
+    // Each row keeps its own notes, with the closing note after them (#360). The statement
+    // above locked the rows and returned the notes they hold, so nothing can change them
+    // before the writes below. One write per distinct text, not per row: most applications
+    // have no notes yet.
+    const append = autoRejectionNote(before.petName, today);
+    const closed = rejected.map((other) => ({
+      ...toContact(other),
+      adminReviewNotes: applyReviewNotesChange(other.adminReviewNotes, { append }),
+    }));
+    for (const text of new Set(closed.map((other) => other.adminReviewNotes))) {
+      await tx.adoptionApplication.updateMany({
+        where: { id: { in: closed.filter((other) => other.adminReviewNotes === text).map((other) => other.id) } },
+        data: { adminReviewNotes: text },
+      });
+    }
+    return { before, after, adoptedPetId: adopted.count > 0 ? petId : null, closed };
+  }, STATUS_TRANSACTION);
+}
+
+/** With no database the mirror is the store, and takes the change under the transaction's own rules. */
+function changeInMirror(id: string, change: ApplicationChange, today: string): AppliedChange {
+  const before = serverApplications.find((app) => app.id === id);
+  if (!before) throw new TransitionError("Application not found");
+
+  const after = applyChange(before, change, today);
+  const petId = petToAdopt(before, after);
+  if (!petId) return { before, after, adoptedPetId: null, closed: [] };
+
+  const append = autoRejectionNote(before.petName, today);
+  return {
+    before,
+    after,
+    adoptedPetId: markCachedPetAdopted(petId, before.petName)?.id ?? null,
+    closed: serverApplications
+      .filter(
+        (other) =>
+          other.id !== id &&
+          other.petId === petId &&
+          (other.status === "SUBMITTED" || other.status === "UNDER_REVIEW")
+      )
+      .map((other) => ({
+        ...toContact(other),
+        adminReviewNotes: applyReviewNotesChange(other.adminReviewNotes, { append }),
+      })),
+  };
+}
+
+/**
+ * Changes an application's status and notes, and its meeting when there is one, in one
+ * transaction, then the mirror and the audit log.
  *
- * The notes are resolved against the row the transaction read, not the mirror's copy, so an
- * appended entry lands after what Postgres holds.
+ * **Everything is taken from the row the transaction read**, never from an earlier read or this
+ * instance's mirror, which another instance can have left behind: the status the change starts
+ * from, the audit entries, who to write to, and what the mirror holds afterwards. The write is
+ * conditional on the status and the notes still being the ones read, so of two writers one is
+ * refused.
+ *
+ * If the transaction fails nothing else is touched, neither the mirror nor the audit log.
+ *
+ * ceiling: a home visit recorded between the read and the write is missing from the mirror, which
+ * is read only when the database cannot be. Take the row from the write's `RETURNING` if it ever
+ * has another reader.
+ */
+async function changeApplication(
+  id: string,
+  change: ApplicationChange,
+  actor: SessionUser,
+  applicantMessage?: string
+): Promise<({ success: true } & AppliedChange) | RefusedChange> {
+  const persistent = isDatabasePersistent();
+  const today = toDayString(new Date());
+
+  let applied: AppliedChange;
+  try {
+    applied = persistent ? await changeInDatabase(id, change, today) : changeInMirror(id, change, today);
+  } catch (err) {
+    if (err instanceof TransitionError || err instanceof DomainValidationError) {
+      return { success: false, error: err.message };
+    }
+    handlePersistenceError("Prisma application status transaction", err, "write");
+    return { success: false, error: APPLICATION_CHANGE_UNCONFIRMED_MESSAGE, unconfirmed: true };
+  }
+  const { before, after, adoptedPetId, closed } = applied;
+
+  // By the id of the row that changed, so the lookup's name fallback cannot mark another animal.
+  if (persistent && adoptedPetId) markCachedPetAdopted(adoptedPetId, after.petName);
+
+  const closedNotes = new Map(closed.map((other) => [other.id, other.adminReviewNotes]));
+  if (!serverApplications.some((app) => app.id === id)) serverApplications = [after, ...serverApplications];
+  serverApplications = serverApplications.map((app) => {
+    if (app.id === id) return after;
+    if (!closedNotes.has(app.id)) return app;
+    return {
+      ...app,
+      status: "REJECTED" as ApplicationStatus,
+      adminReviewNotes: closedNotes.get(app.id) ?? undefined,
+      updatedAt: today,
+    };
+  });
+
+  const by = { actorId: actor.id, actorEmail: actor.email, actorRole: actor.role };
+  if (adoptedPetId) {
+    recordAuditLog({
+      ...by,
+      action: "PET_STATUS_TRANSITION_ADOPTED",
+      entity: "Pet",
+      entityId: adoptedPetId,
+      details: { adoptionApplicationId: id, applicant: before.applicantName },
+    });
+  }
+  for (const { id: closedId } of closed) {
+    recordAuditLog({
+      ...by,
+      action: "APPLICATION_AUTO_REJECTED_DUE_TO_ADOPTION",
+      entity: "AdoptionApplication",
+      entityId: closedId,
+      details: { approvedApplicationId: id, petId: before.petId },
+    });
+  }
+  const { notes } = change;
+  recordAuditLog({
+    ...by,
+    action: `APPLICATION_STATUS_${after.status}`,
+    entity: "AdoptionApplication",
+    entityId: id,
+    // The note this write supplied: the whole text it set, or the entry it appended.
+    details: {
+      before: before.status,
+      after: after.status,
+      notes: typeof notes === "object" ? notes.append : notes,
+      ...(applicantMessage ? { applicantMessage } : {}),
+    },
+  });
+
+  return { success: true, ...applied };
+}
+
+/**
+ * Saves a review decision, enforcing the transition graph.
+ *
+ * `applicantMessage` is what the decision email is about to tell the applicant. It is kept in the
+ * audit entry only, never on the application, where a reader could hand it back to the public.
+ *
+ * `statusUnchanged` is set when the application already had `targetStatus`.
+ *
+ * `turnedDown` are the other applications this approval closed, so the caller can tell their
+ * applicants (#387). Absent when there are none. Another application by the approved applicant,
+ * whom a rejection would only contradict, has its id in `ownDuplicates` instead.
+ *
+ * `application` is who to write to about the decision (#380). It carries what an email needs and
+ * none of the review notes.
  */
 export async function atomicUpdateApplicationStatus(
   applicationId: string,
   targetStatus: ApplicationStatus,
   notes: ReviewNotesChange,
-  actor: SessionUser
-): Promise<{ success: boolean; error?: string }> {
-  let appIndex = serverApplications.findIndex((a) => a.id === applicationId);
-  if (appIndex === -1 && isDatabasePersistent()) {
-    const fetched = await findServerApplicationByIdAsync(applicationId);
-    if (fetched) {
-      serverApplications = [fetched, ...serverApplications.filter((a) => a.id !== fetched.id)];
-      appIndex = serverApplications.findIndex((a) => a.id === applicationId);
+  actor: SessionUser,
+  applicantMessage?: string
+): Promise<
+  | {
+      success: true;
+      application: ApplicantContact;
+      statusUnchanged?: true;
+      turnedDown?: ApplicantContact[];
+      ownDuplicates?: string[];
     }
-  }
-
-  const inMemoryApp = appIndex !== -1 ? serverApplications[appIndex] : null;
-  if (!inMemoryApp && !isDatabasePersistent()) {
-    return { success: false, error: "Application not found" };
-  }
-
-  // With a database, the transaction below validates against the row it reads. This
-  // instance's mirror may be stale (another instance moved the application on), and
-  // checking it first refused transitions the database would allow.
-  if (inMemoryApp && !isDatabasePersistent()) {
-    try {
-      validateApplicationTransition(inMemoryApp.status, targetStatus);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Invalid status transition";
-      return { success: false, error: msg };
-    }
-  }
-
-  const today = toDayString(new Date());
-  let currentDbApp: DbApplicationRecord | null = null;
-  // Whether this write is the one that approves the application. An approval's
-  // consequences, the animal marked adopted and every other open application for it
-  // closed, belong to that transition alone: they used to run on any write naming
-  // APPROVED, so saving new notes on an application approved long ago adopted an animal
-  // returned since and rejected whoever had applied for it in the meantime. Decided from
-  // the database's pre-state when there is a database, as the transition guard is.
-  let becomesApproved = targetStatus === "APPROVED" && inMemoryApp?.status !== "APPROVED";
-  // The `pets` row this approval actually moved to Adopted, set only from the transaction's own
-  // update count. The audit row is keyed on this, not on what the mirror happens to hold: the
-  // mirror is per-process, so deriving it from the cache wrote a transition Postgres never made
-  // for a legacy application with no `petId`, and none at all for one the mirror was cold on.
-  let adoptedPetId: string | null = null;
-  // The review notes the transaction wrote. Typed by assertion so the closure's assignment is
-  // not narrowed away at the read below.
-  let writtenNotes = null as string | null;
-  // The other open applications this approval closed, and the note they were closed with: from
-  // the transaction's own `RETURNING` when there is a database, so the mirror and the audit log
-  // name exactly the rows Postgres changed (#215), never a row matched by pet name or by a shared
-  // empty `petId`, and every row it changed, including ones this instance's mirror never held.
-  let closedSiblingIds: string[] = [];
-  let closedSiblingNote = "";
-  let closedForPetId: string | null = null;
-
-  if (isDatabasePersistent()) {
-    try {
-      await prisma.$transaction(async (tx) => {
-        const current = await tx.adoptionApplication.findUnique({
-          where: { id: applicationId },
-        });
-        if (!current) throw new Error("Application not found");
-
-        currentDbApp = current as unknown as DbApplicationRecord;
-
-        const oldStatus = current.status as ApplicationStatus;
-        validateApplicationTransition(oldStatus, targetStatus);
-
-        writtenNotes = applyReviewNotesChange(current.adminReviewNotes, notes);
-        const updated = await tx.adoptionApplication.updateMany({
-          where: { id: applicationId, status: oldStatus },
-          data: {
-            status: targetStatus,
-            adminReviewNotes: writtenNotes,
-            updatedAt: new Date(),
-          },
-        });
-        if (updated.count === 0) {
-          throw new TransitionError(
-            "Application was modified concurrently; reload and retry"
-          );
-        }
-
-        becomesApproved = targetStatus === "APPROVED" && oldStatus !== "APPROVED";
-        if (becomesApproved && current.petId) {
-          // `not: "Adopted"` so the count means a transition: re-approving after a step back to
-          // review matches an animal already adopted, and must not audit Adopted -> Adopted.
-          const adopted = await tx.pet.updateMany({
-            where: { id: current.petId, status: { not: "Adopted" } },
-            data: { status: "Adopted" },
-          });
-          if (adopted.count > 0) adoptedPetId = current.petId;
-
-          const note = autoRejectionNote(current.petName, today);
-          const closed = await tx.adoptionApplication.updateManyAndReturn({
-            where: {
-              petId: current.petId,
-              id: { not: applicationId },
-              status: { in: ["SUBMITTED", "UNDER_REVIEW"] },
-            },
-            data: { status: "REJECTED", adminReviewNotes: note },
-            select: { id: true },
-          });
-          closedSiblingIds = closed.map((row) => row.id);
-          closedSiblingNote = note;
-          closedForPetId = current.petId;
-        }
-      });
-    } catch (err) {
-      if (err instanceof TransitionError) {
-        return { success: false, error: err.message };
-      }
-      handlePersistenceError("Prisma application status transaction", err, "write");
-      return { success: false, error: err instanceof Error ? err.message : "Persistence failed" };
-    }
-  }
-
-  // Synchronize the in-memory mirror cache after the transaction commits.
-  // If appIndex was -1 (record existed in DB but wasn't in cache), reconstruct it from the DB read.
-  if (appIndex === -1 && currentDbApp) {
-    const freshRecord = mapDbApplicationToRecord(currentDbApp);
-    serverApplications = [freshRecord, ...serverApplications.filter((a) => a.id !== applicationId)];
-    appIndex = serverApplications.findIndex((a) => a.id === applicationId);
-  }
-
-  if (appIndex === -1) {
-    return { success: false, error: "Application not found" };
-  }
-
-  const currentApp = serverApplications[appIndex];
-  const oldStatus = currentApp.status;
-
-  if (becomesApproved) {
-    if (isDatabasePersistent()) {
-      // Mirror follows the database: marked only when a row was, and by that row's id, so the
-      // name fallback cannot mark an animal the transaction never touched.
-      if (adoptedPetId) markCachedPetAdopted(adoptedPetId, currentApp.petName);
-    } else if (currentApp.petId) {
-      // No database: the mirror is the store, so what it marks is the transition, under the
-      // transaction's own rule. An application with no `petId` names no animal: the transaction
-      // adopts none and closes no siblings, so the mirror does neither, and the lookup's name
-      // fallback is never reached from here.
-      adoptedPetId = markCachedPetAdopted(currentApp.petId, currentApp.petName)?.id ?? null;
-    }
-    if (adoptedPetId) {
-      recordAuditLog({
-        actorId: actor.id,
-        actorEmail: actor.email,
-        actorRole: actor.role,
-        action: "PET_STATUS_TRANSITION_ADOPTED",
-        entity: "Pet",
-        entityId: adoptedPetId,
-        details: { adoptionApplicationId: applicationId, applicant: currentApp.applicantName },
-      });
-    }
-
-    if (!isDatabasePersistent() && currentApp.petId) {
-      // No database: the mirror is the store, so it applies the transaction's own rule, a
-      // non-empty `petId` and nothing else.
-      closedSiblingIds = serverApplications
-        .filter(
-          (otherApp) =>
-            otherApp.id !== applicationId &&
-            otherApp.petId === currentApp.petId &&
-            (otherApp.status === "SUBMITTED" || otherApp.status === "UNDER_REVIEW")
-        )
-        .map((otherApp) => otherApp.id);
-      closedSiblingNote = autoRejectionNote(currentApp.petName, today);
-      closedForPetId = currentApp.petId;
-    }
-
-    const closed = new Set(closedSiblingIds);
-    serverApplications = serverApplications.map((otherApp) =>
-      closed.has(otherApp.id)
-        ? {
-            ...otherApp,
-            status: "REJECTED" as ApplicationStatus,
-            adminReviewNotes: closedSiblingNote,
-            updatedAt: today,
-          }
-        : otherApp
-    );
-    for (const closedId of closedSiblingIds) {
-      recordAuditLog({
-        actorId: actor.id,
-        actorEmail: actor.email,
-        actorRole: actor.role,
-        action: "APPLICATION_AUTO_REJECTED_DUE_TO_ADOPTION",
-        entity: "AdoptionApplication",
-        entityId: closedId,
-        details: { approvedApplicationId: applicationId, petId: closedForPetId },
-      });
-    }
-  }
-
-  serverApplications = serverApplications.map((a) =>
-    a.id === applicationId
-      ? {
-          ...a,
-          status: targetStatus,
-          // With a database, what the transaction wrote; without one the mirror is the store.
-          adminReviewNotes:
-            (isDatabasePersistent() ? writtenNotes : applyReviewNotesChange(a.adminReviewNotes, notes)) ??
-            undefined,
-          updatedAt: today,
-        }
-      : a
+  | RefusedChange
+> {
+  const change = await changeApplication(
+    applicationId,
+    { nextStatus: () => targetStatus, notes },
+    actor,
+    applicantMessage
   );
+  if (!change.success) return change;
 
-  recordAuditLog({
-    actorId: actor.id,
-    actorEmail: actor.email,
-    actorRole: actor.role,
-    action: `APPLICATION_STATUS_${targetStatus}`,
-    entity: "AdoptionApplication",
-    entityId: applicationId,
-    // The note this write supplied: the whole text it set, or the entry it appended.
-    details: { before: oldStatus, after: targetStatus, notes: typeof notes === "object" ? notes.append : notes },
-  });
+  const { before, after } = change;
+  const approvedKey = applicantKey(before);
+  const closed = change.closed.map(toContact);
+  const turnedDown = closed.filter((app) => applicantKey(app) !== approvedKey);
+  const ownDuplicates = closed.filter((app) => applicantKey(app) === approvedKey).map((app) => app.id);
+  return {
+    success: true,
+    application: toContact(after),
+    statusUnchanged: before.status === after.status || undefined,
+    turnedDown: turnedDown.length > 0 ? turnedDown : undefined,
+    ownDuplicates: ownDuplicates.length > 0 ? ownDuplicates : undefined,
+  };
+}
 
-  return { success: true };
+/**
+ * Books a meet and greet: `note` is appended to the review notes and the interview columns are set
+ * by the same statement, so the notes and the tracking page cannot name different meetings.
+ *
+ * A submitted application moves to Under Review and any other status is kept, so this never
+ * approves one.
+ */
+export async function scheduleApplicationMeeting(
+  applicationId: string,
+  meeting: MeetingColumns,
+  note: string,
+  actor: SessionUser
+): Promise<
+  { success: true; application: ApplicantContact; status: ApplicationStatus; petId: string } | RefusedChange
+> {
+  const change = await changeApplication(
+    applicationId,
+    {
+      nextStatus: (stored) => (stored === "SUBMITTED" ? "UNDER_REVIEW" : stored),
+      notes: { append: note },
+      meeting,
+    },
+    actor
+  );
+  if (!change.success) return change;
+
+  const { after } = change;
+  return { success: true, application: toContact(after), status: after.status, petId: after.petId };
 }
 
 export async function deleteServerApplication(id: string, actor: SessionUser): Promise<boolean> {

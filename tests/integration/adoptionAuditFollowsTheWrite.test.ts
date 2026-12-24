@@ -80,7 +80,7 @@ describe("the adoption audit row follows the database write", () => {
 
     const result = await approve(app.id);
 
-    expect(result).toEqual({ success: true });
+    expect(result).toEqual({ success: true, application: expect.any(Object) });
     expect(double.pet.updateMany).not.toHaveBeenCalled();
     expect(await adoptionAuditRows()).toEqual([]);
     const { findServerPetById } = await import("@/lib/server/petRepository");
@@ -96,7 +96,7 @@ describe("the adoption audit row follows the database write", () => {
 
     const result = await approve(app.id);
 
-    expect(result).toEqual({ success: true });
+    expect(result).toEqual({ success: true, application: expect.any(Object) });
     expect(double.pet.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: "itest-cold-mirror-pet", status: { not: "Adopted" } } })
     );

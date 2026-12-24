@@ -16,7 +16,15 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import {
+  AdminPageHeader,
+  adminFieldSelectClass,
+} from "@/components/admin/AdminPrimitives";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   EXPENSE_CATEGORIES,
   ExpenseItemRecord,
@@ -27,6 +35,7 @@ import {
   formatReportPeriod,
   parseRinggitToSen,
 } from "@/lib/domain/transparency";
+import { localDayString } from "@/lib/domain/calendarDay";
 import { HOME_METRIC_BASELINE } from "@/lib/domain/metrics";
 import { categoryVar } from "@/components/features/transparency/palette";
 import {
@@ -50,31 +59,11 @@ import {
  * "Insufficient permissions" on a page the server had opened.
  */
 
-const fieldClass =
-  "w-full rounded-lg border border-input bg-background px-3.5 py-2.5 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
-const labelClass =
-  "block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5";
-
 type Tab = "expenses" | "impact" | "reports";
 
 interface Banner {
   kind: "success" | "error" | "warning";
   message: string;
-}
-
-/**
- * Today in the VIEWER's timezone, as YYYY-MM-DD.
- *
- * `toISOString()` yields the UTC date, which in Malaysia (UTC+8) is still
- * yesterday between local midnight and 08:00 — so an editor recording a morning
- * expense got yesterday's date pre-filled in a field that looked right, filing
- * it into the wrong month and moving that month's published subtotal.
- */
-function todayLocalIso(): string {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
 }
 
 /**
@@ -88,7 +77,7 @@ function makeEmptyExpense() {
     category: EXPENSE_CATEGORIES[0].key as string,
     title: "",
     amount: "",
-    date: todayLocalIso(),
+    date: localDayString(),
     vendorOrClinic: "",
     petName: "",
     receiptRef: "",
@@ -114,7 +103,7 @@ function makeEmptyReport() {
     title: "",
     fileUrl: "",
     summary: "",
-    publishedAt: todayLocalIso(),
+    publishedAt: localDayString(),
     isPublished: true,
   };
 }
@@ -215,22 +204,27 @@ export function TransparencyEditor() {
   return (
     <div className={`max-w-5xl space-y-6`}>
 
-      <div>
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-          Financial Transparency Editor
-        </h1>
-        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-          Everything here publishes straight to the public{" "}
-          <a href="/transparency" target="_blank" rel="noreferrer" className="font-semibold text-foreground underline">
-            /transparency
-          </a>{" "}
-          page. Allocation percentages are computed from the expense ledger — you
-          never type a percentage, so the chart cannot disagree with the receipts.
-        </p>
-      </div>
+      <AdminPageHeader
+        title="Financial Transparency Editor"
+        description={
+          <>
+            Everything here publishes straight to the public{" "}
+            <a
+              href="/transparency"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-foreground underline"
+            >
+              /transparency
+            </a>{" "}
+            page. Allocation percentages are computed from the expense ledger — you
+            never type a percentage, so the chart cannot disagree with the receipts.
+          </>
+        }
+      />
 
       {snapshot && snapshot.source !== "database" && (
-        <div className="flex items-start gap-2 rounded-lg border border-warning-border bg-warning-surface p-4 text-xs font-semibold text-warning-text">
+        <div className="flex items-start gap-2 rounded-md border border-warning-border bg-warning-surface p-4 text-xs font-semibold text-warning-text">
           <Database className="mt-0.5 size-4 shrink-0" />
           {snapshot.source === "sample" ? (
             <span>
@@ -254,11 +248,11 @@ export function TransparencyEditor() {
       {banner && (
         <div
           role="status"
-          className={`flex items-start gap-2 rounded-lg border p-4 text-xs font-semibold ${
+          className={`flex items-start gap-2 rounded-md border p-4 text-xs font-semibold ${
             banner.kind === "success"
-              ? "border-success-border bg-success-surface text-success-text "
+              ? "border-success-border bg-success-surface text-success-text"
               : banner.kind === "warning"
-                ? "border-warning-border bg-warning-surface text-warning-text "
+                ? "border-warning-border bg-warning-surface text-warning-text"
                 : "border-destructive/40 bg-destructive/10 text-destructive"
           }`}
         >
@@ -274,15 +268,15 @@ export function TransparencyEditor() {
         </div>
       )}
 
-      <div className="flex gap-2 border-b border-border text-sm font-semibold sm:gap-6">
+      <div className="flex gap-2 overflow-x-auto border-b border-border text-sm font-semibold sm:gap-6">
         {tabs.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             type="button"
             onClick={() => setTab(id)}
-            className={`flex items-center gap-2 border-b-2 px-1 pb-3 transition-colors ${
+            className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-2 pt-1.5 pb-3 transition-colors focus-visible:-outline-offset-2 ${
               tab === id
-                ? "border-primary text-primary-ink"
+                ? "border-primary-ink text-primary-ink"
                 : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -381,188 +375,185 @@ function ExpensesTab({
 
   return (
     <div className="space-y-8">
-      <form
-        onSubmit={submit}
-        className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6"
-      >
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="font-heading text-base font-bold text-foreground">
-            {isEditing ? "Edit expense entry" : "Quick-add a major expense"}
-          </h2>
-          {isEditing && (
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              onClick={() => setForm(makeEmptyExpense())}
-            >
-              Cancel edit
+      <Card>
+        <CardContent>
+          <form onSubmit={submit} className="space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="font-heading text-base font-bold text-foreground">
+                {isEditing ? "Edit expense entry" : "Quick-add a major expense"}
+              </h2>
+              {isEditing && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() => setForm(makeEmptyExpense())}
+                >
+                  Cancel edit
+                </Button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <Label className="mb-1.5" htmlFor="exp-category">
+                  Category
+                </Label>
+                <select
+                  id="exp-category"
+                  className={adminFieldSelectClass}
+                  value={form.category}
+                  onChange={(e) => setForm({ ...form, category: e.target.value })}
+                >
+                  {EXPENSE_CATEGORIES.map((c) => (
+                    <option key={c.key} value={c.key}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <Label className="mb-1.5" htmlFor="exp-amount">
+                  Amount (RM)
+                </Label>
+                <Input
+                  id="exp-amount"
+                  inputMode="decimal"
+                  placeholder="1450"
+                  value={form.amount}
+                  onChange={(e) => setForm({ ...form, amount: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <Label className="mb-1.5" htmlFor="exp-title">
+                  What was purchased
+                </Label>
+                <Input
+                  id="exp-title"
+                  placeholder="Core vaccines for 20 rescues"
+                  value={form.title}
+                  onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div>
+                <Label className="mb-1.5" htmlFor="exp-date">
+                  Date of expense
+                </Label>
+                <Input
+                  id="exp-date"
+                  type="date"
+                  value={form.date}
+                  onChange={(e) => setForm({ ...form, date: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div>
+                <Label className="mb-1.5" htmlFor="exp-receipt">
+                  Invoice / receipt reference
+                </Label>
+                <Input
+                  id="exp-receipt"
+                  placeholder="INV-2026-08-441"
+                  value={form.receiptRef}
+                  onChange={(e) => setForm({ ...form, receiptRef: e.target.value })}
+                />
+              </div>
+
+              <div>
+                <Label className="mb-1.5" htmlFor="exp-vendor">
+                  Vendor or clinic
+                </Label>
+                <Input
+                  id="exp-vendor"
+                  placeholder="Vet Central Animal Clinic"
+                  value={form.vendorOrClinic}
+                  onChange={(e) => setForm({ ...form, vendorOrClinic: e.target.value })}
+                />
+              </div>
+
+              <div>
+                <Label className="mb-1.5" htmlFor="exp-pet">
+                  Pet name (optional)
+                </Label>
+                <Input
+                  id="exp-pet"
+                  placeholder="Bruno"
+                  value={form.petName}
+                  onChange={(e) => setForm({ ...form, petName: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <label className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <input
+                type="checkbox"
+                className="size-4"
+                checked={form.isPublished}
+                onChange={(e) => setForm({ ...form, isPublished: e.target.checked })}
+              />
+              Show on the public transparency page
+            </label>
+
+            {localError && (
+              <p className="text-xs font-semibold text-destructive">{localError}</p>
+            )}
+
+            <Button type="submit" disabled={busy} className="gap-2">
+              {busy ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : isEditing ? (
+                <Save className="size-3.5" />
+              ) : (
+                <Plus className="size-3.5" />
+              )}
+              {isEditing ? "Save changes" : "Add expense"}
             </Button>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label className={labelClass} htmlFor="exp-category">
-              Category
-            </label>
-            <select
-              id="exp-category"
-              className={fieldClass}
-              value={form.category}
-              onChange={(e) => setForm({ ...form, category: e.target.value })}
-            >
-              {EXPENSE_CATEGORIES.map((c) => (
-                <option key={c.key} value={c.key}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className={labelClass} htmlFor="exp-amount">
-              Amount (RM)
-            </label>
-            <input
-              id="exp-amount"
-              className={fieldClass}
-              inputMode="decimal"
-              placeholder="1450"
-              value={form.amount}
-              onChange={(e) => setForm({ ...form, amount: e.target.value })}
-              required
-            />
-          </div>
-
-          <div className="sm:col-span-2">
-            <label className={labelClass} htmlFor="exp-title">
-              What was purchased
-            </label>
-            <input
-              id="exp-title"
-              className={fieldClass}
-              placeholder="Core vaccines for 20 rescues"
-              value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
-              required
-            />
-          </div>
-
-          <div>
-            <label className={labelClass} htmlFor="exp-date">
-              Date of expense
-            </label>
-            <input
-              id="exp-date"
-              type="date"
-              className={fieldClass}
-              value={form.date}
-              onChange={(e) => setForm({ ...form, date: e.target.value })}
-              required
-            />
-          </div>
-
-          <div>
-            <label className={labelClass} htmlFor="exp-receipt">
-              Invoice / receipt reference
-            </label>
-            <input
-              id="exp-receipt"
-              className={fieldClass}
-              placeholder="INV-2026-08-441"
-              value={form.receiptRef}
-              onChange={(e) => setForm({ ...form, receiptRef: e.target.value })}
-            />
-          </div>
-
-          <div>
-            <label className={labelClass} htmlFor="exp-vendor">
-              Vendor or clinic
-            </label>
-            <input
-              id="exp-vendor"
-              className={fieldClass}
-              placeholder="Vet Central Animal Clinic"
-              value={form.vendorOrClinic}
-              onChange={(e) => setForm({ ...form, vendorOrClinic: e.target.value })}
-            />
-          </div>
-
-          <div>
-            <label className={labelClass} htmlFor="exp-pet">
-              Pet name (optional)
-            </label>
-            <input
-              id="exp-pet"
-              className={fieldClass}
-              placeholder="Bruno"
-              value={form.petName}
-              onChange={(e) => setForm({ ...form, petName: e.target.value })}
-            />
-          </div>
-        </div>
-
-        <label className="flex items-center gap-2 text-xs font-semibold text-foreground">
-          <input
-            type="checkbox"
-            className="size-4"
-            checked={form.isPublished}
-            onChange={(e) => setForm({ ...form, isPublished: e.target.checked })}
-          />
-          Show on the public transparency page
-        </label>
-
-        {localError && (
-          <p className="text-xs font-semibold text-destructive">{localError}</p>
-        )}
-
-        <Button type="submit" disabled={busy} className="gap-2">
-          {busy ? (
-            <Loader2 className="size-3.5 animate-spin" />
-          ) : isEditing ? (
-            <Save className="size-3.5" />
-          ) : (
-            <Plus className="size-3.5" />
-          )}
-          {isEditing ? "Save changes" : "Add expense"}
-        </Button>
-      </form>
+          </form>
+        </CardContent>
+      </Card>
 
       {/* Live allocation preview: the same computation the public page renders. */}
       {allocationPreview.length > 0 && (
-        <div className="rounded-2xl border border-border bg-muted/20 p-5">
-          <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-            Live public allocation
-          </h3>
-          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {allocationPreview.map((slice) => (
-              <li
-                key={slice.key}
-                className="flex items-center justify-between gap-2 text-xs"
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className="size-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: categoryVar(slice.key) }}
-                  />
-                  <span className="truncate text-foreground">{slice.meta.label}</span>
-                </span>
-                <span className="shrink-0 font-bold tabular-nums text-foreground">
-                  {slice.percent}%
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <Card variant="muted" size="sm">
+          <CardContent>
+            <h3 className="mb-3 text-sm font-semibold text-muted-foreground">
+              Live public allocation
+            </h3>
+            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {allocationPreview.map((slice) => (
+                <li
+                  key={slice.key}
+                  className="flex items-center justify-between gap-2 text-xs"
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span
+                      aria-hidden="true"
+                      className="size-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: categoryVar(slice.key) }}
+                    />
+                    <span className="truncate text-foreground">{slice.meta.label}</span>
+                  </span>
+                  <span className="shrink-0 font-bold tabular-nums text-foreground">
+                    {slice.percent}%
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
       )}
 
       <div className="space-y-2">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+        <h3 className="text-sm font-semibold text-muted-foreground">
           Ledger ({snapshot?.expenses.length ?? 0} entries)
         </h3>
-        <div className="divide-y divide-border rounded-2xl border border-border">
+        <Card size="none" className="divide-y divide-border/60">
           {(snapshot?.expenses ?? []).map((item) => (
             <div
               key={item.id}
@@ -572,7 +563,7 @@ function ExpensesTab({
                 <p className="truncate text-sm font-semibold text-foreground">
                   {item.title}
                   {!item.isPublished && (
-                    <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-3xs font-bold uppercase tracking-wider text-muted-foreground">
+                    <span className="ml-2 rounded-sm bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">
                       Hidden
                     </span>
                   )}
@@ -626,7 +617,7 @@ function ExpensesTab({
               No expenses recorded yet.
             </p>
           )}
-        </div>
+        </Card>
       </div>
     </div>
   );
@@ -687,229 +678,224 @@ function ImpactTab({
 
   return (
     <div className="space-y-8">
-      <form
-        onSubmit={submit}
-        className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6"
-      >
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="font-heading text-base font-bold text-foreground">
-            {editingKey ? `Edit counter: ${editingKey}` : "Add or update a live counter"}
-          </h2>
-          {editingKey && (
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              onClick={() => {
-                setForm(emptyStat);
-                setEditingKey(null);
-              }}
-            >
-              Cancel edit
+      <Card>
+        <CardContent>
+          <form onSubmit={submit} className="space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="font-heading text-base font-bold text-foreground">
+                {editingKey ? `Edit counter: ${editingKey}` : "Add or update a live counter"}
+              </h2>
+              {editingKey && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() => {
+                    setForm(emptyStat);
+                    setEditingKey(null);
+                  }}
+                >
+                  Cancel edit
+                </Button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <Label className="mb-1.5" htmlFor="stat-key">
+                  Key (stable identifier)
+                </Label>
+                <Input
+                  id="stat-key"
+                  placeholder="animals_fed_last_month"
+                  list="stat-key-suggestions"
+                  value={form.key}
+                  onChange={(e) => setForm({ ...form, key: e.target.value })}
+                  disabled={!!editingKey}
+                  required
+                />
+                {/*
+                  The home page's five counters live in this same table under fixed
+                  keys, and it reads them by exact match — so a typo in one of them
+                  is silent: the counter simply keeps its built-in figure and
+                  nothing reports a problem. Suggesting them is what makes the
+                  feature discoverable. A datalist rather than a select because
+                  ledger keys are still free-form; this offers without constraining.
+                */}
+                <datalist id="stat-key-suggestions">
+                  {HOME_METRIC_BASELINE.map((metric) => (
+                    <option key={metric.key} value={metric.key}>
+                      {`Home page — ${metric.labelEn}`}
+                    </option>
+                  ))}
+                </datalist>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Lowercase letters, digits and underscores. Reusing a key overwrites
+                  that card rather than adding a second one. The suggested{" "}
+                  <code>home_*</code> keys are the home page&apos;s impact counters —
+                  they must match exactly, and they never appear on this page or
+                  /donate.
+                </p>
+              </div>
+
+              <div>
+                <Label className="mb-1.5" htmlFor="stat-value">
+                  Figure to display
+                </Label>
+                <Input
+                  id="stat-value"
+                  placeholder="180"
+                  value={form.metricValue}
+                  onChange={(e) => setForm({ ...form, metricValue: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div>
+                <Label className="mb-1.5" htmlFor="stat-label">
+                  Label (English)
+                </Label>
+                <Input
+                  id="stat-label"
+                  placeholder="Animals fed last month"
+                  value={form.label}
+                  onChange={(e) => setForm({ ...form, label: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div>
+                <Label className="mb-1.5" htmlFor="stat-label-ms">
+                  Label (Bahasa Malaysia, optional)
+                </Label>
+                <Input
+                  id="stat-label-ms"
+                  placeholder="Haiwan diberi makan bulan lalu"
+                  value={form.labelMs}
+                  onChange={(e) => setForm({ ...form, labelMs: e.target.value })}
+                />
+              </div>
+
+              <div>
+                <Label className="mb-1.5" htmlFor="stat-period">
+                  Period (English)
+                </Label>
+                <Input
+                  id="stat-period"
+                  placeholder="August 2026"
+                  value={form.period}
+                  onChange={(e) => setForm({ ...form, period: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div>
+                <Label className="mb-1.5" htmlFor="stat-period-ms">
+                  Period (Bahasa Malaysia, optional)
+                </Label>
+                <Input
+                  id="stat-period-ms"
+                  placeholder="Ogos 2026"
+                  value={form.periodMs}
+                  onChange={(e) => setForm({ ...form, periodMs: e.target.value })}
+                />
+              </div>
+
+              <div>
+                <Label className="mb-1.5" htmlFor="stat-order">
+                  Display order
+                </Label>
+                <Input
+                  id="stat-order"
+                  type="number"
+                  min={0}
+                  value={form.displayOrder}
+                  onChange={(e) =>
+                    setForm({ ...form, displayOrder: Number(e.target.value) })
+                  }
+                />
+              </div>
+            </div>
+
+            <label className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <input
+                type="checkbox"
+                className="size-4"
+                checked={form.isPublished}
+                onChange={(e) => setForm({ ...form, isPublished: e.target.checked })}
+              />
+              Show on the public transparency page
+            </label>
+
+            <Button type="submit" disabled={busy} className="gap-2">
+              {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
+              {editingKey ? "Save counter" : "Publish counter"}
             </Button>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label className={labelClass} htmlFor="stat-key">
-              Key (stable identifier)
-            </label>
-            <input
-              id="stat-key"
-              className={fieldClass}
-              placeholder="animals_fed_last_month"
-              list="stat-key-suggestions"
-              value={form.key}
-              onChange={(e) => setForm({ ...form, key: e.target.value })}
-              disabled={!!editingKey}
-              required
-            />
-            {/*
-              The home page's five counters live in this same table under fixed
-              keys, and it reads them by exact match — so a typo in one of them
-              is silent: the counter simply keeps its built-in figure and
-              nothing reports a problem. Suggesting them is what makes the
-              feature discoverable. A datalist rather than a select because
-              ledger keys are still free-form; this offers without constraining.
-            */}
-            <datalist id="stat-key-suggestions">
-              {HOME_METRIC_BASELINE.map((metric) => (
-                <option key={metric.key} value={metric.key}>
-                  {`Home page — ${metric.labelEn}`}
-                </option>
-              ))}
-            </datalist>
-            <p className="mt-1 text-2xs text-muted-foreground">
-              Lowercase letters, digits and underscores. Reusing a key overwrites
-              that card rather than adding a second one. The suggested{" "}
-              <code>home_*</code> keys are the home page&apos;s impact counters —
-              they must match exactly, and they never appear on this page or
-              /donate.
-            </p>
-          </div>
-
-          <div>
-            <label className={labelClass} htmlFor="stat-value">
-              Figure to display
-            </label>
-            <input
-              id="stat-value"
-              className={fieldClass}
-              placeholder="180"
-              value={form.metricValue}
-              onChange={(e) => setForm({ ...form, metricValue: e.target.value })}
-              required
-            />
-          </div>
-
-          <div>
-            <label className={labelClass} htmlFor="stat-label">
-              Label (English)
-            </label>
-            <input
-              id="stat-label"
-              className={fieldClass}
-              placeholder="Animals fed last month"
-              value={form.label}
-              onChange={(e) => setForm({ ...form, label: e.target.value })}
-              required
-            />
-          </div>
-
-          <div>
-            <label className={labelClass} htmlFor="stat-label-ms">
-              Label (Bahasa Malaysia, optional)
-            </label>
-            <input
-              id="stat-label-ms"
-              className={fieldClass}
-              placeholder="Haiwan diberi makan bulan lalu"
-              value={form.labelMs}
-              onChange={(e) => setForm({ ...form, labelMs: e.target.value })}
-            />
-          </div>
-
-          <div>
-            <label className={labelClass} htmlFor="stat-period">
-              Period (English)
-            </label>
-            <input
-              id="stat-period"
-              className={fieldClass}
-              placeholder="August 2026"
-              value={form.period}
-              onChange={(e) => setForm({ ...form, period: e.target.value })}
-              required
-            />
-          </div>
-
-          <div>
-            <label className={labelClass} htmlFor="stat-period-ms">
-              Period (Bahasa Malaysia, optional)
-            </label>
-            <input
-              id="stat-period-ms"
-              className={fieldClass}
-              placeholder="Ogos 2026"
-              value={form.periodMs}
-              onChange={(e) => setForm({ ...form, periodMs: e.target.value })}
-            />
-          </div>
-
-          <div>
-            <label className={labelClass} htmlFor="stat-order">
-              Display order
-            </label>
-            <input
-              id="stat-order"
-              type="number"
-              min={0}
-              className={fieldClass}
-              value={form.displayOrder}
-              onChange={(e) =>
-                setForm({ ...form, displayOrder: Number(e.target.value) })
-              }
-            />
-          </div>
-        </div>
-
-        <label className="flex items-center gap-2 text-xs font-semibold text-foreground">
-          <input
-            type="checkbox"
-            className="size-4"
-            checked={form.isPublished}
-            onChange={(e) => setForm({ ...form, isPublished: e.target.checked })}
-          />
-          Show on the public transparency page
-        </label>
-
-        <Button type="submit" disabled={busy} className="gap-2">
-          {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
-          {editingKey ? "Save counter" : "Publish counter"}
-        </Button>
-      </form>
+          </form>
+        </CardContent>
+      </Card>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {(snapshot?.impactStats ?? []).map((stat) => (
-          <div
-            key={stat.key}
-            className="space-y-3 rounded-2xl border border-border bg-background p-4"
-          >
-            <div>
-              <p className="font-heading text-3xl font-extrabold text-primary-ink">
-                {stat.metricValue}
-              </p>
-              <p className="text-sm font-bold text-foreground">{stat.label}</p>
-              <p className="text-xs uppercase tracking-wider text-muted-foreground">
-                {stat.period}
-              </p>
-              {!stat.isPublished && (
-                <span className="mt-1 inline-block rounded bg-muted px-1.5 py-0.5 text-3xs font-bold uppercase tracking-wider text-muted-foreground">
-                  Hidden
-                </span>
-              )}
-            </div>
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                className="gap-1"
-                onClick={() => startEdit(stat)}
-              >
-                <Pencil className="size-3" />
-                Edit
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                className="gap-1 text-destructive"
-                disabled={busy}
-                onClick={() => {
-                  if (
-                    typeof window !== "undefined" &&
-                    !window.confirm(`Delete the "${stat.label}" counter?`)
-                  ) {
-                    return;
-                  }
-                  void run(
-                    () => deleteImpactStatAction(stat.key),
-                    "Impact counter deleted."
-                  );
-                }}
-              >
-                <Trash2 className="size-3" />
-                Delete
-              </Button>
-            </div>
-          </div>
+          <Card key={stat.key} size="sm">
+            <CardContent className="space-y-3">
+              <div>
+                <p className="font-heading text-3xl font-extrabold text-primary-ink">
+                  {stat.metricValue}
+                </p>
+                <p className="text-sm font-bold text-foreground">{stat.label}</p>
+                <p className="text-sm text-muted-foreground">
+                  {stat.period}
+                </p>
+                {!stat.isPublished && (
+                  <span className="mt-1 inline-block rounded-sm bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">
+                    Hidden
+                  </span>
+                )}
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  className="gap-1"
+                  onClick={() => startEdit(stat)}
+                >
+                  <Pencil className="size-3" />
+                  Edit
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  className="gap-1 text-destructive"
+                  disabled={busy}
+                  onClick={() => {
+                    if (
+                      typeof window !== "undefined" &&
+                      !window.confirm(`Delete the "${stat.label}" counter?`)
+                    ) {
+                      return;
+                    }
+                    void run(
+                      () => deleteImpactStatAction(stat.key),
+                      "Impact counter deleted."
+                    );
+                  }}
+                >
+                  <Trash2 className="size-3" />
+                  Delete
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
         ))}
         {(snapshot?.impactStats.length ?? 0) === 0 && (
-          <p className="rounded-2xl border border-border p-6 text-center text-sm text-muted-foreground sm:col-span-2 lg:col-span-3">
-            No impact counters published yet.
-          </p>
+          <Card size="sm" className="sm:col-span-2 lg:col-span-3">
+            <CardContent className="text-center text-sm text-muted-foreground">
+              No impact counters published yet.
+            </CardContent>
+          </Card>
         )}
       </div>
     </div>
@@ -980,153 +966,149 @@ function ReportsTab({
 
   return (
     <div className="space-y-8">
-      <form
-        onSubmit={submit}
-        className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6"
-      >
-        <h2 className="font-heading text-base font-bold text-foreground">
-          Publish a financial statement
-        </h2>
+      <Card>
+        <CardContent>
+          <form onSubmit={submit} className="space-y-4">
+            <h2 className="font-heading text-base font-bold text-foreground">
+              Publish a financial statement
+            </h2>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label className={labelClass} htmlFor="rpt-year">
-              Financial year
-            </label>
-            <input
-              id="rpt-year"
-              type="number"
-              min={2000}
-              max={2100}
-              className={fieldClass}
-              value={form.year}
-              onChange={(e) => setForm({ ...form, year: Number(e.target.value) })}
-              required
-            />
-          </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <Label className="mb-1.5" htmlFor="rpt-year">
+                  Financial year
+                </Label>
+                <Input
+                  id="rpt-year"
+                  type="number"
+                  min={2000}
+                  max={2100}
+                  value={form.year}
+                  onChange={(e) => setForm({ ...form, year: Number(e.target.value) })}
+                  required
+                />
+              </div>
 
-          <div>
-            <label className={labelClass} htmlFor="rpt-month">
-              Period
-            </label>
-            <select
-              id="rpt-month"
-              className={fieldClass}
-              value={form.month}
-              onChange={(e) => setForm({ ...form, month: e.target.value })}
-            >
-              <option value="">Annual report</option>
-              {MONTH_OPTIONS.map((name, idx) => (
-                <option key={name} value={idx + 1}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </div>
+              <div>
+                <Label className="mb-1.5" htmlFor="rpt-month">
+                  Period
+                </Label>
+                <select
+                  id="rpt-month"
+                  className={adminFieldSelectClass}
+                  value={form.month}
+                  onChange={(e) => setForm({ ...form, month: e.target.value })}
+                >
+                  <option value="">Annual report</option>
+                  {MONTH_OPTIONS.map((name, idx) => (
+                    <option key={name} value={idx + 1}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-          <div className="sm:col-span-2">
-            <label className={labelClass} htmlFor="rpt-title">
-              Document title
-            </label>
-            <input
-              id="rpt-title"
-              className={fieldClass}
-              placeholder="Annual Audited Financial Statements 2026"
-              value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
-              required
-            />
-          </div>
+              <div className="sm:col-span-2">
+                <Label className="mb-1.5" htmlFor="rpt-title">
+                  Document title
+                </Label>
+                <Input
+                  id="rpt-title"
+                  placeholder="Annual Audited Financial Statements 2026"
+                  value={form.title}
+                  onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  required
+                />
+              </div>
 
-          <div className="sm:col-span-2">
-            <label className={labelClass} htmlFor="rpt-url">
-              PDF link or path
-            </label>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <input
-                id="rpt-url"
-                className={fieldClass}
-                placeholder="/reports/hfs-audited-financials-2026.pdf"
-                value={form.fileUrl}
-                onChange={(e) => setForm({ ...form, fileUrl: e.target.value })}
-                required
-              />
-              <input
-                ref={fileInput}
-                type="file"
-                accept="application/pdf"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) void upload(file);
-                }}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                className="shrink-0 gap-1.5"
-                disabled={uploading}
-                onClick={() => fileInput.current?.click()}
-              >
-                {uploading ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <Upload className="size-3.5" />
+              <div className="sm:col-span-2">
+                <Label className="mb-1.5" htmlFor="rpt-url">
+                  PDF link or path
+                </Label>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Input
+                    id="rpt-url"
+                    placeholder="/reports/hfs-audited-financials-2026.pdf"
+                    value={form.fileUrl}
+                    onChange={(e) => setForm({ ...form, fileUrl: e.target.value })}
+                    required
+                  />
+                  <input
+                    ref={fileInput}
+                    type="file"
+                    accept="application/pdf"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) void upload(file);
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="shrink-0 gap-1.5"
+                    disabled={uploading}
+                    onClick={() => fileInput.current?.click()}
+                  >
+                    {uploading ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="size-3.5" />
+                    )}
+                    Upload PDF
+                  </Button>
+                </div>
+                {uploadError && (
+                  <p className="mt-1 text-xs font-semibold text-destructive">{uploadError}</p>
                 )}
-                Upload PDF
-              </Button>
+              </div>
+
+              <div className="sm:col-span-2">
+                <Label className="mb-1.5" htmlFor="rpt-summary">
+                  Summary (optional)
+                </Label>
+                <Textarea
+                  id="rpt-summary"
+                  rows={3}
+                  placeholder="Full audited statement of income and expenditure for the year."
+                  value={form.summary}
+                  onChange={(e) => setForm({ ...form, summary: e.target.value })}
+                />
+              </div>
+
+              <div>
+                <Label className="mb-1.5" htmlFor="rpt-published">
+                  Publication date
+                </Label>
+                <Input
+                  id="rpt-published"
+                  type="date"
+                  value={form.publishedAt}
+                  onChange={(e) => setForm({ ...form, publishedAt: e.target.value })}
+                  required
+                />
+              </div>
             </div>
-            {uploadError && (
-              <p className="mt-1 text-xs font-semibold text-destructive">{uploadError}</p>
-            )}
-          </div>
 
-          <div className="sm:col-span-2">
-            <label className={labelClass} htmlFor="rpt-summary">
-              Summary (optional)
+            <label className="flex items-center gap-2 text-xs font-semibold text-foreground">
+              <input
+                type="checkbox"
+                className="size-4"
+                checked={form.isPublished}
+                onChange={(e) => setForm({ ...form, isPublished: e.target.checked })}
+              />
+              Show on the public transparency page
             </label>
-            <textarea
-              id="rpt-summary"
-              rows={3}
-              className={fieldClass}
-              placeholder="Full audited statement of income and expenditure for the year."
-              value={form.summary}
-              onChange={(e) => setForm({ ...form, summary: e.target.value })}
-            />
-          </div>
 
-          <div>
-            <label className={labelClass} htmlFor="rpt-published">
-              Publication date
-            </label>
-            <input
-              id="rpt-published"
-              type="date"
-              className={fieldClass}
-              value={form.publishedAt}
-              onChange={(e) => setForm({ ...form, publishedAt: e.target.value })}
-              required
-            />
-          </div>
-        </div>
+            <Button type="submit" disabled={busy} className="gap-2">
+              {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
+              Publish report
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
 
-        <label className="flex items-center gap-2 text-xs font-semibold text-foreground">
-          <input
-            type="checkbox"
-            className="size-4"
-            checked={form.isPublished}
-            onChange={(e) => setForm({ ...form, isPublished: e.target.checked })}
-          />
-          Show on the public transparency page
-        </label>
-
-        <Button type="submit" disabled={busy} className="gap-2">
-          {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
-          Publish report
-        </Button>
-      </form>
-
-      <div className="divide-y divide-border rounded-2xl border border-border">
+      <Card size="none" className="divide-y divide-border/60">
         {(snapshot?.reports ?? []).map((report: FinancialReportRecord) => (
           <div
             key={report.id}
@@ -1136,7 +1118,7 @@ function ReportsTab({
               <p className="truncate text-sm font-semibold text-foreground">
                 {report.title}
                 {!report.isPublished && (
-                  <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-3xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <span className="ml-2 rounded-sm bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">
                     Hidden
                   </span>
                 )}
@@ -1174,7 +1156,7 @@ function ReportsTab({
             No financial reports published yet.
           </p>
         )}
-      </div>
+      </Card>
     </div>
   );
 }

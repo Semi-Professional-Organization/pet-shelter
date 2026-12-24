@@ -48,6 +48,11 @@ cannot classify. Moving the invariants out of `CLAUDE.md` left these behind, so 
 2026-09-08 the triage invariant above named an order whose tests were defined in no file on
 `master`, while `.claude/skills/midwife/SKILL.md` still cited `CLAUDE.md` for both.
 
+For ROUTINE and GRAVE work, use the Midwife instructions for the active tool.
+[Codex and Antigravity](.agents/skills/midwife/SKILL.md), [Claude Code](.claude/skills/midwife/SKILL.md)
+and [Copilot](.github/skills/midwife/SKILL.md) each have their own version. Keep those
+versions separate. Check shared skills with `node scripts/sync-agent-skills.mjs --check`.
+
 ## Obsidian Vault Integration
 
 The workspace is connected to an active Obsidian vault via the Local REST API and MCP server:
@@ -71,6 +76,35 @@ drifts. What the descriptions cannot say:
 - Reviewing a diff that already exists is `/code-review`, never an agent here.
 - Spawning any of them still needs the human to ask (`.claude/templates/triage-rules.md`).
 
+## Work tiers
+
+Use `node scripts/ops/work-tier.mjs issue` or `node scripts/ops/work-tier.mjs pr` with
+JSON on stdin. Report one tier, the first matching rule number and any missing input.
+See [inputs and examples](docs/bench.md#classifying-work). Leave incomplete non-tracker
+issues untiered. Keep the work tier separate from Midwife risk triage and review requirements.
+
+| Tier | Work | Capability |
+| --- | --- | --- |
+| T1 | Fast mechanical | Small, fast model |
+| T2 | Standard work | Mid-range model |
+| T3 | Hard reasoning | Strong reasoning model |
+| T4 | Deep, multi-pass | Strongest available model at high effort |
+
+Use any suitable current model. Try more effort before switching to a stronger model.
+For database migrations, access-control rules, sign-in, money logic or patient records,
+set `sensitive` to true. Require at least T3 for the edit, preserving T4 and the original
+item tier. Check the actual editing model before dispatch. The CLI cannot inspect the edit
+or enforce provider permissions.
+
+Keep the initiating session responsible for verification. Work locally by default. When
+authorized, choose expertise from [the bench](docs/bench.md) and give the worker a bounded
+assignment and its specialist contract. A cheaper lookup never authorizes a sensitive edit.
+No automatic provider substitution or additional review stage.
+
+When the owner requests independent review of a consequential decision (architecture,
+security boundary or irreversible change), use Diogenes before relying on that decision.
+Combine overlapping questions in one review. Routine edits need no decision review.
+
 ## Commits
 
 - The standard is `docs/reference/COMMIT_MESSAGES.md` — Chris Beams' seven rules over this repo's
@@ -79,6 +113,9 @@ drifts. What the descriptions cannot say:
 - Check a message with `node scripts/commit-msg.mjs --stdin` (or `npm run commit:check -- <file>`).
 - Write the message to a file and use `git commit -F`, never `-m`. Five commits in this history
   have a bare `@` as their subject because a PowerShell here-string handed its delimiter to `-m`.
+- A pull request description says `Closes #N`, `Part of #N` or `No issue`, and marks any other open
+  issue it names `Refs #N`. The keyword goes before every number: `Closes #1, #2` closes only #1.
+  CI checks this; locally, `node scripts/check-pr-issues.mjs <number> --repo <owner/name>`.
 
 ## Agent scripts
 
@@ -142,3 +179,17 @@ shortcut is indistinguishable from a bug, and this repo's reviews keep rediscove
 
 Two of Ponytail's rules are deliberately NOT adopted: "leave one runnable check behind afterwards"
 inverts the test-first gate, and its output-brevity rule is about prose style, not code.
+
+## The code-review pass
+
+A code-review pass is required before a pull request is reported ready and before a merge is armed.
+It applies to every pull request that changes a file that counts as code, in any lane, TRIVIAL and
+FAST included. Files under `docs/` and other `*.md` files do not count, but `AGENTS.md`, `CLAUDE.md`
+and every file under `.claude/`, `.agents/`, `.codex/` and `.github/` count. Diogenes stays the one
+general completion reviewer and reviews the change against its requirements: the diff, the tests and
+the claim of completion. The pass is another step: it reads the files as they now stand, not only
+the diff, in a new context. It stays on the task: it uses the diff to find the lines that the pull
+request adds or changes, and reports on those lines and on code or a document that the change makes
+fail or false (points 1 and 4). No runtime owns the pass, and no one command is required.
+
+Read all nine points in `.github/the-code-review-pass.md`. The severity trial governs PR findings. Follow the existing human-request requirement for subagents. Obtain authorization before starting an independent context. Report missing reviews explicitly. For material implementation use Diogenes for completion review subject to that authorization. Consult `docs/bench.md` for specialist scopes. Project rules and `tasks/README.md` govern local work.

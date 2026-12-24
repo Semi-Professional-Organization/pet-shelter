@@ -1,20 +1,11 @@
 "use client";
 
 import React, { useCallback, useMemo, useRef } from "react";
-import {
-  useReactTable,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
-  ColumnDef,
-  flexRender,
-} from "@tanstack/react-table";
+import { flexRender, useTable } from "@tanstack/react-table";
+import { adminTableFeatures, type AdminColumnDef } from "./adminTableFeatures";
 import {
   AlertCircle,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Clock,
   Loader2,
   MailWarning,
@@ -29,7 +20,13 @@ import {
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import {
+  AdminPaginationBar,
+  AdminToolbar,
+  adminSelectClass,
+} from "@/components/admin/AdminPrimitives";
 import {
   Dialog,
   DialogContent,
@@ -163,7 +160,7 @@ export function MemberDataTable({
     handleRejectSubmit,
   } = handlers;
 
-  const columns = useMemo<ColumnDef<MemberRecord>[]>(
+  const columns = useMemo<AdminColumnDef<MemberRecord>[]>(
     () => [
       {
         accessorKey: "name",
@@ -184,7 +181,7 @@ export function MemberDataTable({
                   {member.name}
                 </span>
                 {isSelf && (
-                  <span className="text-2xs uppercase font-bold tracking-wider px-1.5 py-0.5 bg-muted text-muted-foreground border border-border">
+                  <span className="rounded-md border border-border bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">
                     You
                   </span>
                 )}
@@ -206,7 +203,7 @@ export function MemberDataTable({
           return (
             <span
               title={ROLE_DESCRIPTIONS[role]}
-              className={`inline-flex items-center border px-2 py-0.5 text-2xs font-bold uppercase tracking-wider ${ROLE_BADGE[role]}`}
+              className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold ${ROLE_BADGE[role]}`}
             >
               {ROLE_LABELS[role]}
             </span>
@@ -227,7 +224,7 @@ export function MemberDataTable({
           return (
             <div className="space-y-1">
               <span
-                className={`inline-flex items-center border px-2 py-0.5 text-2xs font-bold uppercase tracking-wider ${STATUS_BADGE[member.status]}`}
+                className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold ${STATUS_BADGE[member.status]}`}
               >
                 {STATUS_LABEL[member.status]}
               </span>
@@ -283,7 +280,7 @@ export function MemberDataTable({
                     disabled={isBusy}
                     onClick={() => handleOpenApprove(member)}
                     aria-label={`Approve ${member.name}'s request`}
-                    className="text-xs gap-1 text-success-text"
+                    className="gap-1 text-success-text"
                   >
                     <UserCheck className="size-3" />
                     Approve
@@ -295,7 +292,7 @@ export function MemberDataTable({
                   disabled={isBusy}
                   onClick={() => handleOpenReject(member)}
                   aria-label={`Reject ${member.name}'s request`}
-                  className="text-xs gap-1 text-destructive hover:text-destructive"
+                  className="gap-1 text-destructive hover:text-destructive"
                 >
                   <UserX className="size-3" />
                   Reject
@@ -319,7 +316,7 @@ export function MemberDataTable({
                   // offered all five.
                   disabled={isBusy || isSelf}
                   onClick={() => handleOpenRoleEdit(member)}
-                  className="text-xs gap-1 disabled:opacity-40"
+                  className="gap-1 disabled:opacity-40"
                   title="Change this member's access level"
                 >
                   <UserCog className="size-3" />
@@ -333,7 +330,7 @@ export function MemberDataTable({
                   size="xs"
                   disabled={isBusy}
                   onClick={() => handleResendInvite(member)}
-                  className="text-xs gap-1"
+                  className="gap-1"
                   title="Issue a new invitation link and email it again"
                 >
                   <Send className="size-3" />
@@ -347,7 +344,7 @@ export function MemberDataTable({
                   size="xs"
                   disabled={isBusy}
                   onClick={() => handleStatusChange(member, USER_STATUSES.ACTIVE)}
-                  className="text-xs gap-1 text-success-text"
+                  className="gap-1 text-success-text"
                 >
                   <ShieldCheck className="size-3" />
                   Reactivate
@@ -361,7 +358,7 @@ export function MemberDataTable({
                     // they are standing in; the server refuses it too.
                     disabled={isBusy || isSelf}
                     onClick={() => setSuspendTarget(member)}
-                    className="text-xs gap-1 text-destructive hover:text-destructive disabled:opacity-40"
+                    className="gap-1 text-destructive hover:text-destructive disabled:opacity-40"
                     title="Suspend this account"
                   >
                     <ShieldOff className="size-3" />
@@ -426,16 +423,13 @@ export function MemberDataTable({
   const listsRequests =
     statusFilter === USER_STATUSES.PENDING || statusFilter === USER_STATUSES.REJECTED;
 
-  const table = useReactTable({
+  const table = useTable({
+    features: adminTableFeatures,
     data: filteredMembers,
     columns,
     state: { sorting },
     onSortingChange: setSorting,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    initialState: { pagination: { pageSize: 8 } },
+    initialState: { pagination: { pageIndex: 0, pageSize: 8 } },
   });
 
   return (
@@ -446,8 +440,8 @@ export function MemberDataTable({
           this stack's margin, so the wrappers opt out of it and the banners carry their own. */}
       <div role="status" className="mb-0">
         {notice && (
-          <div className="mb-6 border border-success-border bg-success-surface p-3.5 text-xs text-success-text flex items-center gap-2">
-            <CheckCircle2 className="size-4 shrink-0" />
+          <div className="mb-6 flex items-center gap-2 rounded-md border border-success-border bg-success-surface p-3.5 text-xs text-success-text">
+            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
             <span>{notice}</span>
           </div>
         )}
@@ -455,8 +449,8 @@ export function MemberDataTable({
 
       <div role="alert" className="mb-0">
         {error && (
-          <div className="mb-6 border border-destructive/30 bg-destructive/10 p-3.5 text-xs text-destructive flex items-center gap-2">
-            <AlertCircle className="size-4 shrink-0" />
+          <div className="mb-6 flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3.5 text-xs text-destructive">
+            <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
             <span>{error}</span>
           </div>
         )}
@@ -471,22 +465,22 @@ export function MemberDataTable({
       />
 
       {/* Toolbar */}
-      <div className="border border-border bg-card p-4 sm:p-5 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+      <AdminToolbar>
         <div className="flex flex-1 flex-wrap items-center gap-3">
           <div className="relative min-w-[220px] flex-1 sm:flex-none">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" aria-hidden="true" />
             <Input
               placeholder="Filter by name, email or role..."
               value={globalFilter}
               onChange={(e) => setGlobalFilter(e.target.value)}
-              className="pl-9 text-xs sm:text-sm py-2"
+              className="pl-9"
             />
           </div>
 
           <div className="flex items-center gap-2">
             <label
               htmlFor="filter-member-status"
-              className="text-xs font-semibold text-muted-foreground whitespace-nowrap"
+              className="text-sm font-semibold text-muted-foreground whitespace-nowrap"
             >
               Status:
             </label>
@@ -494,7 +488,7 @@ export function MemberDataTable({
               id="filter-member-status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
-              className="bg-background border border-input text-xs font-semibold px-3 py-2 text-foreground focus:ring-1 focus:ring-foreground"
+              className={adminSelectClass}
             >
               <option value="all">All Members ({counts.all})</option>
               {(Object.keys(STATUS_LABEL) as UserStatus[]).map((status) => (
@@ -510,18 +504,18 @@ export function MemberDataTable({
           ref={inviteButtonRef}
           size="sm"
           onClick={handleOpenInvite}
-          className="gap-1.5 text-xs font-semibold"
+          className="gap-1.5"
         >
-          <UserPlus className="size-3.5" />
+          <UserPlus className="size-3.5" aria-hidden="true" />
           Invite Staff Member
         </Button>
-      </div>
+      </AdminToolbar>
 
       {/* Roster */}
-      <div className="border border-border bg-card overflow-hidden">
+      <Card size="none">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm border-collapse">
-            <thead className="border-b border-border bg-muted/40 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            <thead className="border-b border-border bg-muted/40 text-sm font-semibold text-muted-foreground">
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr key={headerGroup.id}>
                   {headerGroup.headers.map((header) => (
@@ -545,7 +539,7 @@ export function MemberDataTable({
                         : ""
                     }`}
                   >
-                    {row.getVisibleCells().map((cell) => (
+                    {row.getAllCells().map((cell) => (
                       <td key={cell.id} className="p-3.5 sm:p-4 align-middle">
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </td>
@@ -555,7 +549,7 @@ export function MemberDataTable({
               ) : (
                 <tr>
                   <td colSpan={columns.length} className="p-8 text-center text-muted-foreground">
-                    <Users className="size-6 mx-auto mb-2 text-muted-foreground/60" />
+                    <Users className="size-6 mx-auto mb-2 text-muted-foreground/60" aria-hidden="true" />
                     <p className="text-sm font-medium">
                       {listsRequests
                         ? "No requests match the selected filters."
@@ -568,38 +562,18 @@ export function MemberDataTable({
           </table>
         </div>
 
-        <div className="border-t border-border p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground bg-background">
-          <div>
-            Showing <strong className="text-foreground">{table.getRowModel().rows.length}</strong> of{" "}
-            <strong className="text-foreground">{filteredMembers.length}</strong>{" "}
-            {listsRequests ? "requests" : "staff accounts"}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="xs"
-              onClick={() => table.previousPage()}
-              disabled={!table.getCanPreviousPage()}
-              className="text-xs"
-            >
-              <ChevronLeft className="size-3.5 mr-0.5" /> Previous
-            </Button>
-            <span className="font-mono px-2">
-              Page {table.getState().pagination.pageIndex + 1} of {table.getPageCount() || 1}
-            </span>
-            <Button
-              variant="outline"
-              size="xs"
-              onClick={() => table.nextPage()}
-              disabled={!table.getCanNextPage()}
-              className="text-xs"
-            >
-              Next <ChevronRight className="size-3.5 ml-0.5" />
-            </Button>
-          </div>
-        </div>
-      </div>
+        <AdminPaginationBar
+          shownCount={table.getRowModel().rows.length}
+          totalCount={filteredMembers.length}
+          itemLabel={listsRequests ? "requests" : "staff accounts"}
+          pageIndex={table.state.pagination.pageIndex}
+          pageCount={table.getPageCount()}
+          canPrevious={table.getCanPreviousPage()}
+          canNext={table.getCanNextPage()}
+          onPrevious={() => table.previousPage()}
+          onNext={() => table.nextPage()}
+        />
+      </Card>
 
       <ApproveAccessRequestDialog
         target={approveTarget}
@@ -653,7 +627,7 @@ export function MemberDataTable({
             {CANONICAL_ROLES.map((role) => (
               <label
                 key={role}
-                className={`flex cursor-pointer items-start gap-3 border p-3 transition-colors ${
+                className={`flex cursor-pointer items-start gap-3 rounded-sm border p-3 transition-colors ${
                   pendingRole === role
                     ? "border-foreground bg-muted/50"
                     : "border-border hover:bg-muted/30"

@@ -57,10 +57,11 @@ const INTENTIONALLY_PUBLIC: Record<string, string> = {
   lookupApplicationStatusAction:
     "applicants check their own status; rate-limited and keyed on their reference",
   submitDonationPledgeAction: "donations come from the public",
+  submitVolunteerApplicationAction:
+    "volunteer applications come from the public (#263); rate-limited, and answers only stored or refused",
 
-  // The public catalog. All three filter to non-archived pets.
+  // The public catalog. Both filter to non-archived pets.
   getPublicPets: "public adoption catalog",
-  getPets: "alias of getPublicPets",
   // Listed explicitly as of this change. It was passing the guard by accident:
   // `collectServerActions` slices a body from one exported function to the next,
   // and the private `getAdminActorOrThrow` helper that follows this one was being

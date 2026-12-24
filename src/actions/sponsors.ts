@@ -35,6 +35,7 @@ import {
 import { recordAuditLog } from "@/lib/domain/auditLog";
 import { assertAuthorized, ROLES } from "@/lib/security/rbac";
 import { sendCaretakerQuestionEmail } from "@/lib/email";
+import { scheduleAfterResponse } from "@/lib/scheduleAfterResponse";
 import { tierLabel } from "@/lib/domain/supporterTier";
 import { SponsorDashboardDTO } from "@/types/supporter";
 import { isSponsorshipEnabled, SPONSORSHIP_DISABLED_ERROR } from "@/lib/sponsorshipFlag";
@@ -403,14 +404,17 @@ export async function submitCaretakerQuestionAction(
     details: { message: trimmed, messageLength: trimmed.length },
   });
 
-  // Non-blocking, matching the donation receipt dispatch: a slow mail provider must not
-  // hold the sponsor's request open.
-  sendCaretakerQuestionEmail({
-    sponsorName: session.name,
-    sponsorEmail: session.email,
-    tier: tierLabel(await getCurrentSupporterTier()),
-    message: trimmed,
-  }).catch((err) => console.error("[Caretaker Question Dispatch Failed]", err));
+  // Read now, so the email names the standing the sponsor had when they asked.
+  const tier = tierLabel(await getCurrentSupporterTier());
+  scheduleAfterResponse(() =>
+    sendCaretakerQuestionEmail({
+      sponsorName: session.name,
+      sponsorEmail: session.email,
+      tier,
+      message: trimmed,
+    }),
+    "caretaker question email"
+  );
 
   return { success: true };
 }

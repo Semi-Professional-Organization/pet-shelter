@@ -1,7 +1,14 @@
 import { ApplicationDataTable } from "@/components/admin/ApplicationDataTable";
+import { AdminPageHeader } from "@/components/admin/AdminPrimitives";
 import { getApplications } from "@/actions/applications";
 import { requireAdminSection } from "@/lib/security/adminSectionGate";
 import { hasPermission, PERMISSIONS } from "@/lib/security/rbac";
+
+/**
+ * An approval emails every applicant it turns down via `after()`, which runs inside this route's
+ * budget, a quarter of a second apart. A short platform default would drop the last ones silently.
+ */
+export const maxDuration = 60;
 
 export default async function AdminApplicationsPage() {
   // Refuses a role without VIEW_APPLICATIONS with the 403 page. The data load
@@ -16,14 +23,10 @@ export default async function AdminApplicationsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-          Adoption Applications Board
-        </h1>
-        <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
-          Review incoming adoption questionnaires, perform reference checks, and approve adoption meet-and-greets.
-        </p>
-      </div>
+      <AdminPageHeader
+        title="Adoption Applications Board"
+        description="Review incoming adoption questionnaires, perform reference checks, and approve adoption meet-and-greets."
+      />
 
       {/* Reading applications and deciding them are separate permissions: STAFF and
           Animal Managers may read but not decide, and only a Super Admin may delete.

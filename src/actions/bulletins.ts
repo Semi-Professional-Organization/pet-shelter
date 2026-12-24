@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 
 import { requirePermission } from "@/lib/security/dal";
-import { ForbiddenError, PERMISSIONS, UnauthorizedError } from "@/lib/security/rbac";
+import { describeFailureWithoutValues } from "@/lib/failureForLog";
+import { PERMISSIONS, isAuthorizationError } from "@/lib/security/rbac";
 import { checkRateLimit } from "@/lib/security/rateLimit";
 import {
   bulletinFormSchema,
@@ -112,15 +113,11 @@ function revalidateBulletins(): void {
  * Converts a thrown error into a message safe to show an editor.
  *
  * Authorisation and validation messages are already written for humans. A raw
- * database error is not, and can disclose schema details, so it is logged and
- * replaced.
+ * database error is not, and can disclose schema details, so it is logged by its
+ * codes and replaced.
  */
 function toMessage(err: unknown, fallback: string): string {
-  if (
-    err instanceof UnauthorizedError ||
-    err instanceof ForbiddenError ||
-    err instanceof RateLimitedError
-  ) {
+  if (isAuthorizationError(err) || err instanceof RateLimitedError) {
     return err.message;
   }
 
@@ -146,7 +143,7 @@ function toMessage(err: unknown, fallback: string): string {
   // differs: re-running that migration only creates what is absent, so it cannot
   // add a column, and naming it here would send someone to the wrong fix.
   if (isBulletinColumnMissing(err)) {
-    console.error("[bulletins] schema is missing a column the code expects", err);
+    console.error("[bulletins] schema is missing a column the code expects", describeFailureWithoutValues(err));
     return (
       "The bulletins table is out of date for this version of the site, so nothing " +
       "can be saved. Someone needs to bring the database schema up to date."
@@ -159,7 +156,7 @@ function toMessage(err: unknown, fallback: string): string {
     return "The database is unavailable, so this change was not saved. Try again once it is reachable.";
   }
 
-  console.error("[bulletins]", fallback, err);
+  console.error("[bulletins]", fallback, describeFailureWithoutValues(err));
   return fallback;
 }
 

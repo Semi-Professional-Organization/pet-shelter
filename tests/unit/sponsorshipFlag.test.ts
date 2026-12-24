@@ -332,4 +332,23 @@ describe("visiblePetTags", () => {
   it("drops the sponsor-needed tag, whatever its case or spacing, with sponsorship off", () => {
     expect(visiblePetTags(tags, false)).toEqual(["Playful", "Vaccinated"]);
   });
+
+  // Read as every other tag reader reads them (`petTagKey`, `petTagParts`), so the card, which
+  // draws the sponsor icon for these spellings, never shows an ask the flag has switched off.
+  it("drops every spelling petTagKey folds, such as sponsor-needed", () => {
+    expect(visiblePetTags(["sponsor-needed", "SPONSOR_NEEDED", "Calm"], false)).toEqual(["Calm"]);
+  });
+
+  it("drops only the sponsor part of a combined tag", () => {
+    expect(visiblePetTags(["Playful, Sponsor Needed", "Sponsor Needed; Vaccinated"], false)).toEqual([
+      "Playful",
+      "Vaccinated",
+    ]);
+  });
+
+  it("leaves a NULL tag for the reader to skip instead of throwing", () => {
+    // The browser store can hold one; `PetCard` skips it.
+    const stored = ["Calm", null] as unknown as string[];
+    expect(visiblePetTags(stored, false)).toEqual(["Calm", null]);
+  });
 });

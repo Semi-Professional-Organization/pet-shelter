@@ -1,7 +1,7 @@
 import { forbidden, redirect, unauthorized } from "next/navigation";
-import { getVerifiedSession, hasSessionCookie } from "./dal";
+import { getVerifiedSession } from "./dal";
 import { canOpenAdminSection, type AdminSectionHref } from "./adminSections";
-import type { SessionUser } from "./session";
+import { hasSessionCookie, type SessionUser } from "./session";
 
 /**
  * The gate every admin section's page calls before rendering anything.
@@ -27,11 +27,11 @@ export async function requireAdminSection(href: AdminSectionHref): Promise<Sessi
 /**
  * What the console shows when the DAL vouches for no member.
  *
- * Nobody signed in — no cookie, or one that has expired — goes to the sign-in form: the
- * 401 page's "Your session has ended" would be wrong for a session that never existed,
- * and a bookmark or an emailed link is the usual way in. A cookie the DAL will not
- * honour (suspended, deleted, or an account only the in-memory store holds, which
- * sign-in accepts) gets the 401 page, which says what to do if it comes straight back.
+ * Nobody signed in — no cookie, and a browser drops ours when the session expires — goes to the
+ * sign-in form: the 401 page's "Your session has ended" would be wrong for a session that never
+ * existed, and a bookmark or an emailed link is the usual way in. A cookie the DAL will not
+ * honour (suspended, deleted, signed out elsewhere) gets the 401 page, which says what to do if it
+ * comes straight back.
  */
 export async function refuseMissingSession(): Promise<never> {
   if (!(await hasSessionCookie())) redirect("/admin/login");

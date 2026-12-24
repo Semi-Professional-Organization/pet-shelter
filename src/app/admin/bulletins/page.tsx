@@ -1,6 +1,9 @@
 import { DatabaseZap } from "lucide-react";
 
 import { BulletinDataTable } from "@/components/admin/BulletinDataTable";
+import { AdminPageHeader } from "@/components/admin/AdminPrimitives";
+import { Card, CardContent } from "@/components/ui/card";
+import { IconTile } from "@/components/ui/icon-tile";
 import { requireAdminSection } from "@/lib/security/adminSectionGate";
 import { listBulletinsAction } from "@/actions/bulletins";
 import { shelterToday } from "@/lib/domain/bulletinSchedule";
@@ -43,16 +46,20 @@ export default async function AdminBulletinsPage() {
 
   if (!result.success || !result.data) {
     return (
-      <div className="max-w-xl border border-border bg-background rounded-2xl p-8 space-y-3">
-        <DatabaseZap className="size-7 text-destructive" />
-        <h1 className="font-heading text-xl font-bold text-foreground">
-          Bulletins are unavailable
-        </h1>
-        <p className="text-sm text-muted-foreground leading-relaxed">
-          {result.error ?? "The bulletin list could not be loaded."} Until this
-          is fixed, the public feeds cannot show anything posted here either.
-        </p>
-      </div>
+      <Card className="max-w-xl">
+        <CardContent className="space-y-3">
+          <IconTile variant="subtle">
+            <DatabaseZap aria-hidden="true" />
+          </IconTile>
+          <h1 className="font-heading text-xl font-bold text-foreground">
+            Bulletins are unavailable
+          </h1>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            {result.error ?? "The bulletin list could not be loaded."} Until this
+            is fixed, the public feeds cannot show anything posted here either.
+          </p>
+        </CardContent>
+      </Card>
     );
   }
 
@@ -60,26 +67,26 @@ export default async function AdminBulletinsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-          Community Bulletins
-        </h1>
-        <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
-          Notices shown on the{" "}
-          <a href="/" target="_blank" className="underline hover:text-foreground">
-            home page
-          </a>
-          , the{" "}
-          <a href="/pets" target="_blank" className="underline hover:text-foreground">
-            animals directory
-          </a>{" "}
-          and the{" "}
-          <a href="/bulletins" target="_blank" className="underline hover:text-foreground">
-            bulletins page
-          </a>
-          . Changes go live immediately — every edit is recorded in the audit log.
-        </p>
-      </div>
+      <AdminPageHeader
+        title="Community Bulletins"
+        description={
+          <>
+            Notices shown on the{" "}
+            <a href="/" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">
+              home page
+            </a>
+            , the{" "}
+            <a href="/pets" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">
+              animals directory
+            </a>{" "}
+            and the{" "}
+            <a href="/bulletins" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">
+              bulletins page
+            </a>
+            . Changes go live immediately, and every edit is recorded in the audit log.
+          </>
+        }
+      />
 
       <BulletinDataTable initialBulletins={bulletins} today={shelterToday()} />
     </div>

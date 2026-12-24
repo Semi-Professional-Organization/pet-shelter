@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArrowRight, Heart } from "lucide-react";
-import { Section } from "@/components/layout/Section";
+import { PageHeader, Section } from "@/components/layout/Section";
 import { buttonVariants } from "@/components/ui/button";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { cn } from "@/lib/utils";
@@ -21,18 +21,14 @@ export function AdoptOrFosterIntro() {
   const { isMs } = useLanguage();
 
   return (
-    <Section className="pb-0 sm:pb-0">
-      <div className="space-y-6">
-        <h1 className="font-heading text-3xl font-bold leading-[1.15] tracking-tight text-foreground sm:text-5xl lg:text-6xl">
-          {isMs ? "Adopsi atau Asuh" : "Adopt or Foster"}
-        </h1>
-        <p className="text-base leading-relaxed text-muted-foreground sm:text-lg">
-          {isMs
-            ? "Adopsi memberi haiwan reskue rumah kekal. Asuhan memberi haiwan reskue yang masih membina keyakinan dengan manusia rumah sementara, di mana ia disosialisasikan dan disediakan untuk diadopsi. Kedua-duanya 100% percuma dan mengikut proses yang sama."
-            : "Adopting gives a rescue a permanent home. Fostering gives a rescue that is still building confidence around people a temporary home, where it is socialised and prepared for adoption. Both are 100% free and follow the same process."}
-        </p>
-      </div>
-    </Section>
+    <PageHeader
+      title={isMs ? "Adopsi atau Asuh" : "Adopt or Foster"}
+      subtitle={
+        isMs
+          ? "Adopsi memberi haiwan reskue rumah kekal. Asuhan memberi haiwan reskue yang masih membina keyakinan dengan manusia rumah sementara, di mana ia disosialisasikan dan disediakan untuk diadopsi. Kedua-duanya 100% percuma dan mengikut proses yang sama."
+          : "Adopting gives a rescue a permanent home. Fostering gives a rescue that is still building confidence around people a temporary home, where it is socialised and prepared for adoption. Both are 100% free and follow the same process."
+      }
+    />
   );
 }
 

@@ -52,7 +52,7 @@
 3. **Missing Production Storage Provider Configuration:**
    - When `STORAGE_PROVIDER` is missing or undefined in production environment variables, `getStorageProvider()` defaults to `LocalStorageProvider`.
 4. **Admin Authentication & Cookies on Production Domains:**
-   - [`src/app/api/upload/route.ts`](file:///c:/Users/User/pet-shelter/src/app/api/upload/route.ts#L32) enforces `verifyAdminSession()`. If session secrets (`SESSION_SECRET` / `ADMIN_SECRET_KEY`) are missing, or browser cookies are blocked due to cross-domain HTTPS settings, the upload route rejects requests with `403`.
+   - [`src/app/api/upload/route.ts`](file:///c:/Users/User/pet-shelter/src/app/api/upload/route.ts#L32) enforces `verifyAdminSession()`. If the member's session has ended (24 hours, a sign-out, a suspension, or a changed `BETTER_AUTH_SECRET`), or browser cookies are blocked due to cross-domain HTTPS settings, the upload route rejects requests with `403`. If the session cannot be checked because the database is out of reach, it answers `503`.
 5. **Serverless Payload Size Limitations:**
    - Serverless functions impose a maximum request body limit (e.g., 4.5 MB on Vercel). Files exceeding this limit are blocked before reaching the route handler.
 
@@ -140,12 +140,14 @@ Cloudflare R2 provides an S3-compatible API without egress bandwidth costs.
 Ensure the upload route can authenticate admin requests in production:
 
 ```env
-# Session HMAC secret (at least 32 characters)
-SESSION_SECRET="dev-only-insecure-session-secret-change-me-before-deploy"
+# Signs the staff session cookie (at least 32 characters). Without it nobody can sign in.
+BETTER_AUTH_SECRET="dev-only-insecure-better-auth-secret-change-me-before-deploy"
 
-# Admin fallback key for direct authorization
-ADMIN_SECRET_KEY="dev-only-insecure-admin-secret-key-change-me"
+# The app does not start without it (at least 32 characters)
+SESSION_SECRET="dev-only-insecure-session-secret-change-me-before-deploy"
 ```
+
+Replace both: production refuses these published values.
 
 ---
 
@@ -172,10 +174,24 @@ To avoid hitting serverless payload limits (4.5 MB), [`src/components/admin/Imag
 5. Save the pet record and verify the image displays on the public pet directory (`/pets`).
 
 ### Direct API Endpoint Smoke Test
+
+The endpoint accepts a signed-in member's session and nothing else. Sign in at `/admin/login` as a
+member who manages pet photos, then copy the value of the `hope_staff_session` cookie from the
+browser's developer tools. Treat it like a password: it is that member's session until they sign out,
+or for 24 hours. Sign out when you are done. Run this first and paste the value, which keeps it out of
+your shell history:
+
+```bash
+printf 'Cookie value: '; read -rs SESSION; echo
+```
+
+Then:
+
 ```bash
 curl -X POST https://your-production-domain.com/api/upload \
-  -H "Cookie: admin_session=your-admin-secret-key" \
+  -H "Cookie: hope_staff_session=$SESSION" \
   -F "file=@test-image.jpg"
+unset SESSION
 ```
 
 Expected Response:

@@ -3,6 +3,7 @@
 import React, { useRef, useEffect } from "react";
 import Image from "next/image";
 import { Pet } from "@/types/pet";
+import { petAgeLabel } from "@/lib/domain/petAge";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import {
   ChevronLeft,
@@ -190,7 +191,7 @@ export function PetChooserCarousel({
                   )}
 
                   <div className="absolute bottom-2 right-2 bg-black/80 px-2 py-0.5 text-3xs font-semibold text-white rounded-md">
-                    {t(...genderLabelArgs(pet.gender))} • {pet.age}
+                    {t(...genderLabelArgs(pet.gender))} • {petAgeLabel(pet, isMs)}
                   </div>
                 </div>
 

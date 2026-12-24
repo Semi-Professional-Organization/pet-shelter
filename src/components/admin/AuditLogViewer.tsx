@@ -1,6 +1,9 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { IconTile } from "@/components/ui/icon-tile";
+import { AdminToolbar } from "@/components/admin/AdminPrimitives";
 import { 
   ShieldCheck, 
   RotateCw, 
@@ -18,12 +21,19 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { useAuditLogController, AuditTabFilter } from "@/hooks/useAuditLogController";
+import { useAuditLogController, type AuditTabFilter, type ExportNotice } from "@/hooks/useAuditLogController";
+import { cn } from "@/lib/utils";
 import {
   auditDetails,
   isReceiptAuditRow,
   resolveAuditAmountMYR,
 } from "@/lib/domain/receiptAuditRow";
+
+const EXPORT_NOTICE_TONE: Record<ExportNotice["tone"], string> = {
+  success: "tone-success",
+  warning: "tone-warning",
+  danger: "tone-danger",
+};
 
 export function AuditLogViewer() {
   const { state, handlers } = useAuditLogController();
@@ -40,12 +50,11 @@ export function AuditLogViewer() {
 
   return (
     <div className="space-y-6">
-      {/* Header Info & Actions */}
-      <div className="border border-border bg-background p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <AdminToolbar>
         <div className="flex items-center gap-3">
-          <div className="flex size-9 items-center justify-center bg-success-solid text-white ">
-            <ShieldCheck className="size-5" />
-          </div>
+          <IconTile className="bg-success-solid text-success-on-solid">
+            <ShieldCheck className="size-5" aria-hidden="true" />
+          </IconTile>
           <div>
             <h2 className="text-base font-bold text-foreground">Immutable Audit & Security Trail</h2>
             <p className="text-xs text-muted-foreground">
@@ -64,13 +73,13 @@ export function AuditLogViewer() {
             // clears the notice the first one set -- including the truncation
             // warning that deliberately does not auto-dismiss.
             disabled={isLoading || isExporting}
-            className="text-xs gap-1.5 font-semibold tone-soft tone-success hover:bg-success-surface"
+            className="gap-1.5 tone-soft tone-success hover:bg-success-surface"
             title="Export reconciled donations from the donation ledger"
           >
             <Receipt className="size-3.5" />
             <span>Export Donations CSV</span>
             {counts.receipts > 0 && (
-              <span className="px-1.5 py-0.2 bg-success-solid text-white text-3xs font-bold rounded-xs">
+              <span className="rounded-sm bg-success-solid px-1.5 py-0.5 text-2xs font-bold text-success-on-solid">
                 {counts.receipts}
               </span>
             )}
@@ -82,7 +91,7 @@ export function AuditLogViewer() {
             size="xs"
             onClick={handleExportAuditTrailCsv}
             disabled={isLoading}
-            className="text-xs gap-1.5 font-semibold"
+            className="gap-1.5"
             title="Export the immutable audit trail"
           >
             <Download className="size-3.5" />
@@ -95,21 +104,33 @@ export function AuditLogViewer() {
             size="xs"
             onClick={loadLogs}
             disabled={isLoading}
-            className="text-xs gap-1.5"
+            className="gap-1.5"
           >
             <RotateCw className={`size-3.5 ${isLoading ? "animate-spin" : ""}`} />
             Refresh
           </Button>
         </div>
-      </div>
+      </AdminToolbar>
 
       {/* Export Status Notification */}
-      {exportNotice && (
-        <div className="tone-soft tone-success border p-3 text-xs flex items-center gap-2 animate-in fade-in-50">
-          <CheckCircle2 className="size-4 shrink-0 text-success-accent " />
-          <span>{exportNotice}</span>
-        </div>
-      )}
+      {/* Always mounted: a screen reader announces text put into a live region it already knows. */}
+      <div role="status" className={exportNotice ? undefined : "sr-only"}>
+        {exportNotice && (
+          <div
+            className={cn(
+              "tone-soft flex items-center gap-2 rounded-md border p-3 text-xs animate-in fade-in-50",
+              EXPORT_NOTICE_TONE[exportNotice.tone]
+            )}
+          >
+            {exportNotice.tone === "success" ? (
+              <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+            )}
+            <span>{exportNotice.text}</span>
+          </div>
+        )}
+      </div>
 
       {/* Filter Tabs & Search Bar */}
       <div className="space-y-3">
@@ -122,16 +143,16 @@ export function AuditLogViewer() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border transition-colors ${
+                className={`flex items-center gap-1.5 rounded-control border px-3 py-1.5 text-xs font-semibold transition-colors ${
                   isActive
-                    ? "bg-foreground text-background border-foreground font-bold shadow-xs"
-                    : "bg-background text-foreground border-border hover:bg-muted/50"
+                    ? "border-foreground bg-foreground font-bold text-background"
+                    : "border-border bg-background text-foreground hover:bg-muted/50"
                 }`}
               >
                 <Icon className="size-3.5" />
                 <span>{tab.label}</span>
                 <span
-                  className={`ml-1 px-1.5 py-0.2 text-3xs rounded-xs font-mono font-bold ${
+                  className={`ml-1 rounded-sm px-1.5 py-0.5 font-mono text-2xs font-bold ${
                     isActive ? "bg-background text-foreground" : "bg-muted text-muted-foreground"
                   }`}
                 >
@@ -143,25 +164,28 @@ export function AuditLogViewer() {
         </div>
 
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" aria-hidden="true" />
           <Input
             placeholder="Filter by action, staff email, entity ID, donation record number, donor name..."
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            className="pl-9 text-xs sm:text-sm py-2 bg-background"
+            className="pl-9"
           />
         </div>
       </div>
 
       {error && (
-        <div className="bg-destructive/10 border border-destructive/30 p-3.5 text-xs text-destructive flex items-center gap-2">
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3.5 text-xs text-destructive"
+        >
           <AlertCircle className="size-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {/* Logs Table */}
-      <div className="border border-border bg-background overflow-hidden">
+      <Card size="none">
         {filteredLogs.length === 0 ? (
           <div className="p-12 text-center text-muted-foreground space-y-2">
             <FileText className="size-8 mx-auto opacity-40" />
@@ -172,12 +196,12 @@ export function AuditLogViewer() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-border bg-muted/40 text-muted-foreground uppercase font-bold tracking-wider text-2xs">
-                  <th className="p-3">Timestamp</th>
-                  <th className="p-3">Actor & Role</th>
-                  <th className="p-3">Action Event</th>
-                  <th className="p-3">Entity & ID</th>
-                  <th className="p-3">Details / Snapshot</th>
+                <tr className="border-b border-border bg-muted/40 text-sm font-semibold text-muted-foreground">
+                  <th className="p-3.5 sm:p-4">Timestamp</th>
+                  <th className="p-3.5 sm:p-4">Actor & Role</th>
+                  <th className="p-3.5 sm:p-4">Action Event</th>
+                  <th className="p-3.5 sm:p-4">Entity & ID</th>
+                  <th className="p-3.5 sm:p-4">Details / Snapshot</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -188,45 +212,45 @@ export function AuditLogViewer() {
                   const donationAmountMYR = resolveAuditAmountMYR(details);
 
                   return (
-                    <tr key={log.id} className={`hover:bg-muted/20 transition-colors ${isDonation ? "bg-success-surface " : ""}`}>
-                      <td className="p-3 whitespace-nowrap font-mono text-muted-foreground text-2xs">
+                    <tr key={log.id} className={`hover:bg-muted/20 transition-colors ${isDonation ? "bg-success-surface" : ""}`}>
+                      <td className="whitespace-nowrap p-3.5 font-mono text-2xs text-muted-foreground sm:p-4">
                         <div className="flex items-center gap-1.5">
                           <Clock className="size-3 text-foreground" />
                           <span>{new Date(log.createdAt).toLocaleTimeString()}</span>
                         </div>
-                        <span className="text-3xs text-muted-foreground">{new Date(log.createdAt).toLocaleDateString()}</span>
+                        <span className="text-2xs text-muted-foreground">{new Date(log.createdAt).toLocaleDateString()}</span>
                       </td>
 
-                      <td className="p-3 whitespace-nowrap">
+                      <td className="whitespace-nowrap p-3.5 sm:p-4">
                         <div className="font-semibold text-foreground flex items-center gap-1">
                           <User className="size-3 text-muted-foreground" />
                           {log.actorEmail}
                         </div>
-                        <span className={`inline-block mt-0.5 px-1.5 py-0.2 text-3xs font-bold uppercase tracking-wider border ${
-                          isDonation 
-                            ? "tone-soft tone-panel-strong tone-success" 
+                        <span className={`mt-0.5 inline-block rounded-sm border px-1.5 py-0.5 text-xs font-semibold ${
+                          isDonation
+                            ? "tone-soft tone-panel-strong tone-success"
                             : "bg-muted border-border"
                         }`}>
                           {log.actorRole}
                         </span>
                       </td>
 
-                      <td className="p-3 whitespace-nowrap">
-                        <span className={`font-mono text-xs font-bold px-2 py-0.5 border ${
-                          isDonation 
-                            ? "tone-soft tone-panel-strong tone-success" 
-                            : "bg-primary/10 text-foreground border-primary/20"
+                      <td className="whitespace-nowrap p-3.5 sm:p-4">
+                        <span className={`rounded-sm border px-2 py-0.5 font-mono text-xs font-bold ${
+                          isDonation
+                            ? "tone-soft tone-panel-strong tone-success"
+                            : "border-border bg-primary-panel text-primary-ink"
                         }`}>
                           {log.action}
                         </span>
                         {isDonation && donationAmountMYR !== undefined && (
-                          <span className="block mt-1 font-mono text-2xs font-bold text-success-text ">
+                          <span className="mt-1 block font-mono text-2xs font-bold text-success-text">
                             RM {donationAmountMYR.toFixed(2)}
                           </span>
                         )}
                       </td>
 
-                      <td className="p-3 whitespace-nowrap font-mono text-xs text-foreground">
+                      <td className="whitespace-nowrap p-3.5 font-mono text-xs text-foreground sm:p-4">
                         <div>
                           <span className="text-muted-foreground">{log.entity}: </span>
                           <strong className="text-foreground">{log.entityId}</strong>
@@ -238,9 +262,9 @@ export function AuditLogViewer() {
                         ) : null}
                       </td>
 
-                      <td className="p-3 text-2xs font-mono text-muted-foreground max-w-xs truncate">
+                      <td className="max-w-xs truncate p-3.5 font-mono text-2xs text-muted-foreground sm:p-4">
                         {log.details ? (
-                          <pre className="bg-muted/50 p-1.5 border border-border text-3xs whitespace-pre-wrap overflow-x-auto max-h-24">
+                          <pre className="max-h-24 overflow-x-auto whitespace-pre-wrap rounded-sm border border-border bg-muted/50 p-1.5 text-2xs">
                             {JSON.stringify(log.details, null, 2)}
                           </pre>
                         ) : (
@@ -254,7 +278,7 @@ export function AuditLogViewer() {
             </table>
           </div>
         )}
-      </div>
+      </Card>
     </div>
   );
 }

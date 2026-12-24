@@ -135,8 +135,8 @@ export function FaqBrowser({
         <label htmlFor="faq-search" className="sr-only">
           {isMs ? "Cari soalan lazim" : "Search frequently asked questions"}
         </label>
-        <div className="relative flex items-center border-b border-input focus-within:border-b-ring transition-colors">
-          <Search aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        <div className="relative">
+          <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             id="faq-search"
             type="search"
@@ -147,14 +147,14 @@ export function FaqBrowser({
                 ? "Cari: yuran adopsi, TNRM, waktu lawatan…"
                 : "Search: adoption fees, TNRM, visiting hours…"
             }
-            className="border-b-transparent pl-3 focus-visible:border-b-transparent [&::-webkit-search-cancel-button]:hidden"
+            className="px-9 [&::-webkit-search-cancel-button]:hidden"
             autoComplete="off"
           />
           {isSearching && (
             <button
               type="button"
               onClick={() => setSearch("")}
-              className="shrink-0 p-1 text-muted-foreground hover:text-foreground focus-visible:ring-2 rounded-md"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-sm p-1 text-muted-foreground hover:text-foreground"
               aria-label={isMs ? "Kosongkan carian" : "Clear search"}
             >
               <X className="size-4" />

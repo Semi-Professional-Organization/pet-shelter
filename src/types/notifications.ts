@@ -50,6 +50,8 @@ export interface PhotoUpdateDispatchResult {
    */
   skippedUnresolved: number;
   failed: number;
+  /** Consenting supporters whose send was never started, because the page's time was running out. */
+  notAttempted: number;
   truncated: boolean;
   /** Set when the dispatch was not attempted at all, with the reason why. */
   skippedReason?: string;

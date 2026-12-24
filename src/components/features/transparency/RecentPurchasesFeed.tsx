@@ -10,6 +10,7 @@ import {
   getCategoryMeta,
   groupExpensesByMonth,
 } from "@/lib/domain/transparency";
+import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { categoryVar } from "./palette";
 
@@ -77,10 +78,10 @@ export function RecentPurchasesFeed({
             setVisibleMonths(INITIAL_MONTHS);
           }}
           aria-pressed={categoryFilter === "ALL"}
-          className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+          className={`rounded-control border px-3 py-1.5 text-xs font-semibold transition-colors ${
             categoryFilter === "ALL"
               ? "border-foreground bg-foreground text-background"
-              : "border-border bg-background text-muted-foreground hover:text-foreground"
+              : "border-border bg-work-panel text-muted-foreground hover:text-foreground"
           }`}
         >
           {isMs ? "Semua kategori" : "All categories"}
@@ -97,10 +98,10 @@ export function RecentPurchasesFeed({
                 setVisibleMonths(INITIAL_MONTHS);
               }}
               aria-pressed={isActive}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-control border px-3 py-1.5 text-xs font-semibold transition-colors ${
                 isActive
                   ? "border-foreground bg-foreground text-background"
-                  : "border-border bg-background text-muted-foreground hover:text-foreground"
+                  : "border-border bg-work-panel text-muted-foreground hover:text-foreground"
               }`}
             >
               <span
@@ -115,7 +116,7 @@ export function RecentPurchasesFeed({
       </div>
 
       {shown.length === 0 ? (
-        <div className="rounded-2xl border border-border bg-background p-8 text-center">
+        <div className="rounded-card bg-work-panel p-8 text-center">
           <p className="text-sm text-muted-foreground">
             {isMs
               ? "Tiada perbelanjaan direkodkan bagi kategori ini."
@@ -146,7 +147,7 @@ export function RecentPurchasesFeed({
                   return (
                     <li
                       key={item.id}
-                      className="flex flex-col gap-2 rounded-2xl border border-border bg-background p-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6"
+                      className="flex flex-col gap-2 rounded-card bg-work-panel p-4 sm:p-5 sm:flex-row sm:items-start sm:justify-between sm:gap-6"
                     >
                       <div className="flex min-w-0 items-start gap-3">
                         <span
@@ -204,14 +205,14 @@ export function RecentPurchasesFeed({
 
       {hasMoreMonths && (
         <div className="text-center">
-          <button
+          <Button
             type="button"
+            variant="outline"
             onClick={() => setVisibleMonths((v) => v + INITIAL_MONTHS)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-background px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-foreground hover:bg-muted"
           >
-            <ChevronDown className="size-4" />
+            <ChevronDown className="size-4" aria-hidden="true" />
             {isMs ? "Papar bulan terdahulu" : "Show earlier months"}
-          </button>
+          </Button>
         </div>
       )}
 

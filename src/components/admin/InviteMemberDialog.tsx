@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Loader2, Mail, UserPlus } from "lucide-react";
+import { adminFieldSelectClass } from "@/components/admin/AdminPrimitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -64,7 +65,7 @@ export function InviteMemberDialog({
 
         <form onSubmit={handleSubmit} className="space-y-4 py-1">
           <div className="space-y-1.5">
-            <Label htmlFor="invite-name" className="text-xs font-bold uppercase tracking-wider">
+            <Label htmlFor="invite-name">
               Full Name
             </Label>
             <Input
@@ -73,12 +74,11 @@ export function InviteMemberDialog({
               value={draft.name}
               onChange={(e) => onChange({ ...draft, name: e.target.value })}
               placeholder="Nurul Aina binti Hassan"
-              className="text-sm py-2"
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="invite-email" className="text-xs font-bold uppercase tracking-wider">
+            <Label htmlFor="invite-email">
               Email Address
             </Label>
             <Input
@@ -88,19 +88,19 @@ export function InviteMemberDialog({
               value={draft.email}
               onChange={(e) => onChange({ ...draft, email: e.target.value })}
               placeholder="nurul@hopeforstrays.org"
-              className="text-sm py-2 font-mono"
+              className="font-mono"
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="invite-role" className="text-xs font-bold uppercase tracking-wider">
+            <Label htmlFor="invite-role">
               Access Level
             </Label>
             <select
               id="invite-role"
               value={draft.role}
               onChange={(e) => onChange({ ...draft, role: e.target.value as CanonicalRole })}
-              className="w-full h-9 border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className={adminFieldSelectClass}
             >
               {CANONICAL_ROLES.map((role) => (
                 <option key={role} value={role}>
@@ -108,13 +108,13 @@ export function InviteMemberDialog({
                 </option>
               ))}
             </select>
-            <p className="text-2xs text-muted-foreground leading-relaxed">
+            <p className="text-xs leading-relaxed text-muted-foreground">
               {ROLE_DESCRIPTIONS[draft.role]}
             </p>
           </div>
 
           {draft.role === "SUPER_ADMIN" && (
-            <div className="border border-warning-border bg-warning-surface p-2.5 text-2xs text-warning-text leading-relaxed">
+            <div className="rounded-md border border-warning-border bg-warning-surface p-2.5 text-xs leading-relaxed text-warning-text">
               Super Admins can manage every record and every other staff account,
               including yours. Grant this only when it is genuinely required.
             </div>

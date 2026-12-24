@@ -1,11 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { CheckCircle2, Loader2, ArrowLeft, ArrowRight, Copy } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Loader2, ArrowLeft, ArrowRight, Copy } from "lucide-react";
 import { useState } from "react";
 import { Pet } from "@/types/pet";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useLanguage } from "@/components/providers/LanguageProvider";
@@ -55,7 +54,7 @@ function StepRail({ stepIndex, isMs }: { stepIndex: number; isMs: boolean }) {
             />
             <p
               className={
-                "mt-1.5 text-2xs font-semibold uppercase tracking-wide hidden sm:block " +
+                "mt-1.5 text-xs font-semibold hidden sm:block " +
                 (isCurrent ? "text-primary-ink" : "text-muted-foreground")
               }
             >
@@ -117,8 +116,8 @@ export function AdoptionWizard({ standalone = false, ...controllerProps }: Adopt
         </div>
 
         {referenceCode && (
-          <div className="mx-auto max-w-md tone-soft tone-panel-strong tone-success border p-5 rounded-xl space-y-2">
-            <p className="text-xs font-bold uppercase tracking-wider">
+          <div className="mx-auto max-w-md tone-soft tone-panel-strong tone-success border p-5 rounded-sm space-y-2">
+            <p className="text-sm font-semibold">
               {t("adoptionForm.referenceCodeLabel", "Your reference code")}
             </p>
             <div className="flex items-center justify-center gap-2">
@@ -127,7 +126,6 @@ export function AdoptionWizard({ standalone = false, ...controllerProps }: Adopt
                 type="button"
                 variant="outline"
                 size="sm"
-                className="cursor-pointer"
                 onClick={() => {
                   navigator.clipboard?.writeText(referenceCode).then(
                     () => setCopied(true),
@@ -148,7 +146,7 @@ export function AdoptionWizard({ standalone = false, ...controllerProps }: Adopt
           </div>
         )}
 
-        <div className="bg-muted/40 border border-border p-5 text-left text-sm space-y-2 max-w-md mx-auto text-foreground/90 leading-relaxed rounded-xl">
+        <div className="mx-auto max-w-md space-y-2 rounded-sm bg-muted/40 p-5 text-left text-sm leading-relaxed text-foreground/90">
           <p className="font-bold text-foreground text-sm">
             {t("adoptionForm.nextStepsTitle", "What happens next?")}
           </p>
@@ -171,14 +169,11 @@ export function AdoptionWizard({ standalone = false, ...controllerProps }: Adopt
                 ? `/applications/track?ref=${encodeURIComponent(referenceCode)}`
                 : "/applications/track"
             }
-            className={cn(
-              buttonVariants({ variant: "outline", size: "sm" }),
-              "text-sm font-semibold px-6 py-2"
-            )}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
           >
             {t("adoptionForm.trackNow", "Track my application")}
           </Link>
-          <Button onClick={handleClose} size="sm" className="text-sm font-semibold px-6 py-2 cursor-pointer">
+          <Button onClick={handleClose} size="sm">
             {t("common.backToAllPets", "Back to Pets")}
           </Button>
         </div>
@@ -189,13 +184,14 @@ export function AdoptionWizard({ standalone = false, ...controllerProps }: Adopt
   return (
     <div>
       {submissionError && (
-        <div className="mb-6 bg-destructive/10 border border-destructive/30 p-4 text-sm text-destructive font-medium flex items-center gap-2 rounded-xl">
-          <span>⚠️ {submissionError}</span>
+        <div role="alert" className="mb-6 flex items-center gap-2 rounded-sm border border-destructive/30 bg-destructive/10 p-4 text-sm font-medium text-destructive">
+          <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+          <span>{submissionError}</span>
         </div>
       )}
 
       <div className="mb-6 space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <p className="text-sm font-semibold text-muted-foreground">
           {isMs ? "Langkah" : "Step"} {stepIndex + 1} / {stepCount} —{" "}
           <span className="text-foreground">{isMs ? STEP_TITLES[stepId].ms : STEP_TITLES[stepId].en}</span>
         </p>
@@ -209,7 +205,7 @@ export function AdoptionWizard({ standalone = false, ...controllerProps }: Adopt
               id="petId"
               label={t("adoptionForm.selectedPetLabel", "Selected Rescue Animal")}
               error={errors.petId?.message}
-              className="bg-muted/40 border border-border p-4 rounded-xl"
+              className="rounded-sm bg-muted/40 p-4"
             >
               {unavailableSelection && (
                 <p role="status" className="mb-2 text-sm text-muted-foreground">
@@ -265,7 +261,6 @@ export function AdoptionWizard({ standalone = false, ...controllerProps }: Adopt
                 <Input
                   id="applicantName"
                   placeholder={t("adoptionForm.applicantNamePlaceholder", "e.g. Nurul Huda binti Ahmad")}
-                  className="text-sm sm:text-base py-2.5 rounded-lg"
                   {...register("applicantName")}
                 />
               </Field>
@@ -279,7 +274,6 @@ export function AdoptionWizard({ standalone = false, ...controllerProps }: Adopt
                   id="email"
                   type="email"
                   placeholder="nurul@example.com"
-                  className="text-sm sm:text-base py-2.5 rounded-lg"
                   {...register("email")}
                 />
               </Field>
@@ -294,7 +288,7 @@ export function AdoptionWizard({ standalone = false, ...controllerProps }: Adopt
                 <Input
                   id="phone"
                   placeholder="012-345 6789"
-                  className="text-sm sm:text-base py-2.5 font-mono rounded-lg"
+                  className="font-mono"
                   {...register("phone")}
                 />
               </Field>
@@ -312,7 +306,7 @@ export function AdoptionWizard({ standalone = false, ...controllerProps }: Adopt
                   id="identification"
                   placeholder="880101-14-5678"
                   autoComplete="off"
-                  className="text-sm sm:text-base py-2.5 font-mono rounded-lg"
+                  className="font-mono"
                   {...register("identification")}
                 />
               </Field>
@@ -329,7 +323,6 @@ export function AdoptionWizard({ standalone = false, ...controllerProps }: Adopt
                   "adoptionForm.addressPlaceholder",
                   "e.g. No. 24, Jalan SS 2/10, 47300 Petaling Jaya, Selangor"
                 )}
-                className="text-sm sm:text-base py-2.5 rounded-lg"
                 {...register("address")}
               />
             </Field>
@@ -414,7 +407,6 @@ export function AdoptionWizard({ standalone = false, ...controllerProps }: Adopt
                   "adoptionForm.currentPetDetailsPlaceholder",
                   "e.g. 1 spayed female local cat (3 yrs), vaccinated."
                 )}
-                className="text-sm sm:text-base py-2.5 rounded-lg"
                 {...register("currentPetDetails")}
               />
             </Field>
@@ -428,7 +420,6 @@ export function AdoptionWizard({ standalone = false, ...controllerProps }: Adopt
                 <Input
                   id="vetClinic"
                   placeholder={t("adoptionForm.vetClinicPlaceholder", "e.g. Klinik Haiwan SS2, Petaling Jaya")}
-                  className="text-sm sm:text-base py-2.5 rounded-lg"
                   {...register("vetClinic")}
                 />
               </Field>
@@ -460,7 +451,6 @@ export function AdoptionWizard({ standalone = false, ...controllerProps }: Adopt
                   "adoptionForm.notesPlaceholder",
                   "Share details about daily schedule, exercise arrangements, and who will look after the pet during work hours..."
                 )}
-                className="text-sm sm:text-base py-2 rounded-lg"
                 {...register("applicantNotes")}
               />
             </Field>
@@ -485,7 +475,7 @@ export function AdoptionWizard({ standalone = false, ...controllerProps }: Adopt
                   </label>
                 </div>
                 {errors.agreeToTerms && (
-                  <p className="text-sm font-medium text-destructive">{errors.agreeToTerms.message}</p>
+                  <p role="alert" className="text-sm font-medium text-destructive">{errors.agreeToTerms.message}</p>
                 )}
               </div>
 
@@ -508,7 +498,7 @@ export function AdoptionWizard({ standalone = false, ...controllerProps }: Adopt
                   </label>
                 </div>
                 {errors.agreeToHomeVisit && (
-                  <p className="text-sm font-medium text-destructive">{errors.agreeToHomeVisit.message}</p>
+                  <p role="alert" className="text-sm font-medium text-destructive">{errors.agreeToHomeVisit.message}</p>
                 )}
               </div>
             </div>
@@ -523,7 +513,7 @@ export function AdoptionWizard({ standalone = false, ...controllerProps }: Adopt
                   type="button"
                   variant="outline"
                   onClick={handleClose}
-                  className="w-full sm:w-auto text-sm font-semibold px-5 py-2.5 cursor-pointer"
+                  className="w-full sm:w-auto"
                 >
                   {t("common.close", "Cancel")}
                 </Button>
@@ -533,7 +523,7 @@ export function AdoptionWizard({ standalone = false, ...controllerProps }: Adopt
                 type="button"
                 variant="outline"
                 onClick={goToPreviousStep}
-                className="w-full sm:w-auto text-sm font-semibold px-5 py-2.5 cursor-pointer"
+                className="w-full sm:w-auto"
               >
                 <ArrowLeft className="size-4 mr-1.5" />
                 {t("common.back", "Back")}
@@ -545,11 +535,11 @@ export function AdoptionWizard({ standalone = false, ...controllerProps }: Adopt
             <Button
               type="submit"
               disabled={isSubmitting}
-              className="w-full sm:w-auto text-sm font-semibold px-7 py-2.5 cursor-pointer"
+              className="w-full sm:w-auto"
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="size-4.5 animate-spin mr-1.5" />
+                  <Loader2 className="size-4.5 mr-1.5 animate-spin motion-reduce:animate-none" />
                   {t("common.submitting", "Submitting...")}
                 </>
               ) : (
@@ -560,7 +550,7 @@ export function AdoptionWizard({ standalone = false, ...controllerProps }: Adopt
             <Button
               type="button"
               onClick={goToNextStep}
-              className="w-full sm:w-auto text-sm font-semibold px-7 py-2.5 cursor-pointer"
+              className="w-full sm:w-auto"
             >
               {t("common.next", "Next")}
               <ArrowRight className="size-4 ml-1.5" />

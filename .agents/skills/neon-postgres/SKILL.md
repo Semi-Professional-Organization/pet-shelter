@@ -38,7 +38,7 @@ Use the CLI (default) or MCP server to list organizations and projects. Let the 
 
 ### 2. Get the connection string
 
-Use the CLI (default), `neon env pull`, or the MCP server to get the connection string. Store it in `.env` as `DATABASE_URL`. Read the file first before modifying it, to avoid overwriting existing values.
+Use the CLI or the MCP server to select the intended branch. In Pet Shelter, scope `DATABASE_URL` to the command process. It takes precedence over `.env.local`, then `.env` (see `prisma/env.ts`). Verify the resolved host and database against the intended branch before running a write. Never print credentials or overwrite local env files.
 
 #### When to use pooled vs direct connections
 
@@ -174,4 +174,4 @@ Neon gives you two connection strings for the same database: a **pooled** one (h
 - **Pooled (`DATABASE_URL`)** — your application's normal query traffic, especially serverless and connection-per-request workloads.
 - **Direct (`DATABASE_URL_UNPOOLED`)** — schema migrations (Prisma Migrate, Drizzle Kit, Alembic, and others), `pg_dump` / `pg_restore`, logical replication, `LISTEN`/`NOTIFY`, and anything relying on `SET` or other session state.
 
-Running migrations, dumps, or replication over the pooled connection can fail, and never in a way that names pooling: `prepared statement "s0" already exists` from Prisma Migrate, a `SET search_path` that doesn't persist past its own transaction so the next query reports `relation "mytable" does not exist`, or a write intermittently hitting a read-only transaction (`SQLSTATE 25006`) that a pooled backend inherited from an earlier client. Migration tools generally take both strings at once — Prisma's `directUrl` alongside `url` — so point that at the direct one rather than swapping `DATABASE_URL` and losing pooling for the application. See https://neon.com/docs/connect/connection-pooling.md.
+Running migrations, dumps, or replication over the pooled connection can fail, and never in a way that names pooling: `prepared statement "s0" already exists` from Prisma Migrate, a `SET search_path` that doesn't persist past its own transaction so the next query reports `relation "mytable" does not exist`, or a write intermittently hitting a read-only transaction (`SQLSTATE 25006`) that a pooled backend inherited from an earlier client. In Pet Shelter, `prisma.config.ts` calls `resolveDatabaseUrl()` from `prisma/env.ts`. Scope the direct `DATABASE_URL` to the migration process and keep the application on its pooled URL. See https://neon.com/docs/connect/connection-pooling.md.

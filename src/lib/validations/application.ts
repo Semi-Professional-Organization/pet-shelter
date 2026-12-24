@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { dropUnstorable } from "@/lib/storableText";
 
 /**
  * The canonical adoption application contract.
@@ -77,13 +78,40 @@ export const updateApplicationStatusSchema = z.object({
   id: z.string().min(1),
   status: z.enum(["SUBMITTED", "UNDER_REVIEW", "APPROVED", "REJECTED"]),
   /** The reviewers' own notes, stored on the application and never sent to the applicant. */
-  adminReviewNotes: z.string().optional(),
+  adminReviewNotes: z.string().transform(dropUnstorable).optional(),
   notifyApplicant: z.boolean().optional(),
-  /** Written for the applicant: emailed with the decision when `notifyApplicant`, never stored. */
-  applicantMessage: z.string().trim().max(2000).optional(),
+  /** An earlier decision was saved but its email skipped: send it, though the status is stored. */
+  emailOwed: z.boolean().optional(),
+  /**
+   * Written for the applicant: emailed with the decision when `notifyApplicant`, and then kept in
+   * the decision's audit entry, never on the application.
+   */
+  applicantMessage: z
+    .string()
+    .trim()
+    .max(2000, "The message to the applicant can be at most 2000 characters.")
+    .transform((text) => dropUnstorable(text).trim())
+    .optional(),
 });
 
 export type UpdateApplicationStatusInput = z.input<typeof updateApplicationStatusSchema>;
+
+/** The other applications an approval closed, by applicant, and whether they are being emailed that. */
+export interface ApplicantsClosedByApproval {
+  applicants: Array<{ id: string; applicantName: string }>;
+  emailed: boolean;
+  /** Ids of further applications by the approved applicant, closed and never emailed. */
+  ownDuplicates?: string[];
+}
+
+/** What `updateApplicationStatus` answers. */
+export interface UpdateApplicationStatusResult {
+  success: boolean;
+  error?: string;
+  warning?: string;
+  nothingToEmail?: true;
+  closed?: ApplicantsClosedByApproval;
+}
 
 export const scheduleInterviewSchema = z.object({
   applicationId: z.string().min(1, "Application ID is required"),

@@ -7,9 +7,10 @@ Super Admin approves. It shipped with the five limits below. The first three are
 marked `ceiling:` in the code; #322's review found the last two.
 
 1. **A flood can fill the approval list.** At most 25 live requests are held at once
-   (`MAX_OUTSTANDING_ACCESS_REQUESTS` in `src/lib/domain/member.ts`). The per-address and
-   per-email rate limits slow one source, but someone using many addresses can fill the list,
-   and real requests are then turned away until a Super Admin rejects the junk or it lapses.
+   (`MAX_OUTSTANDING_ACCESS_REQUESTS` in `src/lib/domain/member.ts`). The rate limit slows one
+   network address (one IPv4 address, or one IPv6 /64), but someone using many addresses can fill
+   the list, and real requests are then turned away until a Super Admin rejects the junk or it
+   lapses.
 2. **Some requests are never announced by email.** Super Admins get at most one "requests are
    waiting" email per 10 minutes. A request that arrives while that window is closed is not
    announced on its own, and if the mail provider fails, nothing is sent until the next window.
@@ -25,10 +26,9 @@ marked `ceiling:` in the code; #322's review found the last two.
    row uses up the free slot, so the rate is bounded by how fast slots free up: a request
    lapsing after 7 days, or a Super Admin rejecting one. It also keeps the list visibly full and
    leaves a request in the name of every new address tried. Left in place by #322, not yet
-   decided by the owner, because sign-in timing on the same page reveals the same thing far
-   faster, one attempt per address:
-   `tasks/open/sign-in-timing-reveals-which-addresses-have-accounts.md`. Closing this one alone
-   would hide nothing.
+   decided by the owner. Until 2026-12-23 sign-in timing on the same page revealed it far faster.
+   Every sign-in now costs one password hash, whoever the address belongs to, so this is the
+   easiest way left.
 5. **Anyone can file a request in someone else's name, first.** A request proves nothing about
    its address, so anyone can file one for a colleague's address with a junk name and note.
    While that request is live, or once it is rejected, later requests from the address change
