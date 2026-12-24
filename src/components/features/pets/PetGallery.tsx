@@ -88,7 +88,12 @@ function GalleryView({
   filterState,
 }: FilteredGalleryProps & { filterState: PetFilterState }) {
   const { t, isMs } = useLanguage();
-  const { state, handlers } = usePetGalleryController({ initialPets, featuredOnly, filterState });
+  const { state, handlers } = usePetGalleryController({
+    initialPets,
+    featuredOnly,
+    filterState,
+    sponsorshipEnabled,
+  });
   const {
     pets,
     filteredPets,
