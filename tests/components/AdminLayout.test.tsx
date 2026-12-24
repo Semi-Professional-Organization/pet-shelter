@@ -42,13 +42,13 @@ function tabs(): string[] {
 const ALL = [
   "/admin/pets",
   "/admin/applications",
-  "/admin/faqs",
-  "/admin/transparency",
   "/admin/donations",
+  "/admin/transparency",
+  "/admin/bulletins",
+  "/admin/faqs",
   "/admin/members",
   "/admin/audit",
   "/admin/settings",
-  "/admin/bulletins",
 ];
 const COORDINATOR_TABS = ["/admin/applications", "/admin/donations", "/admin/audit", "/admin/settings"];
 
@@ -61,7 +61,7 @@ describe("admin nav", () => {
   it.each<[string, string[]]>([
     [ROLES.SUPER_ADMIN, ALL],
     [ROLES.ANIMAL_MANAGER, ["/admin/pets", "/admin/applications"]],
-    [ROLES.CONTENT_EDITOR, ["/admin/faqs", "/admin/transparency", "/admin/bulletins"]],
+    [ROLES.CONTENT_EDITOR, ["/admin/transparency", "/admin/bulletins", "/admin/faqs"]],
     [ROLES.VOLUNTEER_COORDINATOR, COORDINATOR_TABS],
     [ROLES.STAFF, ["/admin/applications"]],
     [ROLES.ADMIN, ALL],
@@ -77,6 +77,42 @@ describe("admin nav", () => {
     );
 
     expect(tabs()).toEqual(expected);
+  });
+
+  it.each<[string, Record<string, string[]>]>([
+    [
+      ROLES.SUPER_ADMIN,
+      {
+        Animals: ["Pets", "Applications"],
+        Money: ["Donations", "Transparency"],
+        Website: ["Bulletins", "FAQs"],
+        Admin: ["Staff", "Audit Log", "Settings"],
+      },
+    ],
+    [ROLES.ANIMAL_MANAGER, { Animals: ["Pets", "Applications"] }],
+    [ROLES.CONTENT_EDITOR, { Money: ["Transparency"], Website: ["Bulletins", "FAQs"] }],
+    [
+      ROLES.VOLUNTEER_COORDINATOR,
+      { Animals: ["Applications"], Money: ["Donations"], Admin: ["Audit Log", "Settings"] },
+    ],
+    [ROLES.STAFF, { Animals: ["Applications"] }],
+    [ROLES.VOLUNTEER, {}],
+  ])("shows %s only the groups it can open, each naming its list", (role, expected) => {
+    signedInAs(role);
+
+    render(
+      <AdminLayout>
+        <p>section</p>
+      </AdminLayout>
+    );
+
+    const nav = screen.getByRole("navigation", { name: "Admin Tabs" });
+    const headings = [...nav.querySelectorAll('[data-sidebar="group-label"]')].map((label) => label.textContent);
+    expect(headings).toEqual(Object.keys(expected));
+    for (const [group, labels] of Object.entries(expected)) {
+      const list = within(nav).getByRole("list", { name: group });
+      expect(within(list).getAllByRole("link").map((link) => link.textContent)).toEqual(labels);
+    }
   });
 });
 

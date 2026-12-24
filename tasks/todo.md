@@ -1,3 +1,21 @@
+# The admin sidebar in four groups (2026-12-24)
+
+**Branch:** `feat/sidebar-groups` · part of #419, from the UI overhaul (#422)
+
+- [x] Animals, Money, Website and Admin; a group the role cannot open does not show
+- [x] Every role lands where it did before (`tasks/decisions/2026-12-24-a-content-editor-still-lands-on-faqs.md`)
+- [x] The top bar's title shows on phones only; the donations screen got the main heading it lacked
+- [x] The code-review passes: three, nothing above Low at the last
+- [ ] The owner's merge
+
+## Review
+
+- **Verified:** Chromium without a database, signed in as each of the five roles at 1280px; as Super Admin
+  also in dark, with the sidebar collapsed, and at 320px. All nine sections fit at 657px high, unless the
+  volunteer responses link shows in the footer; then the list scrolls.
+- **For #473:** its Volunteers section needs a `group` once both are merged. Typecheck fails until it has one.
+  `e2e/specs/07_admin_sidebar.spec.ts` counts nine links, and by calculation a tenth does not fit at 1366 x 657.
+
 # Adoption and pet status guards: #425, #207 (2026-12-23)
 
 **Branch:** `fix/status-guards-184` · family #184 · **Status: approved by the owner on 2026-12-23 with every recommendation, and built.**
@@ -1154,7 +1172,7 @@ Accepted items go to one `tasks/decisions/` entry and `ceiling:` comments. All s
 - [x] Labels, buttons and small headings in sentence case, labels and buttons at 14px
 - [x] Both rules changed in `docs/design-system.md`, each with a guard
 - [x] The code-review passes: two, three Medium findings fixed, nothing above Low at the last
-- [ ] The owner's merge (#490)
+- [x] The owner's merge (#490)
 
 ## Review
 

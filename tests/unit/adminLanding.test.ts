@@ -12,8 +12,8 @@ import { ROLES, type Role } from "@/lib/security/permissions";
  *
  * Every sign-in used to push to `/admin/pets`, and `/admin` itself rendered the pet
  * inventory, so a new STAFF account's first screen was "Forbidden — permission
- * required" (observed in production on 2026-10-19). `/admin` now chooses the first
- * section the member's live role opens. These cases fail against that version:
+ * required" (observed in production on 2026-10-19). `/admin` now chooses a section the
+ * member's live role opens. These cases fail against that version:
  * it rendered for every role and redirected nobody.
  */
 
@@ -52,7 +52,7 @@ async function enterConsole(): Promise<{ redirectedTo: string | null; interrupt:
 
 const UNAUTHORIZED = "NEXT_HTTP_ERROR_FALLBACK;401";
 
-describe("/admin sends each member to the first section their role opens", () => {
+describe("/admin sends each member to a section their role opens", () => {
   beforeEach(async () => {
     await liveRowIs(null);
   });
