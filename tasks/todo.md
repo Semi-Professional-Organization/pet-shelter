@@ -99,6 +99,9 @@ kandungan utama"). Enter moves past the navigation, and the next Tab lands insid
   Chromium, Firefox and WebKit.
 - **`/admin/login` and `/admin/invite` have no link:** they draw no navigation. The "Verifying" and "could
   not be checked" screens have none either, because their content area does not exist yet.
+- **Two review passes.** The first found that a click on text right after skipping lost the reader's place
+  (fixed). The second found only small points, kept in
+  `tasks/open/small-points-left-by-the-skip-link-review.md`.
 - **Safari** skips every link on Tab until the reader turns that on in its settings, this one included.
 - **Not done on purpose:** the Malay wording is an agent's draft and nobody has checked it. The design docs
   gain the link in PR B. The same `ring-2` in `PetCard.tsx` and the pet and FAQ files waits for the open
