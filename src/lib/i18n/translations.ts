@@ -31,6 +31,7 @@ export interface TranslationDictionary {
     donateShort: string;
     mainNavigation: string;
     openMenu: string;
+    skipToContent: string;
   };
   common: {
     freeAdoption: string;
@@ -348,6 +349,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       donateShort: "Donate",
       mainNavigation: "Main navigation",
       openMenu: "Open navigation menu",
+      skipToContent: "Skip to main content",
     },
     common: {
       freeAdoption: "100% Free Adoption",
@@ -668,6 +670,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       donateShort: "Derma",
       mainNavigation: "Navigasi utama",
       openMenu: "Buka menu navigasi",
+      skipToContent: "Langkau ke kandungan utama",
     },
     common: {
       freeAdoption: "Adopsi 100% Percuma",

@@ -3,6 +3,9 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setMockLocation } from "../setup/nextMocks";
 import { normalizeRole, ROLES } from "@/lib/security/permissions";
+import { translations } from "@/lib/i18n/translations";
+import { renderWithLanguage, setupUser } from "./support/render";
+import { skipTarget } from "./support/skipLink";
 
 const auth = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }));
 const settings = vi.hoisted(() => ({ getVolunteerFormLinks: vi.fn() }));
@@ -258,5 +261,62 @@ describe("admin sidebar shell", () => {
     menus.forEach((menu) => {
       expect(menu.className).toContain("group-data-[collapsible=icon]:items-center");
     });
+  });
+});
+
+describe("admin skip link", () => {
+  const SKIP = translations.en.nav.skipToContent;
+
+  beforeEach(() => {
+    setMockLocation("/admin/pets");
+    settings.getVolunteerFormLinks.mockReset().mockResolvedValue({ volunteerFormResponsesUrl: "" });
+  });
+
+  it.each(["en", "ms"] as const)("comes first and passes the sidebar and the header (%s)", async (language) => {
+    signedInAs(ROLES.SUPER_ADMIN);
+    renderWithLanguage(
+      <AdminLayout>
+        <p>section</p>
+      </AdminLayout>,
+      { language }
+    );
+
+    await setupUser().tab();
+
+    const link = screen.getByRole("link", { name: translations[language].nav.skipToContent });
+    expect(link).toHaveFocus();
+    const target = skipTarget(link);
+    expect(target).toHaveTextContent(/^section$/);
+    expect(target).not.toHaveAttribute("tabindex");
+    expect(screen.getByRole("main")).toContainElement(target);
+  });
+
+  it.each(["/admin/login", "/admin/invite"])("is not drawn on %s, which has nothing to skip", (path) => {
+    setMockLocation(path);
+    auth.current = { user: null, isAuthenticated: false, isLoading: false, checkFailed: false, logout: vi.fn() };
+    render(
+      <AdminLayout>
+        <p>form</p>
+      </AdminLayout>
+    );
+
+    expect(screen.getByText("form")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: SKIP })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["the session is being checked", { isLoading: true }],
+    ["the check has failed", { isAuthenticated: false, checkFailed: true }],
+  ])("is not drawn while %s, when the content is not there either", (_, state) => {
+    signedInAs(ROLES.SUPER_ADMIN);
+    auth.current = { ...auth.current, ...state };
+    render(
+      <AdminLayout>
+        <p>section</p>
+      </AdminLayout>
+    );
+
+    expect(screen.getByRole("main")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: SKIP })).not.toBeInTheDocument();
   });
 });
