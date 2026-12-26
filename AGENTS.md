@@ -1,6 +1,6 @@
 <!-- BEGIN:nextjs-agent-rules -->
 
-# This is NOT the Next.js you know
+## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 
@@ -193,3 +193,11 @@ request adds or changes, and reports on those lines and on code or a document th
 fail or false (points 1 and 4). No runtime owns the pass, and no one command is required.
 
 Read all nine points in `.github/the-code-review-pass.md`. The severity trial governs PR findings. Follow the existing human-request requirement for subagents. Obtain authorization before starting an independent context. Report missing reviews explicitly. For material implementation use Diogenes for completion review subject to that authorization. Consult `docs/bench.md` for specialist scopes. Project rules and `tasks/README.md` govern local work.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
