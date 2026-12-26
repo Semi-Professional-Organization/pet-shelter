@@ -25,8 +25,8 @@ concurrency:
 # Postgres provision it.
 #
 # Node comes from `.nvmrc`, the one copy every workflow reads. It names the major that Vercel
-# deploys: `engines.node` in package.json is an open range, which Vercel resolves to the newest
-# major it supports. See tasks/open/productions-node-version-is-documented-not-observed.md.
+# deploys, and `engines.node` in package.json pins the same major so production cannot move to
+# another one without a commit.
 
 # Each job's `name` is a required status check in the repository ruleset "Basic" (Settings →
 # Rules → Rulesets). Renaming a job blocks every pull request until the ruleset names it too.
