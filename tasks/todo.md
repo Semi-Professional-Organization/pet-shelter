@@ -1,3 +1,30 @@
+# Pet intake date field: #547 (2026-12-30)
+
+**Branch:** `feat/pet-intake-date-field` · **Status: approved by the owner on 2026-12-30, built; draft pull request awaiting review.**
+
+Lane: ROUTINE (no schema change, no production write).
+
+- [x] Tests first: schema, form, and a form left open past midnight. Seen failing, then passing.
+- [x] Schema: a real day is required, and a future one is refused.
+- [x] Form: Intake Date beside Birth Date, with help for an animal born at the shelter. Size moved down a row.
+- [x] Ledger: `tasks/decisions/2026-12-30-a-future-intake-date-is-refused.md`; the open entry is deleted.
+- [ ] Independent code-review pass. Needs the owner's go-ahead.
+- [ ] Before release: count production intake dates that are malformed, impossible or in the future.
+
+## Review
+
+`typecheck`, `lint` (0 errors), `test`, `test:components`, `test:integration`, `docs:check` and `build`
+pass. In the running app, a pet entered with an earlier day showed it on its public page and medical
+timeline, and both followed a correction. The form was viewed at 1280 and 375 pixels wide.
+
+**Not proven.** The browser check used the in-memory store: no local project database was available,
+so `test:db` and the Playwright specs were not run. The owner chose to go ahead without a Neon test
+branch. The save path itself is unchanged.
+
+**Not done.** The 2026-12-23 decision still links to the deleted open entry, because decisions are
+never rewritten. The new decision names it instead. The default stays the day the form was opened, so a
+form left open past midnight still needs its date changed by hand, which the field now allows.
+
 # Adoption and pet status guards: #425, #207 (2026-12-23)
 
 **Branch:** `fix/status-guards-184` · family #184 · **Status: approved by the owner on 2026-12-23 with every recommendation, and built.**

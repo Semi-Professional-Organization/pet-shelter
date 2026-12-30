@@ -24,6 +24,7 @@ import { AlertCircle, Plus, X, Loader2, Star, Eye, Send } from "lucide-react";
 import type { PhotoNotificationOptions } from "@/actions/pets";
 import { CANONICAL_ROLES, PERMISSIONS, ROLE_LABELS, roleHasPermission } from "@/lib/security/permissions";
 import { localDayString } from "@/lib/domain/calendarDay";
+import { isIsoDate } from "@/lib/domain/transparency";
 import {
   AGE_BANDS,
   computeAgeCategory,
@@ -307,6 +308,13 @@ export function PetFormDialog({
     return stored && stored > watchedIntakeDate ? stored : watchedIntakeDate;
   }, [watchedIntakeDate, editingPet?.birthDate]);
 
+  // A later stored day stays in range, so the schema can explain the refusal under the field.
+  const today = localDayString();
+  const storedIntakeDate = editingPet?.intakeDate;
+  const intakeDateMax = storedIntakeDate && isIsoDate(storedIntakeDate) && storedIntakeDate > today
+    ? storedIntakeDate
+    : today;
+
   const derivedAge = useMemo(() => {
     if (!watchedBirthDate || !/^\d{4}-\d{2}-\d{2}$/.test(watchedBirthDate)) return null;
     return {
@@ -459,6 +467,24 @@ export function PetFormDialog({
               </div>
 
               <div className="space-y-1.5">
+                <Label htmlFor="intakeDate" className="text-sm font-semibold">Intake Date *</Label>
+                <Input
+                  id="intakeDate"
+                  type="date"
+                  max={intakeDateMax}
+                  aria-describedby="intakeDateHelp"
+                  className="text-sm py-2"
+                  {...register("intakeDate")}
+                />
+                <p id="intakeDateHelp" className="text-xs text-muted-foreground">
+                  The day the animal came into care. If it was born at the shelter, use its birth date.
+                </p>
+                {errors.intakeDate && (
+                  <p className="text-xs text-destructive">{errors.intakeDate.message}</p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
                 <Label id="ageStageLabel" className="text-sm font-semibold">Age Stage</Label>
                 {/* Read-only on purpose. Both values are computed from the birth date by the
                     domain, and the whole point of PS-114 was that a separately stored band and a
@@ -486,7 +512,9 @@ export function PetFormDialog({
                   </Label>
                 </div>
               </div>
+            </div>
 
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               <div className="space-y-1.5">
                 <Label htmlFor="size" className="text-sm font-semibold">Size *</Label>
                 <select
@@ -499,9 +527,7 @@ export function PetFormDialog({
                   <option value="Large">Large (25+ kg)</option>
                 </select>
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="space-y-1.5">
                 <Label htmlFor="weight" className="text-sm font-semibold">Weight *</Label>
                 <Input id="weight" placeholder="e.g. 18 kg" className="text-sm py-2 font-mono" {...register("weight")} />
