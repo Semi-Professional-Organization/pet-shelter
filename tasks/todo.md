@@ -1,3 +1,23 @@
+# An adopted pet's page says it has gone home: #541 (2026-12-31)
+
+**Branch:** `fix/adopted-support-tab-541` · Lane: ROUTINE (display only) · **Status: plan approved by the owner, built.**
+
+- [x] Tests for Adopted (English and Malay), Pending and Available; the first three failed before the fix
+- [x] One label for the top button, the Support tab heading and its button
+- [x] A sentence each for Adopted and Pending, in both languages; no Support tab button once adopted
+
+## Review
+
+`PetDetailView` asked only whether an animal was available, so Adopted and Pending looked the same.
+An unrecognised stored status is still shown like Pending, so the Pending sentence says only that the
+animal takes no new applications, not that one is under review.
+
+Not done, on purpose: sponsorship of adopted animals waits for pull request 354, and the saved page
+that is not refreshed after an approval has its own entry. The Share and WhatsApp texts still offer an
+adopted animal; that is a new entry in `tasks/open/`.
+
+---
+
 # Adoption and pet status guards: #425, #207 (2026-12-23)
 
 **Branch:** `fix/status-guards-184` · family #184 · **Status: approved by the owner on 2026-12-23 with every recommendation, and built.**

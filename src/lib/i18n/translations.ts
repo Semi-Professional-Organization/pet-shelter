@@ -153,6 +153,8 @@ export interface TranslationDictionary {
     applyToAdopt: string;
     applyToFoster: string;
     adoptionPending: string;
+    adoptionPendingDesc: string;
+    adoptedDesc: string;
     underCareNotice: string;
     updatesTitle: string;
     noUpdates: string;
@@ -472,6 +474,8 @@ export const translations: Record<Language, TranslationDictionary> = {
       applyToAdopt: "Apply to Adopt",
       applyToFoster: "Apply to Foster",
       adoptionPending: "Adoption Pending",
+      adoptionPendingDesc: "{name} is not taking new applications right now.",
+      adoptedDesc: "{name} has been adopted and has gone home.",
       underCareNotice:
         "Under veterinary care — not yet available for adoption. Sponsorship funds this animal's treatment.",
       updatesTitle: "Progress Updates",
@@ -791,6 +795,8 @@ export const translations: Record<Language, TranslationDictionary> = {
       applyToAdopt: "Mohon untuk Adopsi",
       applyToFoster: "Mohon untuk Asuh",
       adoptionPending: "Adopsi Sedang Diproses",
+      adoptionPendingDesc: "{name} tidak menerima permohonan baharu buat masa ini.",
+      adoptedDesc: "{name} telah diadopsi dan sudah pulang ke rumah baharunya.",
       underCareNotice:
         "Dalam rawatan veterinar — belum tersedia untuk adopsi. Tajaan membiayai rawatan haiwan ini.",
       updatesTitle: "Kemas Kini Kemajuan",

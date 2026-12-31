@@ -74,7 +74,13 @@ export function PetDetailView(props: PetDetailViewProps) {
   } = handlers;
 
   const isInRehabilitation = statusPresentation.isInRehabilitation;
+  const isAdopted = statusPresentation.tone === "adopted";
   const placement = getPlacementOptions(pet);
+  const adoptLabel = isAvailable
+    ? t("petDetail.applyToAdopt", "Apply to Adopt")
+    : isAdopted
+      ? t("common.adopted", "Adopted")
+      : t("petDetail.adoptionPending", "Adoption Pending");
   const chipTags = tagsWithoutTraining(pet.tags);
   const rehabStage = isInRehabilitation ? getRehabStageLabel(pet, isMs) : undefined;
   const rehabProgress = isInRehabilitation ? getRehabProgressPercent(pet) : undefined;
@@ -254,9 +260,7 @@ export function PetDetailView(props: PetDetailViewProps) {
                 className="w-full text-xs sm:text-sm font-bold uppercase tracking-wider gap-1.5 py-3 cursor-pointer rounded-xl"
                 >
                   <Heart className="size-4 fill-current" />
-                  {isAvailable
-                    ? t("petDetail.applyToAdopt", "Apply to Adopt")
-                    : t("petDetail.adoptionPending", "Adoption Pending")}
+                  {adoptLabel}
                 </Button>
               )}
 
@@ -755,22 +759,28 @@ export function PetDetailView(props: PetDetailViewProps) {
                   <div className="border border-border bg-background p-5 rounded-2xl space-y-3 shadow-xs">
                     <div className="flex items-center gap-2 text-success-text font-bold text-xs uppercase tracking-wider">
                       <Heart className="size-4 fill-current" />
-                      {t("petDetail.applyToAdopt", "Apply to Adopt")}
+                      {adoptLabel}
                     </div>
                     <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                      {isMs
-                        ? `${pet.name} telah disahkan sihat sepenuhnya oleh doktor veterinar dan bersedia untuk memulakan kehidupan bersama keluarga penyayang.`
-                        : `${pet.name} is medically cleared and ready to join a loving permanent household.`}
+                      {isAdopted
+                        ? t("petDetail.adoptedDesc", "{name} has been adopted and has gone home.", { name: pet.name })
+                        : !isAvailable
+                          ? t("petDetail.adoptionPendingDesc", "{name} is not taking new applications right now.", { name: pet.name })
+                          : isMs
+                            ? `${pet.name} telah disahkan sihat sepenuhnya oleh doktor veterinar dan bersedia untuk memulakan kehidupan bersama keluarga penyayang.`
+                            : `${pet.name} is medically cleared and ready to join a loving permanent household.`}
                     </p>
-                    <Button
-                    disabled={!isAvailable}
-                    onClick={() => setIsAdoptionOpen(true)}
-                    size="sm"
-                    className="font-bold text-xs uppercase tracking-wider gap-1.5 rounded-xl cursor-pointer"
-                    >
-                      <Heart className="size-3.5 fill-current" />
-                      {isAvailable ? t("petDetail.applyToAdopt", "Apply to Adopt") : t("petDetail.adoptionPending", "Adoption Pending")}
-                    </Button>
+                    {!isAdopted && (
+                      <Button
+                        disabled={!isAvailable}
+                        onClick={() => setIsAdoptionOpen(true)}
+                        size="sm"
+                        className="font-bold text-xs uppercase tracking-wider gap-1.5 rounded-xl cursor-pointer"
+                      >
+                        <Heart className="size-3.5 fill-current" />
+                        {adoptLabel}
+                      </Button>
+                    )}
                   </div>
                 )}
               </div>

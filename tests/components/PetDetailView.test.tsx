@@ -9,6 +9,8 @@ vi.mock("@/actions/donations", () => ({ submitDonationPledgeAction: vi.fn() }));
 
 import { PetDetailView } from "@/components/features/pets/PetDetailView";
 import { renderWithLanguage, setupUser, makePet } from "./support/render";
+import type { Language } from "@/lib/i18n/translations";
+import type { Pet } from "@/types/pet";
 
 const TAB_IDS = ["about", "status", "updates", "support"] as const;
 
@@ -283,6 +285,57 @@ describe("PetDetailView", () => {
       );
 
       expect(await screen.findByText(/foster-to-adopt/i)).toBeInTheDocument();
+    });
+
+    describe("on the Support tab", () => {
+      const supportPanel = () => within(screen.getByRole("tabpanel"));
+
+      function renderSupport(status: Pet["status"], language: Language = "en") {
+        renderWithLanguage(
+          <PetDetailView
+            initialPet={makePet({ id: "pet-support-under-test", name: "Milo", status, tags: [] })}
+            initialTab="support"
+          />,
+          { language }
+        );
+      }
+
+      it("says an adopted animal has gone home, and calls it neither pending nor open", () => {
+        renderSupport("Adopted");
+
+        expect(supportPanel().getByText("Milo has been adopted and has gone home.")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Adopted" })).toBeDisabled();
+        expect(supportPanel().queryByRole("button", { name: "Adopted" })).not.toBeInTheDocument();
+        expect(document.body).not.toHaveTextContent(/adoption pending|apply to adopt|medically cleared/i);
+      });
+
+      it("says so in Malay", () => {
+        renderSupport("Adopted", "ms");
+
+        expect(
+          supportPanel().getByText("Milo telah diadopsi dan sudah pulang ke rumah baharunya.")
+        ).toBeInTheDocument();
+        expect(document.body).not.toHaveTextContent(/adopsi sedang diproses|mohon untuk adopsi/i);
+      });
+
+      it("says a pending animal takes no new applications", () => {
+        renderSupport("Pending");
+
+        expect(supportPanel().getByText("Milo is not taking new applications right now.")).toBeInTheDocument();
+        const buttons = screen.getAllByRole("button", { name: "Adoption Pending" });
+        expect(buttons).toHaveLength(2);
+        buttons.forEach((button) => expect(button).toBeDisabled());
+        expect(document.body).not.toHaveTextContent(/apply to adopt|medically cleared/i);
+      });
+
+      it("still invites applications for an available animal", () => {
+        renderSupport("Available");
+
+        expect(supportPanel().getByText(/milo is medically cleared and ready/i)).toBeInTheDocument();
+        const buttons = screen.getAllByRole("button", { name: "Apply to Adopt" });
+        expect(buttons).toHaveLength(2);
+        buttons.forEach((button) => expect(button).toBeEnabled());
+      });
     });
   });
 });
