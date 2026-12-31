@@ -313,7 +313,7 @@ describe("PetDetailView", () => {
         renderSupport("Adopted", "ms");
 
         expect(
-          supportPanel().getByText("Milo telah diadopsi dan sudah pulang ke rumah baharunya.")
+          supportPanel().getByText("Milo telah diterima dan pulang ke rumah baharunya.")
         ).toBeInTheDocument();
         expect(document.body).not.toHaveTextContent(/adopsi sedang diproses|mohon untuk adopsi/i);
       });

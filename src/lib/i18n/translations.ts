@@ -796,7 +796,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       applyToFoster: "Mohon untuk Asuh",
       adoptionPending: "Adopsi Sedang Diproses",
       adoptionPendingDesc: "{name} tidak menerima permohonan baharu buat masa ini.",
-      adoptedDesc: "{name} telah diadopsi dan sudah pulang ke rumah baharunya.",
+      adoptedDesc: "{name} telah diterima dan pulang ke rumah baharunya.",
       underCareNotice:
         "Dalam rawatan veterinar — belum tersedia untuk adopsi. Tajaan membiayai rawatan haiwan ini.",
       updatesTitle: "Kemas Kini Kemajuan",
