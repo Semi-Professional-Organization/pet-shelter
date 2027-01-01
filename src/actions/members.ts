@@ -178,7 +178,7 @@ export async function inviteMember(
       };
     }
 
-    // An address that once asked for access — still waiting, lapsed, or declined — is invited on
+    // An address whose request is still on file — waiting, lapsed, or declined — is invited on
     // the same row, so its request history stays attached to the member it became.
     const issued = existing
       ? await inviteFromAccessRequest({
@@ -195,10 +195,10 @@ export async function inviteMember(
           invitedBy: actor.id,
         });
     if (!issued) {
-      // The request was approved or invited by someone else between the read and the write.
+      // Between the read and the write, someone else handled the request or the daily job deleted it.
       return {
         success: false,
-        error: `${parsed.data.email} was just handled by another administrator. Refresh the list.`,
+        error: `${parsed.data.email} has just changed. Refresh the list, and invite them again if they are not on it.`,
         status: 409,
       };
     }
@@ -206,7 +206,6 @@ export async function inviteMember(
 
     const emailResult = await sendStaffInvitationEmail({
       email: member.email,
-      name: member.name,
       roleLabel: ROLE_LABELS[member.role],
       roleDescription: ROLE_DESCRIPTIONS[member.role],
       token,
@@ -285,7 +284,6 @@ export async function resendInvitation(userId: string): Promise<ActionResult<Mem
 
     const emailResult = await sendStaffInvitationEmail({
       email: member.email,
-      name: member.name,
       roleLabel: ROLE_LABELS[member.role],
       roleDescription: ROLE_DESCRIPTIONS[member.role],
       token,
@@ -571,7 +569,6 @@ export async function approveAccessRequest(
 
     const emailResult = await sendStaffInvitationEmail({
       email: member.email,
-      name: member.name,
       roleLabel: ROLE_LABELS[member.role],
       roleDescription: ROLE_DESCRIPTIONS[member.role],
       token,
@@ -616,9 +613,9 @@ export async function approveAccessRequest(
 }
 
 /**
- * Declines an access request, lapsed or not. The row is kept as a record (owner's decision,
- * #322) with its name, address and note; who declined it and when is this audit entry. The
- * address can still be let in later through Invite, which reuses the row.
+ * Declines an access request, lapsed or not. The row keeps its name, address and note for
+ * ACCESS_REQUEST_RETENTION_DAYS and is then deleted (#346); who declined it and when is this audit
+ * entry. The address can still be let in later through Invite, which reuses the row while it is there.
  *
  * `expectedExpiresAt` is the request's `accessRequestExpiresAt` exactly as the page received it,
  * so a Reject aimed at a lapsed request cannot land on the fresh one the requester has since

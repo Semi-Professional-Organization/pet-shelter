@@ -63,7 +63,7 @@ export const USER_STATUSES = {
   SUSPENDED: "SUSPENDED",
   /** An access request from the public form, awaiting a Super Admin (#322). */
   PENDING: "PENDING",
-  /** A declined access request, kept as a record. */
+  /** A declined access request, deleted after ACCESS_REQUEST_RETENTION_DAYS. */
   REJECTED: "REJECTED",
 } as const;
 

@@ -26,7 +26,7 @@ export interface MemberRecord {
   inviteExpiresAt: string | null;
   /** When a PENDING access request lapses; null on every other row. */
   accessRequestExpiresAt: string | null;
-  /** The requester's optional note to the approver; kept on a REJECTED row. */
+  /** The requester's optional note to the approver; kept on a REJECTED row until it is deleted. */
   accessRequestNote: string | null;
   createdAt: string;
   updatedAt: string;
@@ -37,6 +37,9 @@ export const INVITE_TTL_HOURS = 72;
 
 /** How long an access request waits for a Super Admin before it lapses (owner, #322). */
 export const ACCESS_REQUEST_TTL_DAYS = 7;
+
+/** How long a request is kept after it lapses or is declined, and is then deleted (owner, #346). */
+export const ACCESS_REQUEST_RETENTION_DAYS = 31;
 
 /** The longest note a requester may leave for the approver. */
 export const ACCESS_REQUEST_NOTE_MAX_LENGTH = 300;
@@ -79,7 +82,7 @@ export const ACCESS_REQUEST_ALERT_WINDOW_MS = 10 * 60 * 1000;
  *
  * Only the wording is the same for every address. The cap below and the response time can still
  * tell a known address from a new one, slowly. Both are recorded limits:
- * tasks/open/the-public-access-request-form-has-known-limits.md.
+ * tasks/decisions/2026-12-24-the-access-request-form-keeps-five-known-limits.md.
  */
 export const ACCESS_REQUEST_RECEIVED_MESSAGE =
   "Thank you. A shelter administrator will review your request. If it is approved, you will " +
@@ -109,8 +112,8 @@ export const ACCESS_REQUEST_UNAVAILABLE_MESSAGE =
  *
  * ceiling: a known address adds no row and a new one does, so with the list one short of full,
  * the next request's reply shows whether the one before it was known. That leaks, slowly,
- * whether an address already has a row. It is recorded in
- * tasks/open/the-public-access-request-form-has-known-limits.md, for the owner to decide.
+ * whether an address already has a row. It is accepted in
+ * tasks/decisions/2026-12-24-the-access-request-form-keeps-five-known-limits.md.
  */
 export const MAX_OUTSTANDING_ACCESS_REQUESTS = 25;
 

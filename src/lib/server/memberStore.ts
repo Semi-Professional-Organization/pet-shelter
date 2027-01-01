@@ -8,6 +8,7 @@ import {
   type UserStatus,
 } from "@/lib/security/permissions";
 import {
+  ACCESS_REQUEST_RETENTION_DAYS,
   INVITE_TTL_HOURS,
   type MemberAuthState,
   type MemberRecord,
@@ -270,7 +271,7 @@ export async function renewLapsedAccessRequest(input: {
  * dialog, used on an address that once asked), and may rename the member.
  *
  * Returns null when the row no longer qualifies: already handled by someone else, lapsed,
- * renewed since the page loaded, or not a request at all.
+ * renewed since the page loaded, deleted as too old, or not a request at all.
  */
 export async function inviteFromAccessRequest(
   input: {
@@ -322,8 +323,8 @@ export async function inviteFromAccessRequest(
 /**
  * Declines a PENDING request, lapsed or not, if it is still the version the administrator saw:
  * `expectedExpiresAt` is the expiry their page showed, and a renewal moves it. The row is kept,
- * note included, as the record the owner asked for; who declined it and when is in the audit
- * log. Returns null when the row is no longer PENDING or was renewed since the page loaded.
+ * note included, until `deleteExpiredAccessRequests` takes it; who declined it and when is in the
+ * audit log. Returns null when the row is no longer PENDING or was renewed since the page loaded.
  */
 export async function rejectAccessRequestRecord(
   userId: string,
@@ -341,6 +342,36 @@ export async function rejectAccessRequestRecord(
     })
   );
   return row ? toMemberRecord(row as unknown as RawMember) : null;
+}
+
+/**
+ * Deletes every access request that lapsed, or was declined, more than
+ * ACCESS_REQUEST_RETENTION_DAYS ago (#346). The rows are gone for good.
+ *
+ * `users` also holds every staff account. The status in each half keeps those out of reach: only a
+ * request is ever PENDING or REJECTED, and no code turns an account back into one. A status typed by
+ * hand in SQL could, and leaves the account's old `updatedAt` in place, so a row that has ever signed
+ * in or been invited is skipped too. A request has done neither.
+ *
+ * Declining is the last write a request gets, so its `updatedAt` is when that happened.
+ *
+ * One conditional statement: a request that is renewed or invited while this runs no longer matches.
+ *
+ * ceiling: a person who asks again in the instant their old request is deleted can be told it was
+ * received when it was not. `requestAccessAction` found the row, then had none to renew.
+ */
+export async function deleteExpiredAccessRequests(): Promise<void> {
+  const cutoff = new Date(Date.now() - ACCESS_REQUEST_RETENTION_DAYS * 24 * 60 * 60 * 1000);
+  await prisma.user.deleteMany({
+    where: {
+      lastLoginAt: null,
+      invitedBy: null,
+      OR: [
+        { status: USER_STATUSES.PENDING, accessRequestExpiresAt: { lt: cutoff } },
+        { status: USER_STATUSES.REJECTED, updatedAt: { lt: cutoff } },
+      ],
+    },
+  });
 }
 
 /** Mints a fresh token for an existing INVITED member, invalidating the old one. */

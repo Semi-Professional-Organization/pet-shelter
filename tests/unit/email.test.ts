@@ -10,7 +10,7 @@ import { APP_BASE_URL } from "@/lib/appUrl";
 import { AdoptionApplicationRecord } from "@/types/application";
 import { DonationReceipt } from "@/types/sponsorship";
 import { ApplicationStatus } from "@/types/application";
-import { sendApplicationStatusUpdateEmail, sendInterviewInvitationEmail } from "@/lib/email";
+import { sendApplicationStatusUpdateEmail, sendInterviewInvitationEmail, sendStaffInvitationEmail } from "@/lib/email";
 import {
   DESIGN_TONES,
   EMAIL_BRAND,
@@ -600,5 +600,32 @@ describe("the applicant message in the status email", () => {
 
     const { html } = JSON.parse(String(fetchSpy.mock.calls[0][1]?.body)) as { html: string };
     expect(html).toMatch(/white-space: ?pre-wrap[^>]*>Please bring:\n- your IC</);
+  });
+});
+
+describe("the staff invitation", () => {
+  // An approved access request's name was typed on a public form by somebody who had proved nothing
+  // about the address, so the shelter's email must not repeat it (#349).
+  it("opens without the member's name, even when a caller passes one", async () => {
+    const fetchSpy = stubResendAccepts();
+    const invite = {
+      email: "aisyah@example.test",
+      name: "Typed By A Stranger",
+      roleLabel: "Staff",
+      roleDescription: "Can see the pets.",
+      token: "token-1",
+      expiresAt: new Date("2027-01-04T04:00:00.000Z"),
+      invitedByName: "Director Tan",
+      userId: "usr-1",
+    };
+
+    await sendStaffInvitationEmail(invite);
+
+    const body = String(fetchSpy.mock.calls[0][1]?.body);
+    const { text, html } = JSON.parse(body) as { text: string; html: string };
+    expect(body).not.toContain("Stranger");
+    expect(text).toMatch(/^Hello,\n/);
+    expect(html).toContain(">Hello,</h2>");
+    expect(text).toContain("Director Tan has invited you");
   });
 });

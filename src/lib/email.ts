@@ -1378,12 +1378,11 @@ ${SHELTER_ADDRESS}
  * holds nothing but its scrypt hash, and the audit trail records the invitation
  * without the token.
  *
- * Every interpolated value is escaped. The name and role text originate from an
- * administrator's form input, and this is an HTML body.
+ * It takes no name to greet the member by: an approved access request's was typed on a public form
+ * (#349). Every other interpolated value is escaped, because this is an HTML body.
  */
 export async function sendStaffInvitationEmail(invite: {
   email: string;
-  name: string;
   roleLabel: string;
   roleDescription: string;
   token: string;
@@ -1405,7 +1404,7 @@ export async function sendStaffInvitationEmail(invite: {
   const subject = `You have been invited to the ${SHELTER_NAME} staff portal`;
 
   const plainText = [
-    `Hello ${invite.name},`,
+    `Hello,`,
     ``,
     `${invite.invitedByName} has invited you to join the ${SHELTER_NAME} staff portal as ${invite.roleLabel}.`,
     `${invite.roleDescription}`,
@@ -1422,7 +1421,7 @@ export async function sendStaffInvitationEmail(invite: {
 
   const html = wrapEmailHtml(`
     <span class="badge">Staff Invitation</span>
-    <h2 style="margin: 0 0 12px; font-size: 20px;">Hello ${escapeHtml(invite.name)},</h2>
+    <h2 style="margin: 0 0 12px; font-size: 20px;">Hello,</h2>
 
     <p>
       <strong>${escapeHtml(invite.invitedByName)}</strong> has invited you to join the

@@ -11,7 +11,12 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { ACCESS_REQUEST_TTL_DAYS, INVITE_TTL_HOURS, type MemberRecord } from "@/lib/domain/member";
+import {
+  ACCESS_REQUEST_RETENTION_DAYS,
+  ACCESS_REQUEST_TTL_DAYS,
+  INVITE_TTL_HOURS,
+  type MemberRecord,
+} from "@/lib/domain/member";
 import {
   CANONICAL_ROLES,
   ROLE_DESCRIPTIONS,
@@ -262,7 +267,7 @@ export function ApproveAccessRequestDialog({
   );
 }
 
-/** Confirms a rejection, which keeps the record and cannot be undone from this page. */
+/** Confirms a rejection, which cannot be undone from this page. */
 export function RejectAccessRequestDialog({
   target,
   isSubmitting,
@@ -282,9 +287,10 @@ export function RejectAccessRequestDialog({
         <DialogHeader>
           <DialogTitle>{`Reject ${target?.name ?? ""}'s request?`}</DialogTitle>
           <DialogDescription>
-            They are not given access and no email is sent. The request is kept on record with
-            their name, email and note, and asking again will not reopen it. You can still
-            invite them later with Invite Staff Member.
+            They are not given access and no email is sent. The request is deleted after{" "}
+            {ACCESS_REQUEST_RETENTION_DAYS} days, and until then asking again will not reopen it.
+            The audit log keeps their name and email. You can still invite them later with Invite
+            Staff Member.
           </DialogDescription>
         </DialogHeader>
 

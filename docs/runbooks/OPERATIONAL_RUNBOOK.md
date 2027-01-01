@@ -147,7 +147,10 @@ request and signs nobody in; a Super Admin approves it (choosing the role) or re
 `/admin/members`, and approval sends the ordinary invitation email, from which the person sets their
 password at `/admin/invite`. A request lapses after 7 days and can then no longer be approved:
 reject it, or invite the address with **Invite Staff Member** on the same page, which reuses the
-request's row. The same address asking again renews a lapsed request.
+request's row. The same address asking again renews a lapsed request. A daily job
+(`/api/cron/expired-access-requests`) deletes a request 31 days after it lapses or is rejected, and
+the address can then ask again. The audit log keeps the email of every request, and the name and email
+of every rejected one.
 
 ---
 

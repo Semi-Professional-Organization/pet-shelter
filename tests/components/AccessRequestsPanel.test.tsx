@@ -352,14 +352,15 @@ describe("Access requests panel", () => {
     expect(within(panel()).getByRole("button", { name: opener })).toBeEnabled();
   });
 
-  it("asks before rejecting, says the record is kept, and sends nothing on cancel", async () => {
+  it("asks before rejecting, says when the request is deleted, and sends nothing on cancel", async () => {
     actions.rejectAccessRequest.mockResolvedValue({ success: true, status: 200 });
     const user = setupUser();
     renderTable([OPERATOR, liveRequest("r1", "Nurul Huda")]);
 
     await user.click(within(panel()).getByRole("button", { name: "Reject Nurul Huda's request" }));
     let dialog = screen.getByRole("dialog");
-    expect(dialog).toHaveTextContent(/kept on record/);
+    expect(dialog).toHaveTextContent(/deleted after 31 days/);
+    expect(dialog).not.toHaveTextContent(/kept on record/);
     expect(actions.rejectAccessRequest).not.toHaveBeenCalled();
 
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
@@ -371,7 +372,9 @@ describe("Access requests panel", () => {
 
     expect(actions.rejectAccessRequest).toHaveBeenCalledTimes(1);
     expect(actions.rejectAccessRequest).toHaveBeenCalledWith("r1", iso(3 * DAY));
-    expect(screen.getByRole("status")).toHaveTextContent(/Nurul Huda's request has been rejected/);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Nurul Huda's request has been rejected. It will be deleted after 31 days."
+    );
   });
 });
 

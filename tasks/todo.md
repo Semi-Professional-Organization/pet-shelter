@@ -1634,7 +1634,7 @@ TypeScript one, so such a file reading the raw session would have passed the gua
 # Security, privacy and rate limits: #394, #346, #349, #294 (2026-12-23)
 
 **Branch:** `fix/security-privacy-372` · **Status: approved by the owner on 2026-12-23, with all six
-recommendations. PR 1 is built.** Planned at `a8cd1deb`. GRAVE: one part deletes production rows for good.
+recommendations. PR 1 is merged (#496), PR 2 is built.** Planned at `a8cd1deb`. GRAVE: one part deletes production rows for good.
 Tiers: #394 and #349 are T3 by rule 3, #346 and #294 are T2 by rule 5, and every edit needs T3 at least.
 
 ## Verdicts
@@ -1670,16 +1670,16 @@ failed job's error text (#394). The other log lines and returns were read, not r
       decision entry says revocation of the other two tokens must key on the decoded value.
 
 **PR 2: the access-request purge (closes #346 and #349), after questions 1 to 4.**
-- [ ] One conditional delete in `memberStore.ts`: `PENDING` with `accessRequestExpiresAt` before the
+- [x] One conditional delete in `memberStore.ts`: `PENDING` with `accessRequestExpiresAt` before the
       cutoff, or `REJECTED` with `updatedAt` before it. Rejecting is the last write such a row gets, so
       `updatedAt` is when it was declined. **No migration.** Every other status is out of reach, and a
       request renewed a moment earlier no longer matches.
-- [ ] A route beside the volunteer one, `/api/cron/expired-access-requests`, and a second line in
+- [x] A route beside the volunteer one, `/api/cron/expired-access-requests`, and a second line in
       `vercel.json`. Separate, so one failing does not stop the other. It takes no input, returns
       nothing and needs no secret, for the reasons in the volunteer decision of 2026-12-23.
-- [ ] The texts that say a rejected request stays: the Reject dialog, the message after it, comments.
-- [ ] #349 limit 6: the invitation email opens "Hello," without the typed name.
-- [ ] Decision entries for the retention period and for the accepted limits.
+- [x] The texts that say a rejected request stays: the Reject dialog, the message after it, comments.
+- [x] #349 limit 6: the invitation email opens "Hello," without the typed name.
+- [x] Decision entries for the retention period and for the accepted limits.
 
 **PR 3: the rest of #394 (closes it).** 9 log lines and 1 return in `donations.ts` and
 `sponsorships.ts`, and the 7 returns in `applications.ts` and `pets.ts`. After #474 and the donations
@@ -1762,6 +1762,27 @@ review of the delete before it is relied on. Nothing merges until the owner says
   older than this change and is in the email entry below. The fifth, the cause a raw query's outage
   loses, is on the open entry's list for PR 3.
 - **Filed:** `open/an-email-that-cannot-be-sent-logs-the-mail-clients-own-text.md`, on lines not changed here.
+
+## Review, PR 2
+
+- **Seen failing first:** the route and store test, the schedule test, the invitation email and the
+  Reject dialog.
+- **The delete, rehearsed:** the Postgres file ran against PostgreSQL 17 in memory (PGlite), all but one
+  test, with the real client. Six broken copies of the condition each failed it: either status left out,
+  either half left out, the wrong date column, and 29 days. The client sends one `DELETE`.
+- **CI only:** a renewal committed while the delete waits for the row. PGlite has one connection.
+- **Diogenes, on the delete and the whole change:** accepted, with no finding above Low. Three wordings
+  were corrected. The applied `20261216` migration still calls a declined request "kept as a record",
+  because an applied file stays as it ran. Not taken: a record of how many rows went.
+- **Review pass 1:** one Medium, now fixed. A staff account given `REJECTED` by hand in SQL keeps its old
+  `updatedAt`, so the first run would have deleted it. The job now skips a row that has signed in or been
+  invited. This narrows the approved condition. Three Lows fixed with it, all in wording.
+- **Review pass 2:** four Lows and nothing above, so the loop stopped. Two were ledger and pull request
+  text, now corrected. The code ones are in `open/small-points-left-by-the-access-request-deletion.md`.
+- **Changed from the plan:** both jobs run in the same hour. Vercel's free plan runs a daily job at any
+  minute of its hour, so a later minute separates nothing.
+- **Not done, on purpose:** the audit log's copies, unused invitations and the privacy notice. Each has
+  an open entry, and a fourth says how to see the job run in production.
 
 ---
 

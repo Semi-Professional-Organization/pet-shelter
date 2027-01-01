@@ -10,7 +10,12 @@ import {
   toggleMemberStatus,
   updateMemberRole,
 } from "@/actions/members";
-import { INVITE_TTL_HOURS, isLiveAccessRequest, type MemberRecord } from "@/lib/domain/member";
+import {
+  ACCESS_REQUEST_RETENTION_DAYS,
+  INVITE_TTL_HOURS,
+  isLiveAccessRequest,
+  type MemberRecord,
+} from "@/lib/domain/member";
 import {
   ROLE_LABELS,
   USER_STATUSES,
@@ -294,7 +299,7 @@ export function useMemberTableController(
         return;
       }
       flashNotice(
-        `${target.name}'s request has been rejected. Their name, email and note are kept on record.`
+        `${target.name}'s request has been rejected. It will be deleted after ${ACCESS_REQUEST_RETENTION_DAYS} days.`
       );
     } catch {
       setError(UNREACHABLE_REQUEST);

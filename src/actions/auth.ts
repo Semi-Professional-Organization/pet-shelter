@@ -249,7 +249,7 @@ async function alertSuperAdmins(now: Date): Promise<void> {
  * anyone test whether an address is shelter staff. What actually happened is in the audit log
  * only. The wording is all this guarantees: the cap and the response time can still, slowly, tell
  * a known address from a new one. Both are recorded limits, see
- * tasks/open/the-public-access-request-form-has-known-limits.md.
+ * tasks/decisions/2026-12-24-the-access-request-form-keeps-five-known-limits.md.
  */
 export async function requestAccessAction(data: {
   name: string;
