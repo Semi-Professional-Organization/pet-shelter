@@ -6,7 +6,7 @@ This guide walks new developers through setting up the pet-shelter application l
 
 ## Prerequisites
 
-- **Node.js**: v22.22.2 or later in 22.x, v24.15 or later in 24.x, or v26 and up (check via `node --version`)
+- **Node.js**: v26.x, as in `.nvmrc` (check via `node --version`)
 - **npm**: v10 or later (check via `npm --version`)
 - **Git**: Configured with your GitHub account
 - **PostgreSQL**: Neon serverless or local Postgres 15+
