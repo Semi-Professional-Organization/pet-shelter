@@ -233,7 +233,7 @@ export function RehabNeedsSection({
                         {isMs ? "Anggaran Kos:" : "Estimated Cost:"}
                       </span>
                       <span className="font-mono font-bold text-success-text">
-                        RM {item.estimatedCostMYR.toLocaleString()}
+                        RM {item.estimatedCostMYR.toLocaleString("en-MY")}
                       </span>
                     </div>
                   )}
