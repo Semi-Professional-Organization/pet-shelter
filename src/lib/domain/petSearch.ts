@@ -4,11 +4,8 @@ import type { Pet } from "@/types/pet";
 /**
  * The one rule for whether a pet matches a free-text catalogue search.
  *
- * There used to be two: `getPublicPets` on the server and the gallery's client-side matcher. They
- * were written the same and drifted — the client trimmed the query and the server did not, so
- * `" Luna"` found Luna in the gallery and nothing from the action. Fixing that by editing one copy
- * would only have reset the clock on the next drift (matching `rescueStory`, folding diacritics),
- * so both now call this.
+ * A second copy on the server once trimmed the query differently, so `" Luna"` found her in one place
+ * and not in the other. Call this rather than write another.
  *
  * An empty or all-whitespace query matches everything: "no search" is not "search for nothing".
  */

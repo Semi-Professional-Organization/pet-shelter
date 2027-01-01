@@ -11,7 +11,7 @@ drift apart and nothing compares them.
 - **Every key has a reader in the code.** 84 keys that nothing read were deleted, and
   `tests/unit/translationKeysHaveReaders.test.ts` fails when a new one appears. It lists three keys by
   name, because the code builds them from a pet's training list. The test cannot see whether the reader is
-  ever shown: `home.galleryLoading` and `common.darkMode` are read only by components no page uses today.
+  ever shown: `common.darkMode` is read only by a component no page uses today.
 - **The four standards under "Our Care Standards" on the home page read the dictionary.** The heading, the
   introduction and the button there are still written in place. Six of the eight Malay texts differed
   from the dictionary's. The page's wording won, so nothing changed on screen.

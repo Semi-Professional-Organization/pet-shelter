@@ -5,7 +5,6 @@ import Link from "next/link";
 import Image from "next/image";
 import { 
   ArrowRight,
-  Loader2,
   CheckCircle2,
   Heart,
   HandHeart,
@@ -16,40 +15,6 @@ import { buttonVariants } from "@/components/ui/button";
 import { useLanguage, useTypedTranslation } from "@/components/providers/LanguageProvider";
 import type { TranslationKey } from "@/lib/i18n/translations";
 import { Section, SectionHeader } from "@/components/layout/Section";
-
-/**
- * The gallery's loading fallback, which `src/app/page.tsx` used to render
- * itself. (The view-all link it rendered beside it now sits in the featured
- * `PetGallery`'s own header, a client component that calls `t()` directly.)
- *
- * It lives here because `page.tsx` is a Server Component under
- * `revalidate = 300`, and the reader's language is client state —
- * `LanguageProvider` reads `localStorage`, and its `getServerSnapshot` returns
- * `null`, so a server render can only ever produce English. Reading the
- * language cookie in the page would make it render per request and give up
- * ISR, which is the trade `src/app/api/sponsor/pet-media/[petId]/route.ts`
- * already declined. Moving the literals across the client boundary costs
- * nothing and lets them call `t()`.
- *
- * Like every other Malay string on the site, this switches after hydration: the
- * **served HTML** is English, because the server cannot know the language. The
- * `<html lang>` attribute takes the same path rather than being simply wrong —
- * `layout.tsx` serves `lang="en"` and `LanguageProvider` corrects
- * `document.documentElement.lang` in an effect — so the mismatch exists only
- * in the server-rendered document, which is what a crawler reads. That is
- * accepted in
- * `tasks/decisions/2026-12-23-the-language-choice-is-a-saved-preference-not-an-address.md`.
- */
-export function HomeGalleryLoading() {
-  const { t } = useTypedTranslation();
-
-  return (
-    <div className="flex items-center justify-center py-20 text-muted-foreground">
-      <Loader2 className="size-6 animate-spin mr-2" />
-      <span>{t("home.galleryLoading")}</span>
-    </div>
-  );
-}
 
 /**
  * FE-03: "Our Work" — The 3 Core Pillars of Hope for Strays UM:
