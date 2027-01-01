@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { setupUser } from "./support/render";
 import type { ReactElement } from "react";
 import { signInAs } from "../setup/authSession";
@@ -61,7 +61,7 @@ async function renderSettingsAs(role: Role): Promise<void> {
 describe("/admin/settings", () => {
   beforeEach(() => {
     localStorage.clear();
-    settingsActions.loadShelterSettings.mockReset().mockResolvedValue({ settings: {}, fromDatabase: true });
+    settingsActions.loadShelterSettings.mockReset().mockResolvedValue({ settings: {}, source: "saved" });
     settingsActions.updateShelterSettings.mockReset();
     settingsActions.getVolunteerFormLinks.mockReset().mockResolvedValue({ volunteerFormResponsesUrl: "" });
   });
@@ -120,7 +120,7 @@ describe("/admin/settings", () => {
   it("loads defaults into the form with an explicit save notice on Reset Defaults without writing to the server (#268)", async () => {
     settingsActions.loadShelterSettings.mockResolvedValue({
       settings: { shelterName: "Custom Sanctuary" },
-      fromDatabase: true,
+      source: "saved",
     });
 
     await renderSettingsAs(ROLES.SUPER_ADMIN);
@@ -145,7 +145,7 @@ describe("/admin/settings", () => {
     );
     settingsActions.loadShelterSettings.mockResolvedValue({
       settings: { shelterNotificationEmail: "alerts@hopeforstrays.org" },
-      fromDatabase: true,
+      source: "saved",
     });
 
     await renderSettingsAs(ROLES.SUPER_ADMIN);
@@ -159,5 +159,116 @@ describe("/admin/settings", () => {
     expect(screen.getByPlaceholderText(/Enter test recipient email/i)).toHaveValue(
       "alerts@hopeforstrays.org"
     );
+  });
+
+  /**
+   * A save writes every field, so one made before the saved values arrive puts this
+   * browser's copy, or the shipped defaults, over the live ones: blank payment QR codes included.
+   */
+  describe("until the saved settings have loaded (#433)", () => {
+    const saveButton = () => screen.getByRole("button", { name: /Save All Settings/i });
+    const nameField = () => screen.getByLabelText(/Organisation \/ Sanctuary Name/i);
+    const LIVE = {
+      shelterName: "Live Sanctuary",
+      email: "live@example.test",
+      phone: "03-11111111",
+      address: "1 Live Road",
+      operatingHours: "Always open",
+      adoptionFeeDog: "RM1",
+      adoptionFeeCat: "RM1",
+      duitNowQrUrl: "/uploads/live-duitnow.png",
+    };
+
+    it("keeps the fields and Save off while the load is running", async () => {
+      let answer!: (value: unknown) => void;
+      settingsActions.loadShelterSettings.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+      await renderSettingsAs(ROLES.SUPER_ADMIN);
+
+      expect(nameField()).toBeDisabled();
+      expect(saveButton()).toBeDisabled();
+      // Seen, not only read out: greyed-out fields with old values in them need a reason.
+      expect(screen.getByText(/Loading the saved settings/).closest(".sr-only")).toBeNull();
+
+      await act(async () => answer({ settings: LIVE, source: "saved" }));
+
+      expect(nameField()).toBeEnabled();
+      expect(nameField()).toHaveValue("Live Sanctuary");
+      expect(saveButton()).toBeEnabled();
+    });
+
+    it("switches the fields on only with the loaded values already in them", async () => {
+      let answer!: (value: unknown) => void;
+      settingsActions.loadShelterSettings.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+      await renderSettingsAs(ROLES.SUPER_ADMIN);
+      const seenOnceEnabled: string[] = [];
+      const observer = new MutationObserver(() => {
+        if (!saveButton().matches(":disabled")) seenOnceEnabled.push((nameField() as HTMLInputElement).value);
+      });
+      observer.observe(document.body, { subtree: true, attributes: true, childList: true });
+
+      // Outside act, which would run the later effects before the observer could look.
+      answer({ settings: LIVE, source: "saved" });
+      await waitFor(() => expect(seenOnceEnabled).not.toHaveLength(0));
+      observer.disconnect();
+
+      expect(seenOnceEnabled[0]).toBe("Live Sanctuary");
+    });
+
+    it.each([
+      ["the call fails", () => settingsActions.loadShelterSettings.mockRejectedValue(new Error("network"))],
+      ["the database could not be read", () => settingsActions.loadShelterSettings.mockResolvedValue({ source: "unavailable" })],
+    ])("says so, and cannot save, when %s", async (_case, arrange) => {
+      arrange();
+      await renderSettingsAs(ROLES.SUPER_ADMIN);
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(/saved settings could not be loaded/i);
+      expect(nameField()).toBeDisabled();
+      expect(saveButton()).toBeDisabled();
+    });
+
+    it("opens the form when Try again loads them, and saves the live QR code back", async () => {
+      settingsActions.loadShelterSettings.mockRejectedValueOnce(new Error("network"));
+      settingsActions.loadShelterSettings.mockResolvedValueOnce({ settings: LIVE, source: "saved" });
+      settingsActions.updateShelterSettings.mockResolvedValue({ success: true });
+      const user = setupUser();
+      await renderSettingsAs(ROLES.SUPER_ADMIN);
+
+      await user.click(await screen.findByRole("button", { name: /Try again/i }));
+      await waitFor(() => expect(saveButton()).toBeEnabled());
+      expect(screen.queryByRole("alert")).toBeNull();
+      await user.click(saveButton());
+
+      await waitFor(() => expect(settingsActions.updateShelterSettings).toHaveBeenCalledOnce());
+      expect(settingsActions.updateShelterSettings.mock.calls[0][0].duitNowQrUrl).toBe("/uploads/live-duitnow.png");
+    });
+
+    it("lets the first save through when nothing has been saved yet", async () => {
+      // The row is created by the first save, so refusing it would lock a new shelter out.
+      settingsActions.loadShelterSettings.mockResolvedValue({
+        settings: { ...LIVE, shelterName: "Starting Name" },
+        source: "unsaved",
+      });
+      settingsActions.updateShelterSettings.mockResolvedValue({ success: true });
+      await renderSettingsAs(ROLES.SUPER_ADMIN);
+      await waitFor(() => expect(saveButton()).toBeEnabled());
+
+      expect(nameField()).toHaveValue("Starting Name");
+      await setupUser().click(saveButton());
+
+      await waitFor(() => expect(settingsActions.updateShelterSettings).toHaveBeenCalledOnce());
+    });
+
+    it("says so when the save itself never gets an answer", async () => {
+      settingsActions.loadShelterSettings.mockResolvedValue({ settings: LIVE, source: "saved" });
+      settingsActions.updateShelterSettings.mockRejectedValue(new Error("network"));
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      await renderSettingsAs(ROLES.SUPER_ADMIN);
+      await waitFor(() => expect(saveButton()).toBeEnabled());
+
+      await setupUser().click(saveButton());
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(/could not reach the server/i);
+      expect(saveButton()).toBeEnabled();
+    });
   });
 });

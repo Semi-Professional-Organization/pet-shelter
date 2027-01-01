@@ -98,7 +98,7 @@ describe("Tier-3b environment hygiene (#150)", () => {
 });
 
 describe("ShelterSettings Postgres round-trip", () => {
-  it("persists and reloads shelter settings from PostgreSQL with fromDatabase=true", async () => {
+  it("persists and reloads shelter settings from PostgreSQL marked as saved", async () => {
     await updateServerSettings({
       shelterName: `Hope for Strays ${PROBE_MARKER}`,
       email: "info@hopeforstrays.org",
@@ -117,12 +117,16 @@ describe("ShelterSettings Postgres round-trip", () => {
     });
 
     const loaded = await getServerSettingsWithSource();
-    expect(loaded.fromDatabase).toBe(true);
-    expect(loaded.settings.shelterName).toBe(`Hope for Strays ${PROBE_MARKER}`);
-    expect(loaded.settings.duitNowQrUrl).toBe("/uploads/probe-duitnow.png");
-    expect(loaded.settings.tngQrUrl).toBe("/uploads/probe-tng.png");
-    expect(loaded.settings.paymentPayload).toBe("DUITNOW_PROBE_2999");
-    expect(loaded.settings.volunteerFormUrl).toBe("https://forms.gle/probe2999");
+    expect(loaded).toMatchObject({
+      source: "saved",
+      settings: {
+        shelterName: `Hope for Strays ${PROBE_MARKER}`,
+        duitNowQrUrl: "/uploads/probe-duitnow.png",
+        tngQrUrl: "/uploads/probe-tng.png",
+        paymentPayload: "DUITNOW_PROBE_2999",
+        volunteerFormUrl: "https://forms.gle/probe2999",
+      },
+    });
   });
 });
 

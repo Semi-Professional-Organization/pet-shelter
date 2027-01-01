@@ -1,7 +1,7 @@
 # Staff account flows that leave someone with no way forward
 
-**Status:** open · opened 2026-10-19 · section 3 was reproduced on 2026-12-23; every other section is
-ASSERTED, read from the code during the role dead-end sweep and not reproduced
+**Status:** open · opened 2026-10-19 · sections 1, 2 and 3 were reproduced on 2026-12-23;
+sections 4 and 5 are ASSERTED, read from the code during the role dead-end sweep and not reproduced
 
 Found alongside the role dead ends and left out of that change because none is about what a role
 may do.
@@ -33,8 +33,7 @@ would keep what the administrator typed.
 ## 4. A dead invitation link still shows the activation form
 
 `/admin/invite` checks only that the link has a token and an email. An expired, used or replaced
-invitation is reported after the person has chosen and confirmed a password. A thrown
-`acceptInvitation` call leaves the button spinning with no message.
+invitation is reported after the person has chosen and confirmed a password.
 
 ## 5. Signed-in staff are shown the sign-in form, and sign-in forgets where they were going
 

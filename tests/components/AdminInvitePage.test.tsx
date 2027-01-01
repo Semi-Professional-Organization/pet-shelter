@@ -105,4 +105,15 @@ describe("/admin/invite", () => {
     expect(mocks.enterAdminConsole).not.toHaveBeenCalled();
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
   });
+
+  it("says the account may be active, and frees the button, when the call never gets an answer (#433)", async () => {
+    mocks.acceptInvitation.mockRejectedValue(new Error("network"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await activate();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/account may already be active.*try signing in/i);
+    expect(screen.getByRole("button", { name: /Activate Staff Account/i })).toBeEnabled();
+    expect(mocks.enterAdminConsole).not.toHaveBeenCalled();
+  });
 });

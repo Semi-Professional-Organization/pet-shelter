@@ -10,8 +10,8 @@ import { getPrismaDouble, resetPrismaDouble, type PrismaDouble } from "./support
  * - Settings: the in-memory copy, on both exits — the shipped defaults on a fresh process.
  *   The row is created by the first admin save,
  *   so "no row" means "not saved yet", and the defaults are the right answer to it. What keeps
- *   that from overwriting real settings is `getServerSettingsWithSource` saying `fromDatabase:
- *   false`, so that is asserted too.
+ *   that from overwriting real settings is `getServerSettingsWithSource` saying `unsaved`
+ *   for a missing row and `unavailable` for a failed query, so that is asserted too.
  *
  * Each answer gets its fallback proved alongside it, because "returns empty" also passes against
  * a reader that lost its fallback altogether.
@@ -57,6 +57,11 @@ describe("an empty applications table is an answer", () => {
 });
 
 describe("a missing settings row is answered from the in-memory copy", () => {
+  beforeEach(() => {
+    vi.stubEnv("STRICT_PERSISTENCE", "false");
+    vi.stubEnv("DATABASE_URL", "postgresql://itest/unreachable");
+  });
+
   it("serves the defaults, and does not claim they came from the database", async () => {
     double.shelterSettings.findUnique.mockResolvedValue(null);
     const { getServerSettingsAsync, getServerSettingsWithSource, getServerSettings } = await import(
@@ -66,19 +71,18 @@ describe("a missing settings row is answered from the in-memory copy", () => {
     expect(await getServerSettingsAsync()).toEqual(getServerSettings());
     // A fresh process: the copy is the shipped defaults.
     expect(getServerSettings().shelterName).toBe("Hope for Strays");
-    expect((await getServerSettingsWithSource()).fromDatabase).toBe(false);
+    expect(await getServerSettingsWithSource()).toEqual({ source: "unsaved", settings: getServerSettings() });
   });
 
   it("serves the defaults on a failed query too, still not as database values", async () => {
-    vi.stubEnv("STRICT_PERSISTENCE", "false");
-    vi.stubEnv("DATABASE_URL", "postgresql://itest/unreachable");
     double.shelterSettings.findUnique.mockRejectedValue(new Error("connection refused"));
     const { getServerSettingsAsync, getServerSettingsWithSource, getServerSettings } = await import(
       "@/lib/server/settingsRepository"
     );
 
     expect(await getServerSettingsAsync()).toEqual(getServerSettings());
-    expect((await getServerSettingsWithSource()).fromDatabase).toBe(false);
+    // No settings travel with it, so a caller cannot mistake the defaults for the saved ones.
+    expect(await getServerSettingsWithSource()).toEqual({ source: "unavailable" });
   });
 
   it("serves the stored row when there is one", async () => {
@@ -102,8 +106,11 @@ describe("a missing settings row is answered from the in-memory copy", () => {
     });
     const { getServerSettingsWithSource } = await import("@/lib/server/settingsRepository");
 
-    const { settings, fromDatabase } = await getServerSettingsWithSource();
-    expect(fromDatabase).toBe(true);
-    expect(settings.shelterName).toBe("Stored Shelter");
+    expect(await getServerSettingsWithSource()).toMatchObject({
+      source: "saved",
+      settings: { shelterName: "Stored Shelter", volunteerFormUrl: "https://example.test/form" },
+    });
+    // One read: a second that failed would answer with the defaults, still marked as saved.
+    expect(double.shelterSettings.findUnique).toHaveBeenCalledOnce();
   });
 });
