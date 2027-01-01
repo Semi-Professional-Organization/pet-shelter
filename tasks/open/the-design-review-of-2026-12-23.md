@@ -15,10 +15,10 @@ Nielsen's ten heuristics: public site 24/36, admin portal 23/40. Not started unl
 6. **The pet page** has three competing buttons, and sponsoring outranks adopting.
 7. Done except in the files #354 is changing, which `designSystemGuards.test.ts` lists: labels, buttons
    and headings are sentence case, labels and buttons at 14px.
-8. **The sidebar is one flat list of nine.** Its labels were shortened on 2026-12-23; grouping it
-   is open. The order of the sections also decides where a member lands after signing in.
-9. **The donations screen** has no main heading, and shows raw stored values. Its squashed
-   icon is fixed.
+8. Done: the sidebar is grouped into Animals, Money, Website and Admin, and the top bar no longer
+   repeats the section's name on a desktop.
+9. **The donations screen** shows raw stored values. Its missing main heading and squashed icon are
+   fixed.
 10. **The donation form's steps** are numbered 1, none, 3, 4, 5, and ask for payment before details.
 11. **38 of 42 spinners** ignore the reduced-motion setting.
 

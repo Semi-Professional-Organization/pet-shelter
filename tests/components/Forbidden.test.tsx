@@ -7,7 +7,7 @@ import Forbidden from "@/app/forbidden";
  *
  * "Back to Admin" pointed at /admin/pets, which only Super Admins and Animal Managers can
  * open, so a refused STAFF, Content Editor or Volunteer Coordinator was sent to a second
- * refusal. /admin sends each role to the first section it can open.
+ * refusal. /admin sends each role to a section it can open.
  */
 describe("403 page", () => {
   it("leads back to /admin rather than to one section", () => {

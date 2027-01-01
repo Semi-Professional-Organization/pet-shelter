@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import Link from "next/link";
 import {
   Bell,
@@ -18,7 +18,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
-import type { AdminSection, AdminSectionHref } from "@/lib/security/adminSections";
+import { groupAdminSections, type AdminSection, type AdminSectionHref } from "@/lib/security/adminSections";
 import { ROLE_LABELS, type CanonicalRole } from "@/lib/security/permissions";
 import { isUsableFormUrl } from "@/lib/volunteerFormUrl";
 import { Separator } from "@/components/ui/separator";
@@ -87,6 +87,7 @@ function AdminShellFrame({
   children,
 }: AdminShellProps) {
   const { setOpenMobile } = useSidebar();
+  const navId = useId();
   const activeLabel =
     navLinks.find((tab) => tab.href === activeHref)?.label ?? "Staff Portal";
 
@@ -112,37 +113,42 @@ function AdminShellFrame({
         </SidebarHeader>
 
         <SidebarContent>
-          <SidebarGroup>
-            <SidebarGroupLabel>Workspace</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <nav aria-label="Admin Tabs">
-                <SidebarMenu>
-                  {navLinks.map((tab) => {
-                    const Icon = SECTION_ICONS[tab.href];
-                    const isActive = activeHref === tab.href;
-                    return (
-                      <SidebarMenuItem key={tab.href}>
-                        <SidebarMenuButton
-                          isActive={isActive}
-                          tooltip={tab.label}
-                          render={
-                            <Link
-                              href={tab.href}
-                              aria-current={isActive ? "page" : undefined}
-                              onClick={closeMobile}
-                            />
-                          }
-                        >
-                          <Icon aria-hidden="true" />
-                          <span>{tab.label}</span>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    );
-                  })}
-                </SidebarMenu>
-              </nav>
-            </SidebarGroupContent>
-          </SidebarGroup>
+          <nav aria-label="Admin Tabs">
+            {groupAdminSections(navLinks).map((group) => {
+              const headingId = `${navId}-${group.label}`;
+              return (
+                <SidebarGroup key={group.label} className="py-0.5">
+                  <SidebarGroupLabel id={headingId} className="h-6 group-data-[collapsible=icon]:-mt-6">{group.label}</SidebarGroupLabel>
+                  <SidebarGroupContent>
+                    <SidebarMenu aria-labelledby={headingId}>
+                      {group.sections.map((tab) => {
+                        const Icon = SECTION_ICONS[tab.href];
+                        const isActive = activeHref === tab.href;
+                        return (
+                          <SidebarMenuItem key={tab.href}>
+                            <SidebarMenuButton
+                              isActive={isActive}
+                              tooltip={tab.label}
+                              render={
+                                <Link
+                                  href={tab.href}
+                                  aria-current={isActive ? "page" : undefined}
+                                  onClick={closeMobile}
+                                />
+                              }
+                            >
+                              <Icon aria-hidden="true" />
+                              <span>{tab.label}</span>
+                            </SidebarMenuButton>
+                          </SidebarMenuItem>
+                        );
+                      })}
+                    </SidebarMenu>
+                  </SidebarGroupContent>
+                </SidebarGroup>
+              );
+            })}
+          </nav>
         </SidebarContent>
 
         <SidebarFooter className="border-t border-sidebar-border p-3 group-data-[collapsible=icon]:px-0">
@@ -212,15 +218,17 @@ function AdminShellFrame({
           </SidebarMenu>
         </SidebarFooter>
 
-        <SidebarRail />
+        {/* Kept outside the sidebar's edge: by default half of it covers the list's scrollbar. */}
+        <SidebarRail className="after:start-0 ltr:translate-x-0" />
       </Sidebar>
 
       <SidebarInset className="flex min-h-svh flex-col bg-work-ground">
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border bg-work-panel/95 px-4 backdrop-blur-sm sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
             <SidebarTrigger />
-            <Separator orientation="vertical" className="h-5" />
-            <span className="truncate font-heading text-base font-bold tracking-tight text-foreground">
+            {/* Phones only: from md up it would repeat the page's own heading. */}
+            <Separator orientation="vertical" className="h-5 md:hidden" />
+            <span className="truncate md:hidden font-heading text-base font-bold tracking-tight text-foreground">
               {activeLabel}
             </span>
           </div>

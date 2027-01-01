@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/components/admin/AdminPrimitives";
 import { DonationPledgeReconciliation } from "@/components/admin/DonationPledgeReconciliation";
 import { SponsorshipReconciliation } from "@/components/admin/SponsorshipReconciliation";
 import { requireAdminSection } from "@/lib/security/adminSectionGate";
@@ -33,6 +34,10 @@ export default async function AdminDonationsPage() {
 
   return (
     <div className="space-y-10">
+      <AdminPageHeader
+        title="Donations"
+        description="Match each claimed gift to the bank statement, then confirm or dismiss it."
+      />
       <DonationPledgeReconciliation />
       <SponsorshipReconciliation />
     </div>

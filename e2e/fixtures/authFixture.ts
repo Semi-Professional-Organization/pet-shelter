@@ -13,7 +13,7 @@ export async function signInThroughForm(page: Page, member = SUPER_ADMIN): Promi
   await page.getByLabel("Staff Email").fill(member.email);
   await page.getByLabel("Password", { exact: true }).fill(member.password);
   await page.getByRole("button", { name: "Sign In to Portal" }).click();
-  // The console opens at the first section the member's role opens.
+  // The console opens at a section the member's role opens.
   await expect(page, "Sign-in did not open the console. Is the database seeded?").toHaveURL(
     /\/admin\/(?!login$)[a-z]+$/,
     { timeout: 30_000 }
