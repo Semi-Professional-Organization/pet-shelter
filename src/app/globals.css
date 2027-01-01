@@ -66,7 +66,7 @@
      See docs/tasks/TARGET_DESTRUCTIVE_BRAND_SEPARATION.md. */
   --destructive: #9f0712;
   --destructive-foreground: #fffdfb;
-  --border: #ecd7d0;
+  --border: #e4dccb;
   --input: #9c7a6f;
   --ring: #1f6a8f;
   --radius: 1.15rem;
@@ -79,7 +79,8 @@
   --frame: oklch(92% 0.004 286.32 / 0.8);
   --frame-panel: oklch(98.5% 0 none);
   --frame-border: oklch(87.1% 0.006 286.286);
-  --frame-footer: oklch(96.7% 0.001 286.375);
+  /* One step deeper than `--work-ground`, which most pages end on. */
+  --frame-footer: #fdf0cf;
 
   /* --- Segmented controls: language and theme toggles --- */
   --control-track: oklch(92% 0.004 286.32);
@@ -93,7 +94,7 @@
   --sidebar-primary-foreground: #4a2c20;
   --sidebar-accent: #eaf5fb;
   --sidebar-accent-foreground: #1f6a8f;
-  --sidebar-border: #ecd7d0;
+  --sidebar-border: #e4dccb;
   --sidebar-ring: #1f6a8f;
 
   /* --- Semantic tones -------------------------------------------------------
@@ -274,7 +275,7 @@
   /* Tracks `--tone-danger-text` here too — see the note in `:root`. */
   --destructive: #ffa2a2;
   --destructive-foreground: #221718;
-  --border: #4a3c3c;
+  --border: #374151;
   --input: #93807d;
   --ring: #9bcfe5;
 
@@ -284,7 +285,7 @@
   --frame: oklch(14.1% 0.005 285.823);
   --frame-panel: oklch(21% 0.006 285.885);
   --frame-border: oklch(27.4% 0.006 286.033);
-  --frame-footer: oklch(14.1% 0.005 285.823);
+  --frame-footer: #0d1422;
 
   --control-track: oklch(27.4% 0.006 286.033);
   --control-track-border: oklch(37% 0.013 285.805);
@@ -296,7 +297,7 @@
   --sidebar-primary-foreground: #4a2c20;
   --sidebar-accent: #223139;
   --sidebar-accent-foreground: #9bcfe5;
-  --sidebar-border: #4a3c3c;
+  --sidebar-border: #374151;
   --sidebar-ring: #9bcfe5;
 
   /* success — emerald */

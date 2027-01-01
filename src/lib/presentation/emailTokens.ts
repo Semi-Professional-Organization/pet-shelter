@@ -77,7 +77,7 @@ export const EMAIL_BRAND = {
   /** The message card itself. */
   card: "#fffdfb",
   /** Hairlines: the card edge, the footer rule. */
-  border: "#ecd7d0",
+  border: "#e4dccb",
   /** The footer band. */
   muted: "#f7efe9",
   /** Secondary copy — fine print, captions, footers. */
