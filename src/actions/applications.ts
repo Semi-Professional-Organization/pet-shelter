@@ -8,9 +8,11 @@ import {
   updateApplicationStatusSchema,
   UpdateApplicationStatusInput,
   UpdateApplicationStatusResult,
+  ApplicationChangeRefusal,
   scheduleInterviewSchema,
   ScheduleInterviewInput,
   recordHomeVisitSchema,
+  HOME_VISIT_NOT_YET_MESSAGE,
   RecordHomeVisitInput,
 } from "@/lib/validations/application";
 import {
@@ -34,7 +36,6 @@ import {
   insertServerApplication,
   atomicUpdateApplicationStatus,
   deleteServerApplication,
-  findServerApplicationByIdAsync,
   findServerApplicationByReferenceAsync,
   recordHomeVisitMilestone,
   scheduleApplicationMeeting,
@@ -44,6 +45,7 @@ import {
   normalizeReferenceCode,
   deriveApplicationProgress,
   combineInterviewDateTime,
+  isAfterNowAtTheShelter,
   splitInterviewDateTime,
 } from "@/lib/domain/applicationWorkflow";
 import {
@@ -379,6 +381,25 @@ async function emailClosedApplicants(closed: ApplicantContact[]): Promise<void> 
 }
 
 /**
+ * What the board is told of a refused change, bringing the server's list with it: the row there is
+ * what the change was refused for, and without it every retry was refused the same way (#358).
+ *
+ * Not after a failure nobody could confirm. The database did not answer, so the list may not either,
+ * and what the reviewer typed is on that page.
+ */
+function refuseChange(refused: ApplicationChangeRefusal & { unconfirmed?: true }): ApplicationChangeRefusal {
+  const { unconfirmed, ...refusal } = refused;
+  if (!unconfirmed) {
+    try {
+      revalidatePath("/admin/applications");
+    } catch {
+      // Safe outside Next.js runtime
+    }
+  }
+  return refusal;
+}
+
+/**
  * Saves a review decision. `nothingToEmail` says no email was due.
  *
  * An email is due when the box is ticked and there is something to tell the applicant: a changed
@@ -386,9 +407,8 @@ async function emailClosedApplicants(closed: ApplicantContact[]): Promise<void> 
  * note on an application approved last month sent "Application Approved!" again (#361).
  *
  * The email is written to the row the save itself read, so it goes out even when this action
- * could not read the application beforehand (#380). That case used to save, send nothing and
- * return a `warning`; nothing returns one now. `emailOwed` still marks the applicants an
- * approval closed without emailing them (#387).
+ * could not read the application beforehand (#380). `emailOwed` marks the applicants an approval
+ * closed without emailing them (#387).
  */
 export async function updateApplicationStatus(
   input: UpdateApplicationStatusInput
@@ -406,12 +426,11 @@ export async function updateApplicationStatus(
       validated.status,
       validated.adminReviewNotes,
       session,
-      notifyApplicant ? applicantMessage : undefined
+      notifyApplicant ? applicantMessage : undefined,
+      validated.seen
     );
 
-    if (!result.success) {
-      return { success: false, error: result.error };
-    }
+    if (!result.success) return refuseChange(result);
 
     const emailDue =
       notifyApplicant && (!result.statusUnchanged || !!applicantMessage || !!validated.emailOwed);
@@ -492,7 +511,7 @@ const MEET_AND_GREET_UNCONFIRMED_MESSAGE =
  */
 export async function scheduleApplicationInterview(
   input: ScheduleInterviewInput
-): Promise<{ success: true; status: ApplicationStatus } | { success: false; error: string }> {
+): Promise<{ success: true; status: ApplicationStatus } | ApplicationChangeRefusal> {
   try {
     const session = await getVerifiedSession();
     assertHasPermission(session, PERMISSIONS.REVIEW_APPLICATIONS);
@@ -518,10 +537,11 @@ export async function scheduleApplicationInterview(
         interviewMeetingType: validated.meetingType,
       },
       formattedNotes,
-      session
+      session,
+      validated.seen
     );
     if (!written.success) {
-      return { success: false, error: written.unconfirmed ? MEET_AND_GREET_UNCONFIRMED_MESSAGE : written.error };
+      return refuseChange(written.unconfirmed ? { ...written, error: MEET_AND_GREET_UNCONFIRMED_MESSAGE } : written);
     }
     const { application, status, petId } = written;
 
@@ -567,6 +587,10 @@ export async function scheduleApplicationInterview(
 
     return { success: true, status };
   } catch (err: unknown) {
+    // A ZodError's `.message` is its serialised issues.
+    if (err instanceof ZodError) {
+      return { success: false, error: err.issues[0]?.message ?? "Please check the meeting and try again." };
+    }
     const msg = err instanceof Error ? err.message : "Failed to schedule interview";
     return { success: false, error: msg };
   }
@@ -579,30 +603,28 @@ export async function scheduleApplicationInterview(
  * while the home visit happens, and this only lights the corresponding step in
  * the applicant's tracking portal. See
  * `tasks/decisions/2026-09-08-interview-and-home-visit-are-milestones-not-statuses.md`.
+ *
+ * A visit still to come is refused (#357): the step would tell the applicant it had happened.
  */
 export async function recordApplicationHomeVisit(
   input: RecordHomeVisitInput
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{ success: true } | ApplicationChangeRefusal> {
   try {
     const session = await getVerifiedSession();
     assertHasPermission(session, PERMISSIONS.REVIEW_APPLICATIONS);
 
     const validated = recordHomeVisitSchema.parse(input);
-    const app = await findServerApplicationByIdAsync(validated.applicationId);
-
-    if (!app) {
-      return { success: false, error: "Application not found" };
-    }
-
     const homeVisitAt = combineInterviewDateTime(validated.homeVisitDate, validated.homeVisitTime);
     if (!homeVisitAt) {
       return { success: false, error: "Home visit date and time could not be understood." };
     }
-
-    const recorded = await recordHomeVisitMilestone(app.id, homeVisitAt);
-    if (!recorded) {
-      return { success: false, error: "Failed to record the home visit." };
+    if (isAfterNowAtTheShelter(homeVisitAt)) {
+      return { success: false, error: HOME_VISIT_NOT_YET_MESSAGE };
     }
+
+    const recorded = await recordHomeVisitMilestone(validated.applicationId, homeVisitAt);
+    if (!recorded.success) return refuseChange(recorded);
+    const { petId, petName, applicantName } = recorded.application;
 
     recordAuditLog({
       actorId: session.id,
@@ -610,11 +632,11 @@ export async function recordApplicationHomeVisit(
       actorRole: session.role,
       action: "HOME_VISIT_RECORDED",
       entity: "AdoptionApplication",
-      entityId: app.id,
+      entityId: validated.applicationId,
       details: {
-        petId: app.petId,
-        petName: app.petName,
-        applicantName: app.applicantName,
+        petId: petId ?? "",
+        petName,
+        applicantName,
         homeVisitAt,
         coordinatorNotes: validated.coordinatorNotes,
       },
@@ -633,15 +655,13 @@ export async function recordApplicationHomeVisit(
   }
 }
 
-export async function deleteApplication(id: string): Promise<{ success: boolean; error?: string }> {
+export async function deleteApplication(id: string): Promise<{ success: true } | ApplicationChangeRefusal> {
   try {
     const session = await getVerifiedSession();
     assertHasPermission(session, PERMISSIONS.DELETE_APPLICATIONS);
 
-    const ok = await deleteServerApplication(id, session);
-    if (!ok) {
-      return { success: false, error: "Application not found" };
-    }
+    const deleted = await deleteServerApplication(id, session);
+    if (!deleted.success) return refuseChange(deleted);
 
     try {
       revalidatePath("/admin/applications");

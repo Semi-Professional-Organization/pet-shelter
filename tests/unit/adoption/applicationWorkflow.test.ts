@@ -7,6 +7,8 @@ import {
   deriveApplicationProgress,
   combineInterviewDateTime,
   splitInterviewDateTime,
+  isAfterNowAtTheShelter,
+  shelterClock,
   APPLICATION_MILESTONES,
 } from "@/lib/domain/applicationWorkflow";
 import { lookupApplicationStatusAction, submitApplication } from "@/actions/applications";
@@ -144,6 +146,34 @@ describe("interview date and time", () => {
     expect(combineInterviewDateTime("2026-09-20", "soon")).toBeNull();
     expect(combineInterviewDateTime("", "")).toBeNull();
     expect(splitInterviewDateTime("not-a-date")).toBeNull();
+  });
+
+  it.each([
+    ["2026-02-31", "10:00", "a day the month does not have, which became 3 March"],
+    ["2026-12-24", "2:00 pm", "text after the time, which became 02:00"],
+    ["2026-12-24", "24:00", "an hour that is the next day's"],
+  ])("refuses %s at %s: %s", (date, time) => {
+    expect(combineInterviewDateTime(date, time)).toBeNull();
+  });
+});
+
+/** Both read the shelter's wall clock, whatever the zone of the server or the browser (#357). */
+describe("the shelter's clock", () => {
+  // 07:30 on 25 December in Malaysia, and still the 24th in UTC.
+  const NOW = new Date("2026-12-24T23:30:45.000Z");
+
+  it("reads the day and time in Malaysia, not the UTC ones", () => {
+    expect(shelterClock(NOW)).toEqual({ date: "2026-12-25", time: "07:30" });
+  });
+
+  it.each([
+    ["2026-12-25", "07:29", false],
+    ["2026-12-25", "07:30", false],
+    ["2026-12-25", "07:31", true],
+    ["2026-12-24", "23:59", false],
+    ["2026-12-26", "00:00", true],
+  ])("says whether %s at %s is still to come: %s", (date, time, expected) => {
+    expect(isAfterNowAtTheShelter(combineInterviewDateTime(date, time)!, NOW)).toBe(expected);
   });
 });
 

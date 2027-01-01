@@ -77,7 +77,6 @@ export function ApplicationDataTable({
     isDetailOpen,
     deleteCandidate,
     statusError,
-    emailWarnings,
     closedNotices,
   } = state;
   const {
@@ -88,7 +87,7 @@ export function ApplicationDataTable({
     setIsDetailOpen,
     setDeleteCandidate,
     setStatusError,
-    setEmailWarning,
+    reportGone,
     dismissClosedNotice,
     handleUpdateStatusWithNotes,
     confirmDelete,
@@ -229,7 +228,10 @@ export function ApplicationDataTable({
   return (
     <div className="space-y-6">
       {statusError && (
-        <div className="flex items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3.5 text-xs text-destructive">
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3.5 text-xs text-destructive"
+        >
           <div className="flex items-center gap-2">
             <XCircle className="size-4 shrink-0" aria-hidden="true" />
             <span>{statusError}</span>
@@ -239,26 +241,6 @@ export function ApplicationDataTable({
           </Button>
         </div>
       )}
-
-      {applications
-        .filter((app) => emailWarnings[app.id])
-        .map((app) => (
-          <div
-            key={app.id}
-            role="alert"
-            className="tone-soft tone-warning flex items-center justify-between gap-2 rounded-md border p-3.5 text-xs"
-          >
-            <span>{`${app.applicantName}: ${emailWarnings[app.id]}`}</span>
-            <Button
-              variant="ghost"
-              size="xs"
-              aria-label={`Dismiss the warning for ${app.applicantName}`}
-              onClick={() => setEmailWarning(app.id)}
-            >
-              Dismiss
-            </Button>
-          </div>
-        ))}
 
       {/* Always mounted: a screen reader announces text put into a live region it already knows.
           `aria-live` is written out because the text arrives while the review dialog is open, and
@@ -428,6 +410,7 @@ export function ApplicationDataTable({
         open={isDetailOpen}
         onOpenChange={setIsDetailOpen}
         onUpdateStatus={handleUpdateStatusWithNotes}
+        onGone={reportGone}
         canReview={canReview}
         finalFocus={returnFocus}
       />

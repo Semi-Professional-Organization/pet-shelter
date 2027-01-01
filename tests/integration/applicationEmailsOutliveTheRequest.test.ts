@@ -107,6 +107,7 @@ describe("application emails are sent by work the platform waits for", () => {
       id: ROW.id,
       status: "UNDER_REVIEW",
       applicantMessage: "See you on Saturday",
+      seen: { status: ROW.status, adminReviewNotes: ROW.adminReviewNotes ?? "" },
     });
 
     expect(result).toEqual({ success: true });
@@ -126,6 +127,7 @@ describe("application emails are sent by work the platform waits for", () => {
       meetingType: "in_person",
       location: "Shelter",
       notifyApplicant: true,
+      seen: { status: ROW.status },
     });
 
     expect(result).toMatchObject({ success: true });

@@ -3,12 +3,37 @@
 import { useState, useCallback, useMemo, useOptimistic, startTransition } from "react";
 import { SortingState } from "@tanstack/react-table";
 import { AdoptionApplicationRecord, ApplicationStatus } from "@/types/application";
-import type { ApplicantsClosedByApproval, UpdateApplicationStatusResult } from "@/lib/validations/application";
+import type {
+  ApplicantsClosedByApproval,
+  SeenApplication,
+  UpdateApplicationStatusResult,
+} from "@/lib/validations/application";
 import { exportApplicationsToCsv } from "@/lib/presentation/exportCsv";
 import {
   updateApplicationStatus as serverUpdateStatus,
   deleteApplication as serverDeleteApplication,
 } from "@/actions/applications";
+
+/** What the dialog hands over to be saved. */
+export interface DecisionToSave {
+  status: ApplicationStatus;
+  /** The reviewers' own. Undefined keeps the stored ones. */
+  notes: string | undefined;
+  /** What the application held when the reviewer began, or as a refusal last showed it. */
+  seen: SeenApplication;
+  notifyApplicant: boolean;
+  /** What the decision email tells the applicant, kept only in the audit log. */
+  applicantMessage?: string;
+}
+
+/**
+ * What is shown when a request throws in the browser. The server may have finished it and only the
+ * answer been lost, so the browser's own text, "Failed to fetch", would mislead (#445).
+ */
+export const LOST_ANSWER_MESSAGE =
+  "The connection was lost before the server answered, so this change may have been saved. Open the application in another tab and check its status and review notes before trying again.";
+const LOST_DELETE_MESSAGE =
+  "The connection was lost before the server answered, so the application may have been deleted. Open the board in another tab and check before trying again.";
 
 /** One change shown on the board while its request is in flight. */
 type BoardChange =
@@ -84,8 +109,9 @@ function describeClosed(
  * **The server's list is the board's state, after every change as before the first.** Each
  * action here calls `revalidatePath("/admin/applications")`, which in a Server Function sends
  * the page's fresh render with the answer, so `initialApplications` is the server's list again
- * once a request it accepted settles; a refusal sends no list, and leaves the one before it. A change shows at once as an optimistic overlay on that list, for its
- * own row (`useOptimistic`); then the overlay falls away and the server's rows show.
+ * once a request the database answered settles, refused or not. One it did not answer leaves the
+ * list before it. A change shows at once as an optimistic overlay on that list, for its own row
+ * (`useOptimistic`); then the overlay falls away and the server's rows show.
  *
  * ceiling: React ends all pending async transitions together, so a refused change stays on
  * screen, under its error, until every other change in flight has settled. If that wait is ever
@@ -128,17 +154,10 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
   }, []);
   const [deleteCandidate, setDeleteCandidate] = useState<AdoptionApplicationRecord | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
-  // Decisions saved but not emailed, by application id. Apart from `statusError`, which the next
-  // change on any row clears: each stands until a later save emails its applicant or it is
-  // dismissed, so one applicant's is not lost to another's.
-  // ceiling: held in this page only, so a reload loses them. Write the skip to the audit log if
-  // that ever leaves an applicant untold.
-  const [emailWarnings, setEmailWarnings] = useState<Record<string, string | undefined>>({});
-  // The same decisions, until a save emails the applicant: dismissing the warning hides it but
-  // tells nobody. Sent with the next save, whose status is already stored (#361).
-  // ceiling: held in this page, without the message typed for the skipped email (the dialog's hint
-  // asks for it again). A reload forgets it, and an email another reviewer sends meanwhile does not
-  // clear it, so that applicant can be told twice. Record the skip on the server if either bites.
+  // Applicants an approval closed without emailing them, by application id, until a save emails them.
+  // Sent with that save, whose status is already stored (#361).
+  // ceiling: held in this page. A reload forgets it, and an email another reviewer sends meanwhile
+  // does not clear it, so that applicant can be told twice. Record it on the server if either bites.
   const [emailsOwed, setEmailsOwed] = useState<Record<string, boolean>>({});
 
   // Who each approval closed, by the approved application's id, until dismissed. Kept as text: the
@@ -177,15 +196,6 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
     });
   }
 
-  const setEmailWarning = (id: string, warning?: string) =>
-    setEmailWarnings((current) => ({ ...current, [id]: warning }));
-
-  /** After a save that emailed the applicant, or should have: with a warning it did not. */
-  const recordEmail = (id: string, warning?: string) => {
-    setEmailWarning(id, warning);
-    setEmailsOwed((current) => ({ ...current, [id]: !!warning }));
-  };
-
   /**
    * Shows who an approval closed. One not emailed is owed the email, so saving that application
    * sends it. One emailed is owed nothing from before, nor is a second application by the approved
@@ -203,7 +213,6 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
       ...Object.fromEntries(turnedDown.map((one) => [one, true])),
       ...Object.fromEntries(settled.map((one) => [one, false])),
     }));
-    setEmailWarnings((current) => ({ ...current, ...Object.fromEntries(settled.map((one) => [one, undefined])) }));
   };
 
   const dismissClosedNotice = (id: string) =>
@@ -214,37 +223,35 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
    * server's: the dialog waits for it, so a refused transition is reported where it was
    * made rather than after the dialog has said it worked.
    *
-   * `notes` are the reviewers' own and are stored, or kept as the server has them when undefined; `applicantMessage` is what the decision
-   * email tells the applicant, kept only in the audit log. A `warning` comes with a decision
-   * that was saved but not emailed, `nothingToEmail` with one that had nothing to tell them.
+   * `nothingToEmail` comes with a decision that had nothing to tell the applicant.
    */
   const handleUpdateStatusWithNotes = async (
     id: string,
-    status: ApplicationStatus,
-    notes: string | undefined,
-    notifyApplicant = true,
-    applicantMessage?: string
+    { status, notes, seen, notifyApplicant, applicantMessage }: DecisionToSave
   ): Promise<UpdateApplicationStatusResult> => {
     setStatusError(null);
     const emailOwed = emailsOwed[id] || undefined;
     try {
       const serverRes = await runChange({ id, patch: { status, ...(notes === undefined ? {} : { adminReviewNotes: notes }) } }, () =>
-        serverUpdateStatus({ id, status, adminReviewNotes: notes, notifyApplicant, applicantMessage, emailOwed })
+        serverUpdateStatus({ id, status, adminReviewNotes: notes, notifyApplicant, applicantMessage, emailOwed, seen })
       );
-      if (serverRes && !serverRes.success) {
-        return { success: false, error: serverRes.error || "Failed to update application status." };
-      }
-      // A save that sent no email leaves an earlier warning standing: still nobody was told.
-      if (notifyApplicant && !serverRes?.nothingToEmail) recordEmail(id, serverRes?.warning);
-      recordClosed(id, serverRes?.closed);
-      return { success: true, warning: serverRes?.warning, nothingToEmail: serverRes?.nothingToEmail };
+      if (!serverRes.success) return serverRes;
+      // A save that sent no email still owes one: nobody was told.
+      if (notifyApplicant && !serverRes.nothingToEmail) setEmailsOwed((current) => ({ ...current, [id]: false }));
+      recordClosed(id, serverRes.closed);
+      return serverRes;
     } catch (err) {
       console.warn("Background server update sync:", err);
-      return {
-        success: false,
-        error: err instanceof Error ? err.message : "Failed to update application status.",
-      };
+      return { success: false, error: LOST_ANSWER_MESSAGE };
     }
+  };
+
+  /** A change to the open application was refused because the row is gone, and its dialog with it. */
+  const reportGone = ({ applicantName, petName }: AdoptionApplicationRecord) => {
+    setStatusError(
+      `The application from ${applicantName} for ${petName} no longer exists: someone else has deleted it. Nothing was saved.`
+    );
+    setIsDetailOpen(false);
   };
 
   const confirmDelete = async () => {
@@ -255,11 +262,10 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
 
     try {
       const res = await runChange({ id: candidateId, remove: true }, () => serverDeleteApplication(candidateId));
-      if (res && !res.success) {
-        setStatusError(res.error || "Failed to delete application.");
-      }
+      if (!res.success) setStatusError(res.error);
     } catch (err) {
-      setStatusError(err instanceof Error ? err.message : "Failed to delete application.");
+      console.warn("Application delete got no answer:", err);
+      setStatusError(LOST_DELETE_MESSAGE);
     }
   };
 
@@ -280,7 +286,6 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
       isDetailOpen,
       deleteCandidate,
       statusError,
-      emailWarnings,
       closedNotices,
     },
     handlers: {
@@ -291,7 +296,7 @@ export function useApplicationTableController(initialApplications: AdoptionAppli
       setIsDetailOpen,
       setDeleteCandidate,
       setStatusError,
-      setEmailWarning,
+      reportGone,
       dismissClosedNotice,
       handleUpdateStatusWithNotes,
       confirmDelete,

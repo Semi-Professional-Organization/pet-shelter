@@ -74,9 +74,24 @@ export function toApplicationInput(values: AdoptionFormValues): ApplicationFormI
   return applicationFormSchema.parse(values);
 }
 
+const applicationStatusSchema = z.enum(["SUBMITTED", "UNDER_REVIEW", "APPROVED", "REJECTED"]);
+
+/**
+ * The status and notes the reviewer was looking at. A save is refused when the stored ones are
+ * others (#364). Required, so a page from before this field is told to reload, not let past.
+ * The notes are compared as stored, so nothing is trimmed here. "" stands for none.
+ */
+const seenApplicationSchema = z.object(
+  { status: applicationStatusSchema, adminReviewNotes: z.string() },
+  { error: "This page is out of date. Reload it and try again." }
+);
+
+export type SeenApplication = z.infer<typeof seenApplicationSchema>;
+
 export const updateApplicationStatusSchema = z.object({
   id: z.string().min(1),
-  status: z.enum(["SUBMITTED", "UNDER_REVIEW", "APPROVED", "REJECTED"]),
+  seen: seenApplicationSchema,
+  status: applicationStatusSchema,
   /** The reviewers' own notes, stored on the application and never sent to the applicant. */
   adminReviewNotes: z.string().transform(dropUnstorable).optional(),
   notifyApplicant: z.boolean().optional(),
@@ -104,17 +119,27 @@ export interface ApplicantsClosedByApproval {
   ownDuplicates?: string[];
 }
 
+/** A change to an application that was refused, and what the dialog needs to say why. */
+export interface ApplicationChangeRefusal {
+  success: false;
+  error: string;
+  /** The application no longer exists, so there is no dialog left to say it in. */
+  gone?: true;
+  /** What is stored now, when that is not what the reviewer saw. */
+  stored?: SeenApplication;
+}
+
 /** What `updateApplicationStatus` answers. */
-export interface UpdateApplicationStatusResult {
+export interface UpdateApplicationStatusResult extends Partial<Omit<ApplicationChangeRefusal, "success">> {
   success: boolean;
-  error?: string;
-  warning?: string;
   nothingToEmail?: true;
   closed?: ApplicantsClosedByApproval;
 }
 
 export const scheduleInterviewSchema = z.object({
   applicationId: z.string().min(1, "Application ID is required"),
+  /** The status only: a meeting is added after the notes, so it replaces none of them. */
+  seen: seenApplicationSchema.pick({ status: true }),
   interviewDate: z.string().min(1, "Interview date is required"),
   interviewTime: z.string().min(1, "Interview time is required"),
   location: z.string().min(1, "Location or meeting link is required"),
@@ -124,6 +149,9 @@ export const scheduleInterviewSchema = z.object({
 });
 
 export type ScheduleInterviewInput = z.input<typeof scheduleInterviewSchema>;
+
+export const HOME_VISIT_NOT_YET_MESSAGE =
+  "Record a home visit once it has taken place. That date and time are still to come in Malaysia.";
 
 export const recordHomeVisitSchema = z.object({
   applicationId: z.string().min(1, "Application ID is required"),

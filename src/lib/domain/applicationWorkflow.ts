@@ -83,7 +83,7 @@ export function isReferenceCode(value: string): boolean {
 
 /**
  * Combines the coordinator's `YYYY-MM-DD` date and `HH:MM` time into a UTC ISO
- * timestamp, or null if either is unparseable.
+ * timestamp, or null if either is unparseable, or names a day or an hour that does not exist.
  *
  * Deliberately anchored to UTC in both directions. The pair is entered as wall
  * time and displayed back as wall time, so as long as write and read agree on
@@ -92,14 +92,17 @@ export function isReferenceCode(value: string): boolean {
  */
 export function combineInterviewDateTime(date: string, time: string): string | null {
   const trimmedDate = date.trim();
-  const timeMatch = time.trim().match(/^(\d{1,2}):(\d{2})/);
+  const timeMatch = time.trim().match(/^(\d{1,2}):(\d{2})$/);
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmedDate) || !timeMatch) return null;
 
   const parsed = new Date(
     `${trimmedDate}T${timeMatch[1].padStart(2, "0")}:${timeMatch[2]}:00.000Z`
   );
-  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+  if (Number.isNaN(parsed.getTime())) return null;
+  // `Date` rolls 31 February over into March, and 24:00 into the next day.
+  const iso = parsed.toISOString();
+  return iso.startsWith(trimmedDate) ? iso : null;
 }
 
 /** Inverse of `combineInterviewDateTime`; reads back in the same UTC frame. */
@@ -109,6 +112,20 @@ export function splitInterviewDateTime(iso: string): { date: string; time: strin
 
   const asIso = parsed.toISOString();
   return { date: asIso.slice(0, 10), time: asIso.slice(11, 16) };
+}
+
+/** Malaysia is eight hours ahead of UTC all year round. */
+const SHELTER_UTC_OFFSET_MS = 8 * 60 * 60 * 1000;
+
+/** The date and time on the shelter's wall clock, whatever zone the browser or the server is in. */
+export function shelterClock(now = new Date()): { date: string; time: string } {
+  const wall = new Date(now.getTime() + SHELTER_UTC_OFFSET_MS).toISOString();
+  return { date: wall.slice(0, 10), time: wall.slice(11, 16) };
+}
+
+/** Whether a time from `combineInterviewDateTime`, which is wall time written as UTC, is still to come. */
+export function isAfterNowAtTheShelter(iso: string, now = new Date()): boolean {
+  return new Date(iso).getTime() > now.getTime() + SHELTER_UTC_OFFSET_MS;
 }
 
 export const APPLICATION_MILESTONES = [

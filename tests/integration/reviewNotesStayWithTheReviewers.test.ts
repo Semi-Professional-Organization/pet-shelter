@@ -92,6 +92,7 @@ async function decide(extra: { applicantMessage?: string } = {}): Promise<unknow
     status: "UNDER_REVIEW",
     adminReviewNotes: REVIEW_NOTES,
     notifyApplicant: true,
+    seen: { status: ROW.status, adminReviewNotes: ROW.adminReviewNotes ?? "" },
     ...extra,
   });
 
@@ -157,6 +158,7 @@ describe("the kept copy of the message to the applicant", () => {
       status: "UNDER_REVIEW",
       notifyApplicant: true,
       applicantMessage: "See you on Saturday",
+      seen: { status: ROW.status, adminReviewNotes: ROW.adminReviewNotes ?? "" },
     });
 
     // Saved, and emailed from the row the save wrote (#380), with the message and not the notes.
@@ -173,7 +175,12 @@ describe("the kept copy of the message to the applicant", () => {
     onlyTheTransactionCanRead();
     await signInAs("COORDINATOR");
 
-    const result = await updateApplicationStatus({ id: ROW.id, status: "UNDER_REVIEW", notifyApplicant: false });
+    const result = await updateApplicationStatus({
+      id: ROW.id,
+      status: "UNDER_REVIEW",
+      notifyApplicant: false,
+      seen: { status: ROW.status, adminReviewNotes: ROW.adminReviewNotes ?? "" },
+    });
 
     expect(result).toEqual({ success: true });
   });
@@ -199,6 +206,7 @@ describe("the kept copy of the message to the applicant", () => {
       status: "UNDER_REVIEW",
       adminReviewNotes: `Called${"🐾"[0]}`,
       applicantMessage: `${String.fromCharCode(0)} See you ${String.fromCharCode(0)}`,
+      seen: { status: ROW.status, adminReviewNotes: ROW.adminReviewNotes ?? "" },
     });
 
     expect(decisionEntry()?.details).toMatchObject({ notes: "Called", applicantMessage: "See you" });
@@ -213,6 +221,7 @@ describe("the kept copy of the message to the applicant", () => {
       status: "UNDER_REVIEW",
       notifyApplicant: false,
       applicantMessage: "See you on Saturday",
+      seen: { status: ROW.status, adminReviewNotes: ROW.adminReviewNotes ?? "" },
     });
 
     expect(decisionEntry()).toBeDefined();
