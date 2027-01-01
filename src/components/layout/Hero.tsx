@@ -187,7 +187,7 @@ export function Hero({ metrics }: HeroProps = {}) {
                   href="/pets"
                   className={buttonVariants({
                     size: "lg",
-                    className: "gap-2 px-6 text-sm font-bold tracking-wide rounded-xl shadow-xs focus-visible:ring-2",
+                    className: "gap-2 px-6 text-sm font-bold tracking-wide rounded-xl shadow-xs",
                   })}
                 >
                   <Heart className="size-4 fill-current" />
