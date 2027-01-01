@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { NotificationPreferencesClient } from "./NotificationPreferencesClient";
+import { isSponsorshipEnabled } from "@/lib/sponsorshipFlag";
 
 export const metadata: Metadata = {
   title: "Email Preferences | Hope for Strays",
@@ -26,7 +27,7 @@ export default function NotificationPreferencesPage() {
           <div className="py-12 text-sm text-muted-foreground">Loading your preferences…</div>
         }
       >
-        <NotificationPreferencesClient />
+        <NotificationPreferencesClient sponsorshipEnabled={isSponsorshipEnabled()} />
       </Suspense>
     </main>
   );

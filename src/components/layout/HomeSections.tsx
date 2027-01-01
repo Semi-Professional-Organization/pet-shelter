@@ -205,7 +205,11 @@ export function HomeOurWorkSection() {
   );
 }
 
-export function HomeQuickActionsSection() {
+export function HomeQuickActionsSection({
+  sponsorshipEnabled = false,
+}: {
+  sponsorshipEnabled?: boolean;
+} = {}) {
   const { isMs } = useLanguage();
 
   const actions = [
@@ -245,18 +249,23 @@ export function HomeQuickActionsSection() {
       href: "/donate",
       icon: HandCoins,
     },
-    {
-      image:
-        "https://images.unsplash.com/photo-1518791841217-8f162f1e1131?auto=format&fit=crop&w=900&q=80",
-      alt: isMs ? "Kucing yang tenang sedang berehat di dalam rumah" : "A settled cat resting indoors",
-      title: isMs ? "Taja" : "Sponsor",
-      description: isMs
-        ? "Taja pemulihan haiwan, rawatan veterinar, dan penjagaan jangka panjang setiap bulan."
-        : "Sponsor ongoing care, treatment, and rehabilitation for animals who need longer-term support.",
-      cta: isMs ? "Taja Seekor Haiwan" : "Sponsor an Animal",
-      href: "/needs",
-      icon: HeartHandshake,
-    },
+    // Last in the list, so the grid lays out three cards without it.
+    ...(sponsorshipEnabled
+      ? [
+          {
+            image:
+              "https://images.unsplash.com/photo-1518791841217-8f162f1e1131?auto=format&fit=crop&w=900&q=80",
+            alt: isMs ? "Kucing yang tenang sedang berehat di dalam rumah" : "A settled cat resting indoors",
+            title: isMs ? "Taja" : "Sponsor",
+            description: isMs
+              ? "Taja pemulihan haiwan, rawatan veterinar, dan penjagaan jangka panjang setiap bulan."
+              : "Sponsor ongoing care, treatment, and rehabilitation for animals who need longer-term support.",
+            cta: isMs ? "Taja Seekor Haiwan" : "Sponsor an Animal",
+            href: "/needs",
+            icon: HeartHandshake,
+          },
+        ]
+      : []),
   ];
 
   const [lead, second, third, fourth] = actions;

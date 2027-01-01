@@ -7,6 +7,7 @@ import { LanguageProvider } from "@/components/providers/LanguageProvider";
 import { DonationQrProvider } from "@/components/providers/DonationQrProvider";
 import { getDonationQrConfig } from "@/lib/domain/donationQrConfig";
 import { AppShell } from "@/components/layout/AppShell";
+import { isSponsorshipEnabled } from "@/lib/sponsorshipFlag";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
@@ -61,6 +62,8 @@ export default async function RootLayout({
   // and the /donate page) live inside this layout — all see the same
   // server-side QR configuration.
   const donationQr = await getDonationQrConfig();
+  // The navbar and footer are client components, so the server reads the flag for them.
+  const sponsorshipEnabled = isSponsorshipEnabled();
 
   return (
     <html
@@ -98,7 +101,7 @@ export default async function RootLayout({
           {/* defaultTheme was "system"; light while dark mode is off for the alpha release */}
           <ThemeProvider defaultTheme="light" storageKey="hope_for_strays_theme">
             <DonationQrProvider value={donationQr}>
-              <AppShell>{children}</AppShell>
+              <AppShell sponsorshipEnabled={sponsorshipEnabled}>{children}</AppShell>
               <Analytics />
               <SpeedInsights />
             </DonationQrProvider>

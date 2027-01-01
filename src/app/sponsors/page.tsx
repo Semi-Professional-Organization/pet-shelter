@@ -1,12 +1,14 @@
 import { Metadata } from "next";
+import { isSponsorshipEnabled } from "@/lib/sponsorshipFlag";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { Heart } from "lucide-react";
 import { getSponsorWall } from "@/lib/domain/sponsorAccess";
 import { buttonVariants } from "@/components/ui/button";
 import { SponsorWallGrid } from "@/components/features/sponsors";
 import { SupporterTier } from "@/types/supporter";
 
-export const metadata: Metadata = {
+const SPONSOR_METADATA: Metadata = {
   title: "Public Sponsor Wall | Hope for Strays Selangor",
   description:
     "The Bronze, Silver and Gold supporters whose recurring sponsorship funds veterinary care, nutrition and rehabilitation for stray animals across Selangor.",
@@ -19,6 +21,11 @@ export const metadata: Metadata = {
     type: "website",
   },
 };
+
+/** Sponsorship off: no sponsor title or description reaches the 404 page's head. */
+export function generateMetadata(): Metadata {
+  return isSponsorshipEnabled() ? SPONSOR_METADATA : {};
+}
 
 const TIER_ORDER: SupporterTier[] = ["GOLD", "SILVER", "BRONZE"];
 
@@ -40,6 +47,8 @@ export const dynamic = "force-dynamic";
  * addresses, tax identifiers and pet dedications never reach this page.
  */
 export default async function SponsorWallPage() {
+  if (!isSponsorshipEnabled()) notFound();
+
   const wall = await getSponsorWall();
   const total = TIER_ORDER.reduce((sum, tier) => sum + wall[tier].length, 0);
 

@@ -29,7 +29,7 @@ const QR_FIELDS = [
   {
     name: "duitNowQrUrl" as const,
     label: "DuitNow QR",
-    description: "The national QR shown on /donate and every sponsorship modal.",
+    description: "The national QR shown on /donate and in every donation panel.",
   },
   {
     name: "tngQrUrl" as const,

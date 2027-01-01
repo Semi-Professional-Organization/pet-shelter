@@ -1,4 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { enableSponsorship } from "../support/sponsorshipFlag";
+
+beforeEach(enableSponsorship);
 
 /**
  * The dispatcher is exercised against a stubbed ledger rather than the real

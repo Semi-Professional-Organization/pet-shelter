@@ -21,12 +21,14 @@ interface PetChooserCarouselProps {
   pets: Pet[];
   selectedPetId?: string | null;
   onSelectPet: (pet: Pet | null) => void;
+  sponsorshipEnabled?: boolean;
 }
 
 export function PetChooserCarousel({
   pets,
   selectedPetId,
   onSelectPet,
+  sponsorshipEnabled = false,
 }: PetChooserCarouselProps) {
   const { t, isMs } = useLanguage();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -61,10 +63,14 @@ export function PetChooserCarousel({
       <div className="flex items-center justify-between">
         <div>
           <label className="text-xs font-bold uppercase tracking-wider text-foreground block">
-            {t("donations.choosePetTitle", "Dedicate Sponsorship to a Specific Animal")}
+            {sponsorshipEnabled
+              ? t("donations.choosePetTitle", "Dedicate Sponsorship to a Specific Animal")
+              : t("donations.choosePetTitleGift", "Dedicate Your Gift to a Specific Animal")}
           </label>
           <p className="text-2xs text-muted-foreground mt-0.5">
-            {t("donations.choosePetSubtitle", "Select an animal under sanctuary care or sponsor our general rescue fund")}
+            {sponsorshipEnabled
+              ? t("donations.choosePetSubtitle", "Select an animal under sanctuary care or sponsor our general rescue fund")
+              : t("donations.choosePetSubtitleGift", "Select an animal under sanctuary care or give to our general rescue fund")}
           </p>
         </div>
 

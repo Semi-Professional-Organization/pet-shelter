@@ -46,7 +46,7 @@ describe("playwright.config.ts web server", () => {
 
   beforeEach(() => {
     restoreEnv = snapshotProcessEnv();
-    for (const key of ["DATABASE_URL", "RESEND_API_KEY", "ALLOW_REMOTE_DB", "E2E_ALLOW_REMOTE_DATABASE", "CI"]) {
+    for (const key of ["DATABASE_URL", "RESEND_API_KEY", "ALLOW_REMOTE_DB", "E2E_ALLOW_REMOTE_DATABASE", "CI", "SPONSORSHIP_ENABLED"]) {
       delete process.env[key];
     }
     vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -82,14 +82,32 @@ describe("playwright.config.ts web server", () => {
       `DATABASE_URL=${REMOTE_URL}\nALLOW_REMOTE_DB=true\nRESEND_API_KEY=re_fake_not_a_real_key\n`,
     );
 
-    expect(webServer.env).toEqual({ DATABASE_URL: "", ALLOW_REMOTE_DB: "", RESEND_API_KEY: "" });
+    expect(webServer.env).toEqual({
+      DATABASE_URL: "",
+      ALLOW_REMOTE_DB: "",
+      RESEND_API_KEY: "",
+      SPONSORSHIP_ENABLED: "false",
+    });
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("E2E_ALLOW_REMOTE_DATABASE"));
   });
 
   it("forwards an explicit E2E remote opt-in to the development server", async () => {
     const webServer = await loadConfig(`DATABASE_URL=${REMOTE_URL}\nE2E_ALLOW_REMOTE_DATABASE=true\n`);
 
-    expect(webServer.env).toEqual({ DATABASE_URL: REMOTE_URL, ALLOW_REMOTE_DB: "true", RESEND_API_KEY: "" });
+    expect(webServer.env).toEqual({
+      DATABASE_URL: REMOTE_URL,
+      ALLOW_REMOTE_DB: "true",
+      RESEND_API_KEY: "",
+      SPONSORSHIP_ENABLED: "false",
+    });
+  });
+
+  it("hands the sponsorship flag to the server only when .env.local sets it to exactly true", async () => {
+    // The sponsorship spec skips on the same value, so the server and the spec agree.
+    expect((await loadConfig("SPONSORSHIP_ENABLED=true\n")).env?.SPONSORSHIP_ENABLED).toBe("true");
+    delete process.env.SPONSORSHIP_ENABLED;
+    vi.resetModules();
+    expect((await loadConfig("SPONSORSHIP_ENABLED=TRUE\n")).env?.SPONSORSHIP_ENABLED).toBe("false");
   });
 
   it("fails in CI rather than quietly running a database job without its database", async () => {

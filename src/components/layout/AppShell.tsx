@@ -9,7 +9,13 @@ export function isAdminPathname(pathname: string | null): boolean {
   return pathname === "/admin" || Boolean(pathname?.startsWith("/admin/"));
 }
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({
+  children,
+  sponsorshipEnabled = false,
+}: {
+  children: ReactNode;
+  sponsorshipEnabled?: boolean;
+}) {
   const pathname = usePathname();
 
   if (isAdminPathname(pathname)) {
@@ -18,9 +24,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen w-full flex-col border border-frame-border bg-work-ground shadow-xs">
-      <Navbar />
+      <Navbar sponsorshipEnabled={sponsorshipEnabled} />
       <main className="w-full flex-1">{children}</main>
-      <Footer />
+      <Footer sponsorshipEnabled={sponsorshipEnabled} />
     </div>
   );
 }

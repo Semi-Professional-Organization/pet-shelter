@@ -25,6 +25,8 @@ export const maxDuration = 60;
  * table, because the references are drawn from different series and land in
  * different tables — a coordinator matching `HFS-GFT-…` against a statement line
  * should not have to scan past sponsorship rows to find it.
+ *
+ * Both render with sponsorship off, so a pledge recorded before the switch-off can be settled.
  */
 export default async function AdminDonationsPage() {
   // Both queues already refuse a role without RECONCILE_SPONSORSHIPS; this turns

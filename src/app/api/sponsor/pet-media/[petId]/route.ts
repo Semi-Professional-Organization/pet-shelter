@@ -3,6 +3,7 @@ import {
   getGatedPetGallery,
   getGatedPetVideoDiary,
 } from "@/lib/domain/sponsorAccess";
+import { isSponsorshipEnabled } from "@/lib/sponsorshipFlag";
 
 /**
  * Per-sponsor exclusive media for one pet.
@@ -23,6 +24,17 @@ export async function GET(
   _request: Request,
   context: { params: Promise<{ petId: string }> }
 ) {
+  // Checked before any cookie or catalogue read.
+  if (!isSponsorshipEnabled()) {
+    return NextResponse.json(
+      { type: "about:blank", title: "Not Found", status: 404, code: "not_found", detail: "Not found" },
+      {
+        status: 404,
+        headers: { "Content-Type": "application/problem+json", "Cache-Control": "no-store" },
+      }
+    );
+  }
+
   const { petId } = await context.params;
 
   // Both readers resolve the sponsor's standing before touching the media catalogue,

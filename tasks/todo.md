@@ -2707,6 +2707,64 @@ Not done, on purpose:
 
 # Active Work Streams
 
+# Sponsorship off behind `SPONSORSHIP_ENABLED` — part of #338
+
+**Branch:** `feat/sponsorship-off-flag` · opened 2026-12-22
+
+- [x] `isSponsorshipEnabled()` (`src/lib/sponsorshipFlag.ts`), off unless exactly `"true"`; `.env.example`.
+- [x] `/sponsors`, `/sponsor/*` call `notFound()` first (and are `force-dynamic`); media route 404s.
+- [x] Public and sponsor actions refuse; staff reconcile actions left callable.
+- [x] UI hidden: navbar, footer, home card, gallery, card, dialog, profile, media panel,
+      email preferences, admin pet form, donate copy, FAQ.
+- [x] The staff queue of pending pledges stays visible while off (owner, on #354, 2026-12-22).
+- [x] Photo-update mail skipped; `DonationWidget` ignores `sponsorPetId`/`tier`.
+- [x] Decision entry; tests on and off; e2e spec skips while off.
+- [x] `/code-review`, 5 rounds. Fixed: e2e skip too wide, unsubscribe from photo mail, FAQ
+      heading, logout left open. Rounds 4 and 5 found no correctness bug in scope.
+- [x] Owner answered all three questions on #354 (2026-12-22): the surgery gift keeps its name,
+      cancelling stays behind the flag, the queue stays. Recorded in the decision entry; the
+      open entry is deleted.
+- [x] Review round on #354 (2026-12-24), below.
+
+## Review
+
+- **Shipped:** the flag reaches client components only as a `sponsorshipEnabled` prop that
+  defaults to `false`, so a caller that forgets it hides sponsorship. Boundaries (pages, route,
+  actions, dispatcher) re-read the flag on every request.
+- **Evidence:** typecheck, lint (0 errors), docs:check, api:check, unit/components/integration
+  all green; `next build` passes with the flag off and on. A production server from the flag-off
+  build was curled: every `/sponsor*` route 404s, the media route answers a 404 problem document,
+  and no page shows sponsorship text beyond the out-of-scope wording below. The same build
+  started with the flag on serves the dynamic sponsor pages. Not run: the e2e suite, a signed-in
+  admin pass in a browser (the admin surfaces are pinned by component tests only).
+- **Not done, on purpose (owner, 2026-12-22):** "sponsor" in other senses stays (corporate CSR
+  card, "fully sponsored" bulletins, privacy/terms, the "Spay / Neuter Surgery Sponsorship" gift
+  tier whose name a gift records, FAQ answers outside the sponsorship category). Listed in
+  `tasks/decisions/2026-12-22-sponsorship-is-off-behind-a-server-flag.md`.
+- **Known limit:** every prerendered or ISR page keeps the flag value it was rendered with until a
+  redeploy or revalidation, because the navbar and footer read it; the decision entry says to
+  redeploy after changing it.
+- **Noticed, not touched:** `next build`/`next dev` print a Next.js security-upgrade notice
+  (16.4.2) and stop once; `next dev` also rewrites `AGENTS.md`, which was restored each time.
+
+## Review round on #354 — 2026-12-24
+
+- **Merged current `main` (64 commits, 17 conflicts).** Main's version kept in each file and the
+  flag put back on top. #432 moved the navbar and footer into `AppShell`, which now carries the
+  flag; #383's permission check and the flag both gate the pet form's sponsor email; #476's
+  `petTagKey`/`petTagParts` now drive `visiblePetTags`.
+- **Fixed from the review:** photo-mail opt-out from any photo-email link; a checkout refused at
+  the switch-off says no pledge was recorded and what to do with a bank reference; "menaja" in
+  the FAQ match; `getFaqsAction` filtered as `/faq` is; search ignores the hidden sponsor tag;
+  pet form sponsor-email cases with the flag on and off; decision entry (step 1 of turning it
+  back on, redeploy list, the "exactly as before" sentence, the CI gap, the owner's answers).
+- **Evidence:** typecheck, lint (0 errors; its warnings are all on main), docs:check, api:check,
+  arch:check, unit, components and integration all green; `next build` passes. Every new test
+  failed before its fix.
+- **Not done, on purpose:** CI still never sets `SPONSORSHIP_ENABLED`, so the two sponsor e2e
+  tests always skip there; the gap is written into the decision entry rather than a new CI job,
+  which would be its own change to `.github/workflows`. Not run: the e2e suite and a browser pass.
+
 # Better Auth, step 1: the legacy admin cookie goes
 
 **Branch:** `refactor/remove-legacy-admin-session` · opened 2026-12-23 · plan

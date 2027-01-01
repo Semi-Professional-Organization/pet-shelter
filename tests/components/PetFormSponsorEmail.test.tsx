@@ -29,7 +29,8 @@ vi.mock("@/components/admin/ImageUpload", () => ({
   ),
 }));
 
-function renderEdit(canEmailSponsors: boolean, pet: Partial<Pet> = {}) {
+/** Sponsorship is on unless a case turns it off. */
+function renderEdit(canEmailSponsors: boolean, pet: Partial<Pet> = {}, sponsorshipEnabled = true) {
   const onSave = vi.fn();
   renderWithLanguage(
     <PetFormDialog
@@ -38,6 +39,7 @@ function renderEdit(canEmailSponsors: boolean, pet: Partial<Pet> = {}) {
       editingPet={makePet({ birthDate: "2024-06-12", galleryImages: [], ...pet })}
       onSave={onSave}
       canEmailSponsors={canEmailSponsors}
+      sponsorshipEnabled={sponsorshipEnabled}
     />
   );
   return { onSave, user: setupUser() };
@@ -89,6 +91,22 @@ describe("PetFormDialog and sponsor emails", () => {
 
       await user.click(screen.getByRole("button", { name: /update pet profile/i }));
       await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+      expect(onSave.mock.calls[0][1]).toBeUndefined();
+    }
+  );
+
+  it.each([true, false])(
+    "offers no sponsor email and no note with sponsorship off (can email: %s)",
+    async (canEmailSponsors) => {
+      const { onSave, user } = renderEdit(canEmailSponsors, {}, false);
+
+      await user.click(screen.getByRole("button", { name: /3 more photos/i }));
+      expect(notifyCheckbox()).not.toBeInTheDocument();
+      expect(notEmailedNote()).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: /update pet profile/i }));
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+      expect(onSave.mock.calls[0][0]).toMatchObject({ galleryImages: [ADDED] });
       expect(onSave.mock.calls[0][1]).toBeUndefined();
     }
   );

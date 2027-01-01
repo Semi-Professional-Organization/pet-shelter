@@ -19,6 +19,23 @@ describe("AppShell", () => {
     expect(screen.getByRole("contentinfo")).toBeInTheDocument();
   });
 
+  it.each([
+    [true, 1],
+    [false, 0],
+  ] as const)("hands sponsorshipEnabled=%s to the footer's sponsor links", (sponsorshipEnabled, count) => {
+    setMockLocation("/");
+
+    renderWithLanguage(
+      <AppShell sponsorshipEnabled={sponsorshipEnabled}>
+        <p>public content</p>
+      </AppShell>
+    );
+
+    const footer = screen.getByRole("contentinfo");
+    expect(footer.querySelectorAll('a[href="/sponsor/dashboard"]')).toHaveLength(count);
+    expect(document.querySelectorAll('a[href="/sponsors"]').length > 0).toBe(sponsorshipEnabled);
+  });
+
   it.each(["/admin", "/admin/pets", "/admin/login"])("hides the public navbar and footer on %s", (path) => {
     setMockLocation(path);
 

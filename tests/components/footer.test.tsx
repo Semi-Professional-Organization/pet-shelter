@@ -41,7 +41,7 @@ describe("Footer", () => {
     // `nav.sponsorPortal` was in neither dictionary, so the Malay footer showed
     // its English fallback (#125).
     const other = language === "en" ? "ms" : "en";
-    renderWithLanguage(<Footer />, { language });
+    renderWithLanguage(<Footer sponsorshipEnabled />, { language });
 
     expect(
       screen.getByRole("link", { name: translations[language].nav.sponsorPortal }),
@@ -58,7 +58,7 @@ describe("Footer", () => {
     // as `navbar.test.tsx` does for the other half: a Malay-only literal let an
     // inline English label drift unseen.
     const other = language === "en" ? "ms" : "en";
-    renderWithLanguage(<Footer />, { language });
+    renderWithLanguage(<Footer sponsorshipEnabled />, { language });
     expect(
       screen.getByRole("link", { name: translations[language].nav.sponsorWall }),
     ).toHaveAttribute("href", "/sponsors");
@@ -95,7 +95,23 @@ describe("Footer", () => {
     expect(screen.queryByText("Shelter Bulletins")).not.toBeInTheDocument();
   });
 
-  it.each(["en", "ms"] as const)("renders no dictionary path as visible text (%s)", (language) => {
+  it.each(["en", "ms"] as const)("shows no sponsor link or label with sponsorship off (%s)", (language) => {
+    renderWithLanguage(<Footer />, { language });
+    expect(document.querySelector('a[href="/sponsors"]')).toBeNull();
+    expect(document.querySelector('a[href^="/sponsor/"]')).toBeNull();
+    expect(screen.getByRole("link", { name: translations[language].nav.donateOnly })).toHaveAttribute(
+      "href",
+      "/donate",
+    );
+    expect(document.body.textContent ?? "").not.toMatch(/sponsor|taja|penaja/i);
+  });
+
+  it.each([
+    ["en", true],
+    ["en", false],
+    ["ms", true],
+    ["ms", false],
+  ] as const)("renders no dictionary path as visible text (%s, sponsorship %s)", (language, enabled) => {
     // The failure mode every removed fallback could have produced: `t()`
     // returning `footer.address` or `nav.donate` to a visitor.
     //
@@ -105,7 +121,7 @@ describe("Footer", () => {
     // "…Money Goesnav.sponsorWall" and the word boundary is never there. Probed
     // by dropping a live fallback — this case stayed green while the path was
     // on screen.
-    renderWithLanguage(<Footer />, { language });
+    renderWithLanguage(<Footer sponsorshipEnabled={enabled} />, { language });
     expect(screen.queryAllByText(/^(footer|nav|common)\.[A-Za-z]+$/)).toHaveLength(0);
   });
 });

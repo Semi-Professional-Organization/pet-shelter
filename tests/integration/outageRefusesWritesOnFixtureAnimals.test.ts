@@ -11,6 +11,7 @@ import {
   SPONSORSHIP_ANIMAL_UNAVAILABLE_MESSAGE,
   SPONSORSHIP_RECORDING_FAILURE_MESSAGE,
 } from "@/lib/domain/contributionFailure";
+import { enableSponsorship } from "../support/sponsorshipFlag";
 
 /**
  * Tier 3a — during a database outage, `src/data/pets.json` is never written against or billed
@@ -72,6 +73,8 @@ beforeAll(async () => {
 beforeEach(() => {
   resetPrismaDouble(double);
   vi.unstubAllEnvs();
+  // After the unstub, which would undo it.
+  enableSponsorship();
   vi.clearAllMocks();
 });
 

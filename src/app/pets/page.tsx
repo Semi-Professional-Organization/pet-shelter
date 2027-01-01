@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { PetGallery } from "@/components/features/pets/PetGallery";
 import { getPublicPets } from "@/actions/pets";
 import { Loader2 } from "lucide-react";
+import { isSponsorshipEnabled } from "@/lib/sponsorshipFlag";
 
 /**
  * Kept dynamic explicitly.
@@ -55,6 +56,7 @@ export default async function PetsDirectoryPage() {
           <PetGallery
             initialPets={initialPets}
             showFilters={true}
+            sponsorshipEnabled={isSponsorshipEnabled()}
           />
         </Suspense>
       </div>

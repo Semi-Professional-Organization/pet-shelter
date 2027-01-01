@@ -13,9 +13,14 @@ export type PetDetailTab = "about" | "status" | "updates" | "support";
 export interface UsePetDetailViewControllerProps {
   initialPet: Pet;
   initialTab?: PetDetailTab;
+  sponsorshipEnabled?: boolean;
 }
 
-export function usePetDetailViewController({ initialPet, initialTab = "about" }: UsePetDetailViewControllerProps) {
+export function usePetDetailViewController({
+  initialPet,
+  initialTab = "about",
+  sponsorshipEnabled = false,
+}: UsePetDetailViewControllerProps) {
   const { pets } = usePetStore();
 
   // Hydrate with client store version if available
@@ -65,7 +70,7 @@ export function usePetDetailViewController({ initialPet, initialTab = "about" }:
   // Loaded after mount: this profile is prerendered, so a figure read during
   // render would be frozen at build time.
   const { summary: sponsorshipSummary, refresh: refreshSponsorship } =
-    usePetSponsorshipSummary(pet.id);
+    usePetSponsorshipSummary(pet.id, sponsorshipEnabled);
 
   const showSocialProof = sponsorshipSummary ? shouldShowSocialProof(sponsorshipSummary) : false;
   const isFullySponsored = sponsorshipSummary?.isFullyFunded ?? false;
@@ -84,6 +89,7 @@ export function usePetDetailViewController({ initialPet, initialTab = "about" }:
       sponsorshipSummary,
       showSocialProof,
       isFullySponsored,
+      sponsorshipEnabled,
     },
     handlers: {
       setActiveTab,

@@ -23,6 +23,10 @@ export const SPONSORSHIP_RECORDING_UNCONFIRMED_MESSAGE =
 export const SPONSORSHIP_ANIMAL_NOT_FOUND_MESSAGE =
   "We could not find that animal, so no pledge was recorded. Please choose one from the sponsorship page. If you already sent a transfer, contact the shelter with your bank reference.";
 
+/** A supporter may have paid from the QR before the switch-off, so this says what to do. */
+export const SPONSORSHIP_SWITCHED_OFF_MESSAGE =
+  "Sponsorship is not available at the moment, so no pledge was recorded. If you already sent a transfer, contact the shelter with your bank reference.";
+
 /** Unnamed on purpose: the caller is anonymous, and an archived animal is one staff took down. */
 export const SPONSORSHIP_ANIMAL_UNAVAILABLE_MESSAGE =
   "This animal is no longer available for sponsorship, so no pledge was recorded. If you already sent a transfer, contact the shelter with your bank reference.";

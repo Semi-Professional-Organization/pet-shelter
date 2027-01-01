@@ -1,6 +1,7 @@
 import { Metadata } from "next";
+import { isSponsorshipEnabled } from "@/lib/sponsorshipFlag";
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { FileBadge, Ticket } from "lucide-react";
 import { getSponsorDashboard } from "@/lib/domain/sponsorAccess";
 import { buttonVariants } from "@/components/ui/button";
@@ -10,11 +11,24 @@ import {
   CaretakerQaBox,
 } from "@/components/features/sponsors";
 
-export const metadata: Metadata = {
+const SPONSOR_METADATA: Metadata = {
   title: "Sponsor Dashboard | Hope for Strays",
   description: "Your sponsored rescues, sponsorship tier and unlocked privileges.",
   robots: { index: false, follow: false },
 };
+
+/**
+ * Rendered per request, so the sponsorship flag is read when the page is asked for. With the flag
+ * off at build time the `notFound()` below would otherwise be prerendered, and the 404 would
+ * outlive turning the flag back on until the next build. With it on, the session read makes the
+ * page dynamic anyway.
+ */
+export const dynamic = "force-dynamic";
+
+/** Sponsorship off: no sponsor title or description reaches the 404 page's head. */
+export function generateMetadata(): Metadata {
+  return isSponsorshipEnabled() ? SPONSOR_METADATA : {};
+}
 
 /**
  * The sponsor portal.
@@ -24,6 +38,8 @@ export const metadata: Metadata = {
  * visitor is redirected rather than served an empty shell to hydrate.
  */
 export default async function SponsorDashboardPage() {
+  if (!isSponsorshipEnabled()) notFound();
+
   const dashboard = await getSponsorDashboard();
 
   if (!dashboard) {

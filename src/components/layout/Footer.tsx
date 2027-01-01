@@ -8,7 +8,11 @@ import { PawPrint, MapPin, Phone, Mail, Clock, MessageCircle } from "lucide-reac
 import { LanguageToggle } from "@/components/providers/LanguageToggle";
 import { useTypedTranslation } from "@/components/providers/LanguageProvider";
 
-export function Footer() {
+interface FooterProps {
+  sponsorshipEnabled?: boolean;
+}
+
+export function Footer({ sponsorshipEnabled = false }: FooterProps = {}) {
   const { t, isMs } = useTypedTranslation();
 
   return (
@@ -63,7 +67,7 @@ export function Footer() {
               </li>
               <li>
                 <Link href="/donate" className="text-muted-foreground hover:text-foreground hover:underline transition-colors font-medium">
-                  {t("nav.donate")}
+                  {t(sponsorshipEnabled ? "nav.donate" : "nav.donateOnly")}
                 </Link>
               </li>
               <li>
@@ -71,16 +75,20 @@ export function Footer() {
                   {t("nav.transparency")}
                 </Link>
               </li>
-              <li>
-                <Link href="/sponsors" className="text-muted-foreground hover:text-foreground hover:underline transition-colors font-medium">
-                  {t("nav.sponsorWall")}
-                </Link>
-              </li>
-              <li>
-                <Link href="/sponsor/dashboard" className="text-muted-foreground hover:text-foreground hover:underline transition-colors font-medium">
-                  {t("nav.sponsorPortal")}
-                </Link>
-              </li>
+              {sponsorshipEnabled && (
+                <>
+                  <li>
+                    <Link href="/sponsors" className="text-muted-foreground hover:text-foreground hover:underline transition-colors font-medium">
+                      {t("nav.sponsorWall")}
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/sponsor/dashboard" className="text-muted-foreground hover:text-foreground hover:underline transition-colors font-medium">
+                      {t("nav.sponsorPortal")}
+                    </Link>
+                  </li>
+                </>
+              )}
             </ul>
           </div>
 

@@ -1,16 +1,30 @@
 import { Metadata } from "next";
+import { isSponsorshipEnabled } from "@/lib/sponsorshipFlag";
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { getSponsorCertificate, getSponsorContext } from "@/lib/domain/sponsorAccess";
 import { buttonVariants } from "@/components/ui/button";
 import { SponsorCertificate, UpgradeNudge } from "@/components/features/sponsors";
 
-export const metadata: Metadata = {
+const SPONSOR_METADATA: Metadata = {
   title: "Sponsorship e-Certificate | Hope for Strays",
   description: "Your annual Hope for Strays sponsorship certificate.",
   robots: { index: false, follow: false },
 };
+
+/**
+ * Rendered per request, so the sponsorship flag is read when the page is asked for. With the flag
+ * off at build time the `notFound()` below would otherwise be prerendered, and the 404 would
+ * outlive turning the flag back on until the next build. With it on, the session read makes the
+ * page dynamic anyway.
+ */
+export const dynamic = "force-dynamic";
+
+/** Sponsorship off: no sponsor title or description reaches the 404 page's head. */
+export function generateMetadata(): Metadata {
+  return isSponsorshipEnabled() ? SPONSOR_METADATA : {};
+}
 
 /**
  * The annual sponsorship e-Certificate.
@@ -20,6 +34,8 @@ export const metadata: Metadata = {
  * hidden element.
  */
 export default async function SponsorCertificatePage() {
+  if (!isSponsorshipEnabled()) notFound();
+
   // The dashboard's own test, through the same per-request read: a sponsor session with a
   // sponsor record behind it. On the cookie alone, a sponsor whose record is gone was
   // shown this page, empty, while the dashboard and the sign-in page sent them to sign in.

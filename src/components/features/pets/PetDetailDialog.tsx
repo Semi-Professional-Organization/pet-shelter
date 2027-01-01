@@ -13,7 +13,7 @@ import {
 import { Pet } from "@/types/pet";
 import { petAgeLabel } from "@/lib/domain/petAge";
 import { getPetStatusPresentation, getPlacementOptions } from "@/lib/presentation/petStatusPresentation";
-import { genderLabelArgs } from "@/lib/presentation/petLabels";
+import { genderLabelArgs, visiblePetTags } from "@/lib/presentation/petLabels";
 import { PetStatusIcon } from "./PetStatusIcon";
 import { PetTraining } from "./PetTraining";
 import { tagsWithoutTraining } from "@/lib/domain/petTraining";
@@ -35,6 +35,7 @@ interface PetDetailDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onStartAdoption: (pet: Pet) => void;
+  sponsorshipEnabled?: boolean;
 }
 
 const FALLBACK_PET_IMAGE = "https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=800&q=80";
@@ -44,6 +45,7 @@ export function PetDetailDialog({
   open,
   onOpenChange,
   onStartAdoption,
+  sponsorshipEnabled = false,
 }: PetDetailDialogProps) {
   const { t, isMs } = useLanguage();
   // Only the failure is state: the gallery mounts this with no pet, so a copied source would stick.
@@ -51,7 +53,7 @@ export function PetDetailDialog({
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   if (!pet) return null;
   const imgSrc = pet.image && pet.image !== failedSrc ? pet.image : FALLBACK_PET_IMAGE;
-  const chipTags = tagsWithoutTraining(pet.tags);
+  const chipTags = tagsWithoutTraining(visiblePetTags(pet.tags, sponsorshipEnabled));
 
   const status = getPetStatusPresentation(pet.status);
   const placement = getPlacementOptions(pet);
