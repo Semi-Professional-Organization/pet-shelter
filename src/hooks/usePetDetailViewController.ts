@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { Pet } from "@/types/pet";
-import { usePetStore } from "@/lib/client/petStore";
 import { getPetStatusPresentation } from "@/lib/presentation/petStatusPresentation";
 import { usePetSponsorshipSummary } from "@/hooks/usePetSponsorshipSummary";
 import { shouldShowSocialProof } from "@/lib/domain/petSponsorship";
@@ -16,10 +15,7 @@ export interface UsePetDetailViewControllerProps {
 }
 
 export function usePetDetailViewController({ initialPet, initialTab = "about" }: UsePetDetailViewControllerProps) {
-  const { pets } = usePetStore();
-
-  // Hydrate with client store version if available
-  const pet = pets.find((p) => p.id === initialPet.id) || initialPet;
+  const pet = initialPet;
   const statusPresentation = getPetStatusPresentation(pet.status);
   const isAvailable = statusPresentation.isAdoptable;
 
@@ -73,7 +69,6 @@ export function usePetDetailViewController({ initialPet, initialTab = "about" }:
   return {
     state: {
       pet,
-      pets,
       isAvailable,
       statusPresentation,
       activeTab,

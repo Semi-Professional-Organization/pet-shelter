@@ -6,10 +6,6 @@ import type { Pet } from "@/types/pet";
 vi.mock("@/actions/applications", () => ({ submitApplication: vi.fn() }));
 vi.mock("@/actions/donations", () => ({ submitDonationPledgeAction: vi.fn() }));
 
-// The quiz takes its animals from the store, whose fixture holds no foster-only animal.
-const store = vi.hoisted(() => ({ pets: [] as unknown[] }));
-vi.mock("@/lib/client/petStore", () => ({ usePetStore: () => ({ pets: store.pets }) }));
-
 import { PetDetailDialog } from "@/components/features/pets/PetDetailDialog";
 import { PetDetailView } from "@/components/features/pets/PetDetailView";
 import { PetMatchQuiz } from "@/components/features/pets/PetMatchQuiz";
@@ -27,7 +23,6 @@ let bolt: Pet;
 beforeEach(() => {
   shy = makePet({ name: "Shy", status: "Available", tags: ["Needs Socialising"] });
   bolt = makePet({ name: "Bolt", status: "Available", tags: ["Playful"] });
-  store.pets = [shy, bolt];
 });
 
 const adoptButton = () => screen.queryByRole("button", { name: /apply to adopt/i });
@@ -72,7 +67,7 @@ describe("the profile's Support tab", () => {
 describe("the match quiz", () => {
   it("offers adoption for the untagged match only", async () => {
     const user = setupUser();
-    renderWithLanguage(<PetMatchQuiz open onOpenChange={vi.fn()} />);
+    renderWithLanguage(<PetMatchQuiz open onOpenChange={vi.fn()} pets={[shy, bolt]} />);
     for (let step = 1; step < 4; step += 1) {
       await user.click(screen.getByRole("button", { name: /next step/i }));
     }

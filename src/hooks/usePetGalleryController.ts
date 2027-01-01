@@ -2,7 +2,6 @@
 
 import { useState, useMemo, useCallback } from "react";
 import { Pet } from "@/types/pet";
-import { usePetStore } from "@/lib/client/petStore";
 import { matchesPetSearch } from "@/lib/domain/petSearch";
 import {
   FILTER_DEFAULTS,
@@ -42,20 +41,18 @@ const BASE_MATCHERS: Record<
 const BASE_MATCHER_KEYS = Object.keys(BASE_MATCHERS) as (keyof typeof BASE_MATCHERS)[];
 
 export interface UsePetGalleryControllerProps {
-  initialPets?: Pet[];
+  /** The animals the page read from the server. */
+  initialPets: Pet[];
   featuredOnly?: boolean;
   /** `useUrlPetFilters()` or `useLocalPetFilters()`; the caller chooses where the filters live. */
   filterState: PetFilterState;
 }
 
 export function usePetGalleryController({
-  initialPets,
+  initialPets: pets,
   featuredOnly = false,
   filterState: { filters, updateFilters },
 }: UsePetGalleryControllerProps) {
-  const { pets: storePets } = usePetStore();
-  const pets = initialPets || storePets;
-
   const setFilter = useCallback(
     (key: PetFilterKey, value: string) => updateFilters({ [key]: value }),
     [updateFilters]
@@ -92,8 +89,8 @@ export function usePetGalleryController({
    */
   const baseFilteredPets = useMemo(() => {
     return pets.filter((pet) => {
-      // Archived animals are staff-only. The server actions filter them too; this is the client
-      // store's copy of that rule, not a substitute for it.
+      // Archived animals are staff-only. The server actions filter them too; this is the
+      // gallery's copy of that rule, not a substitute for it.
       if (pet.isArchived) return false;
       if (featuredOnly && !pet.featured) return false;
 

@@ -18,8 +18,8 @@ hand-written UPDATE can. Whether production holds such a row was not checked.
 Observed in `tests/integration/db/pets.postgres.test.ts`, which pins the failure. `galleryImages` is
 the same kind of column and was not tried.
 
-Beside it: `tagsWithoutTraining` returns a NULL tag as a chip, so a pet held in the browser's own store
-with one would show an empty chip in the quick view. The card skips it.
+Beside it: `tagsWithoutTraining` returns a NULL tag as a chip, which would be empty in the quick view.
+The card skips it. Nothing sends one to the quick view since #307 deleted the browser's own store.
 
 **Settles when:** a CHECK constraint such as `array_position(tags, NULL) IS NULL` refuses the element,
 with the test turned round to expect the refusal, or the risk is accepted in `tasks/decisions/`. The

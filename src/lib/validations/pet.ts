@@ -262,8 +262,8 @@ const editFields = petEditBaseSchema.shape;
 
 /**
  * The form a new record is parsed with: the fields above, plus the defaults the admin dialog has
- * always been parsed with. `buildNewPet` states the same defaults for the browser store, which
- * does not parse. `birthDateIsEstimate` and the history lists deliberately get none.
+ * always been parsed with. `buildNewPet` states the same defaults for a caller that does not
+ * parse. `birthDateIsEstimate` and the history lists deliberately get none.
  */
 export const petBaseFormSchema = petEditBaseSchema.extend({
   galleryImages: editFields.galleryImages.default([]),

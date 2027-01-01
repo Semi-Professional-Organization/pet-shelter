@@ -6,7 +6,7 @@ import { ROLES } from "@/lib/security/permissions";
  * The pets and applications boards let a failed read surface.
  *
  * Each page caught any error from its read and handed the client table `undefined`, which
- * falls back to the browser's copy: the bundled demo animals or sample applicants, every
+ * then fell back to the browser's copy: the bundled demo animals or sample applicants, every
  * control live, with nothing to say they were not the shelter's records. The section gate
  * now settles access first, so the catch only hid other failures. Both cases fail against
  * the pages that caught.

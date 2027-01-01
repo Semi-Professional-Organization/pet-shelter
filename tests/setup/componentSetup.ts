@@ -38,9 +38,9 @@ if (!Element.prototype.scrollTo) {
 /**
  * Node 26 ships its own `localStorage` global that throws unless the process
  * was started with `--localstorage-file`, and it shadows the working one jsdom
- * installs. `usePetStore` reads `localStorage` bare, so every access threw and
- * was swallowed by its own try/catch — the store silently fell back to fixture
- * data and the `clear()` below was a no-op.
+ * installs. The client stores read `localStorage` bare, so every access threw and
+ * was swallowed by their own try/catch — a store silently fell back to its
+ * defaults and the `clear()` below was a no-op.
  *
  * Probing with a real round-trip rather than a truthiness check: the broken
  * global is present and looks fine until it is actually called.
@@ -161,7 +161,7 @@ afterEach(() => {
   // "found multiple elements" in the next one.
   cleanup();
 
-  // `usePetStore` persists to localStorage and seeds its initial state from it.
+  // The client stores persist to localStorage and seed their initial state from it.
   // jsdom shares one Storage across a file, so a test that mutates the store
   // would otherwise dictate the starting state of every test after it.
   try {

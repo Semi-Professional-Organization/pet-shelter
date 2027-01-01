@@ -22,6 +22,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { AlertCircle, Plus, X, Loader2, Star, Eye, Send } from "lucide-react";
 import type { PhotoNotificationOptions } from "@/actions/pets";
+import { PetEditRefusedError } from "@/lib/domain/petEdit";
 import { CANONICAL_ROLES, PERMISSIONS, ROLE_LABELS, roleHasPermission } from "@/lib/security/permissions";
 import { localDayString } from "@/lib/domain/calendarDay";
 import {
@@ -56,11 +57,13 @@ interface PetFormDialogProps {
   /**
    * Takes the form once per opening. The dialog waits for it (an async handler's promise) and
    * then asks to close, keeping Save locked until it opens again, so a parent that keeps it open
-   * after a save must close and reopen it, with the closed dialog rendered in between. A handler
-   * that throws or rejects is taken to have saved nothing: Save unlocks for another try and the
-   * dialog stays open. So a handler that may already have saved must resolve, and report its
-   * failure itself, or a retry saves twice.
-   * (`tasks/decisions/2026-10-20-the-pet-form-locks-save-until-it-opens-again.md`)
+   * after a save must close and reopen it, with the closed dialog rendered in between. When a
+   * handler throws or rejects, Save unlocks for another try and the dialog stays open, showing the
+   * message of a `PetEditRefusedError` and its own sentence for any other error. So a handler that
+   * may already have saved must resolve, or a retry saves twice, unless saving again is safe: an
+   * edit names the version it opened with, so its retry is refused rather than repeated.
+   * (`tasks/decisions/2026-10-20-the-pet-form-locks-save-until-it-opens-again.md`,
+   * `tasks/decisions/2026-12-23-an-edit-of-an-older-copy-is-refused.md`)
    */
   onSave: (data: PetFormInput, notification?: PhotoNotificationOptions) => void | Promise<void>;
   /**
@@ -137,8 +140,13 @@ export function PetFormDialog({
   // pass; the state is what locks the button.
   const submittedRef = useRef(false);
   const [submitted, setSubmitted] = useState(false);
-  // Shown when `onSave` fails before taking the form, so a retry is a decision, not a guess.
-  const [saveFailed, setSaveFailed] = useState(false);
+  // Set by the first submit and kept until the dialog opens again, a failed save included: its
+  // answer may be what failed, and the server may hold what was sent.
+  // ceiling: after a save the server refused, a photo uploaded here and then removed leaves its file
+  // unused. Upgrade path: clear this on a definite refusal.
+  const [sent, setSent] = useState(false);
+  // Why `onSave` did not take the form, shown so a retry is a decision, not a guess.
+  const [saveFailed, setSaveFailed] = useState<string | null>(null);
   // Which opening this is, so a save that settles after the dialog was closed and
   // opened again cannot close or unlock the new opening.
   const openingRef = useRef(0);
@@ -156,7 +164,8 @@ export function PetFormDialog({
     setPrevKey(currentKey);
     if (currentKey !== null) {
       setSubmitted(false);
-      setSaveFailed(false);
+      setSent(false);
+      setSaveFailed(null);
     }
     // Reset alongside every other per-pet field. Without this, a caregiver note
     // typed for one animal survives closing the dialog and would be emailed to a
@@ -348,7 +357,8 @@ export function PetFormDialog({
     if (submittedRef.current) return;
     submittedRef.current = true;
     setSubmitted(true);
-    setSaveFailed(false);
+    setSent(true);
+    setSaveFailed(null);
     const opening = openingRef.current;
     // Update with current image selections
     const finalData = {
@@ -357,9 +367,8 @@ export function PetFormDialog({
       galleryImages: galleryImages.map((img) => img.url),
     };
     try {
-      // Awaited, so a handler that fails before taking the form is caught whether it throws or,
-      // being async, rejects. The table's handler applies the change locally and syncs with the
-      // server in the background, so this settles at once and the dialog closes as before.
+      // Awaited, so a handler that fails is caught whether it throws or, being async, rejects. The
+      // table's handler waits for the server on an edit, so the form stays open until it is saved.
       await onSave(
         finalData as PetFormInput,
         canNotifySponsors
@@ -369,11 +378,15 @@ export function PetFormDialog({
     } catch (error) {
       // Reported rather than left unhandled. If this is still the opening that saved, the
       // dialog stays open: unlock it so the operator can try again.
-      console.error("[PetFormDialog] onSave failed before taking the form:", error);
+      console.error("[PetFormDialog] onSave failed:", error);
       if (openingRef.current === opening) {
         submittedRef.current = false;
         setSubmitted(false);
-        setSaveFailed(true);
+        setSaveFailed(
+          error instanceof PetEditRefusedError
+            ? error.message
+            : "The pet record was not saved. Check the form and try again."
+        );
       }
       return;
     }
@@ -396,7 +409,9 @@ export function PetFormDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        {/* Locked while it saves: the values were taken at the click, so a correction made after it
+            would be lost when the form closes. The dialog's own X and Escape still close it. */}
+        <form onSubmit={handleSubmit(onSubmit)} inert={submitted} className="space-y-6">
           
           {/* 1. Basic Info */}
           <div className="space-y-4">
@@ -606,6 +621,7 @@ export function PetFormDialog({
                 <Label className="text-sm font-semibold mb-3 block">Primary Photo for Listing *</Label>
                 <ImageUpload
                   maxImages={1}
+                  keepRemovedFiles={sent}
                   onImagesChange={(images) => {
                     if (images.length > 0) {
                       setPrimaryImage(images[0].url);
@@ -638,6 +654,7 @@ export function PetFormDialog({
                 <Label className="text-sm font-semibold mb-3 block">Gallery Photos (up to 3 additional)</Label>
                 <ImageUpload
                   maxImages={3}
+                  keepRemovedFiles={sent}
                   onImagesChange={setGalleryImages}
                   initialImages={galleryImages}
                   label=""
@@ -870,7 +887,7 @@ export function PetFormDialog({
               className="flex items-start gap-2.5 border border-destructive/40 bg-destructive/10 px-4 py-3 rounded-xl text-sm text-destructive"
             >
               <AlertCircle className="size-4 mt-0.5 shrink-0" />
-              <span>The pet record was not saved. Check the form and try again.</span>
+              <span>{saveFailed}</span>
             </div>
           )}
 

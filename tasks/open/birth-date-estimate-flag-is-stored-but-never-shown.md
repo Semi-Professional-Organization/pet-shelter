@@ -8,7 +8,7 @@ carry it, and the production migration stamps `true` on every backfilled row —
 date derived from `intakeDate − age` is an estimate by construction.
 
 Nothing reads it. A grep across `src/` finds it only in `src/lib/validations/pet.ts`,
-`src/lib/server/petMappers.ts`, `src/actions/pets.ts`, `src/lib/client/petStore.ts` and
+`src/lib/server/petMappers.ts`, `src/lib/domain/petEdit.ts` and
 `src/components/admin/PetFormDialog.tsx` — the schema, the mappers, the two writers and the form
 itself. No card, no detail view, no table, no export consults it.
 

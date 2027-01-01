@@ -23,7 +23,10 @@ export interface PrismaDouble {
     findUnique: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
+    /** An approval marking the animal adopted, inside its transaction. */
     updateMany: ReturnType<typeof vi.fn>;
+    /** An admin status change, which takes the row back. */
+    updateManyAndReturn: ReturnType<typeof vi.fn>;
   };
   adoptionApplication: {
     findMany: ReturnType<typeof vi.fn>;
@@ -102,6 +105,7 @@ export function createPrismaDouble(): PrismaDouble {
       create: vi.fn().mockResolvedValue({}),
       update: vi.fn().mockResolvedValue({}),
       updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+      updateManyAndReturn: vi.fn().mockResolvedValue([]),
     },
     adoptionApplication: {
       findMany: vi.fn().mockResolvedValue([]),
@@ -223,6 +227,51 @@ export function makeDbPet(overrides: Partial<DbPetRecord> = {}): DbPetRecord {
     medicalTimeline: [],
     ...overrides,
   };
+}
+
+/** A `pets` row that a double holds, with writes from outside the code under test. */
+export interface HeldPetRow {
+  /** The row as it stands. */
+  read(): DbPetRecord;
+  /** Another writer: an admin on another instance, or an approval. A new version, as Prisma sets. */
+  write(data: Partial<DbPetRecord>): void;
+}
+
+/**
+ * Makes `double.pet` hold one row, as a table does: reads see earlier writes, a conditional write
+ * matches the row as it stands, and every write moves `updatedAt` on.
+ *
+ * ceiling: conditions are plain equality on `id`, `status` and `updatedAt`, and nested history is
+ * kept as the write sent it, so do not read the row back after an edit that replaces history. What Postgres does with them is `tests/integration/db/pets.postgres.test.ts`.
+ */
+export function holdPetRow(double: PrismaDouble, initial: DbPetRecord): HeldPetRow {
+  let row: DbPetRecord = { ...initial, updatedAt: initial.updatedAt ?? new Date("2026-12-01T08:00:00.000Z") };
+  const write = (data: Partial<DbPetRecord>) => {
+    row = { ...row, ...data, updatedAt: new Date(new Date(row.updatedAt!).getTime() + 1_000) };
+  };
+  const matches = (where: Partial<DbPetRecord>) =>
+    where.id === row.id &&
+    (where.status === undefined || where.status === row.status) &&
+    (where.updatedAt === undefined ||
+      new Date(where.updatedAt).getTime() === new Date(row.updatedAt!).getTime());
+  type Args = { where: Partial<DbPetRecord>; data: Partial<DbPetRecord> };
+
+  double.pet.findUnique.mockImplementation(async ({ where }: Args) => (matches(where) ? { ...row } : null));
+  double.pet.update.mockImplementation(async ({ where, data }: Args) => {
+    if (!matches(where)) throw Object.assign(new Error("Record to update not found."), { code: "P2025" });
+    write(data);
+    return { ...row };
+  });
+  double.pet.updateManyAndReturn.mockImplementation(async ({ where, data }: Args) => {
+    if (!matches(where)) return [];
+    write(data);
+    // As Prisma answers it: the columns, without the history relations.
+    const columns = { ...row };
+    delete columns.updates;
+    delete columns.medicalTimeline;
+    return [columns];
+  });
+  return { read: () => row, write };
 }
 
 /**

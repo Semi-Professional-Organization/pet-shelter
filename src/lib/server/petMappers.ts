@@ -117,6 +117,7 @@ export interface DbPetRecord {
   energyLevel: string;
   isArchived: boolean;
   deletedAt: Date | string | null;
+  updatedAt?: Date | string;
   // Nested history. Absent unless the read asked for it via `include`.
   updates?: DbPetUpdateRecord[];
   medicalTimeline?: DbMedicalTimelineEventRecord[];
@@ -237,6 +238,14 @@ function mapDbMedicalTimelineEvent(row: DbMedicalTimelineEventRecord): MedicalTi
 }
 
 /**
+ * A row's version as `Pet.updatedAt` carries it. The column is `TIMESTAMP(3)`, so an ISO string
+ * holds it exactly and can be matched on again.
+ */
+export function versionOf(row: { updatedAt?: Date | string } | null | undefined): string | undefined {
+  return row?.updatedAt ? new Date(row.updatedAt).toISOString() : undefined;
+}
+
+/**
  * Maps a persisted `pets` row onto the domain `Pet` shape. Nullable columns
  * become `undefined` so optional domain fields stay absent rather than null.
  */
@@ -276,6 +285,7 @@ export function mapDbPetToPet(p: DbPetRecord): Pet {
     rehabProgressPercent: p.rehabProgressPercent ?? undefined,
     isArchived: p.isArchived ?? false,
     deletedAt: p.deletedAt ? p.deletedAt.toString() : null,
+    updatedAt: versionOf(p),
     updates: mapHistoryRows(p.updates, mapDbPetUpdate),
     medicalTimeline: mapHistoryRows(p.medicalTimeline, mapDbMedicalTimelineEvent),
     medical: {

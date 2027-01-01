@@ -6,7 +6,8 @@
  * placeholder, say) is left alone, as it always was.
  *
  * When a file may be deleted is the point of this module (#273). A file uploaded during the current
- * opening of the form and removed again was never saved anywhere, so it goes at once. A file the
+ * opening of the form and removed before the form is sent was never saved anywhere, so it goes at
+ * once. A file the
  * stored record holds goes only after the server has confirmed a save that dropped it: deleting it
  * on "Remove image" left a cancelled form, or a save the server refused, pointing at a missing file.
  */

@@ -21,9 +21,8 @@ export default async function AdminPetsPage() {
   // got the bundled demo animals as an editable inventory.
   const session = await requireAdminSection("/admin/pets");
 
-  // getAdminPets re-checks the same capability. Not caught: a failure that fell
-  // through to the client table's fallback would show the browser's demo animals as
-  // though they were the inventory.
+  // getAdminPets re-checks the same capability. Not caught: a failure shown as
+  // an empty table would read as though the shelter had no animals.
   const pets = await getAdminPets();
 
   return (
