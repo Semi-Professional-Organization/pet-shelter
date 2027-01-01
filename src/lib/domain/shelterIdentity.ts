@@ -57,17 +57,29 @@ export interface ShelterBankAccount {
 }
 
 /**
- * The account donors transfer to, or `null` while the shelter has not confirmed one.
+ * The account donors transfer to. The shelter has no official bank account, so donations are
+ * channelled through this volunteer's personal CIMB account (confirmed from the bank statement
+ * and the official DuitNow QR, with the account holder's consent to publish, 2027-01-02; #252).
  *
  * Until 2026-11-05 the donate widget, the sponsorship popup, the translations and an FAQ printed a
  * made-up Maybank number and a society name as the holder. The owner confirmed that day that the
- * account is fake and asked the shelter for the real one (#252). While this is
- * `null`, every bank-transfer panel shows no number, no holder and no copy button. Before the
- * pledge it asks the donor to record one; after, it links to WhatsApp ({@link SHELTER_WHATSAPP_URL})
- * with the pledge reference in the message.
+ * account is fake and asked the shelter for the real one (#252). A `null` account keeps every
+ * bank-transfer panel on the WhatsApp fallback; the confirmed account below prints the holder,
+ * number, copy button, volunteer-account statement and payment warning in the bank panel.
  *
- * When the shelter sends the real details, replace `null` with all three fields, copied from a
- * bank statement or the bank's account confirmation, not retyped from a message.
- * `tests/unit/shelterIdentity.test.ts` fails if the fake number reappears in `src/`.
+ * Keep all three fields copied from the bank statement or the bank's account confirmation, never
+ * retyped from a message. `tests/unit/shelterIdentity.test.ts` fails if the fake number reappears
+ * in `src/`.
  */
-export const SHELTER_BANK_ACCOUNT: ShelterBankAccount | null = null;
+export const SHELTER_BANK_ACCOUNT: ShelterBankAccount | null = {
+  bankName: "CIMB",
+  accountNumber: "7636477181",
+  accountHolder: "Shee Pay Yee",
+};
+
+/**
+ * The official DuitNow QR for the volunteer account above, cropped from the poster downloaded
+ * from the bank (2027-01-02) with a white quiet zone. It is the public fallback when the shelter
+ * has configured neither an uploaded QR image nor a payment payload in admin settings.
+ */
+export const SHELTER_DUITNOW_QR_URL = "/uploads/qr/hfs-duitnow-qr.png";

@@ -232,12 +232,20 @@ describe("the donor says which rail they used", () => {
     expect(mockedSubmit.mock.calls[0][0]).toMatchObject({ paymentMethod: "online_banking" });
   });
 
-  it("offers no account number to copy while the shelter has not confirmed one", () => {
-    // Until 2026-11-05 the form printed a made-up Maybank number with a copy button (#252).
+  it("shows the confirmed volunteer account, statement and warning before a pledge", () => {
+    // #252: the fake Maybank number was removed until the shelter confirmed a real account.
+    // The volunteer CIMB account was confirmed and consented to on 2027-01-02.
     renderWidget();
 
-    expect(screen.queryByRole("button", { name: /copy bank account/i })).toBeNull();
-    expect(screen.getByText(/choose bank transfer as how you are paying/i)).toBeInTheDocument();
+    expect(screen.getByText("7636477181")).toBeInTheDocument();
+    expect(screen.getByText("Shee Pay Yee")).toBeInTheDocument();
+    expect(screen.getByText("CIMB")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /copy bank account/i })).toBeInTheDocument();
+    expect(screen.getByText(/as we do not have an official bank account/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "supplies wishlist" })).toHaveAttribute("href", "/needs");
+    expect(
+      screen.getByText(/only use the bank account and duitnow qr shown on this page/i),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /whatsapp/i })).toBeNull();
   });
 
@@ -267,7 +275,7 @@ describe("the donor says which rail they used", () => {
     expect(screen.queryByText(/direct bank transfer/i)).toBeNull();
   });
 
-  it("keeps the WhatsApp route, with the reference, on a bank-transfer donor's pledge screen", async () => {
+  it("keeps the confirmed account, statement and reference on a bank-transfer donor's pledge screen", async () => {
     // The pledge screen replaces the form and asks the donor to quote the reference in their
     // transfer. Until #252's review it dropped the bank panel, so a donor who submitted first
     // was left with no account and no way to ask for one.
@@ -291,10 +299,11 @@ describe("the donor says which rail they used", () => {
     await submitAGift();
 
     expect(await screen.findByText("HFS-GFT-20261106-000252")).toBeInTheDocument();
-    const link = screen.getByRole("link", { name: /whatsapp/i });
-    expect(decodeURIComponent(link.getAttribute("href") ?? "")).toContain(
-      "HFS-GFT-20261106-000252",
-    );
+    expect(screen.getByText("Shee Pay Yee")).toBeInTheDocument();
+    expect(screen.getByText("7636477181")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /copy bank account/i })).toBeInTheDocument();
+    expect(screen.getByText(/as we do not have an official bank account/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "supplies wishlist" })).toHaveAttribute("href", "/needs");
   });
 
   it("offers the choice as one native radio group", () => {
