@@ -199,7 +199,7 @@ export function PetDetailDialog({
               <span>{t("petDetail.intakeDate", "Rescue Intake Date")}: {pet.intakeDate}</span>
             </div>
             <div className="font-bold text-foreground text-sm sm:hidden">
-              {t("petDetail.adoptionFee", "Adoption Fee")}: <span className="font-semibold text-success-accent ">{pet.adoptionFee.toLowerCase().includes("free") ? (isMs ? "Percuma (RM 0)" : "Free (RM 0)") : pet.adoptionFee}</span>
+              {t("petDetail.adoptionFee", "Adoption Fee")}: <span className="font-semibold text-success-text ">{pet.adoptionFee.toLowerCase().includes("free") ? (isMs ? "Percuma (RM 0)" : "Free (RM 0)") : pet.adoptionFee}</span>
             </div>
           </div>
 

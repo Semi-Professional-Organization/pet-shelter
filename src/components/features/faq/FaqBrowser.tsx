@@ -200,7 +200,7 @@ export function FaqBrowser({
               <span
                 className={cn(
                   "text-2xs font-bold tabular-nums",
-                  isActive ? "text-background/70" : "text-muted-foreground/70"
+                  isActive ? "text-background/70" : "text-muted-foreground"
                 )}
               >
                 {count}

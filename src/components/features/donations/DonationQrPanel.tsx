@@ -153,14 +153,13 @@ export function DonationQrPanel(props: DonationQrPanelProps) {
                 onClick={() => setSelected(option)}
                 style={
                   isActive
-                    ? {
-                        backgroundColor: QR_CHANNEL_PRESENTATION[option].accent,
-                        color: "var(--receipt-paper)",
-                      }
+                    ? { boxShadow: `inset 0 -2px 0 ${QR_CHANNEL_PRESENTATION[option].accent}` }
                     : undefined
                 }
                 className={`rounded-md px-2 py-1 text-3xs font-bold transition-colors ${
-                  isActive ? "" : "text-receipt-ink-muted hover:text-receipt-ink"
+                  isActive
+                    ? "bg-receipt-paper text-receipt-ink"
+                    : "text-receipt-ink-muted hover:text-receipt-ink"
                 }`}
               >
                 {QR_CHANNEL_PRESENTATION[option].label}
@@ -170,8 +169,9 @@ export function DonationQrPanel(props: DonationQrPanelProps) {
         </div>
       )}
 
+      {/* The brand colours mark the frame, the tab and the pill. Words are in ink: DuitNow's pink is
+          4.22:1 on white, and it is not ours to darken. */}
       <div
-        style={{ color: accent }}
         className={`${titleSize} font-extrabold mb-0.5`}
       >
         {presentation.label}
@@ -214,10 +214,7 @@ export function DonationQrPanel(props: DonationQrPanelProps) {
 
       {resolved.isPetSpecific && (
         <div
-          style={{
-            color: accent,
-            backgroundColor: `color-mix(in srgb, ${accent} 10%, transparent)`,
-          }}
+          style={{ backgroundColor: `color-mix(in srgb, ${accent} 10%, transparent)` }}
           className="mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold"
         >
           Dedicated fund drive
@@ -229,7 +226,7 @@ export function DonationQrPanel(props: DonationQrPanelProps) {
       </div>
 
       {resolved.kind === "placeholder" && (
-        <div className="text-3xs text-warning-text font-semibold mt-1">
+        <div className="text-3xs text-receipt-ink font-semibold mt-1">
           Sample image — no QR code has been configured yet.
         </div>
       )}
