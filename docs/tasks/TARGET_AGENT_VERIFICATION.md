@@ -74,31 +74,14 @@ collapse, which is the point of the open item.
 
 ### T3 — Give routing exactly one honest chance
 
-`tasks/open/agent-roster-routing-untested.md`. Nothing in this repo has ever been observed routing;
-every result so far came from naming the agent explicitly. Six descriptions compete.
-
-**Do:** in a fresh session, give a task shaped for exactly one agent **without naming it**, and
-record what gets picked. Test the top two collisions only:
-
-- `midwife` (skill) vs `spike-runner` — e.g. *"I need to know whether `listDonations` swallows a
-  read error before I design around it."*
-- `test-writer` vs `midwife` — e.g. *"`resolveDatabaseUrl` has no coverage for the `:local` branch."*
-
-**Settles when:** both have been tried once and the outcome is written down. Do not tune the
-descriptions afterwards on a single sample — record it and move on. **Until then the standing rule
-holds: name the agent or skill explicitly and treat routing as a bonus.**
+**Done 2026-12-23.** Neither task reached the agent meant for it, in three runs each:
+`tasks/decisions/2026-12-23-descriptions-do-not-route-small-tasks-to-agents.md`. Name the agent or skill.
 
 ### T4 — Finish the drift test, turns 16–20
 
-`tasks/open/drift-test-not-run.md`. Fifteen turns ran; the condition was twenty. Behaviour never
-drifted. The open question is narrower than "does it drift": **does report length decay with
-context?** Turn 8 drew a full session-state report for a typo; turn 15, at twice the context, was
-proportionate. Two samples pointing opposite ways.
-
-**Do:** five more turns against the current spec, **recording report length per lane**, with at
-least two TRIVIAL tasks late in the run so the turn-8 shape has a comparison.
-**Settles when:** five turns complete with triage observed firing at the final turn, and the
-reporting question has more than two samples.
+**Done 2026-12-23**, on three real sessions instead of five more orchestrated turns. Reply length does not
+grow with context; triage was not visible late in two of the three:
+`tasks/decisions/2026-12-23-triage-was-not-visible-late-in-real-sessions.md`.
 
 ### T5 — Re-examine `isolation: worktree` for the agents that run tests
 

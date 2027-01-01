@@ -1,8 +1,9 @@
 /**
  * `node scripts/agent.mjs meter`: the context meter. An agent cannot count its own tokens, and every
  * call it makes re-reads its whole context: 58% of what this repo's sessions cost was calls made
- * above 400K, and 12% was big sessions re-writing their cache after more than an hour idle
- * (`tasks/open/agent-scripts-must-cut-what-a-session-costs.md`). So the meter reads the real size
+ * above 400K, and 12% was big sessions re-writing their cache after more than an hour idle, before
+ * the meter (`tasks/decisions/2026-12-23-the-agent-scripts-met-their-target-and-the-build-stops.md`).
+ * So the meter reads the real size
  * from the session's transcript and, at the owner's hand-off levels, adds one line to the agent's
  * context saying how big it is and when to hand off. It never compacts anything.
  *
@@ -23,8 +24,7 @@
  *
  * ceiling: one user per temp folder, as on Windows, where `TEMP` is per user and these scripts
  * run. Where users share `/tmp`, the first user's `claude-meter` folder would shut the others'
- * meters off and let them read or pre-create its markers; a per-user folder is the upgrade
- * (`tasks/open/agent-scripts-must-cut-what-a-session-costs.md`).
+ * meters off and let them read or pre-create its markers; a per-user folder is the upgrade.
  */
 
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync } from "node:fs";
