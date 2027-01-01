@@ -28,15 +28,15 @@ all** — a spike that knows the answer the caller wants is not an experiment.
 ## Cheapest rung first
 
 `existing verification → spike → walking skeleton → reasoning-only`. A missing rung never promotes
-you to rung 4 — it promotes you to the next rung that works. Rung 1 is genuinely absent for
-persistence here: `npm run test:db` needs a Postgres on `localhost:5432` and Docker cannot start
-on this machine (`wsl --status` first, do not wait on it).
+you to rung 4 — it promotes you to the next rung that works. For persistence, rung 1 is
+`npm run test:db:docker`, which starts its own throwaway Postgres in Docker, and removes it.
 
 ## Hard limits in this tree
 
 - **No mutating database work.** `.env.local` points `DATABASE_URL` at the Neon *production*
   branch. `prisma db push`, `db:seed`, and any Server Action that writes are production writes.
-  Only the `:local` variants pin `localhost`, and they need a database that is not running.
+  The `:local` variants pin `localhost:5432`, which can be another project's database: look with
+  `docker ps` first. `npm run test:db:docker` reaches only the container it starts.
 - **No outbound anything.** No mail, no PRs, no vault writes, no publishing.
 - **No product or ledger writes.** Throwaway scripts go in the session scratchpad, not the repo. Delete
   them and say so under `Throwaway artifacts`.

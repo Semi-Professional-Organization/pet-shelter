@@ -29,6 +29,8 @@
     "pretest:integration": "node scripts/prisma-generate-if-stale.mjs",
     "test:integration": "cross-env STRICT_PERSISTENCE=true vitest run --project integration",
     "test:db": "cross-env DATABASE_URL=\"postgresql://postgres:postgrespassword@localhost:5432/pet_shelter?schema=public\" vitest run --project integration-db",
+    "pretest:db:docker": "node scripts/prisma-generate-if-stale.mjs",
+    "test:db:docker": "node scripts/test-db-docker.mjs",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "pretest:all": "node scripts/prisma-generate-if-stale.mjs",

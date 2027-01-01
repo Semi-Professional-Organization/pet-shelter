@@ -1,0 +1,20 @@
+# The throwaway database of `npm run test:db:docker` (scripts/test-db-docker.mjs), kept apart from
+# docker-compose.yml so that `npm run db:up` never starts it. The image is the one CI's database job
+# runs; tests/unit/testDbDocker.test.ts fails when the two differ.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgrespassword
+      POSTGRES_DB: pet_shelter
+    # This machine only, on a free port that Docker picks, so two checkouts can run at once.
+    ports: ["127.0.0.1::5432"]
+    # In memory. The image declares a volume here, which Docker would otherwise create on disk.
+    tmpfs: ["/var/lib/postgresql/data"]
+    healthcheck:
+      # Over TCP: while it initialises, the image runs a server that answers on the socket only.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d pet_shelter"]
+      interval: 1s
+      timeout: 5s
+      retries: 60

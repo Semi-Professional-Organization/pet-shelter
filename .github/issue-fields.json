@@ -140,6 +140,9 @@
     "440": { "type": "Bug", "priority": "Low", "effort": "M", "labels": ["area/backend"] },
     "443": { "type": "Bug", "priority": "Low", "effort": "S", "labels": ["area/backend"] },
     "445": { "type": "Bug", "priority": "Low", "effort": "S", "labels": ["area/frontend"] },
-    "446": { "type": "Task", "priority": "Low", "effort": "S", "labels": ["area/backend", "area/tests"] }
+    "446": { "type": "Task", "priority": "Low", "effort": "S", "labels": ["area/backend", "area/tests"] },
+    "459": { "type": "Bug", "priority": "Low", "effort": "S", "labels": ["area/tests"] },
+    "461": { "type": "Task", "priority": "Low", "effort": "M", "labels": ["area/tests"] },
+    "462": { "type": "Bug", "priority": "Low", "effort": "S", "labels": ["area/docs", "area/tests"] }
   }
 }

@@ -24,9 +24,10 @@ this suite.
 | Anything needing real Postgres | `integration-db` | `tests/integration/db/**` | node |
 
 `npm test` runs `unit` only. `npm run test:all` runs unit + integration + components.
-`npm run test:db` needs a Postgres on `localhost:5432` — **Docker cannot start on this machine**,
-so an `integration-db` test you write cannot be run here. Write it if the behaviour belongs there,
-mark it unrun, and say so; do not silently downgrade it to a tier that mocks the thing under test.
+`npm run test:db:docker -- <file>` runs an `integration-db` test against a throwaway Postgres that it
+starts in Docker and removes. If Docker is not running, write the test anyway when the behaviour
+belongs there, mark it unrun, and say so; do not silently downgrade it to a tier that mocks the
+thing under test.
 
 ## The rules that are specific to this harness
 
