@@ -283,6 +283,10 @@ export interface TranslationDictionary {
     accountHolderLabel: string;
     copyAccountBtn: string;
     copiedBtn: string;
+    bankNoticeVolunteerAccount: string;
+    bankNoticeWishlistLink: string;
+    bankNoticeClosing: string;
+    bankNoticeWarning: string;
     duitNowInstructions: string;
     pledgeBtn: string;
     pledgeProcessing: string;
@@ -605,6 +609,10 @@ export const translations: Record<Language, TranslationDictionary> = {
       accountHolderLabel: "Account Holder",
       copyAccountBtn: "Copy Bank Account",
       copiedBtn: "Copied!",
+      bankNoticeVolunteerAccount: "As we do not have an official bank account, any monetary donations will be channelled through one of our volunteers’ personal bank accounts. These donations will be used to support the running of the rehabilitation house, primarily to cover medical-related expenses. All incoming donations and outgoing expenses will be documented for transparency and accountability. If you are uncomfortable with this arrangement, we also welcome in-kind donations (as listed in the",
+      bankNoticeWishlistLink: "supplies wishlist",
+      bankNoticeClosing: ").",
+      bankNoticeWarning: "Only use the bank account and DuitNow QR shown on this page. We will never ask you to transfer to a different account — message us on WhatsApp if anything looks different.",
       duitNowInstructions: "Scan using Maybank MAE, CIMB Clicks, Touch 'n Go eWallet, Public Bank, or any Malaysian banking app.",
       pledgeBtn: "Complete Donation Pledge",
       pledgeProcessing: "Recording Pledge...",
@@ -922,6 +930,10 @@ export const translations: Record<Language, TranslationDictionary> = {
       accountHolderLabel: "Pemegang Akaun",
       copyAccountBtn: "Salin No. Akaun",
       copiedBtn: "Disalin!",
+      bankNoticeVolunteerAccount: "Oleh sebab kami tidak mempunyai akaun bank rasmi, sebarang sumbangan kewangan akan disalurkan melalui akaun bank peribadi salah seorang sukarelawan kami. Sumbangan ini akan digunakan untuk menyokong operasi rumah pemulihan, terutamanya untuk menampung perbelanjaan berkaitan perubatan. Semua sumbangan masuk dan perbelanjaan keluar akan didokumenkan demi ketelusan dan akauntabiliti. Jika anda tidak selesa dengan aturan ini, kami juga mengalu-alukan sumbangan barangan (seperti yang disenaraikan dalam",
+      bankNoticeWishlistLink: "senarai keperluan",
+      bankNoticeClosing: ").",
+      bankNoticeWarning: "Hanya gunakan akaun bank dan QR DuitNow yang dipaparkan di halaman ini. Kami tidak akan meminta anda memindahkan wang ke akaun lain — hubungi kami melalui WhatsApp jika ada perkara yang mencurigakan.",
       duitNowInstructions: "Imbas menggunakan Maybank MAE, CIMB Clicks, Touch 'n Go eWallet, Public Bank, atau mana-mana aplikasi perbankan Malaysia.",
       pledgeBtn: "Sempurnakan Ikrar Sumbangan",
       pledgeProcessing: "Merekodkan Ikrar Sumbangan...",

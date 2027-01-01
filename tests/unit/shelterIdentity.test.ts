@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { readRepoFile, repoFiles } from "../support/sourceTree";
 import {
+  SHELTER_BANK_ACCOUNT,
+  SHELTER_DUITNOW_QR_URL,
   SHELTER_PHONE_DISPLAY,
   SHELTER_PHONE_TEL,
   SHELTER_WHATSAPP_DISPLAY,
@@ -168,5 +170,14 @@ describe("the shelter bank account", () => {
 
   it("never prints the fake Maybank number anywhere in src/ or the report PDFs", () => {
     expect(offendersAnywhere(FAKE_ACCOUNT)).toEqual([]);
+  });
+
+  it("publishes the confirmed volunteer account and its official DuitNow QR", () => {
+    expect(SHELTER_BANK_ACCOUNT).toEqual({
+      bankName: "CIMB",
+      accountNumber: "7636477181",
+      accountHolder: "Shee Pay Yee",
+    });
+    expect(SHELTER_DUITNOW_QR_URL).toBe("/uploads/qr/hfs-duitnow-qr.png");
   });
 });

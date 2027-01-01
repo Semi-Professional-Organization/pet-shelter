@@ -68,6 +68,11 @@ next-env.d.ts
 !public/cutouts/dog-png-18.png
 !public/cutouts/dog-png-22.png
 !public/cutouts/dog-png-30.png
+# Official DuitNow QR supplied by the shelter (cropped from the bank poster).
+!/public/uploads/
+/public/uploads/*
+!/public/uploads/qr/
+!/public/uploads/qr/hfs-duitnow-qr.png
 
 # local agent / editor config & secrets keys (never commit private keys)
 .deepsec/

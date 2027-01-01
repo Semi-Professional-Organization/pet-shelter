@@ -51,10 +51,11 @@ const sponsorshipPledge = {
 
 const QR_INSTRUCTIONS =
   "Scan with Maybank MAE, CIMB, TNG eWallet, Public Bank, etc.";
-// No account is confirmed yet (#252), so the bank rail's instructions are the WhatsApp fallback:
-// before the pledge, a note to record it first; after, the WhatsApp link with the reference.
-const BANK_BEFORE_PLEDGE = /^record your pledge first/i;
-const BANK_INSTRUCTIONS = "Contact us on WhatsApp for transfer details.";
+// A confirmed volunteer account (CIMB, Shee Pay Yee) is printed by the bank rail. A target-pet
+// checkout still withholds the transfer instructions until the pledge reference exists.
+const CONFIRMED_ACCOUNT_NUMBER = "7636477181";
+const CONFIRMED_ACCOUNT_HOLDER = "Shee Pay Yee";
+const VOLUNTEER_ACCOUNT_NOTICE = /as we do not have an official bank account/i;
 const MISLEADING_TRANSFER_FAILURE =
   "We could not record this transfer, so no receipt was issued. Nothing has been charged - please try again.";
 
@@ -269,7 +270,7 @@ describe("SponsorshipModal checkout contract", () => {
     ).toBeInTheDocument();
   });
 
-  it("quotes the gift reference in the WhatsApp request on a bank-transfer gift", async () => {
+  it("shows the confirmed bank account and statement on a bank-transfer gift", async () => {
     mockedSubmitDonation.mockResolvedValue({
       success: true,
       data: { ...donationPledge, paymentMethod: "online_banking" as const },
@@ -281,8 +282,10 @@ describe("SponsorshipModal checkout contract", () => {
     await user.click(submissionButton());
 
     expect(await screen.findByText("HFS-GFT-20260914-004242")).toBeInTheDocument();
-    const whatsApp = screen.getByRole("link", { name: /whatsapp/i }).getAttribute("href") ?? "";
-    expect(decodeURIComponent(whatsApp)).toContain("pledge HFS-GFT-20260914-004242");
+    expect(screen.getByText(CONFIRMED_ACCOUNT_NUMBER)).toBeInTheDocument();
+    expect(screen.getByText(CONFIRMED_ACCOUNT_HOLDER)).toBeInTheDocument();
+    expect(screen.getByText(VOLUNTEER_ACCOUNT_NOTICE)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /whatsapp/i })).toBeNull();
   });
 
   it("keeps a checkout without a target pet on the donation pledge path", async () => {
@@ -474,14 +477,18 @@ describe("SponsorshipModal checkout contract", () => {
     renderWithLanguage(<SponsorshipModal open onOpenChange={vi.fn()} />);
 
     expect(screen.getByText(QR_INSTRUCTIONS)).toBeInTheDocument();
-    expect(screen.queryByText(BANK_BEFORE_PLEDGE)).not.toBeInTheDocument();
+    expect(screen.queryByText(CONFIRMED_ACCOUNT_NUMBER)).not.toBeInTheDocument();
 
     const user = setupUser();
     await user.click(screen.getByRole("radio", { name: /bank transfer/i }));
 
     expect(screen.queryByText(QR_INSTRUCTIONS)).not.toBeInTheDocument();
-    expect(screen.getByText(BANK_BEFORE_PLEDGE)).toBeInTheDocument();
-    // No WhatsApp request before there is a reference to quote in it.
+    expect(screen.getByText(CONFIRMED_ACCOUNT_HOLDER)).toBeInTheDocument();
+    expect(screen.getByText(CONFIRMED_ACCOUNT_NUMBER)).toBeInTheDocument();
+    expect(screen.getByText("CIMB")).toBeInTheDocument();
+    expect(screen.getByText(VOLUNTEER_ACCOUNT_NOTICE)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "supplies wishlist" })).toHaveAttribute("href", "/needs");
+    expect(screen.getByText(/only use the bank account and duitnow qr shown on this page/i)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /whatsapp/i })).toBeNull();
   });
 
@@ -496,15 +503,15 @@ describe("SponsorshipModal checkout contract", () => {
     );
 
     expect(screen.queryByText(QR_INSTRUCTIONS)).not.toBeInTheDocument();
-    expect(screen.queryByText(BANK_INSTRUCTIONS)).not.toBeInTheDocument();
+    expect(screen.queryByText(CONFIRMED_ACCOUNT_NUMBER)).not.toBeInTheDocument();
 
     const user = setupUser();
     await user.click(screen.getByRole("radio", { name: /bank transfer/i }));
-    // No bank panel at all before the reference exists, in either account state, and the hint
-    // says when it will appear.
-    expect(screen.queryByText(BANK_BEFORE_PLEDGE)).not.toBeInTheDocument();
+    // No bank panel at all before the reference exists, and the hint says when it will appear.
+    expect(screen.queryByText(CONFIRMED_ACCOUNT_NUMBER)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /copy bank account/i })).toBeNull();
     expect(screen.queryByText(/account holder/i)).toBeNull();
+    expect(screen.queryByText(VOLUNTEER_ACCOUNT_NOTICE)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /whatsapp/i })).toBeNull();
     expect(
       screen.getByText("How to transfer appears once your pledge is recorded."),
@@ -518,12 +525,12 @@ describe("SponsorshipModal checkout contract", () => {
     await user.click(submissionButton());
 
     const pledgeRef = await screen.findByText("HFS-PLG-20260914-ABCD");
-    const bankAccount = screen.getByText(BANK_INSTRUCTIONS);
+    const bankAccount = screen.getByText(CONFIRMED_ACCOUNT_NUMBER);
     expect(screen.queryByText(QR_INSTRUCTIONS)).not.toBeInTheDocument();
     expectBefore(pledgeRef, bankAccount);
-    // The WhatsApp request carries the reference, so the coordinator can match the chat to it.
-    const whatsApp = screen.getByRole("link", { name: /whatsapp/i }).getAttribute("href") ?? "";
-    expect(decodeURIComponent(whatsApp)).toContain("pledge HFS-PLG-20260914-ABCD");
+    expect(screen.getByText(CONFIRMED_ACCOUNT_HOLDER)).toBeInTheDocument();
+    expect(screen.getByText(VOLUNTEER_ACCOUNT_NOTICE)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /whatsapp/i })).toBeNull();
   });
 
   it("records an explicit bank-transfer choice as online banking", async () => {

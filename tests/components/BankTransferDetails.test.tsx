@@ -76,6 +76,27 @@ describe("BankTransferDetails", () => {
     expect(await screen.findByRole("button", { name: /copied/i })).toBeInTheDocument();
   });
 
+  it("shows the confirmed volunteer-account statement, wishlist link and payment warning", () => {
+    renderWithLanguage(<BankTransferDetails />);
+
+    expect(screen.getByText("Shee Pay Yee")).toBeInTheDocument();
+    expect(screen.getByText("7636477181")).toBeInTheDocument();
+    expect(screen.getByText("CIMB")).toBeInTheDocument();
+    expect(screen.getByText(/as we do not have an official bank account/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "supplies wishlist" })).toHaveAttribute("href", "/needs");
+    expect(
+      screen.getByText(/only use the bank account and duitnow qr shown on this page/i),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the statement, wishlist link and warning in Malay", () => {
+    renderWithLanguage(<BankTransferDetails />, { language: "ms" });
+
+    expect(screen.getByText(/kami tidak mempunyai akaun bank rasmi/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "senarai keperluan" })).toHaveAttribute("href", "/needs");
+    expect(screen.getByText(/hanya gunakan akaun bank dan qr duitnow/i)).toBeInTheDocument();
+  });
+
   it("does not say Copied! when the clipboard refuses the write", async () => {
     const user = setupUser();
     renderWithLanguage(

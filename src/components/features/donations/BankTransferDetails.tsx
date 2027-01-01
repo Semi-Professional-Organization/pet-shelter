@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Building2, CheckCircle2, Copy, MessageCircle } from "lucide-react";
+import Link from "next/link";
+import { Building2, CheckCircle2, Copy, MessageCircle, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import {
@@ -15,10 +16,12 @@ import {
  * The bank-transfer half of the payment panel, shared by the donate widget and the sponsorship
  * popup so there is one place that prints an account number.
  *
- * Until the shelter confirms an account ({@link SHELTER_BANK_ACCOUNT} is `null`, #252) it shows no
- * number, no holder and no copy button: before the pledge, a note to record it first; after, a
- * WhatsApp link that quotes the pledge `reference`. `account`
- * is a prop only so tests can render the confirmed state; callers leave it out.
+ * When the account is confirmed it prints the holder, number and copy button, followed by the
+ * volunteer-account statement (linking the supplies wishlist at `/needs`) and a warning to pay
+ * only the details shown on this page. With `null` (#252) it shows no number, no holder and no
+ * copy button: before the pledge, a note to record it first; after, a WhatsApp link that quotes
+ * the pledge `reference`. `account` is a prop so tests can render either state; callers leave it
+ * out to use the confirmed account.
  */
 export function BankTransferDetails({
   account = SHELTER_BANK_ACCOUNT,
@@ -147,6 +150,30 @@ export function BankTransferDetails({
               : t("donations.copyAccountBtn", "Copy Bank Account")}
           </Button>
         </div>
+      </div>
+
+      <div className={`${box} text-foreground leading-relaxed`}>
+        {t(
+          "donations.bankNoticeVolunteerAccount",
+          "As we do not have an official bank account, any monetary donations will be channelled through one of our volunteers’ personal bank accounts. These donations will be used to support the running of the rehabilitation house, primarily to cover medical-related expenses. All incoming donations and outgoing expenses will be documented for transparency and accountability. If you are uncomfortable with this arrangement, we also welcome in-kind donations (as listed in the"
+        )}{" "}
+        <Link
+          href="/needs"
+          className="font-semibold text-primary-ink underline underline-offset-2 hover:opacity-80"
+        >
+          {t("donations.bankNoticeWishlistLink", "supplies wishlist")}
+        </Link>
+        {t("donations.bankNoticeClosing", ").")}
+      </div>
+
+      <div className="tone-soft tone-warning flex items-start gap-2 rounded-lg border p-3 leading-relaxed">
+        <ShieldAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+        <p>
+          {t(
+            "donations.bankNoticeWarning",
+            "Only use the bank account and DuitNow QR shown on this page. We will never ask you to transfer to a different account — message us on WhatsApp if anything looks different."
+          )}
+        </p>
       </div>
     </div>
   );
