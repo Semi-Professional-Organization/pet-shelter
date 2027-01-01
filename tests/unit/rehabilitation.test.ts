@@ -11,6 +11,7 @@ import {
 import {
   PET_STATUS_VALUES,
   PET_STATUS_FILTER_VALUES,
+  petEditSchema,
   petFormSchema,
   petFilterSchema,
 } from "@/lib/validations/pet";
@@ -298,10 +299,8 @@ describe("Rehabilitation Status Lifecycle & Persistence", () => {
     });
 
     it("should reject a birth date in the future even when intakeDate is unusable", () => {
-      // The relative rule above is skipped when intakeDate fails its shape test, and intakeDate is
-      // only `z.string().min(4)`. On the action path that leaves a Server Action argument free to
-      // carry a birthday in 2099, which renders as a plausible "1 month" because
-      // computeAgeInMonths clamps a negative age to zero. Found by review.
+      // The relative rule is skipped when intakeDate fails its shape test, so the birthday needs a
+      // bound of its own to be reported beside the intake date's error.
       const parsed = petFormSchema.safeParse({
         ...baseForm,
         intakeDate: "2026",
@@ -317,6 +316,35 @@ describe("Rehabilitation Status Lifecycle & Persistence", () => {
           })
         );
       }
+    });
+
+    describe.each([
+      ["petFormSchema", petFormSchema],
+      ["petEditSchema", petEditSchema],
+    ])("intake date in %s", (_name, schema) => {
+      it.each([
+        ["", "Intake date is required"],
+        ["2026", "Date must be in YYYY-MM-DD format"],
+        ["2024-02-30", "Date is not a real calendar day"],
+        ["2999-01-01", "Intake date 2999-01-01 is in the future"],
+      ])("should refuse %j", (intakeDate, message) => {
+        const parsed = schema.safeParse({ ...baseForm, birthDate: "2023-04-15", intakeDate });
+
+        expect(parsed.success).toBe(false);
+        expect(parsed.error?.issues).toContainEqual(
+          expect.objectContaining({ path: ["intakeDate"], message })
+        );
+      });
+
+      it("should accept the new day in Malaysia while UTC is on the day before", () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        try {
+          vi.setSystemTime(new Date("2026-12-23T01:00:00+08:00"));
+          expect(schema.safeParse({ ...baseForm, intakeDate: "2026-12-23" }).success).toBe(true);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
     });
 
     it("should accept a birth date of today, whatever the session's timezone", () => {

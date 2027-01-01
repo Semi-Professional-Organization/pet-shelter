@@ -56,6 +56,7 @@ function renderDialog(editingPet?: Pet) {
   return { ...view, onSave, onOpenChange, user: setupUser() };
 }
 
+const intakeDateInput = () => screen.getByLabelText(/^intake date/i);
 const birthDateInput = () => screen.getByLabelText(/^birth date/i);
 const estimateCheckbox = () => screen.getByLabelText(/estimated — exact date unknown/i);
 
@@ -323,6 +324,116 @@ describe("PetFormDialog birth date field", () => {
 
     expect(submitted).not.toHaveBeenCalled();
     expect(onSave).not.toHaveBeenCalled();
+  });
+});
+
+describe("PetFormDialog intake date field (#547)", () => {
+  it("saves a new pet with the earlier day it arrived", async () => {
+    const { onSave, user } = renderDialog();
+
+    await fillRequiredFields(user, "2023-04-15");
+    pickDate(intakeDateInput(), "2026-06-05");
+    await user.click(screen.getByRole("button", { name: /create pet record/i }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0][0].intakeDate).toBe("2026-06-05");
+  });
+
+  it("opens an edit with the stored day and submits the correction", async () => {
+    const { onSave, user } = renderDialog(
+      makePet({ birthDate: "2023-04-15", intakeDate: "2026-06-12" })
+    );
+    expect(intakeDateInput()).toHaveValue("2026-06-12");
+
+    pickDate(intakeDateInput(), "2026-06-05");
+    await user.click(screen.getByRole("button", { name: /update pet profile/i }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0][0].intakeDate).toBe("2026-06-05");
+  });
+
+  it("moves the latest birth date with the intake date", async () => {
+    renderDialog(makePet({ birthDate: "2023-04-15", intakeDate: "2026-06-12" }));
+
+    pickDate(intakeDateInput(), "2026-06-05");
+
+    await waitFor(() => expect(birthDateInput()).toHaveAttribute("max", "2026-06-05"));
+  });
+
+  it("explains the refusal when the intake date moves before the stored birthday", async () => {
+    const { onSave, user } = renderDialog(
+      makePet({ birthDate: "2026-06-10", intakeDate: "2026-06-12" })
+    );
+
+    pickDate(intakeDateInput(), "2026-06-05");
+    await user.click(screen.getByRole("button", { name: /update pet profile/i }));
+
+    expect(
+      await screen.findByText("Birth date 2026-06-10 is after the intake date 2026-06-05")
+    ).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("refuses a future day in the browser", async () => {
+    const { onSave, user } = renderDialog(
+      makePet({ birthDate: "2023-04-15", intakeDate: "2026-06-12" })
+    );
+    const input = intakeDateInput() as HTMLInputElement;
+
+    pickDate(input, "2999-01-01");
+    expect(input.validity.rangeOverflow).toBe(true);
+    await user.click(screen.getByRole("button", { name: /update pet profile/i }));
+
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("explains a stored future day under the field", async () => {
+    const { onSave, user } = renderDialog(
+      makePet({ birthDate: "2023-04-15", intakeDate: "2999-01-01" })
+    );
+
+    await user.click(screen.getByRole("button", { name: /update pet profile/i }));
+
+    expect(
+      await screen.findByText("Intake date 2999-01-01 is in the future")
+    ).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("asks for the day when the field is cleared", async () => {
+    const { onSave, user } = renderDialog(
+      makePet({ birthDate: "2023-04-15", intakeDate: "2026-06-12" })
+    );
+
+    pickDate(intakeDateInput(), "");
+    await user.click(screen.getByRole("button", { name: /update pet profile/i }));
+
+    expect(await screen.findByText("Intake date is required")).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("refuses a malformed stored day until it is corrected", async () => {
+    const { onSave, user } = renderDialog(
+      makePet({ birthDate: "2023-04-15", intakeDate: "June 2026" })
+    );
+    const save = screen.getByRole("button", { name: /update pet profile/i });
+
+    await user.click(save);
+    expect(await screen.findByText("Date must be in YYYY-MM-DD format")).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+
+    pickDate(intakeDateInput(), "2026-06-05");
+    await user.click(save);
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0][0].intakeDate).toBe("2026-06-05");
+  });
+
+  it("says which day to use for an animal born at the shelter", () => {
+    renderDialog();
+
+    expect(intakeDateInput()).toHaveAccessibleDescription(
+      /born at the shelter, use its birth date/i
+    );
   });
 });
 

@@ -220,7 +220,7 @@ const petEditBaseSchema = z.object({
   galleryImages: z.array(uploadedImageUrl).optional(),
   tags: z.array(z.string()).min(1, "Please provide at least 1 characteristic tag"),
   featured: z.boolean().optional(),
-  intakeDate: z.string().min(4, "Intake date is required"),
+  intakeDate: z.string().min(1, "Intake date is required").pipe(isoDateSchema),
 
   /// Dedicated donation QR for this animal's medical fund drive.
   customQrUrl: qrImageUrlOrEmpty.optional(),
@@ -299,6 +299,18 @@ function refinePetForm<T extends z.output<typeof petEditBaseSchema>>(
     }
   }
 
+  // Compared against tomorrow in UTC, not today: no timezone on earth is more than 14 hours ahead
+  // of UTC, so a day of slack is what stops an animal that arrived or was born this morning in
+  // Kuala Lumpur being refused because UTC is still on yesterday's date.
+  const tomorrowUtc = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(data.intakeDate) && data.intakeDate > tomorrowUtc) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["intakeDate"],
+      message: `Intake date ${data.intakeDate} is in the future`,
+    });
+  }
+
   // An animal cannot have been born after it arrived, and one born at the shelter arrives on its
   // birthday. Worth pinning because the derivation this
   // field replaced could not produce such a date — `intakeDate − age` is always on or before
@@ -312,22 +324,9 @@ function refinePetForm<T extends z.output<typeof petEditBaseSchema>>(
     });
   }
 
-  // An absolute bound as well, because the relative one above is skipped whenever `intakeDate` is
-  // malformed — it is only `z.string().min(4)`, so `"2026"` passes it and disables the check. On
-  // the action path a Server Action argument is untrusted input, and a birthday in 2099 would
-  // otherwise validate and render as a plausible "1 month", since `computeAgeInMonths` clamps a
-  // negative age to zero. That is the failure this rule exists to stop, so it must not depend on
-  // another field being well formed.
-  //
-  // `intakeDate` is deliberately NOT tightened to `isoDateSchema` here. Its stored values in
-  // production are unknown, and every edit to a pet re-validates the whole form, so a stricter
-  // rule would strand any record whose intake date is not already ISO — the same trap that made a
-  // pet uneditable when the birth-date `max` was bound flat to it.
-  //
-  // Compared against tomorrow in UTC, not today: no timezone on earth is more than 14 hours ahead
-  // of UTC, so a day of slack is what stops an animal born this morning in Kuala Lumpur being
-  // refused because UTC is still on yesterday's date.
-  const tomorrowUtc = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  // The relative rule is skipped when `intakeDate` is malformed, so a future birthday needs a bound
+  // of its own to be reported beside that error. `computeAgeInMonths` clamps a negative age to
+  // zero, so a birthday in 2099 would render as a plausible "1 month".
   if (data.birthDate > tomorrowUtc) {
     ctx.addIssue({
       code: "custom",
